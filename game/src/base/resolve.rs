@@ -244,17 +244,14 @@ pub(crate) struct Resolve<'a> {
     state: &'a mut GameState,
 }
 
-#[expect(
-    dead_code,
-    reason = "the primitives the group slices (game-split 8 to 11) convert appliers onto"
-)]
 impl<'a> Resolve<'a> {
     /// Visible only inside `base`: the bracket's Do, the bookkeeping resolver and `health`.
     pub(in crate::base) fn new(state: &'a mut GameState) -> Self {
         Self { state }
     }
 
-    /// For appliers not yet on the primitives (`ViaVerb`); slice 12 deletes it.
+    /// Kernel access and the isolated temporary exceptions (floor entry and
+    /// the drain's bookkeeping resolver); appliers use the primitives below.
     pub(crate) fn state_mut(&mut self) -> &mut GameState {
         self.state
     }

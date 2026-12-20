@@ -527,8 +527,9 @@ pub(crate) fn learn_resolve(r: &mut Resolve<'_>, learner: Entity, recipe: &str) 
 }
 
 /// `learner` comes to know `recipe`, by name, unless it already does.
-pub(crate) fn learn(state: &mut GameState, learner: Entity, recipe: &str) {
-    let mut known = state
+pub(crate) fn learn(on: &mut impl Mutate, learner: Entity, recipe: &str) {
+    let mut known = on
+        .reads()
         .part::<Recipes>(learner)
         .map(|known| (*known).clone())
         .unwrap_or_default();
@@ -536,10 +537,10 @@ pub(crate) fn learn(state: &mut GameState, learner: Entity, recipe: &str) {
         return;
     }
     known.0.push(recipe.to_string());
-    state.give(learner, known);
-    let message = Subject::of(state.reads(), learner)
+    on.give(learner, known);
+    let message = Subject::of(on.reads(), learner)
         .sentence("learn", &format!("to make {}", recipe.to_lowercase()));
-    state.log.push(message);
+    on.beside().log.push(message);
 }
 
 /// Why `item` can't be taken apart by `actor` now, shared by the applier and
@@ -640,6 +641,42 @@ pub(crate) fn salvage(state: &mut GameState, actor: Entity, item: Entity) {
     }
 }
 
+/// `salvage` through the applier's capability.
+pub(crate) fn salvage_resolve(r: &mut Resolve<'_>, actor: Entity, item: Entity) {
+    if salvageable(r.state(), actor, item).is_err() {
+        return;
+    }
+    let Some(salvage) = r.state().part::<Salvage>(item).map(|s| (*s).clone()) else {
+        return;
+    };
+    let who = Subject::of(r.state().reads(), actor);
+    let message = who.sentence(
+        "take",
+        &format!("{} apart", Subject::of(r.state().reads(), item).noun()),
+    );
+    r.beside().log.push(message);
+    r.unstow(actor, item);
+    crate::holding::drop_with_holdings(r, item);
+    let mut kept = Vec::new();
+    for part in &salvage.returns {
+        if r.spawn(Spawn::blueprint(part).carried_by(actor)).is_ok() {
+            let noun = r.state().blueprints.get(part).and_then(|b| b.noun());
+            kept.push(with_article(noun.unwrap_or(part)));
+        }
+    }
+    if let Some((last, rest)) = kept.split_last() {
+        let list = if rest.is_empty() {
+            last.clone()
+        } else {
+            format!("{} and {last}", rest.join(", "))
+        };
+        r.beside().log.push(who.sentence("keep", &list));
+    }
+    if let Some(recipe) = &salvage.recipe {
+        learn(r, actor, recipe);
+    }
+}
+
 /// `Salvage`'s rules: everything but the Do is the verb's own (the `plain!` price and
 /// participants). The Do still runs on the whole state: its helpers (`skill::grow`,
 /// `hint::fire`, `holding`) belong to other pieces and move with them (slice 12).
@@ -675,12 +712,8 @@ impl Rules<SalvageVerb> for SalvageRules {
         None
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "11e: salvage's cross-piece helpers still take GameState; tracked by scripts/state-mut.tsv"
-    )]
     fn act(verb: SalvageVerb, r: &mut Resolve<'_>, _action: &Action, _asked: Asked<()>) {
-        salvage(r.state_mut(), verb.actor, verb.item);
+        salvage_resolve(r, verb.actor, verb.item);
     }
 }
 
@@ -784,6 +817,92 @@ pub(crate) fn craft(
     }
 }
 
+/// `craft` through the applier's capability.
+pub(crate) fn craft_resolve(
+    r: &mut Resolve<'_>,
+    actor: Entity,
+    recipe: u32,
+    chosen: [Option<Entity>; MAX_SLOTS],
+) {
+    let ready = match ready(r.state(), actor, recipe, chosen) {
+        Ok(ready) => ready,
+        Err(why) => {
+            r.beside().log.push(why);
+            return;
+        }
+    };
+    let Some(def) = usize::try_from(ready.recipe)
+        .ok()
+        .and_then(|i| r.state().blueprints.recipes().get(i))
+        .cloned()
+    else {
+        return;
+    };
+    let materials: Vec<BlueprintId> = ready
+        .inputs
+        .iter()
+        .filter_map(|&input| {
+            let made = r.state().part::<Made>(input)?;
+            r.state().blueprints.id(&made.0)
+        })
+        .collect();
+    let properties = properties_of(r.state(), &materials);
+    let book = r.state().blueprints.skills().clone();
+    let skills: Vec<_> = def.skills.iter().filter_map(|name| book.id(name)).collect();
+    let level = crate::skill::effective(r.state().reads(), &book, actor, &skills);
+    let hardness = def
+        .shapes
+        .as_ref()
+        .and_then(|shaping| {
+            let input = *ready.inputs.first()?;
+            Fitting::of_thing(r.state().reads(), input)
+                .workable
+                .into_iter()
+                .find_map(|(method, number)| (method == shaping.method).then_some(number))
+        })
+        .unwrap_or(0);
+    let over = i64::from(level) - i64::from(def.difficulty + hardness);
+    let made = quality(over, r.beside().rngs.craft.random_range(0..100));
+    let share = (crate::skill::BASE_XP / u32::try_from(ready.inputs.len()).unwrap_or(1)).max(1);
+    for &input in &ready.inputs {
+        crate::skill::grow_resolve(r, actor, &skills, input, share);
+    }
+    for &input in &ready.inputs {
+        r.unstow(actor, input);
+        crate::holding::drop_with_holdings(r, input);
+    }
+    let (count, quality) = match &def.shapes {
+        None => (1, made),
+        Some(shaping) => (
+            match made {
+                Quality::Crude => shaping.yields.0,
+                Quality::Plain => (shaping.yields.0 + shaping.yields.1) / 2,
+                Quality::Fine => shaping.yields.1,
+            },
+            Quality::Plain,
+        ),
+    };
+    let Some(first) = make_resolve(r, &def, &materials, quality, Some(actor)) else {
+        return;
+    };
+    for _ in 1..count {
+        make_resolve(r, &def, &materials, quality, Some(actor));
+    }
+    let thing = Subject::of(r.state().reads(), first);
+    let mut line = Subject::of(r.state().reads(), actor).sentence("make", thing.noun());
+    if count > 1 {
+        let stem = line.strip_suffix('.').unwrap_or(&line).to_string();
+        line = format!("{stem} ({count} in all).");
+    }
+    r.beside().log.push(line);
+    let fresh = crate::hint::fresh(r.state(), crate::hint::Trigger::Workbench);
+    let beside = r.beside();
+    crate::hint::keep(beside.log, beside.kept, fresh);
+    if properties.iter().any(|property| property == "rare") {
+        crate::discovery::inspire_resolve(r, actor);
+    }
+}
+
 /// `Craft`'s rules: everything but the Do is the verb's own (the `plain!` price and
 /// participants). The Do still runs on the whole state: its helpers (`skill::grow`,
 /// `hint::fire`, `holding`) belong to other pieces and move with them (slice 12).
@@ -819,12 +938,8 @@ impl Rules<Craft> for CraftRules {
         None
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "11e: craft's cross-piece helpers still take GameState; tracked by scripts/state-mut.tsv"
-    )]
     fn act(verb: Craft, r: &mut Resolve<'_>, _action: &Action, _asked: Asked<()>) {
-        craft(r.state_mut(), verb.actor, verb.recipe, verb.inputs);
+        craft_resolve(r, verb.actor, verb.recipe, verb.inputs);
     }
 }
 
@@ -926,22 +1041,75 @@ pub(crate) fn make(
     Some(product)
 }
 
+/// `make` through the applier's capability.
+pub(crate) fn make_resolve(
+    r: &mut Resolve<'_>,
+    recipe: &RecipeDef,
+    materials: &[BlueprintId],
+    quality: Quality,
+    carrier: Option<Entity>,
+) -> Option<Entity> {
+    let name = product(r.state(), recipe, materials)?;
+    let mut spawn = Spawn::blueprint(&name);
+    if let Some(carrier) = carrier {
+        spawn = spawn.carried_by(carrier);
+    }
+    let product = r.spawn(spawn).ok()?;
+    if recipe.shapes.is_some() {
+        set_quality(r, product, quality);
+        return Some(product);
+    }
+    let at = recipe
+        .named_by
+        .as_ref()
+        .and_then(|role| recipe.slots.iter().position(|s| &s.role == role))
+        .unwrap_or(0);
+    let called = materials
+        .get(at)
+        .and_then(|&id| r.state().blueprints.by_id(id))
+        .and_then(|blueprint| {
+            blueprint.components.iter().find_map(|part| match part {
+                ComponentDef::Called(called) => Some(called.0.clone()),
+                _ => None,
+            })
+        });
+    if let Some(called) = called {
+        rename(r, product, |name| called_name(name, &called));
+    }
+    set_quality(r, product, quality);
+    let gives: Vec<Give> = properties_of(r.state(), materials)
+        .iter()
+        .filter_map(|name| {
+            r.state()
+                .blueprints
+                .properties()
+                .iter()
+                .find(|p| &p.name == name)
+        })
+        .flat_map(|property| property.gives.clone())
+        .collect();
+    for give in gives {
+        apply_resolve(r, product, give);
+    }
+    Some(product)
+}
+
 /// Marks `product` with how it turned out: one off its damage or armor, and
 /// its name says so unless it is plain.
-fn set_quality(state: &mut GameState, product: Entity, made: Quality) {
+fn set_quality(on: &mut impl Mutate, product: Entity, made: Quality) {
     let (shift, word) = match made {
         Quality::Crude => (-1, Some("crude")),
         Quality::Plain => (0, None),
         Quality::Fine => (1, Some("fine")),
     };
-    restat(state, product, |w| w.shifted(shift), |m| m.shifted(shift));
-    if let Some(armor) = state.part::<Armor>(product).map(|a| *a) {
-        state.give(product, armor.shifted_physical(shift));
+    restat(on, product, |w| w.shifted(shift), |m| m.shifted(shift));
+    if let Some(armor) = on.reads().part::<Armor>(product).map(|a| *a) {
+        on.give(product, armor.shifted_physical(shift));
     }
     if let Some(word) = word {
-        rename(state, product, |name| format!("{word} {name}"));
+        rename(on, product, |name| format!("{word} {name}"));
     }
-    state.give(product, made);
+    on.give(product, made);
 }
 
 /// Replaces `product`'s weapon and missile parts, whichever it has, with what
@@ -949,22 +1117,22 @@ fn set_quality(state: &mut GameState, product: Entity, made: Quality) {
 /// that part's own methods, so the rules for a sane damage range stay with
 /// the part (`entity.rs`), not here.
 fn restat(
-    state: &mut GameState,
+    on: &mut impl Mutate,
     product: Entity,
     weapon: impl FnOnce(Weapon) -> Weapon,
     missile: impl FnOnce(Projectile) -> Projectile,
 ) {
-    if let Some(w) = state.part::<Weapon>(product).map(|w| *w) {
-        state.give(product, weapon(w));
+    if let Some(w) = on.reads().part::<Weapon>(product).map(|w| *w) {
+        on.give(product, weapon(w));
     }
-    if let Some(m) = state.part::<Projectile>(product).map(|m| *m) {
-        state.give(product, missile(m));
+    if let Some(m) = on.reads().part::<Projectile>(product).map(|m| *m) {
+        on.give(product, missile(m));
     }
 }
 
-fn rename(state: &mut GameState, product: Entity, to: impl FnOnce(&str) -> String) {
-    if let Some(name) = state.part::<Name>(product).map(|n| to(&n.0)) {
-        state.give(product, Name(name));
+fn rename(on: &mut impl Mutate, product: Entity, to: impl FnOnce(&str) -> String) {
+    if let Some(name) = on.reads().part::<Name>(product).map(|n| to(&n.0)) {
+        on.give(product, Name(name));
     }
 }
 
@@ -1000,6 +1168,44 @@ fn apply(state: &mut GameState, product: Entity, give: Give) {
         Give::School(school) => {
             if let Some(focus) = state.part::<Focus>(product).map(|f| *f) {
                 state.give(product, Focus { school, ..focus });
+            }
+        }
+    }
+}
+
+fn apply_resolve(r: &mut Resolve<'_>, product: Entity, give: Give) {
+    match give {
+        Give::Damage(more) => restat(r, product, |w| w.plus(more), |m| m.plus(more)),
+        Give::Kind(kind) => restat(r, product, |w| w.dealing(kind), |m| m.dealing(kind)),
+        Give::Rider(name) => {
+            let Some(effect) = r.state().blueprints.id(&name) else {
+                return;
+            };
+            let entry = OnHitEntry {
+                effect,
+                chance_bp: RIDER_BP,
+                on_graze: false,
+            };
+            if !r.state().reads().part::<Weapon>(product).is_some() {
+                return;
+            }
+            let mut riders = r
+                .state()
+                .part::<OnHit>(product)
+                .map_or_else(Vec::new, |on_hit| on_hit.0.clone());
+            if !riders.contains(&entry) {
+                riders.push(entry);
+            }
+            r.give(product, OnHit(riders));
+        }
+        Give::Resist(kind, more) => {
+            if let Some(armor) = r.state().part::<Armor>(product).map(|a| *a) {
+                r.give(product, armor.plus(Armor::only(kind, more)));
+            }
+        }
+        Give::School(school) => {
+            if let Some(focus) = r.state().part::<Focus>(product).map(|f| *f) {
+                r.give(product, Focus { school, ..focus });
             }
         }
     }

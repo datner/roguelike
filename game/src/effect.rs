@@ -76,6 +76,25 @@ pub(crate) fn unbalance(state: &mut GameState, creature: Entity) {
     }
 }
 
+/// `unbalance` through the applier's capability.
+pub(crate) fn unbalance_resolve(r: &mut Resolve<'_>, creature: Entity) {
+    if creature != r.state().player {
+        let fresh = crate::hint::fresh(r.state(), crate::hint::Trigger::Opening);
+        let beside = r.beside();
+        crate::hint::keep(beside.log, beside.kept, fresh);
+    }
+    if let Some(reeling) = r.state().blueprints.id("OffBalance") {
+        r.push(
+            ApplyEffect {
+                target: creature,
+                blueprint: reeling,
+                giver: None,
+            }
+            .into(),
+        );
+    }
+}
+
 /// The `OffBalance` effects now holding `creature` open. A creature is open or
 /// it is not: more than one is never made (`apply_effect` refreshes instead),
 /// but every one found is spent.
@@ -141,10 +160,11 @@ pub(crate) fn bonus(state: &GameState, creature: Entity, spends: u32) -> Option<
 /// opening (`bonus`), read at the hit; an open target's opening is spent here
 /// (ADR 0036). Every attack's hit calls it once per creature: a blow, a shot,
 /// a spell's damage at each creature it catches.
-pub(crate) fn pay(state: &mut GameState, target: Entity, spends: u32) -> Option<u32> {
-    let paid = bonus(state, target, spends);
+/// `pay` through the applier's capability.
+pub(crate) fn pay_resolve(r: &mut Resolve<'_>, target: Entity, spends: u32) -> Option<u32> {
+    let paid = bonus(r.state(), target, spends);
     if paid.is_some() {
-        spend(state, target);
+        spend_resolve(r, target);
     }
     paid
 }
@@ -167,9 +187,18 @@ pub(crate) fn paid(amount: i32, bonus: Option<u32>) -> i32 {
 /// hits a creature at most once and nothing echoes, so reading openness at
 /// the hit is deciding once per action. The first action that hits one
 /// creature twice, or echoes, needs the action id ADR 0036 describes.
+#[cfg(test)]
 pub(crate) fn spend(state: &mut GameState, creature: Entity) {
     for effect in openings(state.reads(), creature, state.now) {
         modify_duration(state, effect, DurationChange::ScaleRemaining(0));
+    }
+}
+
+/// `spend` through the applier's capability.
+pub(crate) fn spend_resolve(r: &mut Resolve<'_>, creature: Entity) {
+    let effects = openings(r.state().reads(), creature, r.state().now);
+    for effect in effects {
+        modify_duration_resolve(r, effect, DurationChange::ScaleRemaining(0));
     }
 }
 
@@ -313,13 +342,144 @@ fn make_effect(
     schedule_expiry(state, effect);
 }
 
-crate::action::rules_with_act!(
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "11e: ApplyEffect's skill/health helpers still take GameState; tracked by scripts/state-mut.tsv"
-    )]
-    ApplyEffectRules for ApplyEffect, |verb, r, _action| {
-    apply_effect(r.state_mut(), verb.target, verb.blueprint, verb.giver);
+/// `apply_effect` through the applier's capability.
+pub(crate) fn apply_effect_resolve(
+    r: &mut Resolve<'_>,
+    target: Entity,
+    blueprint: BlueprintId,
+    giver: Option<Entity>,
+) {
+    let opening = r
+        .state()
+        .blueprints
+        .by_id(blueprint)
+        .is_some_and(ResolvedBlueprint::is_opening);
+    r.beside().log.making_opening(opening);
+    make_effect_resolve(r, target, blueprint, giver);
+    r.beside().log.making_opening(false);
+}
+
+fn make_effect_resolve(
+    r: &mut Resolve<'_>,
+    target: Entity,
+    blueprint: BlueprintId,
+    giver: Option<Entity>,
+) {
+    if r.state().entity(target).is_none() {
+        return;
+    }
+    if let Some(command) = crate::sleep::harmed(r.state(), target) {
+        r.push(command);
+    }
+    let opening = r
+        .state()
+        .blueprints
+        .by_id(blueprint)
+        .is_some_and(ResolvedBlueprint::is_opening);
+    if opening {
+        crate::technique::stagger_resolve(r, target);
+        if let Some(who) = r
+            .state()
+            .part::<crate::entity::SpawnSeq>(target)
+            .map(|who| *who)
+        {
+            crate::fx::at(r, target, |at| crate::fx::Fx::Opened { who, at });
+        }
+    }
+    if opening && let Some(&held) = openings(r.state().reads(), target, r.state().now).first() {
+        let elapsed = r
+            .state()
+            .part::<Timed>(held)
+            .map_or(0, |timed| r.state().now.since(timed.start));
+        let renewed = i64::try_from(elapsed).unwrap_or(i64::MAX);
+        modify_duration_resolve(r, held, DurationChange::AddTicks(renewed));
+        return;
+    }
+    let duration = r
+        .state()
+        .blueprints
+        .by_id(blueprint)
+        .and_then(ResolvedBlueprint::duration);
+    debug_assert!(
+        duration.is_some(),
+        "effect blueprint {blueprint:?} has no Duration"
+    );
+    let Some(duration) = duration else {
+        return;
+    };
+    let timed = Timed {
+        start: r.state().now,
+        duration,
+    };
+    let mut spawn = Spawn::id(blueprint)
+        .with(timed)
+        .with(EffectTarget(target))
+        .attached_to(target);
+    if let Some(giver) = giver
+        && let Some(seq) = r.state().part::<SpawnSeq>(giver).map(|seq| seq.0)
+    {
+        let name = r
+            .state()
+            .part::<Name>(giver)
+            .map_or_else(|| "something".to_string(), |name| name.0.clone());
+        spawn = spawn.with(Giver { seq, name });
+    }
+    let effect = match r.spawn(spawn) {
+        Ok(effect) => effect,
+        Err(err) => {
+            r.beside()
+                .log
+                .push(format!("Error: cannot apply effect: {err}"));
+            return;
+        }
+    };
+    r.forget::<Duration>(effect);
+
+    let learns = has(r.state(), target, |view| {
+        view.satisfies::<&crate::entity::Learner>()
+    });
+    let tempered: Vec<crate::skill::SkillId> = r
+        .state()
+        .part::<crate::entity::Tempers>(effect)
+        .map(|tempers| {
+            let book = r.state().blueprints.skills();
+            tempers.0.iter().filter_map(|name| book.id(name)).collect()
+        })
+        .unwrap_or_default();
+    if learns && !tempered.is_empty() {
+        crate::skill::train_resolve(
+            r,
+            target,
+            &tempered,
+            giver.unwrap_or(effect),
+            crate::skill::BASE_XP,
+        );
+        crate::health::refresh(r, target);
+    }
+
+    let name = r.state().part::<Name>(effect).map(|n| n.0.clone());
+    if let Some(name) = name
+        && !has(r.state(), effect, |view| view.has::<Quiet>())
+    {
+        let subject = Subject::of(r.state().reads(), target);
+        r.beside()
+            .log
+            .push_clause(&subject, subject.predicate("start", &name));
+    }
+
+    let interval = r
+        .state()
+        .part::<Bleeding>(effect)
+        .map(|bleeding| bleeding.interval);
+    if let Some(interval) = interval {
+        let at = r.state().now.after(interval.max(1));
+        r.schedule(at, Timer::BleedTick(effect));
+    }
+    schedule_expiry_resolve(r, effect);
+}
+
+crate::action::rules_with_act!(ApplyEffectRules for ApplyEffect, |verb, r, _action| {
+    apply_effect_resolve(r, verb.target, verb.blueprint, verb.giver);
 });
 
 crate::action::rules_with_act!(BleedTickRules for BleedTick, |verb, r, _action| {
@@ -331,17 +491,8 @@ crate::action::rules_with_act!(ModifyDurationRules for ModifyDuration, |verb, r,
 });
 
 // A wind-up's blow lands inside this action, so its `Strike` is caused by it.
-crate::action::rules_with_act!(
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "11e: ExpireEffect reaches technique/spell chains that still take GameState; tracked by scripts/state-mut.tsv"
-    )]
-    ExpireEffectRules for ExpireEffect, |verb, r, action| {
-    expire_effect(
-        r.state_mut(),
-        verb.0,
-        Some(crate::action::Cause::Consequence(action.id)),
-    );
+crate::action::rules_with_act!(ExpireEffectRules for ExpireEffect, |verb, r, action| {
+    expire_effect_resolve(r, verb.0, Some(crate::action::Cause::Consequence(action.id)));
 });
 
 /// `ModifyDuration` applier. Always schedules an expiry check at the new
@@ -388,6 +539,7 @@ fn expiry_at(reads: Reads<'_>, now: Tick, effect: Entity) -> Option<Tick> {
 
 /// `ExpireEffect` applier: a no-op unless `effect` still exists and its end
 /// has passed.
+#[cfg(test)]
 pub(crate) fn expire_effect(
     state: &mut GameState,
     effect: Entity,
@@ -428,9 +580,49 @@ pub(crate) fn expire_effect(
     }
 }
 
+/// `expire_effect` through the applier's capability.
+pub(crate) fn expire_effect_resolve(
+    r: &mut Resolve<'_>,
+    effect: Entity,
+    cause: Option<crate::action::Cause>,
+) {
+    let Some((timed, target)) = timed_target(r.state(), effect) else {
+        return;
+    };
+    if timed.is_active(r.state().now) {
+        return;
+    }
+    let name = r.state().part::<Name>(effect).map(|n| n.0.clone());
+    if let Some(name) = name
+        && !has(r.state(), effect, |view| view.has::<Quiet>())
+    {
+        let subject = Subject::of(r.state().reads(), target);
+        r.beside().log.push(subject.sentence("stop", &name));
+    }
+    let binding = has(r.state(), effect, |view| view.has::<Binding>());
+    let telegraph = r
+        .state()
+        .part::<crate::entity::Telegraph>(effect)
+        .map(|t| (*t).clone());
+    let blast = r.state().part::<Blast>(effect).map(|blast| *blast);
+    let at = r.state().part::<Position>(effect).map(|pos| (pos.x, pos.y));
+    r.detach(target, effect);
+    r.drop_entity(effect);
+    if binding {
+        r.push(Command::from(crate::verbs::Dismiss(target)));
+    }
+    if let Some(telegraph) = telegraph {
+        crate::technique::land_resolve(r, target, &telegraph, cause);
+    }
+    if let (Some(blast), Some(at)) = (blast, at) {
+        spell::detonate_resolve(r, target, at, blast);
+    }
+}
+
 /// Holds `summon` in the world for `lifetime` ticks from now: a timed
 /// `Binding` effect on it, which dismisses it on expiry. Being an effect,
 /// `ModifyDuration` lengthens or shortens it like any other.
+#[cfg(test)]
 pub(crate) fn bind(state: &mut GameState, summon: Entity, lifetime: u64) {
     let timed = Timed {
         start: state.now,
@@ -444,6 +636,26 @@ pub(crate) fn bind(state: &mut GameState, summon: Entity, lifetime: u64) {
     match state.spawn(spawn) {
         Ok(effect) => schedule_expiry(state, effect),
         Err(err) => state.log.push(format!("Error: cannot bind summon: {err}")),
+    }
+}
+
+/// `bind` through the applier's capability.
+pub(crate) fn bind_resolve(r: &mut Resolve<'_>, summon: Entity, lifetime: u64) {
+    let timed = Timed {
+        start: r.state().now,
+        duration: lifetime,
+    };
+    let spawn = Spawn::blueprint("Binding")
+        .with(timed)
+        .with(EffectTarget(summon))
+        .with(Binding)
+        .attached_to(summon);
+    match r.spawn(spawn) {
+        Ok(effect) => schedule_expiry_resolve(r, effect),
+        Err(err) => r
+            .beside()
+            .log
+            .push(format!("Error: cannot bind summon: {err}")),
     }
 }
 

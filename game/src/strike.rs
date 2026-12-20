@@ -280,10 +280,6 @@ impl Rules<Strike> for StrikeRules {
         None
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "11e: StrikeRules reaches effect/skill helpers that still take GameState; tracked by scripts/state-mut.tsv"
-    )]
     fn act(verb: Strike, r: &mut Resolve<'_>, action: &Action, asked: Asked<Odds>) -> Struck {
         let odds = asked.ask;
         let means = r.state().blueprints.means();
@@ -301,13 +297,13 @@ impl Rules<Strike> for StrikeRules {
         // An aimed full hit makes an opening (a drawn launcher's); a dead
         // target is skipped by the queue.
         if verb.dice.aimed && outcome == Outcome::Hit {
-            crate::effect::unbalance(r.state_mut(), verb.target);
+            crate::effect::unbalance_resolve(r, verb.target);
         }
         // Only a fight teaches: hitting a friend or a summon of your own does
         // not. A cast trains once, for all it caught, in its own Do.
         if rolls && side::enemies(r.reads(), verb.attacker, verb.target) {
-            skill::after_blow(
-                r.state_mut(),
+            skill::after_blow_resolve(
+                r,
                 (verb.attacker, verb.target),
                 &action.skills,
                 &odds,
@@ -322,36 +318,31 @@ impl Rules<Strike> for StrikeRules {
 impl Strike {
     /// How it lands: the odds rolled (or a sure hit for a means that does not
     /// roll), announced and marked, and what a failed blow leaves behind.
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "11e: strike landing's ledger/combat helpers still take GameState; tracked by scripts/state-mut.tsv"
-    )]
     fn land(&self, r: &mut Resolve<'_>, asked: &Asked<Odds>, rolls: bool, melee: bool) -> Outcome {
-        let state = r.state_mut();
         // A strike whose means does not roll lands without a roll, a line or a
         // why: a cast says what it did.
         if !rolls {
             return Outcome::Hit;
         }
         let odds = asked.ask;
-        let why = combat::explain(&odds, &combat::reasons(state, self, asked));
-        let outcome = combat::resolve(&mut state.rngs.combat, &odds);
-        combat::announce(state, self.attacker, self.target, outcome, &why);
-        crate::telling::ledger::blow(state, self.attacker, self.target, odds.hit_bp, outcome);
+        let why = combat::explain(&odds, &combat::reasons(r.state(), self, asked));
+        let outcome = combat::resolve(&mut r.beside().rngs.combat, &odds);
+        combat::announce(r, self.attacker, self.target, outcome, &why);
+        crate::telling::ledger::blow_resolve(r, self.attacker, self.target, odds.hit_bp, outcome);
         // A blow turned aside leaves its striker open. Here, not in `announce`:
         // a shot turned aside costs the archer no footing.
         if let Outcome::Deflected(_) | Outcome::Blocked(_) = outcome
             && melee
         {
-            crate::effect::unbalance(state, self.attacker);
+            crate::effect::unbalance_resolve(r, self.attacker);
         }
         // A blow that lands is weighed with its damage (`Damage`'s Do); one that
         // does not is light. A missile has no blow to show.
         if melee && !matches!(outcome, Outcome::Hit | Outcome::Graze) {
-            fx::strike(state, self.attacker, self.target, fx::Weight::Light);
+            fx::strike_resolve(r, self.attacker, self.target, fx::Weight::Light);
         }
         // A miss wakes a sleeper too; a hit's damage would anyway.
-        if let Some(command) = crate::sleep::harmed(state, self.target) {
+        if let Some(command) = crate::sleep::harmed(r.state(), self.target) {
             r.push(command);
         }
         outcome
@@ -360,23 +351,18 @@ impl Strike {
     /// Its damage, if it landed: the dice rolled, a hit's crit and opening
     /// applied, and the `Damage` pushed with the cause its means leaves.
     /// Whether the hit was critical.
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "11e: strike damage's effect helpers still take GameState; tracked by scripts/state-mut.tsv"
-    )]
     fn deal(&self, r: &mut Resolve<'_>, odds: Odds, outcome: Outcome, hurt: HurtBy) -> bool {
-        let state = r.state_mut();
         let dice = self.dice;
-        let hit = combat::roll_strike(&mut state.rngs.combat, dice);
+        let hit = combat::roll_strike(&mut r.beside().rngs.combat, dice);
         // Only a hit can be critical, and only a chance above zero draws.
         let crit = outcome == Outcome::Hit
             && odds.crit_bp > 0
-            && state.rngs.combat.random_range(0..BASIS_POINTS) < u64::from(odds.crit_bp);
+            && r.beside().rngs.combat.random_range(0..BASIS_POINTS) < u64::from(odds.crit_bp);
         // Any blow that hits an opening pays into it and spends it, read at
         // the hit (ADR 0036). An opening is always hit fully, so a graze
         // here found none.
         let bonus = (outcome == Outcome::Hit)
-            .then(|| crate::effect::pay(state, self.target, dice.spends))
+            .then(|| crate::effect::pay_resolve(r, self.target, dice.spends))
             .flatten();
         let opened = bonus.is_some();
         let pct = |pct: u32| i32::try_from(pct).unwrap_or(0);
@@ -406,7 +392,7 @@ impl Strike {
                 types: hit.types,
             },
         };
-        state.commands.push_back(
+        r.push(
             Damage {
                 target: self.target,
                 amount: if graze { amount / 2 } else { amount },
@@ -421,10 +407,25 @@ impl Strike {
 /// Runs `strike` through its bracket now, inside the Do of what caused it
 /// (`cause`), so the caller reads how it landed (a bump's shove, a
 /// technique's or spell's riders). `None` if it was refused or interrupted.
+#[cfg(test)]
 pub(crate) fn run(state: &mut GameState, strike: Strike, cause: Option<Cause>) -> Option<Struck> {
     let id = state.turn.next_id();
     crate::command::bracket_with::<_, StrikeRules>(state, strike, cause);
     match state.turn.exit::<Strike>(id)? {
+        Exit::Did(struck) => Some(struck),
+        Exit::Refused(_) | Exit::Interrupted => None,
+    }
+}
+
+/// `run` through the applier's capability.
+pub(crate) fn run_resolve(
+    r: &mut Resolve<'_>,
+    strike: Strike,
+    cause: Option<Cause>,
+) -> Option<Struck> {
+    let id = r.next_action_id();
+    crate::command::bracket_with_resolve::<_, StrikeRules>(r, strike, cause);
+    match r.state().turn.exit::<Strike>(id)? {
         Exit::Did(struck) => Some(struck),
         Exit::Refused(_) | Exit::Interrupted => None,
     }

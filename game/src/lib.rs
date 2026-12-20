@@ -106,7 +106,7 @@ pub mod command {
     #[cfg(test)]
     pub(crate) use crate::assembly::attack::Attack;
     pub(crate) use crate::assembly::attack::{
-        shaped_blow, shaped_victims, shaped_victims_from, wielded_shape,
+        shaped_blow_resolve, shaped_victims, shaped_victims_from, wielded_shape,
     };
     pub(crate) use crate::assembly::death::{die, dismiss, use_up};
     #[cfg(test)]
@@ -117,10 +117,12 @@ pub mod command {
     };
     #[cfg(any(test, feature = "testing"))]
     pub(crate) use crate::assembly::route::apply_commands;
+    #[cfg(test)]
     pub(crate) use crate::assembly::route::bracket_with;
     #[cfg(test)]
     pub(crate) use crate::assembly::route::dispatch;
     pub(crate) use crate::assembly::screen::reject_input;
+    pub(crate) use crate::base::command::bracket::bracket_with_resolve;
     pub use crate::base::command::*;
 }
 

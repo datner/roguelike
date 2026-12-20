@@ -5,6 +5,7 @@
 
 use hecs::Entity;
 
+use crate::base::resolve::Mutate;
 use crate::entity::{
     Attuned, Bleeding, DamageTypes, Dead, Health, Item, Learner, Name, Note, Position,
     Regeneration, Sighted, SpawnSeq, Spell, SpellDamage, Timed,
@@ -69,6 +70,7 @@ const SPELL_DAMAGE_FROM: u32 = 3;
 
 /// After `caster` casts `spell`: the first cast of each spell (by name)
 /// teaches the player Arcana. Novelty, not stakes: it never inspires.
+#[cfg(test)]
 pub(crate) fn first_cast(state: &mut GameState, caster: Entity, spell: Entity) {
     let Some(core) = state.blueprints.skills().core() else {
         return;
@@ -94,6 +96,41 @@ pub(crate) fn first_cast(state: &mut GameState, caster: Entity, spell: Entity) {
     attuned.0.sort();
     state.give(caster, attuned);
     skill::gain(state, caster, &[(core.arcana, FIRST_CAST_XP)]);
+}
+
+/// `first_cast` through the applier's capability.
+pub(crate) fn first_cast_resolve(
+    r: &mut crate::base::resolve::Resolve<'_>,
+    caster: Entity,
+    spell: Entity,
+) {
+    let Some(core) = r.state().blueprints.skills().core() else {
+        return;
+    };
+    if caster != r.state().player
+        || !r
+            .state()
+            .entity(caster)
+            .is_some_and(|view| view.has::<Learner>())
+    {
+        return;
+    }
+    let Some(name) = r.state().part::<Name>(spell).map(|name| name.0.clone()) else {
+        return;
+    };
+    let mut attuned = r
+        .state()
+        .part::<Attuned>(caster)
+        .map(|a| (*a).clone())
+        .unwrap_or_default();
+    if attuned.0.contains(&name) {
+        return;
+    }
+    attuned.0.push(name);
+    attuned.0.sort();
+    let player = r.state().player;
+    r.give(caster, attuned);
+    crate::skill::gain_on(r, caster, &[(core.arcana, FIRST_CAST_XP)], player);
 }
 
 /// The spells `creature` knows, as far as the player's Arcana reads them.

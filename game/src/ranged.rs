@@ -595,10 +595,6 @@ impl Rules<Land> for LandRules {
         None
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "11e: shatter/lay still take GameState; tracked by scripts/state-mut.tsv"
-    )]
     fn act(verb: Land, r: &mut Resolve<'_>, action: &Action, _asked: Asked<()>) {
         if r.reads()
             .entity(verb.missile)
@@ -611,12 +607,11 @@ impl Rules<Land> for LandRules {
             r.beside()
                 .log
                 .push(format!("{} shatters.", capitalize(what.noun())));
-            // The burst and the laid things are spell and laid-ground rules not yet on `Resolve`.
             if let Some(blast) = blast {
-                crate::spell::shatter(r.state_mut(), verb.shooter, verb.at, blast, action.id);
+                crate::spell::shatter_resolve(r, verb.shooter, verb.at, blast, action.id);
             }
             if let Some((blueprint, area)) = lays {
-                crate::laid::lay(r.state_mut(), &blueprint, area, verb.at);
+                crate::laid::lay_resolve(r, &blueprint, area, verb.at);
             }
             return;
         }

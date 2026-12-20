@@ -8,6 +8,7 @@ use rand::RngExt;
 use rand_pcg::Pcg64;
 
 use crate::action::{Asked, Cause, Consider, Done, Exit, Reach};
+use crate::base::resolve::{Mutate, Resolve};
 use crate::command::DamageCause;
 use crate::damage::Damage;
 use crate::effect::BASIS_POINTS;
@@ -338,6 +339,7 @@ impl BlowMods {
 /// blow with no mods and no `via`, and no cause; a technique's is caused by
 /// its `Perform`. `None` if `attacker` has nothing to strike with, or the
 /// strike was refused or interrupted.
+#[cfg(test)]
 pub(crate) fn blow(
     state: &mut GameState,
     attacker: Entity,
@@ -349,8 +351,21 @@ pub(crate) fn blow(
     blow_reaching(state, attacker, target, mods, via, cause, Reach::Contact)
 }
 
+/// `blow` through the applier's capability.
+pub(crate) fn blow_resolve(
+    r: &mut Resolve<'_>,
+    attacker: Entity,
+    target: Entity,
+    mods: &BlowMods,
+    via: Option<Entity>,
+    cause: Option<Cause>,
+) -> Option<Outcome> {
+    blow_reaching_resolve(r, attacker, target, mods, via, cause, Reach::Contact)
+}
+
 /// `blow` finding its target as `reach` says: a weapon shape's second victim is
 /// `Reach::Shaped`, which the weapon's reach never refuses.
+#[cfg(test)]
 pub(crate) fn blow_reaching(
     state: &mut GameState,
     attacker: Entity,
@@ -369,6 +384,27 @@ pub(crate) fn blow_reaching(
         ..Strike::of(attacker, target, dice)
     };
     crate::strike::run(state, strike, cause).map(|struck| struck.outcome)
+}
+
+/// `blow_reaching` through the applier's capability.
+pub(crate) fn blow_reaching_resolve(
+    r: &mut Resolve<'_>,
+    attacker: Entity,
+    target: Entity,
+    mods: &BlowMods,
+    via: Option<Entity>,
+    cause: Option<Cause>,
+    reach: Reach,
+) -> Option<Outcome> {
+    let (dice, _) = blow_strike(r.reads(), r.state().blueprints.skills(), attacker, mods)?;
+    let strike = Strike {
+        reach,
+        via,
+        damage_pct: mods.damage_pct,
+        xp_pct: mods.xp_pct,
+        ..Strike::of(attacker, target, dice)
+    };
+    crate::strike::run_resolve(r, strike, cause).map(|struck| struck.outcome)
 }
 
 /// One melee hit before armor: how much, and of which kinds.
@@ -826,7 +862,7 @@ pub(crate) fn explain(odds: &Odds, reasons: &[Reason]) -> String {
 /// Logs a blow's outcome (a hit says nothing here; its damage line does),
 /// with `why` beside the line.
 pub(crate) fn announce(
-    state: &mut GameState,
+    on: &mut impl Mutate,
     attacker: Entity,
     target: Entity,
     outcome: Outcome,
@@ -840,46 +876,35 @@ pub(crate) fn announce(
         Outcome::Deflected(_) | Outcome::Blocked(_) => Some(fx::Outcome::Deflect),
     };
     if let Some(kind) = shown {
-        fx::at(state, target, |at| Fx::Outcome { at, kind });
+        fx::at(on, target, |at| Fx::Outcome { at, kind });
     }
-    let striker = Subject::of(state.reads(), attacker);
-    let struck = Subject::of(state.reads(), target);
-    match outcome {
-        Outcome::Hit => {}
-        Outcome::Graze => state
-            .log
-            .push_with(striker.sentence("graze", struck.noun()), why),
-        Outcome::Miss => state
-            .log
-            .push_with(striker.sentence("miss", struck.noun()), why),
-        Outcome::PerfectDodge => {
-            state
-                .log
-                .push_with(struck.sentence("dodge", "perfectly"), why);
-        }
+    let striker = Subject::of(on.reads(), attacker);
+    let struck = Subject::of(on.reads(), target);
+    let line = match outcome {
+        Outcome::Hit => None,
+        Outcome::Graze => Some(striker.sentence("graze", struck.noun())),
+        Outcome::Miss => Some(striker.sentence("miss", struck.noun())),
+        Outcome::PerfectDodge => Some(struck.sentence("dodge", "perfectly")),
         Outcome::Blocked(by) => {
-            let item = Subject::of(state.reads(), by);
-            state.log.push_with(
-                capitalize(&format!(
-                    "{} {} turns the blow on its shield.",
-                    struck.possessive(),
-                    item.noun().trim_start_matches("the "),
-                )),
-                why,
-            );
+            let item = Subject::of(on.reads(), by);
+            Some(capitalize(&format!(
+                "{} {} turns the blow on its shield.",
+                struck.possessive(),
+                item.noun().trim_start_matches("the "),
+            )))
         }
         Outcome::Deflected(by) => {
-            let item = Subject::of(state.reads(), by);
-            state.log.push_with(
-                capitalize(&format!(
-                    "{} {} turns {} blow.",
-                    struck.possessive(),
-                    item.noun().trim_start_matches("the "),
-                    striker.possessive()
-                )),
-                why,
-            );
+            let item = Subject::of(on.reads(), by);
+            Some(capitalize(&format!(
+                "{} {} turns {} blow.",
+                struck.possessive(),
+                item.noun().trim_start_matches("the "),
+                striker.possessive()
+            )))
         }
+    };
+    if let Some(line) = line {
+        on.beside().log.push_with(line, why);
     }
 }
 

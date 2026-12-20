@@ -26,7 +26,11 @@ pub(crate) use defs::{Missing, Names};
 )]
 pub(crate) use aim::Footprint;
 pub(crate) use aim::{creature_at, fired, footprint, loosed, marked, refusal, shaped};
-pub(crate) use perform::{Perform, PerformRules, land, stagger, telegraphed, winding_up};
+#[cfg(test)]
+pub(crate) use perform::land;
+pub(crate) use perform::{
+    Perform, PerformRules, land_resolve, stagger, stagger_resolve, telegraphed, winding_up,
+};
 #[cfg_attr(
     not(test),
     expect(

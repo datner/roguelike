@@ -12,7 +12,7 @@ use hecs::Entity;
 use crate::action::{
     Action, Any, Asked, Attempt, Cause, Commit, How, On, Reach, Rules, Verb, VerbId,
 };
-use crate::base::resolve::Resolve;
+use crate::base::resolve::{Mutate, Resolve};
 use crate::combat::{Dice, Outcome};
 use crate::command::{Command, Move};
 use crate::entity::{Dead, Does, Dozing, Fleeing, Held, Opportunist, Position, Timed};
@@ -358,25 +358,19 @@ impl Rules<FreeBlow> for FreeBlowRules {
         None
     }
 
-    // It nests brackets (`strike::run`, `bracket_via`) and calls rules of other pieces, which
-    // take the state until they convert.
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "11e: FreeBlow nests strike/ranged rules that still take GameState; tracked by scripts/state-mut.tsv"
-    )]
     fn act(
         verb: FreeBlow,
         r: &mut Resolve<'_>,
         action: &Action,
         _asked: Asked<()>,
     ) -> Option<Struck> {
-        let state = r.state_mut();
         let (foe, mover) = (verb.opportunist, verb.mover);
-        let blow = Blow::of(state, foe, mover)?;
-        let told =
-            mover == state.player || foe == state.player || crate::ai::in_view(&state.sight(), foe);
+        let blow = Blow::of(r.state(), foe, mover)?;
+        let told = mover == r.state().player
+            || foe == r.state().player
+            || crate::ai::in_view(&r.state().sight(), foe);
         if told {
-            let as_ = Subject::of(state.reads(), mover);
+            let as_ = Subject::of(r.state().reads(), mover);
             let doing = match verb.provoked {
                 Provoked::Step { .. } => as_.verb("step") + " away",
                 Provoked::Shot => as_.verb("shoot"),
@@ -385,14 +379,14 @@ impl Rules<FreeBlow> for FreeBlowRules {
                 Blow::Shot(..) => "shoot",
                 Blow::Strike(..) => "strike",
             };
-            let line = Subject::of(state.reads(), foe)
+            let line = Subject::of(r.state().reads(), foe)
                 .sentence(does, &format!("as {} {doing}", as_.noun()));
-            state.log.push(line);
+            r.beside().log.push(line);
         }
         let cause = Some(Cause::Consequence(action.id));
         let (strike, blow) = match blow {
             Blow::Shot(fire, _) => {
-                crate::command::bracket_with::<_, crate::ranged::FireRules>(state, fire, cause);
+                crate::command::bracket_with_resolve::<_, crate::ranged::FireRules>(r, fire, cause);
                 return None;
             }
             Blow::Strike(strike, blow, _) => (strike, blow),
@@ -401,7 +395,7 @@ impl Rules<FreeBlow> for FreeBlowRules {
         // it strikes besides the mover is read from the opportunist's tile, and
         // each takes one `Reach::Shaped` blow after the mover's. Riders stay
         // the mover's.
-        let seconds: Vec<Strike> = crate::command::shaped_victims(state, foe, mover)
+        let seconds: Vec<Strike> = crate::command::shaped_victims(r.state(), foe, mover)
             .into_iter()
             .map(|victim| Strike {
                 target: victim,
@@ -409,24 +403,24 @@ impl Rules<FreeBlow> for FreeBlowRules {
                 ..strike
             })
             .collect();
-        let struck = crate::strike::run(state, strike, cause);
+        let struck = crate::strike::run_resolve(r, strike, cause);
         for second in seconds {
-            let _ = crate::strike::run(state, second, cause);
+            let _ = crate::strike::run_resolve(r, second, cause);
         }
         let struck = struck?;
         if !matches!(struck.outcome, Outcome::Hit | Outcome::Graze) {
             return Some(struck);
         }
-        if crate::style::answers(state.reads(), foe, &blow, Does::Pins)
-            && let Some(held) = state.blueprints.id("Held")
+        if crate::style::answers(r.reads(), foe, &blow, Does::Pins)
+            && let Some(held) = r.state().blueprints.id("Held")
         {
             if told {
-                let mover = Subject::of(state.reads(), mover).noun().to_string();
-                let line =
-                    Subject::of(state.reads(), foe).sentence("pin", &format!("{mover} in place"));
-                state.log.push(line);
+                let mover = Subject::of(r.state().reads(), mover).noun().to_string();
+                let line = Subject::of(r.state().reads(), foe)
+                    .sentence("pin", &format!("{mover} in place"));
+                r.beside().log.push(line);
             }
-            state.commands.push_back(
+            r.push(
                 crate::verbs::ApplyEffect {
                     target: mover,
                     blueprint: held,
@@ -435,8 +429,8 @@ impl Rules<FreeBlow> for FreeBlowRules {
                 .into(),
             );
         }
-        if crate::style::answers(state.reads(), foe, &blow, Does::Opens) {
-            crate::effect::unbalance(state, mover);
+        if crate::style::answers(r.reads(), foe, &blow, Does::Opens) {
+            crate::effect::unbalance_resolve(r, mover);
         }
         Some(struck)
     }

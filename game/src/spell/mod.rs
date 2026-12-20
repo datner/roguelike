@@ -31,7 +31,9 @@ mod handlers;
 mod ready;
 mod resources;
 
-use effect::{Caught, burn_grass, call, lay_rune, spell_riders, strike_caught};
+use effect::{
+    Caught, burn_grass, call_resolve, lay_rune_resolve, spell_riders, strike_caught_resolve,
+};
 use handlers::{FIZZLE_CERTAIN, discipline_skill};
 use ready::{knows, ready_from};
 
@@ -64,7 +66,9 @@ use std::ops::ControlFlow;
 
 #[expect(unused_imports, reason = "kept at its crate::spell path")]
 pub(crate) use effect::Burst;
-pub(crate) use effect::{blast_cover, blast_of, detonate, shatter};
+#[cfg(test)]
+pub(crate) use effect::detonate;
+pub(crate) use effect::{blast_cover, blast_of, detonate_resolve, shatter_resolve};
 #[expect(unused_imports, reason = "kept at its crate::spell path")]
 pub(crate) use footprint::Footprint;
 pub(crate) use footprint::{Cover, caught, cover, cover_bp, footprint, is_missile, occupied};
@@ -262,13 +266,9 @@ impl Rules<Cast> for CastRules {
         verb.provokes(state, ask)
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "11e: cast's skill/lore/strike helpers still take GameState; tracked by scripts/state-mut.tsv"
-    )]
     fn act(verb: Cast, r: &mut Resolve<'_>, action: &Action, asked: Asked<Casting>) {
         let ready = ready_from(r.state(), verb.actor, verb.spell, asked.ask);
-        cast(r.state_mut(), action, verb, ready);
+        cast_resolve(r, action, verb, ready);
     }
 }
 
@@ -388,20 +388,17 @@ impl From<Pay> for Command {
     }
 }
 
-/// `cast`'s Do: works out the footprint, pushes `Pay`, then strikes every
-/// creature caught (`strike_caught`). Each strike takes one combat-stream
-/// roll, in `SpawnSeq` order, less the area's falloff for its distance from
-/// the centre; a bolt that hits nothing draws nothing.
-fn cast(state: &mut GameState, action: &Action, verb: Cast, ready: Ready) {
+/// `cast` through the applier's capability.
+fn cast_resolve(r: &mut Resolve<'_>, action: &Action, verb: Cast, ready: Ready) {
     let Cast { actor, spell, at } = verb;
-    let mut rng = state.rngs.spell.clone();
-    let footprint = footprint(state, actor, &ready, at, &mut rng);
-    state.rngs.spell = rng;
+    let mut rng = r.beside().rngs.spell.clone();
+    let footprint = footprint(r.state(), actor, &ready, at, &mut rng);
+    r.beside().rngs.spell = rng;
     let Some(footprint) = footprint else {
         return;
     };
     if let Some(price) = ready.price {
-        state.commands.push_back(
+        r.push(
             Pay {
                 caster: actor,
                 spell,
@@ -410,36 +407,32 @@ fn cast(state: &mut GameState, action: &Action, verb: Cast, ready: Ready) {
             .into(),
         );
     }
-
-    let name = state
+    let name = r
+        .state()
         .part::<Name>(spell)
         .map_or_else(|| "spell".to_string(), |name| name.0.clone());
-    // One spell-stream draw, and only when there is a chance at all, so
-    // casters who never fizzle leave the stream untouched.
-    if ready.fizzle_bp > 0 && state.rngs.spell.random_range(0..FIZZLE_CERTAIN) < ready.fizzle_bp {
-        let caster = Subject::of(state.reads(), actor);
-        state.log.push(format!(
+    if ready.fizzle_bp > 0
+        && r.beside().rngs.spell.random_range(0..FIZZLE_CERTAIN) < ready.fizzle_bp
+    {
+        let caster = Subject::of(r.state().reads(), actor);
+        r.beside().log.push(format!(
             "{} {name} fizzles.",
             capitalize(&caster.possessive())
         ));
         return;
     }
-
-    // A bolt across a boulder beside its victim may be stopped: a casting
-    // chance like the fizzle, rolled only when covered.
-    let stop = cover_bp(state, actor, &ready, &footprint);
-    if stop > 0 && state.rngs.spell.random_range(0..FIZZLE_CERTAIN) < stop {
-        let spell_says = Subject::of(state.reads(), spell).sentence("strike", "the boulder");
-        state.log.push(spell_says);
+    let stop = cover_bp(r.state(), actor, &ready, &footprint);
+    if stop > 0 && r.beside().rngs.spell.random_range(0..FIZZLE_CERTAIN) < stop {
+        let spell_says = Subject::of(r.state().reads(), spell).sentence("strike", "the boulder");
+        r.beside().log.push(spell_says);
         return;
     }
-
-    // The flight, then the area spreading from its centre; a delayed spell
-    // only flies now.
-    let (glyph, fg) = state
+    let (glyph, fg) = r
+        .state()
         .part::<Appearance>(spell)
         .map_or(('*', Rgb(255, 140, 40)), |look| (look.glyph, look.fg));
-    let look = state
+    let look = r
+        .state()
         .part::<crate::entity::FlightLook>(spell)
         .map(|look| (*look).clone())
         .unwrap_or_default();
@@ -450,7 +443,7 @@ fn cast(state: &mut GameState, action: &Action, verb: Cast, ready: Ready) {
     };
     for path in [&footprint.path, &spreads, &footprint.placed] {
         if !path.is_empty() {
-            state.fx.push(Fx::Flight(Trail {
+            r.beside().fx.push(Fx::Flight(Trail {
                 glyph,
                 fg,
                 path: path.clone(),
@@ -458,22 +451,20 @@ fn cast(state: &mut GameState, action: &Action, verb: Cast, ready: Ready) {
             }));
         }
     }
-
     let aimed = match (ready.area, footprint.caught.first()) {
-        (None, Some(&target)) => format!(" at {}", Subject::of(state.reads(), target).noun()),
+        (None, Some(&target)) => format!(" at {}", Subject::of(r.state().reads(), target).noun()),
         _ => String::new(),
     };
-    let message = Subject::of(state.reads(), actor).sentence("cast", &format!("{name}{aimed}"));
-    state.log.push(message);
-    crate::lore::first_cast(state, actor, spell);
-
+    let message = Subject::of(r.state().reads(), actor).sentence("cast", &format!("{name}{aimed}"));
+    r.beside().log.push(message);
+    crate::lore::first_cast_resolve(r, actor, spell);
     if let (Some(delay), Some(strike), Some(area)) = (ready.delay, ready.strike, ready.area) {
-        lay_rune(state, actor, footprint.landing, delay, strike, area);
+        lay_rune_resolve(r, actor, footprint.landing, delay, strike, area);
         return;
     }
     if let Some(strike) = ready.strike {
         let falloff = ready.area.map_or(0, |area| area.falloff);
-        let riders = spell_riders(state, spell);
+        let riders = spell_riders(r.state(), spell);
         let caught = Caught {
             caster: actor,
             via: Some(spell),
@@ -481,32 +472,30 @@ fn cast(state: &mut GameState, action: &Action, verb: Cast, ready: Ready) {
             falloff,
             cause: action.id,
         };
-        strike_caught(state, caught, strike, &footprint.caught, &riders);
+        strike_caught_resolve(r, caught, strike, &footprint.caught, &riders);
     }
     if let Some(strike) = ready.strike
         && strike.types.contains(crate::entity::DamageTypeId::FIRE)
     {
-        burn_grass(state, &footprint.area);
+        burn_grass(r, &footprint.area);
     }
     if let Some(summon) = ready.summon {
-        call(state, actor, summon, &footprint.placed);
+        call_resolve(r, actor, summon, &footprint.placed);
     }
-    // A cast teaches when it catches an enemy, named by the first one.
     let enemy = footprint
         .caught
         .iter()
         .copied()
-        .find(|&target| side::enemies(state.reads(), actor, target));
+        .find(|&target| side::enemies(r.state().reads(), actor, target));
     if let Some(enemy) = enemy {
-        // Paying for a cast that counted trains the discipline too.
         let mut trained = ready.skills.clone();
         trained.extend(
             ready
                 .way
-                .and_then(|way| discipline_skill(&state.blueprints, way)),
+                .and_then(|way| discipline_skill(&r.state().blueprints, way)),
         );
         trained.sort();
-        skill::train(state, actor, &trained, enemy, skill::BASE_XP);
+        skill::train_resolve(r, actor, &trained, enemy, skill::BASE_XP);
     }
 }
 

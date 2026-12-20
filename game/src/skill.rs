@@ -609,6 +609,56 @@ pub(crate) fn grow(
     gains
 }
 
+/// `grow` through the applier's capability.
+pub(crate) fn grow_resolve(
+    r: &mut Resolve<'_>,
+    learner: Entity,
+    skills: &[SkillId],
+    subject: Entity,
+    base: u32,
+) -> Vec<(SkillId, u32)> {
+    if r.state().part::<Learner>(learner).is_none() {
+        return Vec::new();
+    }
+    let mut skills = skills.to_vec();
+    let book = r.state().blueprints.skills().clone();
+    skills.extend(crate::style::following(r.reads(), &book, learner, &skills));
+    skills.sort();
+    skills.dedup();
+    let thriving: Vec<(SkillId, u32)> = skills
+        .iter()
+        .map(|&skill| (skill, crate::style::thriving(r.state(), learner, skill)))
+        .collect();
+    let kind = r
+        .state()
+        .part::<Name>(subject)
+        .map_or_else(|| "something".to_string(), |name| name.0.clone());
+    let mut gains = Vec::with_capacity(skills.len());
+    {
+        let mut familiarity = r
+            .state()
+            .part::<Familiarity>(learner)
+            .map(|f| (*f).clone())
+            .unwrap_or_default();
+        for &skill in &skills {
+            let uses = familiarity.uses(skill, &kind);
+            let more = thriving
+                .iter()
+                .find(|&&(at, _)| at == skill)
+                .map_or(0, |&(_, pct)| pct);
+            gains.push((skill, base * DECAY / (DECAY + uses) * (100 + more) / 100));
+            familiarity.count(skill, &kind);
+        }
+        r.give(learner, familiarity);
+    }
+    if let Some(attunement) = crate::phase::attuning(r.state()) {
+        gains.push((attunement, base / ATTUNE_SHARE));
+    }
+    let player = r.state().player;
+    crate::skill::gain_on(r, learner, &gains, player);
+    gains
+}
+
 fn grow_prepared(
     on: &mut impl Mutate,
     learner: Entity,
@@ -836,8 +886,9 @@ fn gain_prepared(
 /// (Deflection if it wore something to deflect with, Shield if a shield to block with); a perfect dodge
 /// teaches up to double, more the less likely it was. `extra_pct` adds to
 /// what the attacker learns (a run of a form, ADR 0024).
-pub(crate) fn after_blow(
-    state: &mut GameState,
+/// `after_blow` through the applier's capability.
+pub(crate) fn after_blow_resolve(
+    r: &mut Resolve<'_>,
     (attacker, defender): (Entity, Entity),
     used: &[SkillId],
     odds: &Odds,
@@ -850,9 +901,9 @@ pub(crate) fn after_blow(
         _ => BASE_XP / 2,
     };
     let xp = xp * (100 + extra_pct) / 100;
-    train(state, attacker, used, defender, xp);
+    train_resolve(r, attacker, used, defender, xp);
 
-    let Some(core) = state.blueprints.skills().core() else {
+    let Some(core) = r.state().blueprints.skills().core() else {
         return;
     };
     let mut guard = vec![core.dodge, core.poise];
@@ -867,7 +918,7 @@ pub(crate) fn after_blow(
         Outcome::PerfectDodge => unlikely(odds.perfect_bp),
         _ => BASE_XP,
     };
-    train(state, defender, &guard, attacker, xp);
+    train_resolve(r, defender, &guard, attacker, xp);
 }
 
 impl Skills {

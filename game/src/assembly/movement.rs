@@ -3,7 +3,7 @@ use rand::RngExt;
 
 use crate::action::{Action, Asked, How, On, Reach, Rules, Verb, rules_with_act};
 use crate::ammo;
-use crate::base::resolve::Resolve;
+use crate::base::resolve::{Mutate, Resolve};
 use crate::cost;
 use crate::damage::Damage;
 use crate::effect;
@@ -81,24 +81,22 @@ pub(super) fn is_wall(state: &GameState, (x, y): (i32, i32)) -> bool {
     !Tile::is_way(state.map.get(x, y))
 }
 
-/// Walking into a closed door opens it, and that is the move.
-fn open_door(state: &mut GameState, entity: Entity, (x, y): (i32, i32)) {
-    // Whoever stands beside the door and was hidden by it is the ambush: the
-    // opener ends off balance for them to spend.
-    let caught = !ambushers(state, entity, (x, y)).is_empty();
-    state.map.set(x, y, Tile::DoorOpen);
-    if crate::ai::in_view(&state.sight(), entity) || entity == state.player {
-        let opener = Subject::of(state.reads(), entity);
-        state.log.push(opener.sentence("open", "the door"));
+fn open_door_resolve(r: &mut Resolve<'_>, entity: Entity, (x, y): (i32, i32)) {
+    let caught = !ambushers(r.state(), entity, (x, y)).is_empty();
+    r.beside().map.set(x, y, Tile::DoorOpen);
+    let seen = crate::ai::in_view(&r.state().sight(), entity) || entity == r.state().player;
+    if seen {
+        let opener = Subject::of(r.state().reads(), entity);
+        r.beside().log.push(opener.sentence("open", "the door"));
     }
     if caught {
-        if crate::ai::in_view(&state.sight(), entity) || entity == state.player {
-            let opener = Subject::of(state.reads(), entity);
-            state
+        if seen {
+            let opener = Subject::of(r.state().reads(), entity);
+            r.beside()
                 .log
                 .push(opener.sentence("be", "caught in the doorway"));
         }
-        effect::unbalance(state, entity);
+        effect::unbalance_resolve(r, entity);
     }
 }
 
@@ -170,6 +168,17 @@ pub(super) fn log_wall_bump(state: &mut GameState, entity: Entity, (x, y): (i32,
     });
 }
 
+fn log_wall_bump_resolve(r: &mut Resolve<'_>, entity: Entity, (x, y): (i32, i32)) {
+    let mover = Subject::of(r.state().reads(), entity);
+    let line = match r.state().map.get(x, y) {
+        Some(Tile::Chasm) => mover.sentence("stop", "at the edge of the chasm"),
+        Some(Tile::DeepWater) => mover.sentence("stop", "at the water's edge"),
+        Some(Tile::Boulder) => mover.sentence("bump", "into a boulder"),
+        _ => mover.sentence("bump", "into a wall"),
+    };
+    r.beside().log.push(line);
+}
+
 /// How much a fall into a chasm hurts the player, who lands a floor down.
 const FALL_DAMAGE: i32 = 4;
 
@@ -214,22 +223,26 @@ pub(crate) fn sink(state: &mut GameState, entity: Entity) {
     }
 }
 
-/// `a` and `b` trade tiles.
-fn swap_places(state: &mut GameState, a: Entity, b: Entity) {
+fn swap_places_resolve(r: &mut Resolve<'_>, a: Entity, b: Entity) {
     let (Some(at_a), Some(at_b)) = (
-        state.part::<Position>(a).map(|p| *p),
-        state.part::<Position>(b).map(|p| *p),
+        r.state().part::<Position>(a).map(|p| *p),
+        r.state().part::<Position>(b).map(|p| *p),
     ) else {
         return;
     };
-    relocate(state, a, (at_b.x, at_b.y), fx::Moved::Step);
-    relocate(state, b, (at_a.x, at_a.y), fx::Moved::Step);
+    relocate(r, a, (at_b.x, at_b.y), fx::Moved::Step);
+    relocate(r, b, (at_a.x, at_a.y), fx::Moved::Step);
 }
 
 /// Puts `entity` on tile `to`. The one place a creature's tile is written
 /// during play (a step, a swap, a shove, a leap), so that the effects stream
 /// says every move (ADR 0022, 0033).
-pub(crate) fn relocate(state: &mut GameState, entity: Entity, to: (i32, i32), how: fx::Moved) {
+pub(crate) fn relocate(
+    state: &mut impl crate::base::resolve::Mutate,
+    entity: Entity,
+    to: (i32, i32),
+    how: fx::Moved,
+) {
     let Some(from) = set_tile(state, entity, to) else {
         return;
     };
@@ -238,15 +251,22 @@ pub(crate) fn relocate(state: &mut GameState, entity: Entity, to: (i32, i32), ho
 
 /// Puts `entity` on tile `to` with no move to show: arriving on a new floor,
 /// where there is no tile it came from.
-pub(crate) fn place(state: &mut GameState, entity: Entity, to: (i32, i32)) {
+pub(crate) fn place(state: &mut impl crate::base::resolve::Mutate, entity: Entity, to: (i32, i32)) {
     set_tile(state, entity, to);
 }
 
 /// The one writer of `Position` (the `position-owner` rule), so whatever
 /// comes to index where things are has a single place to keep up to date.
 /// Returns the tile it was on.
-fn set_tile(state: &mut GameState, entity: Entity, to: (i32, i32)) -> Option<(i32, i32)> {
-    let from = state.part::<Position>(entity).map(|pos| (pos.x, pos.y))?;
+fn set_tile(
+    state: &mut impl crate::base::resolve::Mutate,
+    entity: Entity,
+    to: (i32, i32),
+) -> Option<(i32, i32)> {
+    let from = state
+        .reads()
+        .part::<Position>(entity)
+        .map(|pos| (pos.x, pos.y))?;
     state.give(entity, Position { x: to.0, y: to.1 });
     Some(from)
 }
@@ -365,16 +385,11 @@ impl Rules<Move> for MoveRules {
         verb.provokes(state, ask)
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "11e: Move's relocate chain still takes GameState; tracked by scripts/state-mut.tsv"
-    )]
     fn act(verb: Move, r: &mut Resolve<'_>, _action: &Action, asked: Asked<Step>) {
         // Paid for every step, whoever's turn it is; `cost` halved it.
         crate::sprint::pay_step(r, verb.actor);
-        let state = r.state_mut();
         if let Some(to) = asked.ask.to {
-            try_move(state, verb.actor, to, asked.ask.stumble_bp);
+            try_move_resolve(r, verb.actor, to, asked.ask.stumble_bp);
         }
     }
 }
@@ -419,30 +434,30 @@ impl From<Wait> for Command {
     }
 }
 
-/// A step to `target`, or a bump at what is there.
-fn try_move(state: &mut GameState, entity: Entity, target: (i32, i32), stumble_bp: Option<u32>) {
-    // AI moves still pay for a bump; the player's are screened out by
-    // `reject_input` before they get here.
-    // A closed door is a wall to what has no hands.
-    let shut = state.map.get(target.0, target.1) == Some(&Tile::Door)
-        && !crate::ai::opens_doors(state.reads(), entity);
-    if shut || is_wall(state, target) {
-        log_wall_bump(state, entity, target);
+/// `try_move` through the applier's capability.
+fn try_move_resolve(
+    r: &mut Resolve<'_>,
+    entity: Entity,
+    target: (i32, i32),
+    stumble_bp: Option<u32>,
+) {
+    let shut = r.state().map.get(target.0, target.1) == Some(&Tile::Door)
+        && !crate::ai::opens_doors(r.state().reads(), entity);
+    if shut || is_wall(r.state(), target) {
+        log_wall_bump_resolve(r, entity, target);
         return;
     }
-    if state.map.get(target.0, target.1) == Some(&Tile::Door) {
-        open_door(state, entity, target);
+    if r.state().map.get(target.0, target.1) == Some(&Tile::Door) {
+        open_door_resolve(r, entity, target);
         return;
     }
-
-    if let Some(victim) = creature_at(state.reads(), target).filter(|&other| other != entity) {
-        if own_summon(state, entity, victim) {
-            swap_places(state, entity, victim);
+    if let Some(victim) = creature_at(r.state().reads(), target).filter(|&other| other != entity) {
+        if own_summon(r.state(), entity, victim) {
+            swap_places_resolve(r, entity, victim);
             return;
         }
-        // No attacking at a sprint: the step goes nowhere.
-        if !crate::sprint::is_sprinting(state, entity) {
-            state.commands.push_back(
+        if !crate::sprint::is_sprinting(r.state(), entity) {
+            r.push(
                 Attack {
                     attacker: entity,
                     target: victim,
@@ -452,50 +467,44 @@ fn try_move(state: &mut GameState, entity: Entity, target: (i32, i32), stumble_b
         }
         return;
     }
-
-    let blocked = state
+    let blocked = r
+        .state()
         .select::<(&Position, &BlocksMovement)>()
         .iter()
         .any(|(pos, _)| (pos.x, pos.y) == target);
     if blocked {
-        let mover = Subject::of(state.reads(), entity);
-        state
+        let mover = Subject::of(r.state().reads(), entity);
+        r.beside()
             .log
             .push(format!("Something blocks {} way.", mover.possessive()));
         return;
     }
-
-    // A fleeing creature that stumbles keeps its place, off balance. Only a
-    // fleer with the part draws, so every other seeded world is unchanged.
-    if stumbles(state, stumble_bp) {
-        if crate::ai::in_view(&state.sight(), entity) {
-            let line = Subject::of(state.reads(), entity).sentence("stumble", "");
-            state.log.push(line);
+    if stumbles_resolve(r, stumble_bp) {
+        if crate::ai::in_view(&r.state().sight(), entity) {
+            let line = Subject::of(r.state().reads(), entity).sentence("stumble", "");
+            r.beside().log.push(line);
         }
-        effect::unbalance(state, entity);
+        effect::unbalance_resolve(r, entity);
         return;
     }
-
-    relocate(state, entity, target, fx::Moved::Step);
-    // When it last stepped: a shot drawn on the move is a snap shot.
-    state.give(entity, crate::entity::Strode { at: state.now });
-    // Footing is poor in rubble, for every creature alike.
-    if state.map.get(target.0, target.1) == Some(&Tile::Rubble) {
-        crate::effect::unbalance(state, entity);
+    relocate(r, entity, target, fx::Moved::Step);
+    r.give(entity, crate::entity::Strode { at: r.state().now });
+    if r.state().map.get(target.0, target.1) == Some(&Tile::Rubble) {
+        effect::unbalance_resolve(r, entity);
     }
-    if entity == state.player {
-        state.commands.push_back(Command::FindItems(entity));
+    if entity == r.state().player {
+        r.push(Command::FindItems(entity));
     }
 }
 
 /// Whether a step stumbles: the one roll, on the combat stream, only for a
 /// step a part (`Stumbles`, on a fleer) gave a chance, so every other seeded
 /// world is unchanged.
-fn stumbles(state: &mut GameState, chance_bp: Option<u32>) -> bool {
+fn stumbles_resolve(r: &mut Resolve<'_>, chance_bp: Option<u32>) -> bool {
     let Some(chance) = chance_bp else {
         return false;
     };
-    state.rngs.combat.random_range(0..effect::BASIS_POINTS) < u64::from(chance)
+    r.beside().rngs.combat.random_range(0..effect::BASIS_POINTS) < u64::from(chance)
 }
 
 /// Announces each floor item under `finder` the first time they stand on it.

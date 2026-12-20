@@ -203,22 +203,30 @@ fn seen(state: &GameState, tile: (i32, i32)) -> bool {
 /// either. Called by `command::relocate`, the one place a creature's tile is
 /// written during play.
 pub(crate) fn moved(
-    state: &mut GameState,
+    on: &mut impl crate::base::resolve::Mutate,
     entity: Entity,
     from: (i32, i32),
     to: (i32, i32),
     how: Moved,
 ) {
-    if from == to || !(seen(state, from) || seen(state, to)) {
+    if from == to {
         return;
     }
-    if let Some(who) = state.part::<SpawnSeq>(entity).map(|who| *who) {
-        state.fx.push(Fx::Move { who, from, to, how });
+    let Some(who) = on.reads().part::<SpawnSeq>(entity).map(|who| *who) else {
+        return;
+    };
+    let beside = on.beside();
+    if beside.memory.visible.get(from.0, from.1) != Some(&true)
+        && beside.memory.visible.get(to.0, to.1) != Some(&true)
+    {
+        return;
     }
+    beside.fx.push(Fx::Move { who, from, to, how });
 }
 
 /// Records the contact of `attacker`'s blow on `target`, if the player sees
 /// either tile.
+#[cfg(test)]
 pub(crate) fn strike(state: &mut GameState, attacker: Entity, target: Entity, weight: Weight) {
     let (Some(from), Some(at)) = (
         crate::ranged::position(state, attacker),

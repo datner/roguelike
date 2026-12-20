@@ -28,9 +28,15 @@ pub(crate) fn lays_of(state: &GameState, item: Entity) -> Option<(String, Area)>
 
 /// Spawns one `blueprint` on each tile of `area` round `at` that is open and
 /// holds no blocking thing, in footprint order. Called from `Land`'s Do.
-pub(crate) fn lay(state: &mut GameState, blueprint: &str, area: Area, at: (i32, i32)) {
-    for (x, y) in covered(state, area, at) {
-        let _ = state.spawn(Spawn::blueprint(blueprint).at(x, y));
+/// `lay` through the applier's capability.
+pub(crate) fn lay_resolve(
+    r: &mut crate::base::resolve::Resolve<'_>,
+    blueprint: &str,
+    area: Area,
+    at: (i32, i32),
+) {
+    for (x, y) in covered(r.state(), area, at) {
+        let _ = r.spawn(Spawn::blueprint(blueprint).at(x, y));
     }
 }
 

@@ -224,12 +224,13 @@ it with `Refusal::words` from the same world; it has no check of its own.
 
 ### Nested brackets
 
-A Do may bracket a sub-action directly (`strike::run`, `combat::blow`, `spell::detonate`) when it
-must see that action's exit before its own next step: a bump's blows, a cast's strikes, a technique's
-blows (a rider follows only a blow that landed), a rune's `Burst`. The nested action is caused by the
-Do's action and its Consider and Done run at once, inside the Do. A Do never calls `state.run` (it
-would drain the queue under the applier), and pushes what need not be seen end (ADR 0037, Order and
-ownership).
+A Do may bracket a sub-action directly (`strike::run_resolve`, `combat::blow_resolve`,
+`spell::detonate_resolve`) when it must see that action's exit before its own next step: a bump's
+blows, a cast's strikes, a technique's blows (a rider follows only a blow that landed), a rune's
+`Burst`. The nested action is caused by the Do's action and its Consider and Done run at once,
+inside the Do. `bracket_with_resolve` is the kernel bridge that lets this happen without handing
+the applier the whole world. A Do never calls `state.run` (it would drain the queue under the
+applier), and pushes what need not be seen end (ADR 0037, Order and ownership).
 
 ## Handlers in play
 

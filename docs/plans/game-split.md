@@ -611,21 +611,25 @@ strike::run → StrikeRules`, `spell::detonate/shatter → BurstRules → strike
 movement/relocate, opportunity, craft/salvage, ranged/laid and technique chains.
 
 The timer-ordering blocker is closed: the drain fires due timers between commands in
-`(tick, insertion seq)` order, and `effect::schedule_expiry` schedules an already-ended effect
-for `now` instead of pushing it to the front. Scheduler steps still report one timer at a time.
-`ModifyDurationRules` and the wind-up expiry now use the `Resolve` scheduling twin; the ratchet is
-lowered from 27 to 25 uses. The `ExpireEffect` chain remains to convert.
+`(tick, SpawnSeq, timer kind)` order, and `effect::schedule_expiry` schedules an already-ended
+effect for `now` instead of pushing it to the front. Rescheduling never reorders an effect.
+Scheduler steps still report one timer at a time.
+
+All non-floor escape hatches are converted. `ApplyEffect`, `ExpireEffect`, `Perform`, `Strike`,
+`Cast`, `Burst`, `Move`, `Attack`, `FreeBlow`, `Land`, `Craft` and `Salvage` now run through
+`Resolve`; nested brackets cross back into the kernel through `bracket_with_resolve`, whose
+whole-state access is confined to `base::command`. The ratchet is lowered from 27 to 6 uses:
+`action.rs`, `assembly/route.rs`, `climb.rs`, `testkit.rs` (2) and `verbs.rs`.
 
 Still blocked on one missing capability:
 - `Resolve` has no capability to build and enter a generated floor or populate it.
   `dive::descend`/`descend_to`/`go`/`ascend` need seed, blueprint selection, dungeon build,
   world replacement and `GameState::populate`. Affected: `game/src/climb.rs` and the
   dive/fix/training appliers behind `game/src/verbs.rs`'s plain-verb macro, which in turn keep
-  `ViaVerb` in `game/src/action.rs`.
+  `ViaVerb` in `game/src/action.rs`. 11e stays open until that separate capability exists.
 
 The earlier attempted conversion was reverted rather than widen `scripts/core-api.txt`; the
-timer queue and the narrow `ModifyDuration` conversion above are the landed replacement. 11e
-stays open.
+timer queue and the conversions above are the landed replacement.
 
 Landed guard: `game/clippy.toml` disallows `Resolve::state_mut`. Every current call has a
 local `#[expect(clippy::disallowed_methods, reason = "...")]`; `rules_with_act!` accepts

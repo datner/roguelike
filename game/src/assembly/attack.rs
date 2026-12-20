@@ -53,13 +53,8 @@ impl Verb for Attack {
     fn ask(&self, _state: &GameState) {}
 }
 
-rules_with_act!(
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "11e: Attack's strike chain still takes GameState; tracked by scripts/state-mut.tsv"
-    )]
-    AttackRules for Attack, |v, r, action| {
-    attack(r.state_mut(), action, v.attacker, v.target)
+rules_with_act!(AttackRules for Attack, |v, r, action| {
+    attack_resolve(r, action, v.attacker, v.target)
 });
 
 impl From<Attack> for Command {
@@ -68,16 +63,20 @@ impl From<Attack> for Command {
     }
 }
 
-fn attack(state: &mut GameState, action: &Action, attacker: Entity, target: Entity) {
+/// `attack` through the applier's capability.
+fn attack_resolve(
+    r: &mut crate::base::resolve::Resolve<'_>,
+    action: &Action,
+    attacker: Entity,
+    target: Entity,
+) {
     let cause = Some(Cause::Consequence(action.id));
-    let mods = combat::BlowMods::bump(state.reads(), attacker);
-    let outcome = shaped_blow(state, attacker, target, &mods, None, cause);
-    // A hit knocks back through the shove rider, queued after the damage so
-    // the dead are not shoved (`technique::ride` checks health too).
+    let mods = combat::BlowMods::bump(r.state().reads(), attacker);
+    let outcome = shaped_blow_resolve(r, attacker, target, &mods, None, cause);
     if let (Some(combat::Outcome::Hit), Some(Strikes::Back(tiles))) =
-        (outcome, wielded_shape(state, attacker))
+        (outcome, wielded_shape(r.state(), attacker))
     {
-        state.commands.push_back(
+        r.push(
             Ride {
                 actor: attacker,
                 target,
@@ -94,8 +93,9 @@ fn attack(state: &mut GameState, action: &Action, attacker: Entity, target: Enti
 /// victims take the same blow (`mods`, `via`) after the target's, each
 /// `Reach::Shaped`; riders are the caller's and land on `target` only. An
 /// unarmed blow has no weapon, so no shape. Returns how the target's landed.
-pub(crate) fn shaped_blow(
-    state: &mut GameState,
+/// `shaped_blow` through the applier's capability.
+pub(crate) fn shaped_blow_resolve(
+    r: &mut crate::base::resolve::Resolve<'_>,
     attacker: Entity,
     target: Entity,
     mods: &combat::BlowMods,
@@ -105,11 +105,11 @@ pub(crate) fn shaped_blow(
     let victims = if mods.unarmed {
         Vec::new()
     } else {
-        shaped_victims(state, attacker, target)
+        shaped_victims(r.state(), attacker, target)
     };
-    let outcome = combat::blow(state, attacker, target, mods, via, cause);
+    let outcome = combat::blow_resolve(r, attacker, target, mods, via, cause);
     for victim in victims {
-        let _ = combat::blow_reaching(state, attacker, victim, mods, via, cause, Reach::Shaped);
+        let _ = combat::blow_reaching_resolve(r, attacker, victim, mods, via, cause, Reach::Shaped);
     }
     outcome
 }

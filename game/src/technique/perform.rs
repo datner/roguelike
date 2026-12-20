@@ -15,7 +15,7 @@ use crate::verbs::Ride;
 
 use super::aim::{fired, footprint, refusal};
 use super::name;
-use super::ready::{Refusal, close_chain, inspect, ready, stamina, steps_of};
+use super::ready::{Refusal, close_chain_resolve, inspect, ready, stamina, steps_of};
 
 /// `actor` performs `technique`, which it knows, at the tile `at` (ADR 0024):
 /// a verb (ADR 0037). Its blows are `Strike`s caused by it, and a loosed
@@ -133,10 +133,6 @@ impl Rules<Perform> for PerformRules {
 
 /// `Perform`'s Do: pays, moves the performer if it dashes, strikes, and
 /// starts the recharge.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "11e: perform's relocate/blow/chain helpers still take GameState; tracked by scripts/state-mut.tsv"
-)]
 fn perform(r: &mut Resolve<'_>, action: &Action, verb: Perform) {
     let state = r.state();
     let now = state.now;
@@ -168,7 +164,7 @@ fn perform(r: &mut Resolve<'_>, action: &Action, verb: Perform) {
             .iter()
             .any(|&(other, _)| other > step)
         {
-            close_chain(r.state_mut(), actor, &group);
+            close_chain_resolve(r, actor, &group);
         }
     } else if ready.recharge > 0 {
         r.push(Command::from(crate::verbs::Recharge {
@@ -176,12 +172,7 @@ fn perform(r: &mut Resolve<'_>, action: &Action, verb: Perform) {
             duration: ready.recharge,
         }));
     }
-    crate::command::relocate(
-        r.state_mut(),
-        actor,
-        footprint.stand,
-        crate::fx::Moved::Leapt,
-    );
+    crate::command::relocate(r, actor, footprint.stand, crate::fx::Moved::Leapt);
     if actor == player && ranged::position(r.state(), actor) != Some(at) {
         r.push(Command::FindItems(actor));
     }
@@ -249,9 +240,9 @@ fn perform(r: &mut Resolve<'_>, action: &Action, verb: Perform) {
         let cause = Some(Cause::Consequence(action.id));
         let via = Some(technique);
         let outcome = if one {
-            crate::command::shaped_blow(r.state_mut(), actor, target, &ready.mods, via, cause)
+            crate::command::shaped_blow_resolve(r, actor, target, &ready.mods, via, cause)
         } else {
-            combat::blow(r.state_mut(), actor, target, &ready.mods, via, cause)
+            combat::blow_resolve(r, actor, target, &ready.mods, via, cause)
         };
         if outcome == Some(Outcome::Hit) {
             for rider in &ready.riders {
@@ -307,6 +298,7 @@ fn wind(
 /// A wind-up's blow, from `effect::expire_effect`: an ordinary blow (the
 /// technique's, as it stands now) on every enemy standing in the marked
 /// tiles. Whoever stepped out is spared.
+#[cfg(test)]
 pub(crate) fn land(
     state: &mut GameState,
     actor: Entity,
@@ -362,6 +354,63 @@ pub(crate) fn land(
     }
 }
 
+/// `land` through the applier's capability.
+pub(crate) fn land_resolve(
+    r: &mut Resolve<'_>,
+    actor: Entity,
+    telegraph: &Telegraph,
+    cause: Option<Cause>,
+) {
+    if r.state().part::<crate::entity::Dead>(actor).is_some() {
+        return;
+    }
+    let Ok((ready, _)) = inspect(r.state(), actor, telegraph.technique) else {
+        return;
+    };
+    let verb = r
+        .state()
+        .part::<crate::entity::Verb>(telegraph.technique)
+        .map_or_else(
+            || name(r.reads(), telegraph.technique),
+            |verb| verb.word.clone(),
+        );
+    let message = Subject::of(r.reads(), actor).sentence(&verb, "");
+    r.beside().log.push(message);
+    let struck: Vec<Entity> = r
+        .state()
+        .select::<(Entity, &Position)>()
+        .with::<&crate::entity::Health>()
+        .without::<&crate::entity::Dead>()
+        .iter()
+        .filter(|&(other, pos)| {
+            telegraph.tiles.contains(&(pos.x, pos.y)) && side::enemies(r.reads(), actor, other)
+        })
+        .map(|(other, _)| other)
+        .collect();
+    for target in struck {
+        if combat::blow_resolve(
+            r,
+            actor,
+            target,
+            &ready.mods,
+            Some(telegraph.technique),
+            cause,
+        ) == Some(Outcome::Hit)
+        {
+            for rider in &ready.riders {
+                r.push(
+                    Ride {
+                        actor,
+                        target,
+                        rider: *rider,
+                    }
+                    .into(),
+                );
+            }
+        }
+    }
+}
+
 /// `actor`'s wind-up, if it has one under way.
 pub(crate) fn winding_up(reads: Reads<'_>, actor: Entity) -> Option<Entity> {
     holding::attached(reads, actor)
@@ -379,6 +428,20 @@ pub(crate) fn stagger(state: &mut GameState, target: Entity) -> bool {
     state.drop_entity(telegraph);
     let subject = Subject::of(state.reads(), target);
     state
+        .log
+        .push_clause(&subject, subject.predicate("stagger", ""));
+    true
+}
+
+/// `stagger` through the applier's capability.
+pub(crate) fn stagger_resolve(r: &mut Resolve<'_>, target: Entity) -> bool {
+    let Some(telegraph) = winding_up(r.reads(), target) else {
+        return false;
+    };
+    r.detach(target, telegraph);
+    r.drop_entity(telegraph);
+    let subject = Subject::of(r.reads(), target);
+    r.beside()
         .log
         .push_clause(&subject, subject.predicate("stagger", ""));
     true

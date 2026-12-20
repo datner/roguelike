@@ -1,5 +1,6 @@
 use hecs::Entity;
 
+use crate::base::resolve::{Mutate, Resolve};
 use crate::combat::{self, BlowMods, Dice};
 use crate::command::Command;
 use crate::entity::{
@@ -287,6 +288,24 @@ pub(super) fn close_chain(state: &mut GameState, actor: Entity, group: &str) {
                 spell: opener,
                 duration: recharge,
             }));
+    }
+}
+
+/// `close_chain` through the applier's capability.
+pub(super) fn close_chain_resolve(r: &mut Resolve<'_>, actor: Entity, group: &str) {
+    r.forget::<Performed>(actor);
+    let Some(&(_, opener)) = steps_of(r.reads(), actor, group).first() else {
+        return;
+    };
+    let recharge = r
+        .state()
+        .part::<Technique>(opener)
+        .map_or(0, |data| recharge_of(r.reads(), actor, &data));
+    if recharge > 0 {
+        r.push(Command::from(crate::verbs::Recharge {
+            spell: opener,
+            duration: recharge,
+        }));
     }
 }
 

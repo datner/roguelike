@@ -38,13 +38,9 @@ pub(super) struct Caught {
     pub(super) cause: ActionId,
 }
 
-/// One `Strike` at each of `targets` in turn, run now as a consequence of
-/// the cast or burst: by its footprint, so it always lands (no odds rolled)
-/// and only its damage is drawn. Riders follow a strike that landed, after
-/// its damage and its spend, so a lance that spends an opening leaves its
-/// target open again (ADR 0036); a strike a part refused carries none.
-pub(super) fn strike_caught(
-    state: &mut GameState,
+/// `strike_caught` through the applier's capability.
+pub(super) fn strike_caught_resolve(
+    r: &mut Resolve<'_>,
     caught: Caught,
     dice: Dice,
     targets: &[Entity],
@@ -52,18 +48,17 @@ pub(super) fn strike_caught(
 ) {
     for &target in targets {
         let away =
-            ranged::position(state, target).map_or(0, |at| ranged::distance(caught.centre, at));
-        // Off the bonus, before the floor at zero: the same as off the roll.
+            ranged::position(r.state(), target).map_or(0, |at| ranged::distance(caught.centre, at));
         let dice = Dice {
             bonus: dice.bonus - caught.falloff * away,
             ..dice
         };
         let strike = Strike::caught(caught.caster, target, dice, caught.via);
-        if crate::strike::run(state, strike, Some(Cause::Consequence(caught.cause))).is_none() {
+        if crate::strike::run_resolve(r, strike, Some(Cause::Consequence(caught.cause))).is_none() {
             continue;
         }
         for &rider in riders {
-            state.commands.push_back(
+            r.push(
                 Ride {
                     actor: caught.caster,
                     target,
@@ -93,23 +88,23 @@ pub(super) fn spell_riders(state: &GameState, spell: Entity) -> Vec<Rider> {
 
 /// Fire spreading over `tiles` burns tall grass to floor
 /// (docs/plans/fights.md).
-pub(super) fn burn_grass(state: &mut GameState, tiles: &[(i32, i32)]) {
+pub(super) fn burn_grass(on: &mut impl crate::base::resolve::Mutate, tiles: &[(i32, i32)]) {
     let mut seen = false;
+    let beside = on.beside();
     for &(x, y) in tiles {
-        if state.map.get(x, y) == Some(&Tile::Grass) {
-            state.map.set(x, y, Tile::Floor);
-            seen |= state.memory.visible.get(x, y) == Some(&true);
+        if beside.map.get(x, y) == Some(&Tile::Grass) {
+            beside.map.set(x, y, Tile::Floor);
+            seen |= beside.memory.visible.get(x, y) == Some(&true);
         }
     }
     if seen {
-        state.log.push("The grass burns away.");
+        beside.log.push("The grass burns away.");
     }
 }
 
-/// Leaves a delayed spell's rune at `at`: a timed effect on `caster`
-/// carrying the damage as rolled-for now, which bursts on expiry (`detonate`).
-pub(super) fn lay_rune(
-    state: &mut GameState,
+/// `lay_rune` through the applier's capability.
+pub(super) fn lay_rune_resolve(
+    r: &mut Resolve<'_>,
     caster: Entity,
     at: (i32, i32),
     delay: Delay,
@@ -124,7 +119,7 @@ pub(super) fn lay_rune(
         area,
     };
     let timed = Timed {
-        start: state.now,
+        start: r.state().now,
         duration: delay.ticks,
     };
     let spawn = Spawn::blueprint("Rune")
@@ -133,22 +128,21 @@ pub(super) fn lay_rune(
         .with(EffectTarget(caster))
         .with(blast)
         .attached_to(caster);
-    match state.spawn(spawn) {
+    match r.spawn(spawn) {
         Ok(rune) => {
-            state.log.push("A rune glows on the ground.");
-            effect::schedule_expiry(state, rune);
+            r.beside().log.push("A rune glows on the ground.");
+            effect::schedule_expiry_resolve(r, rune);
         }
         Err(err) => {
-            // Content is checked at load: a spawn of a named blueprint failing
-            // here is a bug, said quietly to the player and loudly to tests.
             debug_assert!(false, "the Rune blueprint exists: {err}");
-            state.log.push("The rune fails to settle.".to_string());
+            r.beside().log.push("The rune fails to settle.".to_string());
         }
     }
 }
 
 /// A rune's burst, from `effect::expire_effect`: its own action, the caster's,
 /// with no cause (ADR 0037), since the cast that laid it is long over.
+#[cfg(test)]
 pub(crate) fn detonate(state: &mut GameState, caster: Entity, at: (i32, i32), blast: Blast) {
     let rune = true;
     crate::command::bracket_with::<_, BurstRules>(
@@ -163,22 +157,38 @@ pub(crate) fn detonate(state: &mut GameState, caster: Entity, at: (i32, i32), bl
     );
 }
 
-/// A broken tool's burst (`ranged::Land`), caused by the landing: the same
-/// `Burst` a rune makes, so the two cannot differ in what they catch.
-pub(crate) fn shatter(
-    state: &mut GameState,
+/// `detonate` through the applier's capability.
+pub(crate) fn detonate_resolve(r: &mut Resolve<'_>, caster: Entity, at: (i32, i32), blast: Blast) {
+    crate::command::bracket_with_resolve::<_, BurstRules>(
+        r,
+        Burst {
+            caster,
+            at,
+            blast,
+            rune: true,
+        },
+        None,
+    );
+}
+
+/// `shatter` through the applier's capability.
+pub(crate) fn shatter_resolve(
+    r: &mut Resolve<'_>,
     caster: Entity,
     at: (i32, i32),
     blast: Blast,
     cause: ActionId,
 ) {
-    let burst = Burst {
-        caster,
-        at,
-        blast,
-        rune: false,
-    };
-    crate::command::bracket_with::<_, BurstRules>(state, burst, Some(Cause::Consequence(cause)));
+    crate::command::bracket_with_resolve::<_, BurstRules>(
+        r,
+        Burst {
+            caster,
+            at,
+            blast,
+            rune: false,
+        },
+        Some(Cause::Consequence(cause)),
+    );
 }
 
 /// What a `Shatters` item bursts into: its own `SpellDamage` over its `Area`,
@@ -287,32 +297,27 @@ impl Rules<Burst> for BurstRules {
         None
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "11e: Burst's strike chain still takes GameState; tracked by scripts/state-mut.tsv"
-    )]
     fn act(verb: Burst, r: &mut Resolve<'_>, action: &Action, _asked: Asked<()>) {
-        burst(r.state_mut(), action, verb);
+        burst_resolve(r, action, verb);
     }
 }
 
-/// `Burst`'s Do: strikes everyone the blast catches, as `strike_caught` does
-/// for a cast.
-fn burst(state: &mut GameState, action: &Action, verb: Burst) {
+/// `burst` through the applier's capability.
+fn burst_resolve(r: &mut Resolve<'_>, action: &Action, verb: Burst) {
     let Burst {
         caster,
         at,
         blast,
         rune,
     } = verb;
-    let (tiles, caught) = blast_cover(state, caster, &blast, at);
+    let (tiles, caught) = blast_cover(r.state(), caster, &blast, at);
     if rune {
-        state.log.push("The rune bursts.");
+        r.beside().log.push("The rune bursts.");
     }
     if blast.types.contains(crate::entity::DamageTypeId::FIRE) && !rune {
-        burn_grass(state, &tiles);
+        burn_grass(r, &tiles);
     }
-    state.fx.push(Fx::Flight(Trail {
+    r.beside().fx.push(Fx::Flight(Trail {
         glyph: '*',
         fg: Rgb(255, 90, 20),
         path: tiles,
@@ -339,29 +344,32 @@ fn burst(state: &mut GameState, action: &Action, verb: Burst) {
         falloff: blast.area.falloff,
         cause: action.id,
     };
-    strike_caught(state, from, strike, &caught, &[]);
+    strike_caught_resolve(r, from, strike, &caught, &[]);
 }
 
-/// Spawns `summon`'s creatures on `tiles`, on `caster`'s side, each held by
-/// a `Binding` for the summon's lifetime.
-pub(super) fn call(state: &mut GameState, caster: Entity, summon: Summon, tiles: &[(i32, i32)]) {
+/// `call` through the applier's capability.
+pub(super) fn call_resolve(
+    r: &mut Resolve<'_>,
+    caster: Entity,
+    summon: Summon,
+    tiles: &[(i32, i32)],
+) {
     if tiles.is_empty() {
-        state.log.push("Nothing answers: there is no room.");
+        r.beside().log.push("Nothing answers: there is no room.");
     }
     for &(x, y) in tiles {
         let spawn = Spawn::id(summon.blueprint)
             .at(x, y)
             .with(Summoned { owner: caster });
-        match state.spawn(spawn) {
+        match r.spawn(spawn) {
             Ok(creature) => {
-                let message = Subject::of(state.reads(), creature).sentence("appear", "");
-                state.log.push(message);
-                effect::bind(state, creature, summon.lifetime);
+                let message = Subject::of(r.state().reads(), creature).sentence("appear", "");
+                r.beside().log.push(message);
+                effect::bind_resolve(r, creature, summon.lifetime);
             }
             Err(err) => {
-                // The summon's blueprint was resolved at load: this is a bug.
                 debug_assert!(false, "a summon's blueprint is known: {err}");
-                state.log.push("The summon does not come.".to_string());
+                r.beside().log.push("The summon does not come.".to_string());
             }
         }
     }

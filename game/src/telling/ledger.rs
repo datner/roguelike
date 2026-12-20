@@ -309,39 +309,42 @@ fn push(ledger: &mut Ledger, exchange: Exchange) {
 
 /// Records how a rolled blow or shot came out, where its why-line is built
 /// (`combat::announce`); its damage is added when dealt (`damage`).
-pub(crate) fn blow(
-    state: &mut GameState,
+/// `blow` through the applier's capability.
+pub(crate) fn blow_resolve(
+    r: &mut crate::base::resolve::Resolve<'_>,
     attacker: Entity,
     target: Entity,
     odds_bp: u32,
     outcome: Outcome,
 ) {
-    let player = state.player;
-    if attacker != player && target != player {
-        return;
-    }
-    let landed = match outcome {
-        Outcome::Hit => Landed::Hit,
-        Outcome::Graze => Landed::Graze,
-        Outcome::Miss => Landed::Miss,
-        Outcome::PerfectDodge => Landed::Dodged,
-        Outcome::Deflected(_) => Landed::Deflected,
-        Outcome::Blocked(_) => Landed::Blocked,
+    let (player, exchange, start) = {
+        let state = r.state();
+        if attacker != state.player && target != state.player {
+            return;
+        }
+        let landed = match outcome {
+            Outcome::Hit => Landed::Hit,
+            Outcome::Graze => Landed::Graze,
+            Outcome::Miss => Landed::Miss,
+            Outcome::PerfectDodge => Landed::Dodged,
+            Outcome::Deflected(_) => Landed::Deflected,
+            Outcome::Blocked(_) => Landed::Blocked,
+        };
+        let exchange = Blow {
+            turn: state.now.turn(),
+            striker: who(state, attacker),
+            struck: who(state, target),
+            odds: Some(odds_bp / 100),
+            landed,
+            damage: 0,
+            distance: match (at(state, attacker), at(state, target)) {
+                (Some(a), Some(b)) => distance(a, b),
+                _ => 0,
+            },
+        };
+        (state.player, exchange, begin(state, &foes_in_view(state)))
     };
-    let exchange = Blow {
-        turn: state.now.turn(),
-        striker: who(state, attacker),
-        struck: who(state, target),
-        odds: Some(odds_bp / 100),
-        landed,
-        damage: 0,
-        distance: match (at(state, attacker), at(state, target)) {
-            (Some(a), Some(b)) => distance(a, b),
-            _ => 0,
-        },
-    };
-    let start = begin(state, &foes_in_view(state));
-    if let Some(ledger) = ledger_mut(state) {
+    if let Some(ledger) = r.parts::<&mut Ledger>(player) {
         if ledger.fight.is_none() {
             ledger.fight = start;
             ledger.wear.fights += 1;
