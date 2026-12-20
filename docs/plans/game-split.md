@@ -575,7 +575,7 @@ Writes: `entity`, `save`, `action`, `balance`, `testkit`, `testing`, and every f
 - Empty `scripts/world-uses/rest.tsv`. Record `API pressure` before and after.
 - If this is over the budget, block with a split by file (the pieces show the shape).
 
-Done when: `scripts/world-uses/` is empty in every file; no arm in `route.rs` uses `ViaVerb`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+Done when: `scripts/world-uses/` is empty in every file except `save.rs`'s non-test lines (T117's block, 2026-12-20: the save is kernel by the Shape decision and moves into `base/` in 11b, which closes them; its tests convert here); no arm in `route.rs` uses `ViaVerb`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
 ### 11b. Vocabulary into base — open (development)
 
@@ -593,7 +593,7 @@ Writes: `game/src/base/<module>.rs` for each type and payload moved, the system 
 - A load check that reads only its type moves with it; one that reads another system's rules becomes a function the assembly calls after loading.
 - Each move re-exports from the module it left, so callers do not change.
 
-Done when: `scripts/modgraph.sh game --leaving base` prints nothing and `cut-edges.tsv` has no `base` line; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+Done when: `scripts/world-uses/` holds no line (the save's leave with it); `scripts/modgraph.sh game --leaving base` prints nothing and `cut-edges.tsv` has no `base` line; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
 ### 12. Contract: `world` private to `base/` — open (development)
 
