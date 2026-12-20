@@ -400,7 +400,11 @@ fn what_a_do_pushes_is_caused_by_it() {
     let goblin = goblin(&mut state, 5, 5);
     let id = state.turn.next_id();
 
-    crate::command::bracket_via(&mut state, crate::verbs::Fall(goblin), None);
+    crate::command::bracket_with::<_, crate::verbs::FallRules>(
+        &mut state,
+        crate::verbs::Fall(goblin),
+        None,
+    );
 
     let queued: Vec<Command> = state.commands.iter().copied().collect();
     assert_eq!(
