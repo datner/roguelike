@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 7
+open_slices: 9
 ---
 
 # Plan: game-split
@@ -130,6 +130,8 @@ After this plan, an edit to a system's rules rebuilds that system's crate and th
   - The part writes split out of such a Do into a mechanism over `&mut impl Mutate` that tells nothing (`equipment::wear` beside `EquipRules::act`). Building (bench kits, populate, tests' setup) calls the mechanism: a world under construction has no one to tell.
   - A helper that writes state beside the world takes the narrowest borrow (`&mut MessageLog`, `&mut Rngs`, `&mut Kept`), never `&mut Beside` or `&mut GameState`, so an applier (from `r.beside()`) and a caller not yet converted (from `GameState`'s fields) both call it. A helper that must read the blueprints before it writes splits into a read (`hint::fresh(&GameState, trigger)`) and a write (`hint::keep(log, kept, fresh)`), with the old `&mut GameState` form kept as a wrapper of the two until slice 12.
 - [why] T102's block (2026-12-20): `equipment::equip` logs and fires the StyleUnmet hint, and two tests and `balance::dress` call it on a bare `GameState`. Giving `Mutate` the log (the block's option 1) would make the transitional `GameState` impl a second, unbracketed route to everything an applier does, and widen the API a third time. Leaving `equip` on `GameState` (option 2) leaves the piece's verbs unconverted. Building a `Resolve` for the callers (option 3) is `GameState::resolve()` again, already rejected. The gap was never a missing primitive: a Do was called from outside the bracket, and a helper asked for more state than it writes. The same shape is expected in 8c to 9d and in 8a's and 10a's leftover `state_mut` calls; this rule answers them without a block.
+- [decision] **Every transitional escape hatch is ratcheted from the day it is added, and a done-when names the hatch gone, not the new type present.** `state_mut()` gets a ratchet like `.world`'s (`scripts/state-mut.tsv`, `file count`, checked by `units`), and slice 12 is reached only with it empty. A piece's "routes through its own `Rules` type" is met only by a `Rules::act` that works through `Resolve`'s primitives and `beside()`; one whose body is `r.state_mut()` handed to the old function is `ViaVerb` renamed. A Do moving onto its `Rules` converts its *callees* too where they are this module's; a callee owned elsewhere takes the narrowest borrow (Part access, applier callers) or `&mut impl Mutate`.
+- [why] 2026-12-20: after every piece landed, 35 `state_mut()` calls remained and the assembly group raised it to 39: a `rules_with_act!` whose body calls `r.state_mut()` met "every verb routes through its own `Rules` type" literally, and no check counted the hatch. The contract slice would have met all of them at once as compile errors. Checking that the old power is gone cannot be met by a wrapper; checking that a new name is present can.
 - [decision] **Despawning an entity with everything it holds is holding mechanism: `despawn_with_holdings` moves to `base/holding.rs` as the `drop_with_holdings` primitive, and the drain reaps through it instead of a `reap` function the assembly passes in.**
 - [why] It walks `attached` and `carried`, which 7b made core's; left in the assembly, every system that consumes an item (`cache`, `craft`, `climb`, `training`, `dive`) would call upward once it is a crate.
 - [decision] **`scripts/modgraph.sh` prints an `API pressure` section, and every cut slice records it in `## Measured` before and after:** unbracketed `Command` variants; functions with three or more `part` calls on one entity (an `entity` view is the answer); `|x| x.0` closures after a read; `.clone()` of a component type outside its owner; `sort` by `SpawnSeq` outside core; `owners.tsv` rows whose `why` is an exception; tests writing parts outside `testkit`. None is a gate.
@@ -577,9 +579,37 @@ Writes: `entity`, `save`, `action`, `balance`, `testkit`, `testing`, and every f
 
 Done when: `scripts/world-uses/` is empty in every file except `save.rs`'s non-test lines (T117's block, 2026-12-20: the save is kernel by the Shape decision and moves into `base/` in 11b, which closes them; its tests convert here); no arm in `route.rs` uses `ViaVerb`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 11b. Vocabulary into base — open (development)
+### 11d. Ratchet `state_mut` — open (mechanical)
 
 Needs: 11
+Task: T120
+
+Scout: `scripts/units.sh` (`world_counts`, `world_uses`: the shape to copy), `git grep -c 'state_mut()' -- 'game/src/*.rs'`
+
+Writes: `scripts/units.sh`, `scripts/state-mut.tsv`, `scripts/fixtures/state-mut/` (the check's own fixtures, as `world-uses` has)
+
+- Add a `state_mut` ratchet to the `units` step, the same as `world_uses` (one `file count` file, `scripts/state-mut.tsv`): fail on a `state_mut()` outside `base/` in an unlisted file, on a count above the listed one, on one below it not lowered, on a listed file with none left. Seed it with today's counts.
+
+Done when: `scripts/check.sh --changed` runs the ratchet and is green; adding a `state_mut()` to any file fails it (shown in the hand-back); the slice is marked done and committed.
+
+### 11e. Close the escape hatches — open (development)
+
+Needs: 11d
+Task: T121
+
+Scout: `scripts/state-mut.tsv`, `ForfeitRules` in `game/src/cache.rs` (the template), Part access (`Beside`, `Mutate`, applier callers, escape hatches)
+
+Writes: every file in `scripts/state-mut.tsv` and the callees those Dos reach in their own modules, `scripts/state-mut.tsv`, `scripts/core-api.txt` only by a block (no widening)
+
+- For each `Rules::act` and applier that calls `r.state_mut()`: convert its body and its own module's callees onto `Resolve`'s primitives, `beside()`, `schedule` and `next_action_id`; a callee owned by another module takes the narrowest borrow or `&mut impl Mutate` (Part access). Lower the ratchet as you go. Start with the hardest Do (`Damage`'s: it reaches health, death, fx and the log) so its rough edges come first.
+- A capability the API lacks is a block, never a new hatch.
+- If this is over the budget, block with a split by file after `Damage`; the ratchet keeps what landed.
+
+Done when: `scripts/state-mut.tsv` lists only `testkit.rs` (setup, slice 14's) and nothing under `assembly/` but the drain's bookkeeping resolver, each with a `why`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+
+### 11b. Vocabulary into base — open (development)
+
+Needs: 11, 11e
 Task: T112
 
 Scout: `scripts/modgraph.sh game --leaving base`, `scripts/cut-edges.tsv` (every `why`), `rg -n 'impl Verb for' game/src`
