@@ -5,6 +5,7 @@
 
 use hecs::Entity;
 
+use crate::base::resolve::{Mutate, Resolve};
 use crate::command::Command;
 use crate::entity::{Position, SprintAi, Sprinting, Stamina};
 use crate::grammar::Subject;
@@ -24,7 +25,7 @@ pub(crate) fn is_sprinting(state: &GameState, actor: Entity) -> bool {
 
 // `Sprint`'s rules: the toggle is free, the steps pay.
 crate::action::rules_with_act!(SprintRules for crate::verbs::Sprint, |verb, r, _action| {
-    toggle(r.state_mut(), verb.0);
+    toggle(r, verb.0);
 });
 
 /// Whether the player is sprinting, for the status line.
@@ -43,17 +44,19 @@ pub(crate) fn refusal(state: &GameState, actor: Entity) -> Option<&'static str> 
 }
 
 /// `Command::Sprint` applier: starts or stops sprinting.
-pub(crate) fn toggle(state: &mut GameState, actor: Entity) {
-    let runner = Subject::of(state.reads(), actor);
-    if is_sprinting(state, actor) {
-        state.forget::<Sprinting>(actor);
-        if actor == state.player {
-            state.log.push(runner.sentence("slow", "to a walk"));
+pub(crate) fn toggle(r: &mut Resolve<'_>, actor: Entity) {
+    let runner = Subject::of(r.reads(), actor);
+    if is_sprinting(r.state(), actor) {
+        r.forget::<Sprinting>(actor);
+        if actor == r.state().player {
+            r.beside().log.push(runner.sentence("slow", "to a walk"));
         }
-    } else if refusal(state, actor).is_none() {
-        state.give(actor, Sprinting);
-        if actor == state.player || crate::ai::in_view(&state.sight(), actor) {
-            state.log.push(runner.sentence("break", "into a sprint"));
+    } else if refusal(r.state(), actor).is_none() {
+        r.give(actor, Sprinting);
+        if actor == r.state().player || crate::ai::in_view(&r.state().sight(), actor) {
+            r.beside()
+                .log
+                .push(runner.sentence("break", "into a sprint"));
         }
     }
 }
@@ -69,23 +72,24 @@ pub(crate) fn can_step(state: &GameState, actor: Entity) -> bool {
             .is_some_and(|(pool, rates)| pool.current(rates, state.now) >= STEP)
 }
 
-pub(crate) fn pay_step(state: &mut GameState, actor: Entity) -> bool {
+pub(crate) fn pay_step(r: &mut Resolve<'_>, actor: Entity) -> bool {
+    let state = r.state();
     if !is_sprinting(state, actor) {
         return false;
     }
     let Some((pool, rates)) = technique::stamina(state, actor) else {
-        state.forget::<Sprinting>(actor);
+        r.forget::<Sprinting>(actor);
         return false;
     };
     if pool.current(rates, state.now) < STEP {
-        state.forget::<Sprinting>(actor);
-        if actor == state.player {
-            state.log.push("You are out of breath.");
+        r.forget::<Sprinting>(actor);
+        if actor == r.state().player {
+            r.beside().log.push("You are out of breath.");
         }
         return false;
     }
     let spent = pool.spend(STEP, rates, state.now);
-    state.give(actor, Stamina(spent));
+    r.give(actor, Stamina(spent));
     true
 }
 

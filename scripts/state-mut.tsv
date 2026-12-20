@@ -8,10 +8,8 @@ game/src/craft.rs	2
 game/src/effect.rs	4
 game/src/opportunity.rs	1
 game/src/ranged.rs	2
-game/src/rest.rs	1
 game/src/spell/effect.rs	1
 game/src/spell/mod.rs	1
-game/src/sprint.rs	1
 game/src/strike.rs	4
 game/src/style.rs	1
 game/src/technique/perform.rs	5

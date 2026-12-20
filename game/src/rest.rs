@@ -6,13 +6,14 @@
 
 use hecs::Entity;
 
+use crate::base::resolve::{Mutate, Resolve};
 use crate::dive::Place;
 use crate::entity::{Dead, Health, Regeneration, RestBudget, Wounds};
 use crate::explore::visible_hostile;
 use crate::grammar::Subject;
 use crate::input::PlayerAction;
 use crate::state::GameState;
-use crate::time::{Timer, take_turn};
+use crate::time::{Tick, Timer, take_turn};
 
 /// A new holder's full budget (`GameState::spawn`), built before it exists from what `builder`
 /// holds; its first tick is `schedule`d once it does.
@@ -46,81 +47,96 @@ fn recovery(state: &GameState, entity: Entity) -> u32 {
 }
 
 pub(crate) fn schedule(state: &mut GameState, entity: Entity) {
-    let Some(interval) = state
-        .part::<Regeneration>(entity)
-        .map(|regeneration| regeneration.interval)
-    else {
+    let Some(at) = next_tick(state, entity) else {
         return;
     };
+    state.timers.schedule(at, Timer::Regenerate(entity));
+}
+
+/// When the holder's next tick is due, shared by spawn's scheduler and the applier.
+fn next_tick(state: &GameState, entity: Entity) -> Option<Tick> {
+    let interval = state.part::<Regeneration>(entity)?.interval;
     let quickened = interval * 10 / (10 + u64::from(recovery(state, entity)));
     // A zero interval would fire forever within one tick.
-    let at = state.now.after(quickened.max(1));
-    state.timers.schedule(at, Timer::Regenerate(entity));
+    Some(state.now.after(quickened.max(1)))
 }
 
 // `Regenerate`'s rules: the scheduler's tick, which costs no one.
 crate::action::rules_with_act!(RegenerateRules for crate::verbs::Regenerate, |verb, r, _action| {
-    regenerate(r.state_mut(), verb.0);
+    regenerate(r, verb.0);
 });
 
 /// `Command::Regenerate` applier: a share of max health if the holder is
 /// hurt, as much as its budget has left, then the next tick. Healing back a
 /// wound taken in a fight trains Recovery. A holder that is gone or dead gets
 /// no next tick.
-pub(crate) fn regenerate(state: &mut GameState, entity: Entity) {
-    let Some(share) = state.part::<Regeneration>(entity).map(|r| r.share) else {
+pub(crate) fn regenerate(r: &mut Resolve<'_>, entity: Entity) {
+    let Some(share) = r.state().part::<Regeneration>(entity).map(|r| r.share) else {
         return;
     };
-    if state.entity(entity).is_some_and(|view| view.has::<Dead>()) {
+    if r.reads()
+        .entity(entity)
+        .is_some_and(|view| view.has::<Dead>())
+    {
         return;
     }
-    let left = state
+    let left = r
+        .reads()
         .part::<RestBudget>(entity)
         .map_or(0, |budget| budget.left);
-    let healed = state.part::<Health>(entity).map_or(0, |health| {
+    let healed = r.reads().part::<Health>(entity).map_or(0, |health| {
         let step = (u32::try_from(health.max).unwrap_or(0) * share / 100).max(1);
         let missing = u32::try_from(health.max - health.current).unwrap_or(0);
         step.min(missing).min(left)
     });
     let healed = u32::try_from(crate::health::heal(
-        state,
+        r,
         entity,
         i32::try_from(healed).unwrap_or(0),
     ))
     .unwrap_or(0);
     if healed > 0 {
-        state.give(
+        r.give(
             entity,
             RestBudget {
                 left: left - healed,
             },
         );
-        repay(state, entity, healed);
-        if entity == state.player {
-            crate::hint::fire(state, crate::hint::Trigger::RestSpent);
+        repay(r, entity, healed);
+        if entity == r.state().player {
+            let fresh = crate::hint::fresh(r.state(), crate::hint::Trigger::RestSpent);
+            let beside = r.beside();
+            crate::hint::keep(beside.log, beside.kept, fresh);
         }
     }
-    schedule(state, entity);
+    if let Some(at) = next_tick(r.state(), entity) {
+        r.schedule(at, Timer::Regenerate(entity));
+    }
 }
 
 /// `healed` points paid back against the wounds owed: each trains Recovery.
 /// Healing with nothing owed teaches nothing, so resting can't be farmed.
-fn repay(state: &mut GameState, entity: Entity, healed: u32) {
-    let Some(owed) = state.part::<Wounds>(entity).map(|w| w.owed) else {
+fn repay(r: &mut Resolve<'_>, entity: Entity, healed: u32) {
+    let Some(owed) = r.reads().part::<Wounds>(entity).map(|w| w.owed) else {
         return;
     };
     let repaid = healed.min(owed);
     if repaid == 0 {
         return;
     }
-    state.give(
+    r.give(
         entity,
         Wounds {
             owed: owed - repaid,
         },
     );
-    if let Some(core) = state.blueprints.skills().core() {
-        crate::skill::gain(state, entity, &[(core.recovery, repaid * RECOVERY_XP)]);
+    if let Some(core) = r.state().blueprints.skills().core() {
+        crate::skill::gain_on(
+            r,
+            entity,
+            &[(core.recovery, repaid * RECOVERY_XP)],
+            r.state().player,
+        );
     }
 }
 
@@ -358,7 +374,7 @@ mod tests {
         let mut state = hurt(5);
         let player = state.player;
         state.give(player, Dead);
-        regenerate(&mut state, player);
+        state.run(crate::verbs::Regenerate(player).into());
         assert_eq!(health(&state), 5);
         let ticks = state
             .timers
@@ -414,7 +430,7 @@ mod tests {
         let player = state.player;
         state.parts::<&mut Health>(player).unwrap().max = 40;
         refill(&mut state, player);
-        regenerate(&mut state, player);
+        state.run(crate::verbs::Regenerate(player).into());
         assert_eq!(health(&state), 12, "5% of 40");
     }
 
@@ -423,12 +439,12 @@ mod tests {
         let mut state = hurt(15);
         let player = state.player;
         state.give(player, crate::entity::Learner);
-        regenerate(&mut state, player);
+        state.run(crate::verbs::Regenerate(player).into());
         assert_eq!(recovery_xp(&state), 0, "nothing owed");
         state.give(player, Wounds { owed: 2 });
-        regenerate(&mut state, player);
-        regenerate(&mut state, player);
-        regenerate(&mut state, player);
+        state.run(crate::verbs::Regenerate(player).into());
+        state.run(crate::verbs::Regenerate(player).into());
+        state.run(crate::verbs::Regenerate(player).into());
         assert_eq!(
             recovery_xp(&state),
             2 * RECOVERY_XP,

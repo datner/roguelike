@@ -366,9 +366,9 @@ impl Rules<Move> for MoveRules {
     }
 
     fn act(verb: Move, r: &mut Resolve<'_>, _action: &Action, asked: Asked<Step>) {
-        let state = r.state_mut();
         // Paid for every step, whoever's turn it is; `cost` halved it.
-        crate::sprint::pay_step(state, verb.actor);
+        crate::sprint::pay_step(r, verb.actor);
+        let state = r.state_mut();
         if let Some(to) = asked.ask.to {
             try_move(state, verb.actor, to, asked.ask.stumble_bp);
         }

@@ -765,14 +765,24 @@ fn next_threshold(state: &mut GameState) -> u32 {
 /// gained. The bare gain: no repetition, no styles, no inspiration. Lessons
 /// and lessons use it directly; `train` adds those for uses with stakes.
 pub(crate) fn gain(state: &mut GameState, learner: Entity, gains: &[(SkillId, u32)]) {
+    gain_on(state, learner, gains, state.player);
+}
+
+/// The same gain for an applier, which names the player from its read capability.
+pub(crate) fn gain_on(
+    on: &mut impl Mutate,
+    learner: Entity,
+    gains: &[(SkillId, u32)],
+    player: Entity,
+) {
     let defs: Vec<(SkillId, String, u32)> = gains
         .iter()
         .filter_map(|&(skill, _)| {
-            let def = state.blueprints.skills().get(skill)?;
+            let def = on.skills().get(skill)?;
             Some((skill, def.name.to_lowercase(), def.weight))
         })
         .collect();
-    gain_prepared(state, learner, gains, &defs, state.player);
+    gain_prepared(on, learner, gains, &defs, player);
 }
 
 fn gain_prepared(
