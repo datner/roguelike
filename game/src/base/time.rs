@@ -54,7 +54,7 @@ pub(crate) enum Timer {
 }
 
 impl Timer {
-    fn command(self) -> Command {
+    pub(crate) fn command(self) -> Command {
         match self {
             Timer::ExpireEffect(effect) => Command::from(crate::verbs::ExpireEffect(effect)),
             Timer::BleedTick(effect) => crate::verbs::BleedTick(effect).into(),
@@ -90,7 +90,7 @@ impl Timers {
         self.queue.is_empty()
     }
 
-    fn pop_due(&mut self, now: Tick) -> Option<Timer> {
+    pub(crate) fn pop_due(&mut self, now: Tick) -> Option<Timer> {
         if self.next_due()? > now {
             return None;
         }
@@ -160,7 +160,7 @@ pub(crate) fn step(state: &mut GameState) -> Step {
         return Step::GameOver;
     }
     if let Some(timer) = state.timers.pop_due(state.now) {
-        state.run(timer.command());
+        state.run_timer(timer);
         return Step::Timer(timer);
     }
     if let Some(actor) = next_ready(state) {
@@ -172,7 +172,7 @@ pub(crate) fn step(state: &mut GameState) -> Step {
     }
     match ticks_until_next(state) {
         Some(ticks) => {
-            state.run(Command::AdvanceClock { ticks });
+            state.run_step_command(Command::AdvanceClock { ticks });
             Step::Clock(state.now)
         }
         None => Step::Idle,

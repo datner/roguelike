@@ -270,10 +270,6 @@ fn perform(r: &mut Resolve<'_>, action: &Action, verb: Perform) {
 
 /// Winds `technique` up: a `Telegraph` effect on `actor` marking `tiles`,
 /// which lands when it expires (`land`).
-#[expect(
-    clippy::disallowed_methods,
-    reason = "11e: wind-up expiry still takes GameState; tracked by scripts/state-mut.tsv"
-)]
 fn wind(
     r: &mut Resolve<'_>,
     actor: Entity,
@@ -295,7 +291,7 @@ fn wind(
             let what = name(r.reads(), technique);
             let message = Subject::of(r.reads(), actor).sentence("wind", &format!("up a {what}"));
             r.beside().log.push(message);
-            crate::effect::schedule_expiry(r.state_mut(), telegraph);
+            crate::effect::schedule_expiry_resolve(r, telegraph);
         }
         Err(err) => {
             // Content is checked at load: a spawn of a named blueprint failing

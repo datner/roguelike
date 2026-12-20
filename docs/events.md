@@ -262,11 +262,14 @@ ownership).
   answers those (ADR 0037). One whose actor is gone or `Dead` is skipped, and a creature's despawn
   waits for the drain's end (`GameState.reaping`, ADR 0040).
 - `state.run(cmd)` pushes it and drains the queue. `apply_commands`, for each command:
-  1. takes from `commands`, else from `set_off`;
+  1. takes the next due timer, if there is one; otherwise takes from `commands`, else from `set_off`;
   2. at `MAX_COMMANDS_PER_STEP` (1000) logs an error, clears both queues and the turn, and stops;
   3. a verb: runs it through `bracket`;
   4. otherwise runs the bookkeeping applier (`apply_unbracketed`: free),
      which may push commands.
+
+  A timer is a command too, so it runs to completion before the next due timer or ordinary
+  command. Future timers never block the queues.
 
   Once both queues are empty it clears `state.turn`.
 - Order is first in, first out: what an applier causes goes to the back of the queue, never runs
@@ -290,8 +293,9 @@ take_turn → resolve::command(action)   names what the player lacks? → logged
         else        → run(AdvanceClock)
 ```
 
-- Each `run` drains completely, so one action and all it sets off resolve before any other actor
-  or timer moves. A creature killed by your action, or by what it set off, never takes its turn.
+- Each ordinary `run` drains completely: after each command, due timers run in timestamp and
+  insertion order before the next ordinary command. A creature killed by your action, or by
+  what it set off, never takes its turn. Scheduler `step` reports one timer at a time.
 
 ## Worked example: a parried goblin and a riposte
 

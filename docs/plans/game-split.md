@@ -610,22 +610,22 @@ call chains. The shared chains are `ExpireEffect → technique::land → combat:
 strike::run → StrikeRules`, `spell::detonate/shatter → BurstRules → strike_caught`, and the
 movement/relocate, opportunity, craft/salvage, ranged/laid and technique chains.
 
-Blocked on two missing capabilities; neither was papered over with `state_mut` or a core-API
-widening:
+The timer-ordering blocker is closed: the drain fires due timers between commands in
+`(tick, insertion seq)` order, and `effect::schedule_expiry` schedules an already-ended effect
+for `now` instead of pushing it to the front. Scheduler steps still report one timer at a time.
+`ModifyDurationRules` and the wind-up expiry now use the `Resolve` scheduling twin; the ratchet is
+lowered from 27 to 25 uses. The `ExpireEffect` chain remains to convert.
 
-- `Resolve` can append commands but cannot insert an already-ended effect's expiry at the front
-  of the running queue. `effect::schedule_expiry` requires that ordering (ADR 0006), so the
-  expiry chain cannot convert onto the existing API. Affected: `game/src/base/resolve.rs`,
-  `game/src/effect.rs`, `game/src/technique/perform.rs`, `game/src/spell/effect.rs`,
-  `game/src/strike.rs`, `game/src/combat.rs`.
+Still blocked on one missing capability:
 - `Resolve` has no capability to build and enter a generated floor or populate it.
   `dive::descend`/`descend_to`/`go`/`ascend` need seed, blueprint selection, dungeon build,
   world replacement and `GameState::populate`. Affected: `game/src/climb.rs` and the
   dive/fix/training appliers behind `game/src/verbs.rs`'s plain-verb macro, which in turn keep
   `ViaVerb` in `game/src/action.rs`.
 
-The attempted conversion was reverted rather than change queue ordering or widen
-`scripts/core-api.txt`. 11e stays open; the ratchet is unchanged.
+The earlier attempted conversion was reverted rather than widen `scripts/core-api.txt`; the
+timer queue and the narrow `ModifyDuration` conversion above are the landed replacement. 11e
+stays open.
 
 Landed guard: `game/clippy.toml` disallows `Resolve::state_mut`. Every current call has a
 local `#[expect(clippy::disallowed_methods, reason = "...")]`; `rules_with_act!` accepts

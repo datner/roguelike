@@ -57,6 +57,25 @@ impl Command {
 /// Drains the command queue. This is the only code that mutates the world.
 pub(crate) fn apply_commands(state: &mut GameState, routing: Routing) {
     drain(state, routing);
+    finish(state);
+}
+
+/// Runs one scheduler timer and its consequences without firing the next
+/// due timer: `step` reports each timer separately.
+pub(crate) fn apply_timer(state: &mut GameState, routing: Routing, timer: time::Timer) {
+    state.commands.push_back(timer.command());
+    drain_commands(state, routing);
+    finish(state);
+}
+
+/// Runs one scheduler command without consuming newly due timers.
+pub(crate) fn apply_step_command(state: &mut GameState, routing: Routing, command: Command) {
+    state.commands.push_back(command);
+    drain_commands(state, routing);
+    finish(state);
+}
+
+fn finish(state: &mut GameState) {
     // Every command that could name a corpse has run: reap, in queue order.
     for entity in std::mem::take(&mut state.reaping) {
         crate::holding::drop_with_holdings(state, entity);
@@ -66,15 +85,27 @@ pub(crate) fn apply_commands(state: &mut GameState, routing: Routing) {
     state.log.end_turn();
 }
 
-/// Applies `commands`, then what was `set_off`, until both are empty, or
-/// drops the rest at `MAX_COMMANDS_PER_STEP`. A Commit's answers are drained
-/// here too, nested, on queues of their own (`bracket`).
+/// Applies due timers between commands, then `commands` and what was
+/// `set_off`, until all are empty, or drops the rest at
+/// `MAX_COMMANDS_PER_STEP`. A Commit's answers are drained here too, nested,
+/// on queues of their own (`bracket`).
 pub(crate) fn drain(state: &mut GameState, routing: Routing) {
+    drain_impl(state, routing, true);
+}
+
+/// Drains only commands and reactions, for one reported scheduler step.
+pub(crate) fn drain_commands(state: &mut GameState, routing: Routing) {
+    drain_impl(state, routing, false);
+}
+
+fn drain_impl(state: &mut GameState, routing: Routing, due_timers: bool) {
     let mut applied = 0;
     // What an action set off waits until the action has resolved whole.
-    while let Some(command) = state
-        .commands
-        .pop_front()
+    while let Some(command) = due_timers
+        .then(|| state.timers.pop_due(state.now))
+        .flatten()
+        .map(time::Timer::command)
+        .or_else(|| state.commands.pop_front())
         .or_else(|| state.set_off.pop_front())
     {
         if applied == MAX_COMMANDS_PER_STEP {

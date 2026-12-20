@@ -326,13 +326,8 @@ crate::action::rules_with_act!(BleedTickRules for BleedTick, |verb, r, _action| 
     bleed_tick(r, verb.0);
 });
 
-crate::action::rules_with_act!(
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "11e: ModifyDuration reaches schedule_expiry's queue ordering; tracked by scripts/state-mut.tsv"
-    )]
-    ModifyDurationRules for ModifyDuration, |verb, r, _action| {
-    modify_duration(r.state_mut(), verb.effect, verb.change);
+crate::action::rules_with_act!(ModifyDurationRules for ModifyDuration, |verb, r, _action| {
+    modify_duration_resolve(r, verb.effect, verb.change);
 });
 
 // A wind-up's blow lands inside this action, so its `Strike` is caused by it.
@@ -353,29 +348,42 @@ crate::action::rules_with_act!(
 /// end; any timer for the old end stays queued and fires as a no-op.
 pub(crate) fn modify_duration(state: &mut GameState, effect: Entity, change: DurationChange) {
     let now = state.now;
-    {
-        let Some(timed) = Mutate::parts::<&mut Timed>(state, effect) else {
-            return;
-        };
-        timed.duration = change.apply(*timed, now);
-    }
+    let Some(timed) = Mutate::parts::<&mut Timed>(state, effect) else {
+        return;
+    };
+    timed.duration = change.apply(*timed, now);
     schedule_expiry(state, effect);
+}
+
+/// `ModifyDuration` on the applier's mutation capability.
+pub(crate) fn modify_duration_resolve(r: &mut Resolve<'_>, effect: Entity, change: DurationChange) {
+    let now = r.state().now;
+    let Some(timed) = r.parts::<&mut Timed>(effect) else {
+        return;
+    };
+    timed.duration = change.apply(*timed, now);
+    schedule_expiry_resolve(r, effect);
 }
 
 /// Expire at the effect's current end, or right now if that has passed.
 pub(crate) fn schedule_expiry(state: &mut GameState, effect: Entity) {
-    let Some(timed) = state.part::<Timed>(effect).map(|t| *t) else {
+    let Some(at) = expiry_at(state.reads(), state.now, effect) else {
         return;
     };
-    if timed.is_active(state.now) {
-        state
-            .timers
-            .schedule(timed.end(), Timer::ExpireEffect(effect));
-    } else {
-        state
-            .commands
-            .push_front(Command::from(crate::verbs::ExpireEffect(effect)));
-    }
+    state.timers.schedule(at, Timer::ExpireEffect(effect));
+}
+
+/// `schedule_expiry` without handing the applier the whole world.
+pub(crate) fn schedule_expiry_resolve(r: &mut Resolve<'_>, effect: Entity) {
+    let Some(at) = expiry_at(r.state().reads(), r.state().now, effect) else {
+        return;
+    };
+    r.schedule(at, Timer::ExpireEffect(effect));
+}
+
+fn expiry_at(reads: Reads<'_>, now: Tick, effect: Entity) -> Option<Tick> {
+    let timed = *reads.part::<Timed>(effect)?;
+    Some(timed.end().max(now))
 }
 
 /// `ExpireEffect` applier: a no-op unless `effect` still exists and its end
@@ -648,6 +656,69 @@ mod tests {
         modify(&mut state, effect, DurationChange::ScaleTotal(5_000));
         assert!(state.entity(effect).is_none());
         assert_eq!(last_log(&state), "You stop bleeding.");
+    }
+
+    #[test]
+    fn shortening_to_zero_expires_before_later_queued_commands() {
+        let mut state = quiet_state();
+        let effect = apply_bleeding(&mut state);
+        state.commands.push_back(
+            crate::verbs::ModifyDuration {
+                effect,
+                change: DurationChange::ScaleTotal(0),
+            }
+            .into(),
+        );
+        state.commands.push_back(
+            Die {
+                entity: state.player,
+            }
+            .into(),
+        );
+        crate::command::apply_commands(&mut state);
+
+        assert!(state.entity(effect).is_none());
+        assert!(
+            state
+                .entity(state.player)
+                .unwrap()
+                .has::<crate::entity::Dead>()
+        );
+        let log: Vec<_> = state.log.recent(6).collect();
+        let stopped = log
+            .iter()
+            .position(|line| line.as_str() == "You stop bleeding.");
+        let died = log.iter().position(|line| line.contains("die"));
+        assert!(
+            stopped.is_some_and(|stop| died.is_some_and(|death| stop > death)),
+            "{log:?}"
+        );
+    }
+
+    #[test]
+    fn spending_an_opening_expires_it_before_later_commands() {
+        let mut state = crate::state::tests::bare_state_with(crate::testkit::blueprints());
+        let target = thing("goblin").health(100).at(2, 1).make(&mut state);
+        let blueprint = state.blueprints.id("OffBalance").unwrap();
+        state.run(
+            ApplyEffect {
+                target,
+                blueprint,
+                giver: None,
+            }
+            .into(),
+        );
+        spend(&mut state, target);
+        state.commands.push_back(Die { entity: target }.into());
+        crate::command::apply_commands(&mut state);
+
+        let log: Vec<_> = state.log.recent(6).collect();
+        let stopped = log.iter().position(|line| line.contains("stops reeling"));
+        let died = log.iter().position(|line| line.contains("dies"));
+        assert!(
+            stopped.is_some_and(|stop| died.is_some_and(|death| stop > death)),
+            "{log:?}"
+        );
     }
 
     #[test]
