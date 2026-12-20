@@ -1,6 +1,3 @@
 # file	count
-game/src/action.rs	1
 game/src/assembly/route.rs	1
-game/src/climb.rs	1
 game/src/testkit.rs	2
-game/src/verbs.rs	1

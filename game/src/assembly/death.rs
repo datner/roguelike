@@ -1,5 +1,6 @@
 use hecs::Entity;
 
+use crate::base::resolve::{Mutate, Resolve};
 use crate::entity::{Dead, Summoned};
 use crate::fx;
 use crate::grammar::Subject;
@@ -18,13 +19,15 @@ fn is_live(state: &GameState, entity: Entity) -> bool {
 /// The player is marked `Dead` and kept, so the frontend can still show
 /// them; everything else is marked `Dead` too and despawned with its
 /// attachments once the queue has drained (`apply_commands`).
-pub(crate) fn die(state: &mut GameState, entity: Entity) {
+pub(crate) fn die(r: &mut Resolve<'_>, entity: Entity) {
     // The corpse outlives the rest of the drain, so a second `Die` must not
     // log another death or leave a second set of yields.
-    if !is_live(state, entity) {
+    if !is_live(r.state(), entity) {
         return;
     }
-    if entity == state.player {
+    let state = r.state();
+    let is_player = entity == state.player;
+    if is_player {
         let (killer, amount, ..) = state
             .last_hurt
             .clone()
@@ -43,7 +46,7 @@ pub(crate) fn die(state: &mut GameState, entity: Entity) {
             && state.last_rest.is_some_and(|ended| {
                 state.now.turn().saturating_sub(ended) <= crate::rest::JUST_WOKEN
             });
-        state.death = Some(crate::view::DeathView {
+        let death = crate::view::DeathView {
             killer,
             amount,
             outnumbered: crate::combat::outnumbered(state, entity),
@@ -55,55 +58,56 @@ pub(crate) fn die(state: &mut GameState, entity: Entity) {
             resting: state.resting,
             just_woken,
             facts: crate::telling::Facts::default(),
-        });
-        let facts = crate::telling::facts::of_death(state);
-        if let Some(death) = state.death.as_mut() {
+        };
+        // `of_death` reads the death it completes.
+        *r.beside().death = Some(death);
+        let facts = crate::telling::facts::of_death(r.state());
+        if let Some(death) = r.beside().death.as_mut() {
             death.facts = facts;
         }
     }
-    let dying = Subject::of(state.reads(), entity);
-    state.log.push(dying.sentence("die", ""));
-    fx::died(state, entity);
-    let summons: Vec<Entity> = state
+    let dying = Subject::of(r.reads(), entity);
+    r.beside().log.push(dying.sentence("die", ""));
+    fx::died_resolve(r, entity);
+    let summons: Vec<Entity> = r
+        .state()
         .select::<(Entity, &Summoned)>()
         .iter()
         .filter(|&(_, summoned)| summoned.owner == entity)
         .map(|(summon, _)| summon)
         .collect();
     for summon in summons {
-        state
-            .commands
-            .push_back(Command::from(crate::verbs::Dismiss(summon)));
+        r.push(Command::from(crate::verbs::Dismiss(summon)));
     }
-    if entity == state.player {
-        state.game_over = true;
-        state.give(entity, Dead);
+    if is_player {
+        *r.beside().game_over = true;
+        r.give(entity, Dead);
         return;
     }
-    crate::craft::leave_yields(state, entity);
-    state.give(entity, Dead);
-    state.reaping.push(entity);
+    crate::craft::leave_yields(r, entity);
+    r.give(entity, Dead);
+    r.push(Command::Reap(entity));
 }
 
 /// `Command::UseUp` applier.
-pub(crate) fn use_up(state: &mut GameState, holder: Entity, item: Entity) {
-    if !holding::carried(state.reads(), holder).contains(&item) {
+pub(crate) fn use_up(r: &mut Resolve<'_>, holder: Entity, item: Entity) {
+    if !holding::carried(r.reads(), holder).contains(&item) {
         return;
     }
-    let used = Subject::of(state.reads(), item);
-    state.log.push(used.sentence("crumble", "to dust"));
-    state.unstow(holder, item);
-    holding::drop_with_holdings(state, item);
+    let used = Subject::of(r.reads(), item);
+    r.beside().log.push(used.sentence("crumble", "to dust"));
+    r.unstow(holder, item);
+    r.drop_with_holdings(item);
 }
 
 /// `Command::Dismiss` applier.
-pub(crate) fn dismiss(state: &mut GameState, entity: Entity) {
+pub(crate) fn dismiss(r: &mut Resolve<'_>, entity: Entity) {
     // A corpse (or one already dismissed) is out of play: no second line.
-    if !is_live(state, entity) {
+    if !is_live(r.state(), entity) {
         return;
     }
-    let leaving = Subject::of(state.reads(), entity);
-    state.log.push(leaving.sentence("fade", "away"));
-    state.give(entity, Dead);
-    state.reaping.push(entity);
+    let leaving = Subject::of(r.reads(), entity);
+    r.beside().log.push(leaving.sentence("fade", "away"));
+    r.give(entity, Dead);
+    r.push(Command::Reap(entity));
 }

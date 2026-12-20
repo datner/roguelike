@@ -64,10 +64,11 @@ pub(crate) fn start(
 
 /// `LastOut`'s Do: despawns `thing` once its `Lasts` has run out; a no-op
 /// when it is gone or still lasts (a stale timer).
-pub(crate) fn last_out(state: &mut GameState, thing: Entity) {
-    let lasts = state.part::<Lasts>(thing).map(|lasts| *lasts);
-    if lasts.is_some_and(|lasts| !lasts.is_active(state.now)) {
-        state.drop_entity(thing);
+pub(crate) fn last_out(r: &mut crate::base::resolve::Resolve<'_>, thing: Entity) {
+    use crate::base::resolve::Mutate;
+    let lasts = r.state().part::<Lasts>(thing).map(|lasts| *lasts);
+    if lasts.is_some_and(|lasts| !lasts.is_active(r.state().now)) {
+        r.drop_entity(thing);
     }
 }
 
@@ -197,7 +198,7 @@ mod tests {
         crate::fov::update(&mut state);
         assert!(!crate::ai::can_see_player(&state.sight(), archer));
         state.now = Tick(crate::cost::TICKS_PER_TURN);
-        last_out(&mut state, puff);
+        state.run(crate::verbs::LastOut(puff).into());
         assert!(
             state.reads().entity(puff).is_some(),
             "still lasting: a stale timer is a no-op"

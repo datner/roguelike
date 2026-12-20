@@ -600,47 +600,6 @@ fn with_article(noun: &str) -> String {
     format!("{article} {noun}")
 }
 
-/// `Command::Salvage` applier: `item` is gone (with what it holds), what it
-/// returns is in `actor`'s pack every time, and its recipe is known after the
-/// first. No XP and no roll: what it gives is materials (docs/plans/salvage.md).
-pub(crate) fn salvage(state: &mut GameState, actor: Entity, item: Entity) {
-    if salvageable(state, actor, item).is_err() {
-        return;
-    }
-    let Some(salvage) = state.part::<Salvage>(item).map(|s| (*s).clone()) else {
-        return;
-    };
-    let who = Subject::of(state.reads(), actor);
-    let message = who.sentence(
-        "take",
-        &format!("{} apart", Subject::of(state.reads(), item).noun()),
-    );
-    state.log.push(message);
-    state.unstow(actor, item);
-    crate::holding::drop_with_holdings(state, item);
-    let mut kept = Vec::new();
-    for part in &salvage.returns {
-        if state
-            .spawn(Spawn::blueprint(part).carried_by(actor))
-            .is_ok()
-        {
-            let noun = state.blueprints.get(part).and_then(|b| b.noun());
-            kept.push(with_article(noun.unwrap_or(part)));
-        }
-    }
-    if let Some((last, rest)) = kept.split_last() {
-        let list = if rest.is_empty() {
-            last.clone()
-        } else {
-            format!("{} and {last}", rest.join(", "))
-        };
-        state.log.push(who.sentence("keep", &list));
-    }
-    if let Some(recipe) = &salvage.recipe {
-        learn(state, actor, recipe);
-    }
-}
-
 /// `salvage` through the applier's capability.
 pub(crate) fn salvage_resolve(r: &mut Resolve<'_>, actor: Entity, item: Entity) {
     if salvageable(r.state(), actor, item).is_err() {
@@ -725,96 +684,6 @@ fn at_workbench(state: &GameState, actor: Entity) -> bool {
     (-1..=1).any(|dy| {
         (-1..=1).any(|dx| state.map.get(at.x + dx, at.y + dy) == Some(&crate::map::Tile::Workbench))
     })
-}
-
-/// `Command::Craft` applier: uses up the inputs and makes the product,
-/// edited by every property of what went in.
-pub(crate) fn craft(
-    state: &mut GameState,
-    actor: Entity,
-    recipe: u32,
-    chosen: [Option<Entity>; MAX_SLOTS],
-) {
-    let ready = match ready(state, actor, recipe, chosen) {
-        Ok(ready) => ready,
-        Err(why) => {
-            state.log.push(why);
-            return;
-        }
-    };
-    let Some(def) = usize::try_from(ready.recipe)
-        .ok()
-        .and_then(|i| state.blueprints.recipes().get(i))
-        .cloned()
-    else {
-        return;
-    };
-    let materials: Vec<BlueprintId> = ready
-        .inputs
-        .iter()
-        .filter_map(|&input| {
-            let made = state.part::<Made>(input)?;
-            state.blueprints.id(&made.0)
-        })
-        .collect();
-    let properties = properties_of(state, &materials);
-    let book = state.blueprints.skills().clone();
-    let skills: Vec<_> = def.skills.iter().filter_map(|name| book.id(name)).collect();
-    let level = crate::skill::effective(state.reads(), &book, actor, &skills);
-    // A working's difficulty adds the input's own number for its method.
-    let hardness = def
-        .shapes
-        .as_ref()
-        .and_then(|shaping| {
-            let input = *ready.inputs.first()?;
-            Fitting::of_thing(state.reads(), input)
-                .workable
-                .into_iter()
-                .find_map(|(method, number)| (method == shaping.method).then_some(number))
-        })
-        .unwrap_or(0);
-    let over = i64::from(level) - i64::from(def.difficulty + hardness);
-    let made = quality(over, state.rngs.craft.random_range(0..100));
-    // Each material trains as its own kind of thing, so a new one teaches
-    // and the hundredth of the same does not (ADR 0017).
-    let share = (crate::skill::BASE_XP / u32::try_from(ready.inputs.len()).unwrap_or(1)).max(1);
-    for &input in &ready.inputs {
-        crate::skill::grow(state, actor, &skills, input, share);
-    }
-    for &input in &ready.inputs {
-        state.unstow(actor, input);
-        crate::holding::drop_with_holdings(state, input);
-    }
-    // A working makes a count by how well it went, each `Plain`.
-    let (count, quality) = match &def.shapes {
-        None => (1, made),
-        Some(shaping) => (
-            match made {
-                Quality::Crude => shaping.yields.0,
-                Quality::Plain => (shaping.yields.0 + shaping.yields.1) / 2,
-                Quality::Fine => shaping.yields.1,
-            },
-            Quality::Plain,
-        ),
-    };
-    let Some(first) = make(state, &def, &materials, quality, Some(actor)) else {
-        return;
-    };
-    for _ in 1..count {
-        make(state, &def, &materials, quality, Some(actor));
-    }
-    let thing = Subject::of(state.reads(), first);
-    let mut line = Subject::of(state.reads(), actor).sentence("make", thing.noun());
-    if count > 1 {
-        let stem = line.strip_suffix('.').unwrap_or(&line).to_string();
-        line = format!("{stem} ({count} in all).");
-    }
-    state.log.push(line);
-    crate::hint::fire(state, crate::hint::Trigger::Workbench);
-    // Working something rare can inspire; common materials never do.
-    if properties.iter().any(|property| property == "rare") {
-        crate::discovery::inspire(state, actor);
-    }
 }
 
 /// `craft` through the applier's capability.
@@ -1216,37 +1085,42 @@ const CERTAIN_BP: u32 = 10_000;
 
 /// `dead` leaves what its `Yields` lists on its tile, each at its chance.
 /// Called by `die` before the body is gone.
-pub(crate) fn leave_yields(state: &mut GameState, dead: Entity) {
-    let Some(at) = state.part::<Position>(dead).map(|position| *position) else {
+pub(crate) fn leave_yields(r: &mut Resolve<'_>, dead: Entity) {
+    let Some(at) = r.state().part::<Position>(dead).map(|position| *position) else {
         return;
     };
-    let Some(yields) = state.part::<Yields>(dead).map(|y| y.0.clone()) else {
+    let Some(yields) = r.state().part::<Yields>(dead).map(|y| y.0.clone()) else {
         return;
     };
-    let seen = state.memory.visible.get(at.x, at.y) == Some(&true);
-    let player = state.player;
-    let scavenging = state.blueprints.skills().core().map(|core| core.scavenging);
+    let seen = r.state().memory.visible.get(at.x, at.y) == Some(&true);
+    let player = r.state().player;
+    let scavenging = r
+        .state()
+        .blueprints
+        .skills()
+        .core()
+        .map(|core| core.scavenging);
     let level = scavenging.map_or(0, |skill| {
-        crate::skill::level(crate::skill::xp(state.reads(), player, skill))
+        crate::skill::level(crate::skill::xp(r.reads(), player, skill))
     });
     for entry in yields {
         let chance = entry.chance_bp + level * SCAVENGING_BP_PER_LEVEL;
-        if state.rngs.craft.random_range(0..CERTAIN_BP) >= chance {
+        if r.beside().rngs.craft.random_range(0..CERTAIN_BP) >= chance {
             continue;
         }
-        let Ok(thing) = state.spawn(Spawn::blueprint(&entry.blueprint).at(at.x, at.y)) else {
+        let Ok(thing) = r.spawn(Spawn::blueprint(&entry.blueprint).at(at.x, at.y)) else {
             continue;
         };
         if seen {
             // Seen falling, so it is found, like a dropped item.
-            state.give(thing, Found);
-            let left = Subject::of(state.reads(), thing);
-            let line = Subject::of(state.reads(), dead).sentence("leave", left.noun());
-            state.log.push(line);
+            r.give(thing, Found);
+            let left = Subject::of(r.reads(), thing);
+            let line = Subject::of(r.reads(), dead).sentence("leave", left.noun());
+            r.beside().log.push(line);
             // Picking over what a fight left trains Scavenging, by the kind
             // of creature (ADR 0017).
             if let Some(skill) = scavenging {
-                crate::skill::train(state, player, &[skill], dead, crate::skill::BASE_XP / 2);
+                crate::skill::train_resolve(r, player, &[skill], dead, crate::skill::BASE_XP / 2);
             }
         }
     }

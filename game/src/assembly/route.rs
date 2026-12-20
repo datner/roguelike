@@ -111,6 +111,7 @@ fn route(state: &mut GameState, command: Command) {
         Command::Descend(verb, cause) => {
             bracket_with::<_, crate::verbs::DescendRules>(state, verb, cause);
         }
+        Command::EnterFloor(request) => crate::dive::apply(state, request),
         Command::Start(verb, cause) => {
             bracket_with::<_, crate::verbs::StartRules>(state, verb, cause);
         }
@@ -238,6 +239,7 @@ fn apply_bookkeeping(r: &mut Resolve<'_>, command: Command) {
         | Command::Sprint(..)
         | Command::Douse(..)
         | Command::Descend(..)
+        | Command::EnterFloor(..)
         | Command::Start(..)
         | Command::Fix(..)
         | Command::ClimbDown(..)
@@ -280,6 +282,7 @@ fn apply_bookkeeping(r: &mut Resolve<'_>, command: Command) {
         Command::SetRoute { actor, to } => {
             state.give(actor, crate::entity::Route { to });
         }
+        Command::Reap(entity) => state.reaping.push(entity),
         Command::AdvanceClock { ticks } => time::advance_clock(state, ticks),
         Command::UpdateFov => {
             fov::update(state);

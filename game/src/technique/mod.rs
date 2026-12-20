@@ -28,8 +28,10 @@ pub(crate) use aim::Footprint;
 pub(crate) use aim::{creature_at, fired, footprint, loosed, marked, refusal, shaped};
 #[cfg(test)]
 pub(crate) use perform::land;
+#[cfg(test)]
+pub(crate) use perform::stagger;
 pub(crate) use perform::{
-    Perform, PerformRules, land_resolve, stagger, stagger_resolve, telegraphed, winding_up,
+    Perform, PerformRules, land_resolve, stagger_resolve, telegraphed, winding_up,
 };
 #[cfg_attr(
     not(test),
@@ -50,14 +52,8 @@ pub(crate) use ready::{Refusal, need_words};
     reason = "kept at its old path; no caller outside technique"
 )]
 pub(crate) use shove::Landing;
-#[cfg_attr(
-    not(test),
-    expect(
-        unused_imports,
-        reason = "kept at its old path; no caller outside technique"
-    )
-)]
-pub(crate) use shove::shove;
+#[cfg(test)]
+pub(crate) use shove::shove_now;
 pub(crate) use shove::{Ends, ride, shove_landing};
 pub use view::{StyleChange, TechniqueView, techniques};
 

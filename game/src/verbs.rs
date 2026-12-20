@@ -5,7 +5,7 @@
 
 use hecs::Entity;
 
-use crate::action::{Action, Asked, On, Verb, rules_with_act};
+use crate::action::{On, Verb, rules_with_act};
 use crate::command;
 use crate::cost;
 use crate::effect::DurationChange;
@@ -24,73 +24,16 @@ macro_rules! plain {
             act: $act:expr $(,)?
         }
     ) => {
-        plain_rules!($name, $label, |$v, $s| {
+        plain_rules!($name, $label, |$v, s| {
             actor: $actor,
             on: $on,
             who: $who,
             cost: $cost,
         });
         rules_with_act!(
-            #[expect(
-                clippy::disallowed_methods,
-                reason = "11e: the legacy plain-verb adapter remains until its appliers convert; tracked by scripts/state-mut.tsv"
-            )]
-            $rules for $name, |$v, r, _action| {
-            let $s = r.state_mut();
+            $rules for $name, |$v, $s, _action| {
             $act
         });
-    };
-    (
-        $name:ident, $label:literal, |$v:ident, $s:ident| {
-            actor: $actor:expr,
-            on: $on:expr,
-            who: $who:expr,
-            cost: $cost:expr,
-            act: $act:expr $(,)?
-        }
-    ) => {
-        #[allow(
-            unused_variables,
-            reason = "a plain verb names itself and the state in its expressions; not every one uses both"
-        )]
-        impl Verb for $name {
-            const NAME: &'static str = $label;
-            type Ask = ();
-            type Result = ();
-
-            fn actor(&self) -> Entity {
-                let $v = self;
-                $actor
-            }
-
-            fn on(&self, $s: &GameState) -> On {
-                let $v = self;
-                $on
-            }
-
-            fn participants(&self) -> [Option<Entity>; 2] {
-                let $v = self;
-                $who
-            }
-
-            fn cost(&self, $s: &GameState) -> Option<i64> {
-                let $v = self;
-                $cost
-            }
-
-            fn ask(&self, _state: &GameState) {}
-
-            fn act(self, $s: &mut GameState, _action: &Action, _asked: Asked<()>) {
-                let $v = self;
-                $act
-            }
-        }
-
-        impl From<$name> for command::Command {
-            fn from(verb: $name) -> Self {
-                command::Command::$name(verb, None)
-            }
-        }
     };
 }
 
@@ -257,12 +200,11 @@ pub(crate) struct Craft {
     pub recipe: u32,
     pub inputs: [Option<Entity>; crate::craft::MAX_SLOTS],
 }
-plain!(Craft, "Craft", |v, s| {
+plain_rules!(Craft, "Craft", |v, s| {
     actor: v.actor,
     on: On::Nothing,
     who: [Some(v.actor), None],
     cost: Some(cost::CRAFT),
-    act: crate::craft::craft(s, v.actor, v.recipe, v.inputs),
 });
 
 /// `actor` takes `item` apart (`craft::salvage`).
@@ -271,12 +213,11 @@ pub(crate) struct Salvage {
     pub actor: Entity,
     pub item: Entity,
 }
-plain!(Salvage, "Salvage", |v, s| {
+plain_rules!(Salvage, "Salvage", |v, s| {
     actor: v.actor,
     on: On::Item(v.item),
     who: [Some(v.actor), Some(v.item)],
     cost: Some(cost::SALVAGE),
-    act: crate::craft::salvage(s, v.actor, v.item),
 });
 
 /// Close an open door beside the actor (`command::close_door`).
@@ -356,7 +297,7 @@ plain!(Descend, DescendRules, "Descend", |v, s| {
     on: On::Nothing,
     who: [Some(v.0), None],
     cost: Some(cost::STAIRS),
-    act: crate::dive::descend(s, v.0),
+    act: s.push(crate::command::Command::EnterFloor(crate::dive::FloorEntry::Next(v.0))),
 });
 
 /// Start a dive at camp's entrance on `floor`: floor 1 or a landing held there (`fix::starts`).
@@ -370,7 +311,7 @@ plain!(Start, StartRules, "Start", |v, s| {
     on: On::Nothing,
     who: [Some(v.actor), None],
     cost: Some(cost::STAIRS),
-    act: crate::dive::descend_to(s, v.actor, v.floor),
+    act: s.push(crate::command::Command::EnterFloor(crate::dive::FloorEntry::Start { actor: v.actor, floor: v.floor })),
 });
 
 /// Fix a hold on the way-landing the actor stands on (`fix::fix`).
@@ -395,7 +336,7 @@ plain!(Ascend, AscendRules, "Ascend", |v, s| {
     on: On::Nothing,
     who: [Some(v.0), None],
     cost: Some(cost::STAIRS),
-    act: crate::dive::ascend(s, v.0),
+    act: s.push(crate::command::Command::EnterFloor(crate::dive::FloorEntry::Camp(v.0))),
 });
 
 /// Take up a style `actor` knows, or set aside the one they follow
@@ -424,7 +365,7 @@ plain!(Recharge, RechargeRules, "Recharge", |v, s| {
     on: On::Nothing,
     who: [Some(v.spell), None],
     cost: None,
-    act: crate::spell::recharge(s, v.spell, v.duration),
+    act: crate::spell::recharge_resolve(s, v.spell, v.duration),
 });
 
 /// `item`, which `holder` carries, is used up (a read scroll).
@@ -499,7 +440,7 @@ plain!(SpendMana, SpendManaRules, "SpendMana", |v, s| {
     on: On::Nothing,
     who: [Some(v.caster), None],
     cost: None,
-    act: crate::spell::spend_mana(s, v.caster, v.amount),
+    act: crate::spell::spend_mana_resolve(s, v.caster, v.amount),
 });
 
 /// Bank `amount` heat on `caster` (`spell::add_heat`), venting it as a fire
@@ -514,7 +455,7 @@ plain!(AddHeat, AddHeatRules, "AddHeat", |v, s| {
     on: On::Nothing,
     who: [Some(v.caster), None],
     cost: None,
-    act: crate::spell::add_heat(s, v.caster, v.amount),
+    act: crate::spell::add_heat_resolve(s, v.caster, v.amount),
 });
 
 /// A bleeding effect's tick: the effect acts, on its holder (`effect::bleed_tick`).

@@ -60,6 +60,7 @@ fn scale(ticks: u64, bp: u32) -> u64 {
 /// Makes `creature` an opening: queues the `OffBalance` effect on it. The one
 /// place the openings made by the ground, a shove and a deflected blow share;
 /// re-applying does what `ApplyEffect` does for any effect.
+#[cfg(test)]
 pub(crate) fn unbalance(state: &mut GameState, creature: Entity) {
     if creature != state.player {
         crate::hint::fire(state, crate::hint::Trigger::Opening);
@@ -205,6 +206,7 @@ pub(crate) fn spend_resolve(r: &mut Resolve<'_>, creature: Entity) {
 /// `ApplyEffect` applier: spawns `blueprint`, starts it now, and attaches it
 /// to `target`. A target that is gone (e.g. killed by the hit that applied
 /// the effect) is a silent no-op.
+#[cfg(test)]
 pub(crate) fn apply_effect(
     state: &mut GameState,
     target: Entity,
@@ -222,6 +224,7 @@ pub(crate) fn apply_effect(
     state.log.making_opening(false);
 }
 
+#[cfg(test)]
 fn make_effect(
     state: &mut GameState,
     target: Entity,

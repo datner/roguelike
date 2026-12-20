@@ -811,6 +811,17 @@ pub(crate) fn descend(state: &mut GameState, actor: Entity) {
     descend_to(state, actor, 1);
 }
 
+pub(crate) use crate::command::FloorEntry;
+
+/// Applies a queued floor transition as one kernel operation.
+pub(crate) fn apply(state: &mut GameState, request: FloorEntry) {
+    match request {
+        FloorEntry::Next(actor) => descend(state, actor),
+        FloorEntry::Start { actor, floor } => descend_to(state, actor, floor),
+        FloorEntry::Camp(actor) => ascend(state, actor),
+    }
+}
+
 /// `descend`, starting a dive from camp on `start`: floor 1 or a landing the character holds
 /// in that dungeon (`fix::starts`). From a floor `start` is ignored.
 pub(crate) fn descend_to(state: &mut GameState, actor: Entity, start: u32) {

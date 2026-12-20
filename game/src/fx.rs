@@ -294,6 +294,7 @@ pub(crate) fn strike_resolve(
 
 /// Records `kind` at `from`, out of the player's sight, if it is within
 /// `EARSHOT` of them.
+#[cfg(test)]
 fn heard(state: &mut GameState, from: (i32, i32), kind: Noise) {
     let Some(player) = crate::ranged::position(state, state.player) else {
         return;
@@ -301,6 +302,46 @@ fn heard(state: &mut GameState, from: (i32, i32), kind: Noise) {
     if crate::ranged::distance(player, from) <= EARSHOT {
         state.fx.push(Fx::Heard { from, kind });
     }
+}
+
+/// `died` through an applier's mutation capability.
+pub(crate) fn died_resolve(r: &mut crate::base::resolve::Resolve<'_>, entity: Entity) {
+    let state = r.state();
+    let Some(glyph) = crate::state::glyph_of(state, entity) else {
+        return;
+    };
+    let Some(at) = crate::ranged::position(state, entity) else {
+        return;
+    };
+    let Some(who) = state.part::<SpawnSeq>(entity).map(|who| *who) else {
+        return;
+    };
+    let player = crate::ranged::position(state, state.player);
+    let seen_here = seen(state, at);
+    let from = state.fx.iter().rev().find_map(|fx| match fx {
+        Fx::Strike {
+            from, at: struck, ..
+        } if *struck == at => Some(*from),
+        _ => None,
+    });
+    let beside = r.beside();
+    if !seen_here {
+        if let Some(player) = player
+            && crate::ranged::distance(player, at) <= EARSHOT
+        {
+            beside.fx.push(Fx::Heard {
+                from: at,
+                kind: Noise::Death,
+            });
+        }
+        return;
+    }
+    beside.fx.push(Fx::Death {
+        who,
+        at,
+        glyph,
+        from,
+    });
 }
 
 /// Logs one line for what was heard among `turn`'s effects (a death before a
@@ -366,36 +407,6 @@ pub fn player(state: &GameState) -> Option<SpawnSeq> {
 /// The player's tile: where a frontend hears what the effects say from.
 pub fn player_at(state: &GameState) -> Option<(i32, i32)> {
     crate::ranged::position(state, state.player)
-}
-
-/// Records `entity`'s death where it stood, with what it looked like and the
-/// tile of the blow that killed it (the last `Strike` on that tile).
-pub(crate) fn died(state: &mut GameState, entity: Entity) {
-    let Some(glyph) = crate::state::glyph_of(state, entity) else {
-        return;
-    };
-    let Some(at) = crate::ranged::position(state, entity) else {
-        return;
-    };
-    let Some(who) = state.part::<SpawnSeq>(entity).map(|who| *who) else {
-        return;
-    };
-    if !seen(state, at) {
-        heard(state, at, Noise::Death);
-        return;
-    }
-    let from = state.fx.iter().rev().find_map(|fx| match fx {
-        Fx::Strike {
-            from, at: struck, ..
-        } if *struck == at => Some(*from),
-        _ => None,
-    });
-    state.fx.push(Fx::Death {
-        who,
-        at,
-        glyph,
-        from,
-    });
 }
 
 #[cfg(test)]
@@ -541,7 +552,7 @@ mod tests {
         let near = (player.0 + EARSHOT - 1, player.1);
         let (one, other) = unseen_pair(&mut state, near);
         strike(&mut state, one, other, Weight::Solid);
-        died(&mut state, other);
+        state.run(crate::verbs::Die { entity: other }.into());
         let other_at = (near.0 + 1, near.1);
         assert_eq!(
             take_fx(&mut state),
@@ -560,7 +571,7 @@ mod tests {
         let mut state = bare_state();
         let (one, other) = unseen_pair(&mut state, (player.0 + EARSHOT, player.1));
         strike(&mut state, one, other, Weight::Solid);
-        died(&mut state, other);
+        state.run(crate::verbs::Die { entity: other }.into());
         assert!(take_fx(&mut state).is_empty());
     }
 

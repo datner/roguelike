@@ -259,7 +259,9 @@ applier), and pushes what need not be seen end (ADR 0037, Order and ownership).
   itself, free).
   **Bookkeeping** is never bracketed. It is either a command with no actor (`UpdateFov`,
   `KeepLedger`, `AdvanceClock`) or a change to a creature's mind (`Notice`, `Break`, `Stand`,
-  `Rally`, `Chased`, `Steady`, `SetRoute`, `FindItems`). AI decides outside events, so no part
+  `Rally`, `Chased`, `Steady`, `SetRoute`, `FindItems`, `Reap`) or a change of floor
+  (`EnterFloor`: `Descend`, `Start`, `Ascend`, `ClimbDown` and `Fall` push it, so the drain
+  builds and populates the floor after their Done, ADR 0048). AI decides outside events, so no part
   answers those (ADR 0037). One whose actor is gone or `Dead` is skipped, and a creature's despawn
   waits for the drain's end (`GameState.reaping`, ADR 0040).
 - `state.run(cmd)` pushes it and drains the queue. `apply_commands`, for each command:

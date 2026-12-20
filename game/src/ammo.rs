@@ -156,13 +156,17 @@ rules_with_act!(QuiverRules for QuiverVerb, |v, r, _action| {
 
 /// Picking up ammunition fills an equipped quiver before the pack (ADR
 /// 0013). Returns whether `arrow` went in one.
-pub(crate) fn stow_found(state: &mut GameState, actor: Entity, arrow: Entity) -> bool {
-    let Some(quiver) = quiver_with_room(state.reads(), actor, arrow) else {
+pub(crate) fn stow_found(
+    r: &mut crate::base::resolve::Resolve<'_>,
+    actor: Entity,
+    arrow: Entity,
+) -> bool {
+    let Some(quiver) = quiver_with_room(r.reads(), actor, arrow) else {
         return false;
     };
-    state.stow(quiver, arrow);
-    let line = quivered_line(state.reads(), actor, arrow);
-    state.log.push(line);
+    r.stow(quiver, arrow);
+    let line = quivered_line(r.reads(), actor, arrow);
+    r.beside().log.push(line);
     true
 }
 

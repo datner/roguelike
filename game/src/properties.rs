@@ -556,7 +556,14 @@ proptest! {
                     .unwrap(),
             );
         }
-        crate::craft::craft(&mut crafted, player, u32::try_from(index).unwrap(), chosen);
+        crafted.run(
+            crate::verbs::Craft {
+                actor: player,
+                recipe: u32::try_from(index).unwrap(),
+                inputs: chosen,
+            }
+            .into(),
+        );
         let product = crate::holding::carried(crafted.reads(), player)
             .into_iter()
             .find(|&thing| {

@@ -5,10 +5,11 @@
 
 use hecs::Entity;
 
+use crate::Place;
+use crate::base::resolve::{Mutate, Resolve};
 use crate::entity::{Hold, Position};
 use crate::map::Tile;
 use crate::state::GameState;
-use crate::{Place, command};
 
 /// Why `actor` cannot fix `item` here, in words: not a hold, not on a way-landing's stairs up,
 /// or a dungeon with no hold. One check, shared by the refused input and nothing else.
@@ -35,21 +36,26 @@ pub(crate) fn refusal(state: &GameState, actor: Entity, item: Entity) -> Option<
 
 /// `Fix` applier: records the landing on the character, lays the hold down on the tile and
 /// spends it (it keeps its look, loses `Hold`, so it is a sign and no start).
-pub(crate) fn fix(state: &mut GameState, actor: Entity, item: Entity) {
-    if actor != state.player || refusal(state, actor, item).is_some() {
+pub(crate) fn fix(r: &mut Resolve<'_>, actor: Entity, item: Entity) {
+    if actor != r.state().player || refusal(r.state(), actor, item).is_some() {
         return;
     }
-    let Place::Floor { dungeon, floor, .. } = &state.place else {
+    let Place::Floor { dungeon, floor, .. } = &r.state().place else {
         return;
     };
     let landing = (dungeon.clone(), *floor);
-    command::drop_item(state, actor, item);
-    state.forget::<Hold>(item);
-    state.log.push(format!(
+    let Some(at) = r.state().part::<Position>(actor).map(|at| *at) else {
+        return;
+    };
+    r.unstow(actor, item);
+    r.give_all(item, (at, crate::entity::Found));
+    r.give(item, crate::entity::Left);
+    r.forget::<Hold>(item);
+    r.beside().log.push(format!(
         "You fix the hold here. You may start later dives from floor {}.",
         landing.1
     ));
-    state.kept.held.insert(landing);
+    r.beside().kept.held.insert(landing);
 }
 
 /// The floors a dive into `dungeon` may start on for this character: floor 1, then each

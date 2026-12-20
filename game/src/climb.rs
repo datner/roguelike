@@ -115,10 +115,6 @@ impl Rules<ClimbDown> for ClimbDownRules {
         verb.provokes(state, ask)
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "whole-world floor generation has no Resolve capability yet; isolate the exception here"
-    )]
     fn act(verb: ClimbDown, r: &mut Resolve<'_>, _action: &Action, _asked: Asked<()>) {
         // The rope stays on the chasm's rim: it must not cross with the climber.
         r.unstow(verb.actor, verb.item);
@@ -126,8 +122,10 @@ impl Rules<ClimbDown> for ClimbDownRules {
         r.beside()
             .log
             .push("You make the rope fast and climb down.");
-        // `descend` builds the next floor on `&mut GameState` until slice 12.
-        crate::dive::descend(r.state_mut(), verb.actor);
+        // The kernel builds, installs, enters and populates the floor (`dive::FloorEntry`).
+        r.push(crate::command::Command::EnterFloor(
+            crate::dive::FloorEntry::Next(verb.actor),
+        ));
     }
 }
 

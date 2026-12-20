@@ -422,17 +422,6 @@ pub(crate) trait Verb: Copy + Debug + 'static {
     ) -> Option<crate::opportunity::Provoked> {
         None
     }
-
-    /// The Do: the one mutation. Reads what parts decided only from `asked`;
-    /// fires no event. A verb converted to its `Rules` has its Do there and never reaches this.
-    fn act(
-        self,
-        _state: &mut GameState,
-        _action: &Action,
-        _asked: Asked<Self::Ask>,
-    ) -> Self::Result {
-        unreachable!("{} runs through its Rules", Self::NAME)
-    }
 }
 
 /// A verb's rules apart from its data (game-split, Cutting the giant): what the bracket asks to
@@ -525,12 +514,10 @@ impl<V: Verb> Rules<V> for ViaVerb {
     fn provokes(verb: &V, state: &GameState, ask: &V::Ask) -> Option<crate::opportunity::Provoked> {
         verb.provokes(state, ask)
     }
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "11e: ViaVerb remains until every legacy Verb::act converts to Resolve"
-    )]
-    fn act(verb: V, r: &mut Resolve<'_>, action: &Action, asked: Asked<V::Ask>) -> V::Result {
-        verb.act(r.state_mut(), action, asked)
+    /// `ViaVerb` only answers Consider-side questions (`Action::of_verb`, `preview`); no route
+    /// names it, so it has no Do. A verb that acts has its own `Rules`.
+    fn act(_verb: V, _r: &mut Resolve<'_>, _action: &Action, _asked: Asked<V::Ask>) -> V::Result {
+        unreachable!("{} runs through its Rules", V::NAME)
     }
 }
 

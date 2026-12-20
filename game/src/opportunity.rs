@@ -628,7 +628,7 @@ mod tests {
         let player = state.player;
         state.give(player, Opportunist);
         let before = health(&state, foes[0]);
-        crate::technique::shove(&mut state, player, foes[0], 2);
+        crate::technique::shove_now(&mut state, player, foes[0], 2);
         apply_commands(&mut state);
         assert_eq!(health(&state, foes[0]), before);
         assert_eq!(blows(&state), 0);

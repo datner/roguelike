@@ -319,6 +319,7 @@ pub(crate) fn invent_resolve(r: &mut Resolve<'_>, learner: Entity) {
 /// Each followed style whose skill has reached the level of one of its
 /// inventions teaches it, unless `learner` knows it already (ADR 0024).
 /// Called only from `skill::train`, after a use with stakes.
+#[cfg(test)]
 pub(crate) fn invent(state: &mut GameState, learner: Entity) {
     let inventions: Vec<(String, BlueprintId)> = followed(state.reads(), learner)
         .into_iter()

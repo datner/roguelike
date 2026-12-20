@@ -176,6 +176,7 @@ pub(crate) fn made(state: &GameState, learner: Entity) -> Vec<String> {
 /// requirements of, in file order, is made: a proficiency or a technique is
 /// attached, a style becomes known. Called only from `skill::train`, after a use with
 /// stakes.
+#[cfg(test)]
 pub(crate) fn inspire(state: &mut GameState, learner: Entity) {
     let mut discovered = made(state, learner);
     let new: Vec<(String, Granted)> = state

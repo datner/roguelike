@@ -309,8 +309,16 @@ pub fn unbalance(state: &mut GameState, at: (i32, i32)) -> bool {
     let Some(creature) = crate::technique::creature_at(state.reads(), at) else {
         return false;
     };
-    crate::effect::unbalance(state, creature);
-    crate::command::apply_commands(state);
+    if let Some(reeling) = state.blueprints.id("OffBalance") {
+        state.run(
+            crate::verbs::ApplyEffect {
+                target: creature,
+                blueprint: reeling,
+                giver: None,
+            }
+            .into(),
+        );
+    }
     state.fx.clear();
     true
 }

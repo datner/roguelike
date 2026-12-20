@@ -6,6 +6,10 @@ use crate::state::tests::bare_state;
 use crate::testkit::{last_log, see_everything, sure_hits, thing};
 use crate::time::take_turn;
 
+fn shove(state: &mut GameState, pusher: Entity, target: Entity, tiles: i32) {
+    shove_now(state, pusher, target, tiles);
+}
+
 /// A lunge as `Lunge.ron` has it, needing what `needs` names.
 fn lunge(stamina: u32, needs: Vec<Need>) -> Technique {
     Technique {
@@ -1041,7 +1045,7 @@ fn a_braced_creature_is_not_knocked_back() {
     let player = state.player;
     let goblin = tough_goblin(&mut state, (2, 2));
     brace(&mut state, goblin);
-    crate::technique::shove(&mut state, player, goblin, 2);
+    shove(&mut state, player, goblin, 2);
     assert_eq!(at(&state, goblin), (2, 2));
 }
 

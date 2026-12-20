@@ -354,7 +354,7 @@ mod tests {
         teach(&mut state, &[Trigger::ItemToBank]);
         let player = state.player;
         thing("scrap").item().at(1, 1).make(&mut state);
-        crate::command::pick_up(&mut state, player);
+        state.run(crate::verbs::PickUp(player).into());
         assert_eq!(shown(&state, Trigger::ItemToBank), 0, "not a material");
         thing("ore")
             .item()
@@ -362,7 +362,7 @@ mod tests {
             .with(crate::entity::Stock("chunk".into()))
             .at(1, 1)
             .make(&mut state);
-        crate::command::pick_up(&mut state, player);
+        state.run(crate::verbs::PickUp(player).into());
         assert_eq!(shown(&state, Trigger::ItemToBank), 1);
     }
 

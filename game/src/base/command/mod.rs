@@ -88,6 +88,19 @@ impl DamageCause {
     }
 }
 
+/// A whole-world transition requested through the command queue (ADR 0048). An applier only
+/// queues it, so it never holds the whole state; the drain builds, installs, enters and
+/// populates the floor (`dive::apply`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FloorEntry {
+    /// The stairs down, or a rope or fall: the next floor.
+    Next(Entity),
+    /// A dive started at camp's entrance on `floor`.
+    Start { actor: Entity, floor: u32 },
+    /// Back up to camp.
+    Camp(Entity),
+}
+
 /// A verb's variant holds the verb (`verbs.rs`, `Move` and `Wait` here) and the
 /// action that caused it (`None` for a root), and runs through `bracket`
 /// (ADR 0037). The rest run as before until their verb moves:
@@ -141,6 +154,9 @@ pub(crate) enum Command {
     Sprint(verbs::Sprint, Option<Cause>),
     Douse(verbs::Douse, Option<Cause>),
     Descend(verbs::Descend, Option<Cause>),
+    /// The kernel builds, installs, enters and populates a requested floor.
+    /// Appliers only queue this; they never receive whole-world access.
+    EnterFloor(FloorEntry),
     /// Start a dive at camp's entrance on a chosen floor (`fix::starts`).
     Start(verbs::Start, Option<Cause>),
     /// Fix a hold on a way-landing (`fix`).
@@ -190,6 +206,8 @@ pub(crate) enum Command {
         actor: Entity,
         to: (i32, i32),
     },
+    /// Scheduler only: a dead creature's corpse is removed after the drain.
+    Reap(Entity),
     /// The player arrived on a tile: the floor items there become `Found`.
     FindItems(Entity),
     /// Scheduler only: move the clock forward and grant actors energy.

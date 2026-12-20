@@ -532,6 +532,7 @@ pub(crate) fn train_resolve(
 /// `learner` used `skills` against `subject`: each gains `base` XP, less the
 /// more often it has been used against that kind of thing (by name). Logs
 /// each level gained. Does nothing for creatures without `Learner`.
+#[cfg(test)]
 pub(crate) fn train(
     state: &mut GameState,
     learner: Entity,
@@ -554,6 +555,7 @@ pub(crate) fn train(
 /// with repetition against the same kind of thing, but whose stakes don't
 /// call for one (a craft from common materials, docs/plans/crafting.md). It
 /// charges no spark either, and returns what it granted.
+#[cfg(test)]
 pub(crate) fn grow(
     state: &mut GameState,
     learner: Entity,
@@ -699,6 +701,7 @@ fn grow_prepared(
 /// once, no matter how much charge one use brought: `Command::Spark` names
 /// the domain that charged most, `by_domain` clears, the leftover carries
 /// over, and the next threshold is drawn from the band.
+#[cfg(test)]
 fn charge(state: &mut GameState, learner: Entity, gains: &[(SkillId, u32)]) {
     let Some(mut spark) = state.part::<Spark>(learner).map(|spark| (*spark).clone()) else {
         return;
@@ -806,6 +809,7 @@ fn lead(by_domain: &[(Domain, u32)]) -> Option<Domain> {
 
 /// A fresh threshold, drawn from the band: deterministic luck, so that
 /// nobody is overly lucky or unlucky (docs/plans/sparks.md, Decisions).
+#[cfg(test)]
 fn next_threshold(state: &mut GameState) -> u32 {
     use rand::RngExt;
     state.rngs.spark.random_range(SPARK_BAND)

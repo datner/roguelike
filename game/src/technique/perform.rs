@@ -420,6 +420,7 @@ pub(crate) fn winding_up(reads: Reads<'_>, actor: Entity) -> Option<Entity> {
 
 /// Making `target` an opening, or moving it, while it winds up staggers it.
 /// Returns whether there was a wind-up to break.
+#[cfg(test)]
 pub(crate) fn stagger(state: &mut GameState, target: Entity) -> bool {
     let Some(telegraph) = winding_up(state.reads(), target) else {
         return false;

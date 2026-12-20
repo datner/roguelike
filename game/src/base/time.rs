@@ -313,8 +313,12 @@ fn ticks_until_next(state: &GameState) -> Option<u64> {
 /// scheduled, e.g. in tests) act for free. This module is the one writer of
 /// `Energy` (the `energy-owner` rule, ADR 0043): what is spent here and what
 /// the clock grants below are the whole of who acts when.
-pub(crate) fn spend_energy(state: &mut GameState, actor: Entity, cost: i64) {
-    if let Ok(mut energy) = state.world.get::<&mut Energy>(actor) {
+pub(crate) fn spend_energy(
+    state: &mut impl crate::base::resolve::Mutate,
+    actor: Entity,
+    cost: i64,
+) {
+    if let Some(energy) = state.parts::<&mut Energy>(actor) {
         energy.0 = energy.0.saturating_sub(cost);
     }
 }

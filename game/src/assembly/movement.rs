@@ -131,13 +131,13 @@ fn ambushers(state: &GameState, opener: Entity, door: (i32, i32)) -> Vec<Entity>
 /// `Command::Close`: the first open door beside `actor` (in `Dir::ALL`
 /// order) with nothing standing in it; `reject_input` has checked there is
 /// one.
-pub(crate) fn close_door(state: &mut GameState, actor: Entity) {
-    let Some((x, y)) = closable(state, actor) else {
+pub(crate) fn close_door(r: &mut Resolve<'_>, actor: Entity) {
+    let Some((x, y)) = closable(r.state(), actor) else {
         return;
     };
-    state.map.set(x, y, Tile::Door);
-    let closer = Subject::of(state.reads(), actor);
-    state.log.push(closer.sentence("close", "the door"));
+    r.beside().map.set(x, y, Tile::Door);
+    let closer = Subject::of(r.state().reads(), actor);
+    r.beside().log.push(closer.sentence("close", "the door"));
 }
 
 /// An open door beside `actor` that nothing stands in.
@@ -184,15 +184,17 @@ const FALL_DAMAGE: i32 = 4;
 
 /// `Command::Fall`: a creature forced into a chasm. The player drops to the
 /// next floor, hurt; anything else is gone.
-pub(crate) fn fall(state: &mut GameState, entity: Entity) {
-    let faller = Subject::of(state.reads(), entity);
-    state.log.push(faller.sentence("fall", "into the chasm"));
-    if entity == state.player {
-        crate::dive::descend(state, entity);
+pub(crate) fn fall(r: &mut Resolve<'_>, entity: Entity) {
+    let faller = Subject::of(r.state().reads(), entity);
+    r.beside()
+        .log
+        .push(faller.sentence("fall", "into the chasm"));
+    if entity == r.state().player {
+        r.push(Command::EnterFloor(crate::dive::FloorEntry::Next(entity)));
         // Shoved in on someone else's turn: look around now, not after the
         // player's next action.
-        state.commands.push_back(Command::UpdateFov);
-        state.commands.push_back(
+        r.push(Command::UpdateFov);
+        r.push(
             Damage {
                 target: entity,
                 amount: FALL_DAMAGE,
@@ -201,25 +203,25 @@ pub(crate) fn fall(state: &mut GameState, entity: Entity) {
             .into(),
         );
     } else {
-        state.commands.push_back(Die { entity }.into());
+        r.push(Die { entity }.into());
     }
 }
 
 /// `Command::Sink`: a creature forced into deep water (docs/plans/fights-2.md).
 /// Anything else drowns; the player hauls out where they went in and loses a
 /// turn floundering, so water costs tempo where a chasm costs a floor.
-pub(crate) fn sink(state: &mut GameState, entity: Entity) {
-    if entity == state.player {
-        state
+pub(crate) fn sink(r: &mut Resolve<'_>, entity: Entity) {
+    if entity == r.state().player {
+        r.beside()
             .log
-            .push("You plunge into the deep water and haul yourself out.");
-        spend_energy(state, entity, cost::FLOUNDER);
+            .push("You plunge into the deep water and haul yourself out.".to_string());
+        spend_energy(r, entity, cost::FLOUNDER);
     } else {
-        let sinker = Subject::of(state.reads(), entity);
-        state
+        let sinker = Subject::of(r.state().reads(), entity);
+        r.beside()
             .log
             .push(sinker.sentence("sink", "into the deep water"));
-        state.commands.push_back(Die { entity }.into());
+        r.push(Die { entity }.into());
     }
 }
 
@@ -539,54 +541,54 @@ pub(crate) fn floor_items_under(state: &GameState, entity: Entity) -> Vec<Entity
         .collect()
 }
 
-pub(crate) fn pick_up(state: &mut GameState, actor: Entity) {
-    for item in floor_items_under(state, actor) {
-        state.forget::<Position>(item);
-        if ammo::stow_found(state, actor, item) {
+pub(crate) fn pick_up(r: &mut Resolve<'_>, actor: Entity) {
+    for item in floor_items_under(r.state(), actor) {
+        r.forget::<Position>(item);
+        if ammo::stow_found(r, actor, item) {
             continue;
         }
-        let what = Subject::of(state.reads(), item);
+        let what = Subject::of(r.state().reads(), item);
         let message =
-            Subject::of(state.reads(), actor).sentence("pick", &format!("up {}", what.noun()));
-        state.log.push(message);
+            Subject::of(r.state().reads(), actor).sentence("pick", &format!("up {}", what.noun()));
+        r.beside().log.push(message);
         // What camp keeps and the bench works: a material, the first thing worth the walk home.
-        if actor == state.player
-            && state
+        if actor == r.state().player
+            && r.state()
                 .entity(item)
                 .is_some_and(|view| view.satisfies::<&crate::entity::Material>())
         {
-            crate::hint::fire(state, crate::hint::Trigger::ItemToBank);
+            let fresh = crate::hint::fresh(r.state(), crate::hint::Trigger::ItemToBank);
+            let beside = r.beside();
+            crate::hint::keep(beside.log, beside.kept, fresh);
         }
-        state.stow(actor, item);
+        r.stow(actor, item);
         // Carried things are inert, so the cache's part cannot hear this: the Do pushes
         // the follow-up itself (one verb, its own Attempt and Done).
-        if state
+        if r.state()
             .entity(item)
             .is_some_and(|view| view.satisfies::<&crate::entity::Offered>())
         {
-            state
-                .commands
-                .push_back(crate::cache::Forfeit { actor, item }.into());
+            r.push(crate::cache::Forfeit { actor, item }.into());
         }
     }
 }
 
-pub(crate) fn drop_item(state: &mut GameState, actor: Entity, item: Entity) {
-    let carried = holding::carried(state.reads(), actor).contains(&item);
-    let at = state.part::<Position>(actor).map(|pos| *pos);
+pub(crate) fn drop_item(r: &mut Resolve<'_>, actor: Entity, item: Entity) {
+    let carried = holding::carried(r.state().reads(), actor).contains(&item);
+    let at = r.state().part::<Position>(actor).map(|pos| *pos);
     let (true, Some(at)) = (carried, at) else {
-        let message = Subject::of(state.reads(), actor).sentence("do", "not carry that");
-        state.log.push(message);
+        let message = Subject::of(r.state().reads(), actor).sentence("do", "not carry that");
+        r.beside().log.push(message);
         return;
     };
-    state.unstow(actor, item);
+    r.unstow(actor, item);
     // It lands where its dropper stands, so it counts as found; the player's
     // own drop is also left, so auto-explore never takes it back.
-    state.give_all(item, (at, Found));
-    if actor == state.player {
-        state.give(item, crate::entity::Left);
+    r.give_all(item, (at, Found));
+    if actor == r.state().player {
+        r.give(item, crate::entity::Left);
     }
-    let what = Subject::of(state.reads(), item);
-    let message = Subject::of(state.reads(), actor).sentence("drop", what.noun());
-    state.log.push(message);
+    let what = Subject::of(r.state().reads(), item);
+    let message = Subject::of(r.state().reads(), actor).sentence("drop", what.noun());
+    r.beside().log.push(message);
 }

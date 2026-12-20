@@ -74,7 +74,9 @@ pub(crate) use footprint::Footprint;
 pub(crate) use footprint::{Cover, caught, cover, cover_bp, footprint, is_missile, occupied};
 pub(crate) use handlers::register;
 pub(crate) use ready::{Ready, check_cast, check_target, inspect_cast, name, ready_cast};
-pub(crate) use resources::{add_heat, pool, recharge, spend_mana};
+#[cfg(test)]
+pub(crate) use resources::{add_heat, recharge, spend_mana};
+pub(crate) use resources::{add_heat_resolve, pool, recharge_resolve, spend_mana_resolve};
 
 /// `actor` casts `spell` at the tile `at` (ADR 0014): a verb (ADR 0037).
 /// Its Consider is where foci change the cast, a discipline claims and prices

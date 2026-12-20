@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 8
+open_slices: 7
 ---
 
 # Plan: game-split
@@ -592,7 +592,7 @@ Writes: `scripts/units.sh`, `scripts/state-mut.tsv`, `scripts/fixtures/state-mut
 
 Done when: `scripts/check.sh --changed` runs the ratchet and is green; adding a `state_mut()` to any file fails it (shown in the hand-back); the slice is marked done and committed.
 
-### 11e. Close the escape hatches — open (development)
+### 11e. Close the escape hatches — done (development)
 
 Needs: 11d
 Task: T121
@@ -621,12 +621,15 @@ All non-floor escape hatches are converted. `ApplyEffect`, `ExpireEffect`, `Perf
 whole-state access is confined to `base::command`. The ratchet is lowered from 27 to 6 uses:
 `action.rs`, `assembly/route.rs`, `climb.rs`, `testkit.rs` (2) and `verbs.rs`.
 
-Still blocked on one missing capability:
-- `Resolve` has no capability to build and enter a generated floor or populate it.
-  `dive::descend`/`descend_to`/`go`/`ascend` need seed, blueprint selection, dungeon build,
-  world replacement and `GameState::populate`. Affected: `game/src/climb.rs` and the
-  dive/fix/training appliers behind `game/src/verbs.rs`'s plain-verb macro, which in turn keep
-  `ViaVerb` in `game/src/action.rs`. 11e stays open until that separate capability exists.
+The last blocker, floor entry, closed by ADR 0048 with no `Resolve` method and no change to
+`scripts/core-api.txt`: `ClimbDown`, `Descend`, `Start`, `Ascend` and `Fall` push
+`Command::EnterFloor(FloorEntry)`, and the drain's bookkeeping arm (`dive::apply`) builds,
+installs, enters and populates the floor. `Fix`, `Study`, `Close`, `Sink`, `PickUp`, `Drop`,
+`Recharge`, `SpendMana`, `AddHeat`, `Die`, `Dismiss`, `UseUp`, `Ride` and `LastOut` moved onto
+`Resolve` with it (a dying entity is queued for reaping by `Command::Reap`). `ViaVerb::act` is
+unreachable and `Verb::act` is deleted. The ratchet is down to the drain's bookkeeping resolver
+and the testkit's two setup uses. `Resolve::state_mut` itself stays, for `bracket_with_resolve`
+and that resolver, until slice 12.
 
 The earlier attempted conversion was reverted rather than widen `scripts/core-api.txt`; the
 timer queue and the conversions above are the landed replacement.
@@ -634,9 +637,9 @@ timer queue and the conversions above are the landed replacement.
 Landed guard: `game/clippy.toml` disallows `Resolve::state_mut`. Every current call has a
 local `#[expect(clippy::disallowed_methods, reason = "...")]`; `rules_with_act!` accepts
 attributes so macro-generated Dos carry the expectation on the generated method. The
-bookkeeping resolver, testkit setup and whole-world floor entry have explicit reasons; the
-remaining transitional call chains point at `scripts/state-mut.tsv`. Removing the last call
-must remove its expectation too, or Clippy fails on the unfulfilled `expect`.
+bookkeeping resolver and testkit setup have explicit reasons, pinned by
+`scripts/state-mut.tsv`. Removing the last call must remove its expectation too, or Clippy
+fails on the unfulfilled `expect`.
 
 Done when: `scripts/state-mut.tsv` lists only `testkit.rs` (setup, slice 14's) and nothing under `assembly/` but the drain's bookkeeping resolver, each with a `why`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 

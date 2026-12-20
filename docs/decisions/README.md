@@ -61,6 +61,7 @@ Point at code by module path (`game/src/combat.rs`), component, type or `Command
 | [0045](0045-the-meter-and-the-rating.md) | The spark meter is deterministic luck; the rating is where difficulty is read | Accepted |
 | [0046](0046-game-crates-and-layers.md) | `game` is split by kind into layered crates, each with a line budget | Accepted |
 | [0047](0047-part-access-and-mutation.md) | Parts are read through typed reads (`part`, `entity`) and written through `Resolve` by their owner (`scripts/owners.tsv`); iteration in `SpawnSeq` order; code-built part sets are bundles; a missing capability is a block | Accepted |
+| [0048](0048-floor-entry-is-a-queued-command.md) | Floor entry is a queued kernel command (`EnterFloor`) that appliers push; no `Resolve` method builds a floor, `core-api.txt` is unchanged; `ViaVerb` has no Do | Accepted |
 
 ## Template
 
