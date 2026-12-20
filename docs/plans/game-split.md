@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 17
+open_slices: 18
 ---
 
 # Plan: game-split
@@ -121,12 +121,18 @@ After this plan, an edit to a system's rules rebuilds that system's crate and th
 
 - [decision] **A missing capability is a core edit or a block, never a workaround.** After `world` goes private, the only way to gain a capability is a new method on `GameState`'s read API or on `Resolve`. `scripts/core-api.txt` holds their signatures (`scripts/map.sh --sigs` of the two files); the `units` step fails when it differs, so every widening is one reviewed line in the same commit. A builder who needs one the API lacks blocks; the main session decides. Widening the API more than twice in a plan means the primitives are wrong: stop and design.
 - [why] A private `world` makes a gap loud, but only if nobody routes around it, and every route around compiles: a bookkeeping `Command` that only sets a part, a `.clone()` past a borrow, a system sorting its own query, an owner exception. The snapshot catches the loud case; the pressure counts catch the quiet one.
+- [decision] **`Resolve` guards the world and the kernel's bookkeeping; the rest of `GameState` an applier writes through one split borrow, `Beside`.** Slice 7c. `Resolve::beside(&mut self) -> Beside<'_>` (and `Building::beside`) returns a struct of `&mut` borrows of the fields an applier or a generator writes besides parts: `map`, `log`, `fx`, `rngs`, `memory`, `place`, `dives`, `phase`, `kept`, `vaults`, `halls`, `explore_slivers`, `last_hurt`, `game_over`, `death`. Not in it: `world` (parts go through `parts` and the primitives), `now`, `commands`, `set_off`, `turn`, `reaping`, `events`, `timers`, `player`, `blueprints`, `next_spawn_seq`, `seed`. Timers get one primitive, `Resolve::schedule(at, Timer)` (add only: ADR 0006's timestamps stay the kernel's), and the turn `Resolve::next_action_id()`. A handler writes none of it: it reads and pushes commands.
+- [why] T110's block (2026-12-20): `Forfeit::act` writes the log and fx, which `Resolve` did not offer, and no piece may edit `base/`. The `Seam` table's 53 "none" sites are the same gap at scale, left to "the group slices", which cannot widen core. Designed once from every non-test writer of a non-world field (2026-12-20 sweep) so the pieces need no third widening; this is the plan's second (7b the first). A split borrow is one accessor, one closed list in core, and lets an applier hold `log` and `rngs` at once. Handing out `&mut GameState` instead would expose `now`, the queue and, until the lift, the `pub(crate)` part mutators. One accessor per field was rejected: fifteen lines of API for what one struct names.
+- [decision] **The capability's primitives are one trait, `Mutate` (in `base/resolve.rs`): `reads`, `parts`, `give`, `give_all`, `exchange`, `take`, `forget`, the six holding primitives and `drop_with_holdings`, implemented by `Resolve` and `Building`, and transitionally by `GameState`, which slice 12 deletes.** An owner verb that serves both appliers and building (`health::refresh`, `heal`, `fill`) takes `&mut impl Mutate`; one that pushes commands (`health::take` queues `Die`) takes `&mut Resolve`. Static dispatch only.
+- [why] T101's block (2026-12-20): `health`'s writers are called from appliers in other pieces (`ApplyEffect`, `Regenerate`, `Descend` through `rest::arrive`) and from bench setup (`balance::dress`, building). A trait over the two capabilities lets one owner verb serve both without a `Resolve` built outside the bracket. The `GameState` impl is expand, migrate, contract again: a piece converts an owner without waiting for its callers' pieces, and slice 12's deletion turns any caller still passing `GameState` into a compile error, a missed conversion. Rejected: `GameState::resolve()` (undoes slice 7's one constructor); a permanent `GameState::parts` (a write primitive core's dependents cannot reach after the lift, so the block returns at slice 13); moving `refresh`, `heal` and `fill` to slice 11 (a half-converted owner, and more load on the overflow slice).
+- [decision] **Despawning an entity with everything it holds is holding mechanism: `despawn_with_holdings` moves to `base/holding.rs` as the `drop_with_holdings` primitive, and the drain reaps through it instead of a `reap` function the assembly passes in.**
+- [why] It walks `attached` and `carried`, which 7b made core's; left in the assembly, every system that consumes an item (`cache`, `craft`, `climb`, `training`, `dive`) would call upward once it is a crate.
 - [decision] **`scripts/modgraph.sh` prints an `API pressure` section, and every cut slice records it in `## Measured` before and after:** unbracketed `Command` variants; functions with three or more `part` calls on one entity (an `entity` view is the answer); `|x| x.0` closures after a read; `.clone()` of a component type outside its owner; `sort` by `SpawnSeq` outside core; `owners.tsv` rows whose `why` is an exception; tests writing parts outside `testkit`. None is a gate.
 - [why] Each is how a gap in the API shows up when nobody blocked. A count that climbs from slice to slice says which capability is missing (two-entity writes would show as clones: hecs's `query_disjoint_mut`), before it becomes habit.
 
 **Sequencing**
 
-- [decision] **The groups are cut into pieces of at most about 80 `.world` uses (slices 8a to 10b), which run in parallel, at most three at once, with disjoint `Writes:`; 11 follows them, then 11b; slices 4 to 7b and 12 on run alone. No cut slice runs beside a feature slice that touches `game`.** A piece edits only its own modules, its own `world-uses` file, its own rows of `owners.tsv` and its own arms of `assembly/route.rs`; a landing conflict on those two shared lists is two disjoint line changes, kept both. The main session checks `Writes:` overlap at dispatch and refreshes the list of open feature slices then.
+- [decision] **The groups are cut into pieces of at most about 80 `.world` uses (slices 8a to 10b), which run in parallel, at most three at once, with disjoint `Writes:`; 11 follows them, then 11b; slices 4 to 7c and 12 on run alone. No cut slice runs beside a feature slice that touches `game`.** A piece edits only its own modules, its own `world-uses` file, its own rows of `owners.tsv` and its own arms of `assembly/route.rs`; a landing conflict on those two shared lists is two disjoint line changes, kept both. The main session checks `Writes:` overlap at dispatch and refreshes the list of open feature slices then.
 - [why] Slices 8, 9 and 10 each blocked as too large for an 80-call development budget (T90, T91, T92, 2026-12-20). Cut by module, every piece stays disjoint and parallel; cut by purpose (types first, then conversions) would have made a chain. Three at once, because each builder pays about two full `game` builds of about 85 s on the same 10 cores (slice 3).
 - [decision] **Vocabulary moves last, in dependency order, in one slice (11b).** The pieces convert access and extract each verb's rules into its `Rules` type, so what is left on a payload is data; 11b then moves leaf types first, the verb payloads next (starting order `Damage`, `Strike`, `FreeBlow`, `Throw`/`Fire`/`Land`, `Cast`/`Pay`, `Perform`), `blueprint`, `entity`, `save` and `action` last. An item moves only when every type it names is in `base/` already.
 - [why] T90 found each payload importing many system modules (`ranged` about 19). Nearly all of those are rules, which leave with the `Rules` extraction; what remains is the types the payload's fields, `Ask` and `Result` name, and moving those first means no move adds an edge from `base`. Keeping moves out of the pieces also keeps `base/` and `cut-edges.tsv` out of their `Writes:`.
@@ -324,18 +330,36 @@ Writes: `game/src/base/holding.rs` (from `game/src/holding.rs`), `game/src/base/
 
 Done when: no function outside `base/` takes `&mut World` for holding or spawning (`rg` in the hand-back); `rating.rs` and the `blueprint.rs` tests use `Scratch`, and no `World::new()` remains outside `base/` except in `base`'s own tests; `--leaving base` lists no edge to `skill` or `verbs` from `health`; the per-piece `world-uses` files sum to the old totals; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 8a. Piece: strikes — open (development)
+### 7c. Resolve gaps: the state beside the world — open (development)
 
 Needs: 7b
+Task: T113
+
+Scout: `game/src/base/resolve.rs`, `scripts/item.sh GameState`, `scripts/item.sh act game/src/cache.rs` (`Forfeit`), `scripts/item.sh despawn_with_holdings die game/src/assembly/death.rs`, `scripts/item.sh refresh heal fill game/src/health.rs`, `scripts/core-api.txt`
+
+Writes: `game/src/base/resolve.rs`, `game/src/base/holding.rs`, `game/src/base/state/`, `game/src/base/command/` (the drain's `reap`), `game/src/assembly/death.rs`, `game/src/assembly/route.rs` (`Forfeit`'s arm, the drain's arguments), `game/src/lib.rs`, the callers of `despawn_with_holdings` (the path only), `game/src/health.rs` (`refresh`, `heal`, `fill` signatures only), `game/src/cache.rs` (`Forfeit` only), `scripts/world-uses/camp.tsv` (`cache`'s row lowered), `scripts/core-api.txt`, `docs/decisions/0047-part-access-and-mutation.md`, `game/CLAUDE.md`
+
+- Add `Beside<'a>` and `Resolve::beside`, `Building::beside` (Part access, `Beside`), and `Resolve::schedule(at, Timer)` and `Resolve::next_action_id()`.
+- Add the `Mutate` trait; `Resolve`'s and `Building`'s primitives become its impls (no inherent duplicates), and `GameState` implements it over its existing `pub(crate)` primitives, doc-commented as deleted by slice 12.
+- `health::refresh`, `heal` and `fill` take `&mut impl Mutate`; their callers compile unchanged. `take` and `hurt` stay for 8a.
+- Move `despawn_with_holdings` to `base/holding.rs` as `drop_with_holdings` on `Mutate`; the drain calls it, its `reap` parameter goes; rename the callers.
+- Convert `Forfeit` to `pub struct ForfeitRules; impl Rules<Forfeit> for ForfeitRules` with no `state_mut`: `select` for the group, `beside()` for the log and fx, `drop_with_holdings`. It is the template the pieces read first; inline what it needs from `fx` and `state` rather than change their signatures (other pieces own them).
+- Record the API in `scripts/core-api.txt`, ADR 0047 and `game/CLAUDE.md`.
+
+Done when: `Resolve` and `Building` hand out `Beside` and implement `Mutate`; `despawn_with_holdings` is gone and the drain takes no `reap`; `Forfeit` routes through `ForfeitRules` with no `state_mut`; `refresh`, `heal` and `fill` take `&mut impl Mutate`; `core-api.txt` matches; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+
+### 8a. Piece: strikes — open (development)
+
+Needs: 7c
 Task: T101
 
 Sites: 56 `.world` uses (`scripts/world-uses/strikes.tsv` after 7b) and this piece's rows of `## Measured`, `Seam`
 
-Scout: `scripts/world-uses/strikes.tsv`, `## Measured` (`Seam`), `game/src/health.rs` (slice 5's template, moved by 7b), slice 7's `ViaVerb` and one arm in `game/src/assembly/route.rs`, `scripts/core-api.txt`
+Scout: `scripts/world-uses/strikes.tsv`, `## Measured` (`Seam`), `ForfeitRules` in `game/src/cache.rs` (slice 7c's template), slice 7's `ViaVerb` and one arm in `game/src/assembly/route.rs`, `scripts/core-api.txt`
 
 Writes: `combat`, `damage`, `strike`, `opportunity`, `health` (its rules, after 7b) (their tests included), `scripts/world-uses/strikes.tsv`, `scripts/owners.tsv` (this piece's parts only), `game/src/assembly/route.rs` (this piece's arms only), `bench/report.*` (if the bench moved)
 
-- Convert access in these modules, tests included: reads through `Reads` (`part`, `entity`, `select`); writes in each part's owner through `Resolve::parts`, with a `#[derive(hecs::Query)]` shape where a rule writes more than one part, and the owner's row in `owners.tsv`; each `&mut GameState` site as `## Measured`, `Seam`, classifies it (applier to `Rules::act` over `&mut Resolve`, handler or read helper to `Reads`, draw to `&mut Rngs`, generation to `&mut Building`, the rest kept or narrowed to the log or timers). Tests set up through `GameState::give`, `take`, `forget`, `exchange` and the holding primitives, never `world`.
+- Convert access in these modules, tests included: reads through `Reads` (`part`, `entity`, `select`); writes in each part's owner through `Resolve::parts`, with a `#[derive(hecs::Query)]` shape where a rule writes more than one part, and the owner's row in `owners.tsv`; each `&mut GameState` site as `## Measured`, `Seam`, classifies it (applier to `Rules::act` over `&mut Resolve`, handler or read helper to `Reads`, draw to `&mut Rngs`, generation to `&mut Building`, the rest through `Resolve::beside`, `schedule` and `next_action_id`; an owner verb that building also calls takes `&mut impl Mutate`). Tests set up through `GameState::give`, `take`, `forget`, `exchange` and the holding primitives, never `world`.
 - For each verb whose rules live here: move its rule methods from its `impl Verb` into `pub struct <Verb>Rules; impl Rules<V> for <Verb>Rules` in its module, and switch its arm from `ViaVerb`. Its payload and `impl Verb` stay where they are: slice 11b moves them.
 - A rule written as an inherent method on a type core will hold becomes a free function here (the Shape decision), so 11b moves the bare type. Move no type into `base/` and leave `cut-edges.tsv` alone.
 - Queries to `select` (drop `.world`; collect before pushing commands). If a converted query's order feeds draws, commands or log lines, run `balance` once at the end and report what moved.
@@ -345,16 +369,16 @@ Writes: `combat`, `damage`, `strike`, `opportunity`, `health` (its rules, after 
 Done when: `scripts/world-uses/strikes.tsv` is empty; every verb whose rules live here routes through its own `Rules` type; nothing moved into `base/`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 ### 8b. Piece: ranged and gear — open (development)
 
-Needs: 7b
+Needs: 7c
 Task: T102
 
 Sites: 40 `.world` uses (`scripts/world-uses/ranged.tsv` after 7b) and this piece's rows of `## Measured`, `Seam`
 
-Scout: `scripts/world-uses/ranged.tsv`, `## Measured` (`Seam`), `game/src/health.rs` (slice 5's template, moved by 7b), slice 7's `ViaVerb` and one arm in `game/src/assembly/route.rs`, `scripts/core-api.txt`
+Scout: `scripts/world-uses/ranged.tsv`, `## Measured` (`Seam`), `ForfeitRules` in `game/src/cache.rs` (slice 7c's template), slice 7's `ViaVerb` and one arm in `game/src/assembly/route.rs`, `scripts/core-api.txt`
 
 Writes: `ranged`, `ammo`, `equipment` (their tests included), `scripts/world-uses/ranged.tsv`, `scripts/owners.tsv` (this piece's parts only), `game/src/assembly/route.rs` (this piece's arms only), `bench/report.*` (if the bench moved)
 
-- Convert access in these modules, tests included: reads through `Reads` (`part`, `entity`, `select`); writes in each part's owner through `Resolve::parts`, with a `#[derive(hecs::Query)]` shape where a rule writes more than one part, and the owner's row in `owners.tsv`; each `&mut GameState` site as `## Measured`, `Seam`, classifies it (applier to `Rules::act` over `&mut Resolve`, handler or read helper to `Reads`, draw to `&mut Rngs`, generation to `&mut Building`, the rest kept or narrowed to the log or timers). Tests set up through `GameState::give`, `take`, `forget`, `exchange` and the holding primitives, never `world`.
+- Convert access in these modules, tests included: reads through `Reads` (`part`, `entity`, `select`); writes in each part's owner through `Resolve::parts`, with a `#[derive(hecs::Query)]` shape where a rule writes more than one part, and the owner's row in `owners.tsv`; each `&mut GameState` site as `## Measured`, `Seam`, classifies it (applier to `Rules::act` over `&mut Resolve`, handler or read helper to `Reads`, draw to `&mut Rngs`, generation to `&mut Building`, the rest through `Resolve::beside`, `schedule` and `next_action_id`; an owner verb that building also calls takes `&mut impl Mutate`). Tests set up through `GameState::give`, `take`, `forget`, `exchange` and the holding primitives, never `world`.
 - For each verb whose rules live here: move its rule methods from its `impl Verb` into `pub struct <Verb>Rules; impl Rules<V> for <Verb>Rules` in its module, and switch its arm from `ViaVerb`. Its payload and `impl Verb` stay where they are: slice 11b moves them.
 - A rule written as an inherent method on a type core will hold becomes a free function here (the Shape decision), so 11b moves the bare type. Move no type into `base/` and leave `cut-edges.tsv` alone.
 - Queries to `select` (drop `.world`; collect before pushing commands). If a converted query's order feeds draws, commands or log lines, run `balance` once at the end and report what moved.
@@ -364,16 +388,16 @@ Writes: `ranged`, `ammo`, `equipment` (their tests included), `scripts/world-use
 Done when: `scripts/world-uses/ranged.tsv` is empty; every verb whose rules live here routes through its own `Rules` type; nothing moved into `base/`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 ### 8c. Piece: effects and styles — open (development)
 
-Needs: 7b
+Needs: 7c
 Task: T103
 
 Sites: 57 `.world` uses (`scripts/world-uses/effects.tsv` after 7b) and this piece's rows of `## Measured`, `Seam`
 
-Scout: `scripts/world-uses/effects.tsv`, `## Measured` (`Seam`), `game/src/health.rs` (slice 5's template, moved by 7b), slice 7's `ViaVerb` and one arm in `game/src/assembly/route.rs`, `scripts/core-api.txt`
+Scout: `scripts/world-uses/effects.tsv`, `## Measured` (`Seam`), `ForfeitRules` in `game/src/cache.rs` (slice 7c's template), slice 7's `ViaVerb` and one arm in `game/src/assembly/route.rs`, `scripts/core-api.txt`
 
 Writes: `effect`, `style` (their tests included), `scripts/world-uses/effects.tsv`, `scripts/owners.tsv` (this piece's parts only), `game/src/assembly/route.rs` (this piece's arms only), `bench/report.*` (if the bench moved)
 
-- Convert access in these modules, tests included: reads through `Reads` (`part`, `entity`, `select`); writes in each part's owner through `Resolve::parts`, with a `#[derive(hecs::Query)]` shape where a rule writes more than one part, and the owner's row in `owners.tsv`; each `&mut GameState` site as `## Measured`, `Seam`, classifies it (applier to `Rules::act` over `&mut Resolve`, handler or read helper to `Reads`, draw to `&mut Rngs`, generation to `&mut Building`, the rest kept or narrowed to the log or timers). Tests set up through `GameState::give`, `take`, `forget`, `exchange` and the holding primitives, never `world`.
+- Convert access in these modules, tests included: reads through `Reads` (`part`, `entity`, `select`); writes in each part's owner through `Resolve::parts`, with a `#[derive(hecs::Query)]` shape where a rule writes more than one part, and the owner's row in `owners.tsv`; each `&mut GameState` site as `## Measured`, `Seam`, classifies it (applier to `Rules::act` over `&mut Resolve`, handler or read helper to `Reads`, draw to `&mut Rngs`, generation to `&mut Building`, the rest through `Resolve::beside`, `schedule` and `next_action_id`; an owner verb that building also calls takes `&mut impl Mutate`). Tests set up through `GameState::give`, `take`, `forget`, `exchange` and the holding primitives, never `world`.
 - For each verb whose rules live here: move its rule methods from its `impl Verb` into `pub struct <Verb>Rules; impl Rules<V> for <Verb>Rules` in its module, and switch its arm from `ViaVerb`. Its payload and `impl Verb` stay where they are: slice 11b moves them.
 - A rule written as an inherent method on a type core will hold becomes a free function here (the Shape decision), so 11b moves the bare type. Move no type into `base/` and leave `cut-edges.tsv` alone.
 - Queries to `select` (drop `.world`; collect before pushing commands). If a converted query's order feeds draws, commands or log lines, run `balance` once at the end and report what moved.
@@ -383,16 +407,16 @@ Writes: `effect`, `style` (their tests included), `scripts/world-uses/effects.ts
 Done when: `scripts/world-uses/effects.tsv` is empty; every verb whose rules live here routes through its own `Rules` type; nothing moved into `base/`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 ### 8d. Piece: spells — open (development)
 
-Needs: 7b
+Needs: 7c
 Task: T104
 
 Sites: 54 `.world` uses (`scripts/world-uses/spells.tsv` after 7b) and this piece's rows of `## Measured`, `Seam`
 
-Scout: `scripts/world-uses/spells.tsv`, `## Measured` (`Seam`), `game/src/health.rs` (slice 5's template, moved by 7b), slice 7's `ViaVerb` and one arm in `game/src/assembly/route.rs`, `scripts/core-api.txt`
+Scout: `scripts/world-uses/spells.tsv`, `## Measured` (`Seam`), `ForfeitRules` in `game/src/cache.rs` (slice 7c's template), slice 7's `ViaVerb` and one arm in `game/src/assembly/route.rs`, `scripts/core-api.txt`
 
 Writes: `spell/` (their tests included), `scripts/world-uses/spells.tsv`, `scripts/owners.tsv` (this piece's parts only), `game/src/assembly/route.rs` (this piece's arms only), `bench/report.*` (if the bench moved)
 
-- Convert access in these modules, tests included: reads through `Reads` (`part`, `entity`, `select`); writes in each part's owner through `Resolve::parts`, with a `#[derive(hecs::Query)]` shape where a rule writes more than one part, and the owner's row in `owners.tsv`; each `&mut GameState` site as `## Measured`, `Seam`, classifies it (applier to `Rules::act` over `&mut Resolve`, handler or read helper to `Reads`, draw to `&mut Rngs`, generation to `&mut Building`, the rest kept or narrowed to the log or timers). Tests set up through `GameState::give`, `take`, `forget`, `exchange` and the holding primitives, never `world`.
+- Convert access in these modules, tests included: reads through `Reads` (`part`, `entity`, `select`); writes in each part's owner through `Resolve::parts`, with a `#[derive(hecs::Query)]` shape where a rule writes more than one part, and the owner's row in `owners.tsv`; each `&mut GameState` site as `## Measured`, `Seam`, classifies it (applier to `Rules::act` over `&mut Resolve`, handler or read helper to `Reads`, draw to `&mut Rngs`, generation to `&mut Building`, the rest through `Resolve::beside`, `schedule` and `next_action_id`; an owner verb that building also calls takes `&mut impl Mutate`). Tests set up through `GameState::give`, `take`, `forget`, `exchange` and the holding primitives, never `world`.
 - For each verb whose rules live here: move its rule methods from its `impl Verb` into `pub struct <Verb>Rules; impl Rules<V> for <Verb>Rules` in its module, and switch its arm from `ViaVerb`. Its payload and `impl Verb` stay where they are: slice 11b moves them.
 - A rule written as an inherent method on a type core will hold becomes a free function here (the Shape decision), so 11b moves the bare type. Move no type into `base/` and leave `cut-edges.tsv` alone.
 - Queries to `select` (drop `.world`; collect before pushing commands). If a converted query's order feeds draws, commands or log lines, run `balance` once at the end and report what moved.
@@ -402,16 +426,16 @@ Writes: `spell/` (their tests included), `scripts/world-uses/spells.tsv`, `scrip
 Done when: `scripts/world-uses/spells.tsv` is empty; every verb whose rules live here routes through its own `Rules` type; nothing moved into `base/`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 ### 8e. Piece: techniques and skills — open (development)
 
-Needs: 7b
+Needs: 7c
 Task: T105
 
 Sites: 70 `.world` uses (`scripts/world-uses/techniques.tsv` after 7b) and this piece's rows of `## Measured`, `Seam`
 
-Scout: `scripts/world-uses/techniques.tsv`, `## Measured` (`Seam`), `game/src/health.rs` (slice 5's template, moved by 7b), slice 7's `ViaVerb` and one arm in `game/src/assembly/route.rs`, `scripts/core-api.txt`
+Scout: `scripts/world-uses/techniques.tsv`, `## Measured` (`Seam`), `ForfeitRules` in `game/src/cache.rs` (slice 7c's template), slice 7's `ViaVerb` and one arm in `game/src/assembly/route.rs`, `scripts/core-api.txt`
 
 Writes: `technique/`, `skill`, `training`, `spark` (their tests included), `scripts/world-uses/techniques.tsv`, `scripts/owners.tsv` (this piece's parts only), `game/src/assembly/route.rs` (this piece's arms only), `bench/report.*` (if the bench moved)
 
-- Convert access in these modules, tests included: reads through `Reads` (`part`, `entity`, `select`); writes in each part's owner through `Resolve::parts`, with a `#[derive(hecs::Query)]` shape where a rule writes more than one part, and the owner's row in `owners.tsv`; each `&mut GameState` site as `## Measured`, `Seam`, classifies it (applier to `Rules::act` over `&mut Resolve`, handler or read helper to `Reads`, draw to `&mut Rngs`, generation to `&mut Building`, the rest kept or narrowed to the log or timers). Tests set up through `GameState::give`, `take`, `forget`, `exchange` and the holding primitives, never `world`.
+- Convert access in these modules, tests included: reads through `Reads` (`part`, `entity`, `select`); writes in each part's owner through `Resolve::parts`, with a `#[derive(hecs::Query)]` shape where a rule writes more than one part, and the owner's row in `owners.tsv`; each `&mut GameState` site as `## Measured`, `Seam`, classifies it (applier to `Rules::act` over `&mut Resolve`, handler or read helper to `Reads`, draw to `&mut Rngs`, generation to `&mut Building`, the rest through `Resolve::beside`, `schedule` and `next_action_id`; an owner verb that building also calls takes `&mut impl Mutate`). Tests set up through `GameState::give`, `take`, `forget`, `exchange` and the holding primitives, never `world`.
 - For each verb whose rules live here: move its rule methods from its `impl Verb` into `pub struct <Verb>Rules; impl Rules<V> for <Verb>Rules` in its module, and switch its arm from `ViaVerb`. Its payload and `impl Verb` stay where they are: slice 11b moves them.
 - A rule written as an inherent method on a type core will hold becomes a free function here (the Shape decision), so 11b moves the bare type. Move no type into `base/` and leave `cut-edges.tsv` alone.
 - Queries to `select` (drop `.world`; collect before pushing commands). If a converted query's order feeds draws, commands or log lines, run `balance` once at the end and report what moved.
@@ -426,11 +450,11 @@ Task: T106
 
 Sites: 20 `.world` uses (`scripts/world-uses/ai.tsv` after 7b) and this piece's rows of `## Measured`, `Seam`
 
-Scout: `scripts/world-uses/ai.tsv`, `## Measured` (`Seam`), `game/src/health.rs` (slice 5's template, moved by 7b), slice 7's `ViaVerb` and one arm in `game/src/assembly/route.rs`, `scripts/core-api.txt`
+Scout: `scripts/world-uses/ai.tsv`, `## Measured` (`Seam`), `ForfeitRules` in `game/src/cache.rs` (slice 7c's template), slice 7's `ViaVerb` and one arm in `game/src/assembly/route.rs`, `scripts/core-api.txt`
 
 Writes: `ai/` except `ai/tests.rs` (only the lines its signature changes force), `reason`, `means`, `thought` (their tests included), `scripts/world-uses/ai.tsv`, `scripts/owners.tsv` (this piece's parts only), `game/src/assembly/route.rs` (this piece's arms only), `bench/report.*` (if the bench moved)
 
-- Convert access in these modules, tests included: reads through `Reads` (`part`, `entity`, `select`); writes in each part's owner through `Resolve::parts`, with a `#[derive(hecs::Query)]` shape where a rule writes more than one part, and the owner's row in `owners.tsv`; each `&mut GameState` site as `## Measured`, `Seam`, classifies it (applier to `Rules::act` over `&mut Resolve`, handler or read helper to `Reads`, draw to `&mut Rngs`, generation to `&mut Building`, the rest kept or narrowed to the log or timers). Tests set up through `GameState::give`, `take`, `forget`, `exchange` and the holding primitives, never `world`.
+- Convert access in these modules, tests included: reads through `Reads` (`part`, `entity`, `select`); writes in each part's owner through `Resolve::parts`, with a `#[derive(hecs::Query)]` shape where a rule writes more than one part, and the owner's row in `owners.tsv`; each `&mut GameState` site as `## Measured`, `Seam`, classifies it (applier to `Rules::act` over `&mut Resolve`, handler or read helper to `Reads`, draw to `&mut Rngs`, generation to `&mut Building`, the rest through `Resolve::beside`, `schedule` and `next_action_id`; an owner verb that building also calls takes `&mut impl Mutate`). Tests set up through `GameState::give`, `take`, `forget`, `exchange` and the holding primitives, never `world`.
 - For each verb whose rules live here: move its rule methods from its `impl Verb` into `pub struct <Verb>Rules; impl Rules<V> for <Verb>Rules` in its module, and switch its arm from `ViaVerb`. Its payload and `impl Verb` stay where they are: slice 11b moves them.
 - A rule written as an inherent method on a type core will hold becomes a free function here (the Shape decision), so 11b moves the bare type. Move no type into `base/` and leave `cut-edges.tsv` alone.
 - Queries to `select` (drop `.world`; collect before pushing commands). If a converted query's order feeds draws, commands or log lines, run `balance` once at the end and report what moved.
@@ -445,11 +469,11 @@ Task: T107
 
 Sites: 86 `.world` uses (`scripts/world-uses/ai-tests.tsv` after 7b) and this piece's rows of `## Measured`, `Seam`
 
-Scout: `scripts/world-uses/ai-tests.tsv`, `## Measured` (`Seam`), `game/src/health.rs` (slice 5's template, moved by 7b), slice 7's `ViaVerb` and one arm in `game/src/assembly/route.rs`, `scripts/core-api.txt`
+Scout: `scripts/world-uses/ai-tests.tsv`, `## Measured` (`Seam`), `ForfeitRules` in `game/src/cache.rs` (slice 7c's template), slice 7's `ViaVerb` and one arm in `game/src/assembly/route.rs`, `scripts/core-api.txt`
 
 Writes: `ai/tests.rs` (their tests included), `scripts/world-uses/ai-tests.tsv`, `scripts/owners.tsv` (this piece's parts only), `game/src/assembly/route.rs` (this piece's arms only), `bench/report.*` (if the bench moved)
 
-- Convert access in these modules, tests included: reads through `Reads` (`part`, `entity`, `select`); writes in each part's owner through `Resolve::parts`, with a `#[derive(hecs::Query)]` shape where a rule writes more than one part, and the owner's row in `owners.tsv`; each `&mut GameState` site as `## Measured`, `Seam`, classifies it (applier to `Rules::act` over `&mut Resolve`, handler or read helper to `Reads`, draw to `&mut Rngs`, generation to `&mut Building`, the rest kept or narrowed to the log or timers). Tests set up through `GameState::give`, `take`, `forget`, `exchange` and the holding primitives, never `world`.
+- Convert access in these modules, tests included: reads through `Reads` (`part`, `entity`, `select`); writes in each part's owner through `Resolve::parts`, with a `#[derive(hecs::Query)]` shape where a rule writes more than one part, and the owner's row in `owners.tsv`; each `&mut GameState` site as `## Measured`, `Seam`, classifies it (applier to `Rules::act` over `&mut Resolve`, handler or read helper to `Reads`, draw to `&mut Rngs`, generation to `&mut Building`, the rest through `Resolve::beside`, `schedule` and `next_action_id`; an owner verb that building also calls takes `&mut impl Mutate`). Tests set up through `GameState::give`, `take`, `forget`, `exchange` and the holding primitives, never `world`.
 - For each verb whose rules live here: move its rule methods from its `impl Verb` into `pub struct <Verb>Rules; impl Rules<V> for <Verb>Rules` in its module, and switch its arm from `ViaVerb`. Its payload and `impl Verb` stay where they are: slice 11b moves them.
 - A rule written as an inherent method on a type core will hold becomes a free function here (the Shape decision), so 11b moves the bare type. Move no type into `base/` and leave `cut-edges.tsv` alone.
 - Queries to `select` (drop `.world`; collect before pushing commands). If a converted query's order feeds draws, commands or log lines, run `balance` once at the end and report what moved.
@@ -459,16 +483,16 @@ Writes: `ai/tests.rs` (their tests included), `scripts/world-uses/ai-tests.tsv`,
 Done when: `scripts/world-uses/ai-tests.tsv` is empty; every verb whose rules live here routes through its own `Rules` type; nothing moved into `base/`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 ### 9c. Piece: world generation — open (development)
 
-Needs: 7b
+Needs: 7c
 Task: T108
 
 Sites: 64 `.world` uses (`scripts/world-uses/generation.tsv` after 7b) and this piece's rows of `## Measured`, `Seam`
 
-Scout: `scripts/world-uses/generation.tsv`, `## Measured` (`Seam`), `game/src/health.rs` (slice 5's template, moved by 7b), slice 7's `ViaVerb` and one arm in `game/src/assembly/route.rs`, `scripts/core-api.txt`
+Scout: `scripts/world-uses/generation.tsv`, `## Measured` (`Seam`), `ForfeitRules` in `game/src/cache.rs` (slice 7c's template), slice 7's `ViaVerb` and one arm in `game/src/assembly/route.rs`, `scripts/core-api.txt`
 
 Writes: `dungeon`, `dive`, `tiles`, `phase`, `spawn`, `explore`, `climb` (their tests included), `scripts/world-uses/generation.tsv`, `scripts/owners.tsv` (this piece's parts only), `game/src/assembly/route.rs` (this piece's arms only), `bench/report.*` (if the bench moved)
 
-- Convert access in these modules, tests included: reads through `Reads` (`part`, `entity`, `select`); writes in each part's owner through `Resolve::parts`, with a `#[derive(hecs::Query)]` shape where a rule writes more than one part, and the owner's row in `owners.tsv`; each `&mut GameState` site as `## Measured`, `Seam`, classifies it (applier to `Rules::act` over `&mut Resolve`, handler or read helper to `Reads`, draw to `&mut Rngs`, generation to `&mut Building`, the rest kept or narrowed to the log or timers). Tests set up through `GameState::give`, `take`, `forget`, `exchange` and the holding primitives, never `world`.
+- Convert access in these modules, tests included: reads through `Reads` (`part`, `entity`, `select`); writes in each part's owner through `Resolve::parts`, with a `#[derive(hecs::Query)]` shape where a rule writes more than one part, and the owner's row in `owners.tsv`; each `&mut GameState` site as `## Measured`, `Seam`, classifies it (applier to `Rules::act` over `&mut Resolve`, handler or read helper to `Reads`, draw to `&mut Rngs`, generation to `&mut Building`, the rest through `Resolve::beside`, `schedule` and `next_action_id`; an owner verb that building also calls takes `&mut impl Mutate`). Tests set up through `GameState::give`, `take`, `forget`, `exchange` and the holding primitives, never `world`.
 - For each verb whose rules live here: move its rule methods from its `impl Verb` into `pub struct <Verb>Rules; impl Rules<V> for <Verb>Rules` in its module, and switch its arm from `ViaVerb`. Its payload and `impl Verb` stay where they are: slice 11b moves them.
 - A rule written as an inherent method on a type core will hold becomes a free function here (the Shape decision), so 11b moves the bare type. Move no type into `base/` and leave `cut-edges.tsv` alone.
 - Queries to `select` (drop `.world`; collect before pushing commands). If a converted query's order feeds draws, commands or log lines, run `balance` once at the end and report what moved.
@@ -478,16 +502,16 @@ Writes: `dungeon`, `dive`, `tiles`, `phase`, `spawn`, `explore`, `climb` (their 
 Done when: `scripts/world-uses/generation.tsv` is empty; every verb whose rules live here routes through its own `Rules` type; nothing moved into `base/`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 ### 9d. Piece: light and rest — open (development)
 
-Needs: 7b
+Needs: 7c
 Task: T109
 
 Sites: 47 `.world` uses (`scripts/world-uses/light.tsv` after 7b) and this piece's rows of `## Measured`, `Seam`
 
-Scout: `scripts/world-uses/light.tsv`, `## Measured` (`Seam`), `game/src/health.rs` (slice 5's template, moved by 7b), slice 7's `ViaVerb` and one arm in `game/src/assembly/route.rs`, `scripts/core-api.txt`
+Scout: `scripts/world-uses/light.tsv`, `## Measured` (`Seam`), `ForfeitRules` in `game/src/cache.rs` (slice 7c's template), slice 7's `ViaVerb` and one arm in `game/src/assembly/route.rs`, `scripts/core-api.txt`
 
 Writes: `fov`, `light`, `sleep`, `rest`, `sprint`, `vault` (their tests included), `scripts/world-uses/light.tsv`, `scripts/owners.tsv` (this piece's parts only), `game/src/assembly/route.rs` (this piece's arms only), `bench/report.*` (if the bench moved)
 
-- Convert access in these modules, tests included: reads through `Reads` (`part`, `entity`, `select`); writes in each part's owner through `Resolve::parts`, with a `#[derive(hecs::Query)]` shape where a rule writes more than one part, and the owner's row in `owners.tsv`; each `&mut GameState` site as `## Measured`, `Seam`, classifies it (applier to `Rules::act` over `&mut Resolve`, handler or read helper to `Reads`, draw to `&mut Rngs`, generation to `&mut Building`, the rest kept or narrowed to the log or timers). Tests set up through `GameState::give`, `take`, `forget`, `exchange` and the holding primitives, never `world`.
+- Convert access in these modules, tests included: reads through `Reads` (`part`, `entity`, `select`); writes in each part's owner through `Resolve::parts`, with a `#[derive(hecs::Query)]` shape where a rule writes more than one part, and the owner's row in `owners.tsv`; each `&mut GameState` site as `## Measured`, `Seam`, classifies it (applier to `Rules::act` over `&mut Resolve`, handler or read helper to `Reads`, draw to `&mut Rngs`, generation to `&mut Building`, the rest through `Resolve::beside`, `schedule` and `next_action_id`; an owner verb that building also calls takes `&mut impl Mutate`). Tests set up through `GameState::give`, `take`, `forget`, `exchange` and the holding primitives, never `world`.
 - For each verb whose rules live here: move its rule methods from its `impl Verb` into `pub struct <Verb>Rules; impl Rules<V> for <Verb>Rules` in its module, and switch its arm from `ViaVerb`. Its payload and `impl Verb` stay where they are: slice 11b moves them.
 - A rule written as an inherent method on a type core will hold becomes a free function here (the Shape decision), so 11b moves the bare type. Move no type into `base/` and leave `cut-edges.tsv` alone.
 - Queries to `select` (drop `.world`; collect before pushing commands). If a converted query's order feeds draws, commands or log lines, run `balance` once at the end and report what moved.
@@ -497,16 +521,16 @@ Writes: `fov`, `light`, `sleep`, `rest`, `sprint`, `vault` (their tests included
 Done when: `scripts/world-uses/light.tsv` is empty; every verb whose rules live here routes through its own `Rules` type; nothing moved into `base/`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 ### 10a. Piece: camp — open (development)
 
-Needs: 7b
+Needs: 7c
 Task: T110
 
 Sites: 67 `.world` uses (`scripts/world-uses/camp.tsv` after 7b) and this piece's rows of `## Measured`, `Seam`
 
-Scout: `scripts/world-uses/camp.tsv`, `## Measured` (`Seam`), `game/src/health.rs` (slice 5's template, moved by 7b), slice 7's `ViaVerb` and one arm in `game/src/assembly/route.rs`, `scripts/core-api.txt`
+Scout: `scripts/world-uses/camp.tsv`, `## Measured` (`Seam`), `ForfeitRules` in `game/src/cache.rs` (slice 7c's template), slice 7's `ViaVerb` and one arm in `game/src/assembly/route.rs`, `scripts/core-api.txt`
 
 Writes: `camp/`, `craft`, `discovery`, `legacy`, `origin`, `cache`, `laid` (their tests included), `scripts/world-uses/camp.tsv`, `scripts/owners.tsv` (this piece's parts only), `game/src/assembly/route.rs` (this piece's arms only), `bench/report.*` (if the bench moved)
 
-- Convert access in these modules, tests included: reads through `Reads` (`part`, `entity`, `select`); writes in each part's owner through `Resolve::parts`, with a `#[derive(hecs::Query)]` shape where a rule writes more than one part, and the owner's row in `owners.tsv`; each `&mut GameState` site as `## Measured`, `Seam`, classifies it (applier to `Rules::act` over `&mut Resolve`, handler or read helper to `Reads`, draw to `&mut Rngs`, generation to `&mut Building`, the rest kept or narrowed to the log or timers). Tests set up through `GameState::give`, `take`, `forget`, `exchange` and the holding primitives, never `world`.
+- Convert access in these modules, tests included: reads through `Reads` (`part`, `entity`, `select`); writes in each part's owner through `Resolve::parts`, with a `#[derive(hecs::Query)]` shape where a rule writes more than one part, and the owner's row in `owners.tsv`; each `&mut GameState` site as `## Measured`, `Seam`, classifies it (applier to `Rules::act` over `&mut Resolve`, handler or read helper to `Reads`, draw to `&mut Rngs`, generation to `&mut Building`, the rest through `Resolve::beside`, `schedule` and `next_action_id`; an owner verb that building also calls takes `&mut impl Mutate`). Tests set up through `GameState::give`, `take`, `forget`, `exchange` and the holding primitives, never `world`.
 - For each verb whose rules live here: move its rule methods from its `impl Verb` into `pub struct <Verb>Rules; impl Rules<V> for <Verb>Rules` in its module, and switch its arm from `ViaVerb`. Its payload and `impl Verb` stay where they are: slice 11b moves them.
 - A rule written as an inherent method on a type core will hold becomes a free function here (the Shape decision), so 11b moves the bare type. Move no type into `base/` and leave `cut-edges.tsv` alone.
 - Queries to `select` (drop `.world`; collect before pushing commands). If a converted query's order feeds draws, commands or log lines, run `balance` once at the end and report what moved.
@@ -516,16 +540,16 @@ Writes: `camp/`, `craft`, `discovery`, `legacy`, `origin`, `cache`, `laid` (thei
 Done when: `scripts/world-uses/camp.tsv` is empty; every verb whose rules live here routes through its own `Rules` type; nothing moved into `base/`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 ### 10b. Piece: telling — open (development)
 
-Needs: 7b
+Needs: 7c
 Task: T111
 
 Sites: 62 `.world` uses (`scripts/world-uses/telling.tsv` after 7b) and this piece's rows of `## Measured`, `Seam`
 
-Scout: `scripts/world-uses/telling.tsv`, `## Measured` (`Seam`), `game/src/health.rs` (slice 5's template, moved by 7b), slice 7's `ViaVerb` and one arm in `game/src/assembly/route.rs`, `scripts/core-api.txt`
+Scout: `scripts/world-uses/telling.tsv`, `## Measured` (`Seam`), `ForfeitRules` in `game/src/cache.rs` (slice 7c's template), slice 7's `ViaVerb` and one arm in `game/src/assembly/route.rs`, `scripts/core-api.txt`
 
 Writes: `telling/`, `grammar`, `verbs`, `explain`, `hint`, `find`, `lore`, `view`, `fx`, `camera`, `aim` (their tests included), `scripts/world-uses/telling.tsv`, `scripts/owners.tsv` (this piece's parts only), `game/src/assembly/route.rs` (this piece's arms only), `bench/report.*` (if the bench moved)
 
-- Convert access in these modules, tests included: reads through `Reads` (`part`, `entity`, `select`); writes in each part's owner through `Resolve::parts`, with a `#[derive(hecs::Query)]` shape where a rule writes more than one part, and the owner's row in `owners.tsv`; each `&mut GameState` site as `## Measured`, `Seam`, classifies it (applier to `Rules::act` over `&mut Resolve`, handler or read helper to `Reads`, draw to `&mut Rngs`, generation to `&mut Building`, the rest kept or narrowed to the log or timers). Tests set up through `GameState::give`, `take`, `forget`, `exchange` and the holding primitives, never `world`.
+- Convert access in these modules, tests included: reads through `Reads` (`part`, `entity`, `select`); writes in each part's owner through `Resolve::parts`, with a `#[derive(hecs::Query)]` shape where a rule writes more than one part, and the owner's row in `owners.tsv`; each `&mut GameState` site as `## Measured`, `Seam`, classifies it (applier to `Rules::act` over `&mut Resolve`, handler or read helper to `Reads`, draw to `&mut Rngs`, generation to `&mut Building`, the rest through `Resolve::beside`, `schedule` and `next_action_id`; an owner verb that building also calls takes `&mut impl Mutate`). Tests set up through `GameState::give`, `take`, `forget`, `exchange` and the holding primitives, never `world`.
 - For each verb whose rules live here: move its rule methods from its `impl Verb` into `pub struct <Verb>Rules; impl Rules<V> for <Verb>Rules` in its module, and switch its arm from `ViaVerb`. Its payload and `impl Verb` stay where they are: slice 11b moves them.
 - A rule written as an inherent method on a type core will hold becomes a free function here (the Shape decision), so 11b moves the bare type. Move no type into `base/` and leave `cut-edges.tsv` alone.
 - Queries to `select` (drop `.world`; collect before pushing commands). If a converted query's order feeds draws, commands or log lines, run `balance` once at the end and report what moved.
@@ -575,7 +599,7 @@ Scout: `ls scripts/world-uses/`, `scripts/item.sh GameState`, `game/src/base/res
 
 Writes: `game/src/base/state/` (`world` private, the transitional accessor deleted), `game/src/base/resolve.rs`, `game/src/assembly/route.rs` (every arm passes `&mut Resolve`), `scripts/units.sh` (the ratchet becomes "no `.world` outside `base/`"), `scripts/world-uses/` (deleted), `scripts/core-api.txt`
 
-- Make `GameState.world` private to `base/`; delete slice 7's transitional `&mut GameState` accessor on `Resolve`, `ViaVerb`, and the rule methods left on `Verb` (a verb still routed through `ViaVerb` is a missed conversion); replace the per-group ratchet with a single check that nothing outside `base/` names `.world`.
+- Make `GameState.world` private to `base/`; delete slice 7's transitional `&mut GameState` accessor on `Resolve`, slice 7c's `Mutate` impl for `GameState`, `ViaVerb`, and the rule methods left on `Verb` (a verb still routed through `ViaVerb` is a missed conversion); replace the per-group ratchet with a single check that nothing outside `base/` names `.world`.
 - Anything that fails to compile is a missed conversion: fix it in this slice if it is a one-line read, otherwise block with the list.
 
 Done when: `world` is private and the build passes; `scripts/world-uses/` is gone; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
@@ -775,7 +799,7 @@ Slice 7 (2026-12-20), every `&mut GameState` / `&mut World` parameter in non-tes
 | rest | 29 | 1 | 1 | 0 | 29 | 60 |
 | all | 151 | 2 | 11 | 0 | 53 | 217 |
 
-None of the 53 needs a fifth capability, but they are not appliers either: they are the log, `fx`, the timers, `memory`, the phase clock, and the turn loop (`time`, `rest`, `explore`, the bracket itself). The group slices decide whether each takes `&mut GameState` as it is (state that is not the world) or a narrower `&mut Log`/`&mut Timers` borrow; neither is a `pub` mutator of a part. No site is a block. The scheduler sites keep `&mut GameState` because they run `bracket` and the drain, which only core builds a `Resolve` for.
+None of the 53 needs a fifth capability, but they are not appliers either: they are the log, `fx`, the timers, `memory`, the phase clock, and the turn loop (`time`, `rest`, `explore`, the bracket itself). The group slices decide whether each takes `&mut GameState` as it is (state that is not the world) or a narrower `&mut Log`/`&mut Timers` borrow; neither is a `pub` mutator of a part. No site is a block. The scheduler sites keep `&mut GameState` because they run `bracket` and the drain, which only core builds a `Resolve` for. T110's block showed the pieces cannot make that choice (they may not edit `base/`); slice 7c settles it with `Beside`, `schedule` and `next_action_id` (Part access).
 
 The 22 `dive`/`legacy`/`blueprint` floor and ruin builders are the generation sites; `dive::to_bottom` may be a handler.
 
