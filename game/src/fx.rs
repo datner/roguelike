@@ -2,6 +2,7 @@
 
 use hecs::Entity;
 
+use crate::base::resolve::Mutate;
 use crate::cell::Cell;
 use crate::entity::{Health, Position, SpawnSeq};
 use crate::ranged::Trail;
@@ -182,6 +183,21 @@ pub(crate) fn at(state: &mut GameState, entity: Entity, fx: impl FnOnce((i32, i3
     }
 }
 
+/// Records an effect through an applier's mutation capability.
+pub(crate) fn at_resolve(
+    r: &mut crate::base::resolve::Resolve<'_>,
+    entity: Entity,
+    fx: impl FnOnce((i32, i32)) -> Fx,
+) {
+    let Some(at) = r.reads().part::<Position>(entity).map(|p| (p.x, p.y)) else {
+        return;
+    };
+    let beside = r.beside();
+    if beside.memory.visible.get(at.0, at.1) == Some(&true) {
+        beside.fx.push(fx(at));
+    }
+}
+
 /// Whether the player sees `tile`.
 fn seen(state: &GameState, tile: (i32, i32)) -> bool {
     state.memory.visible.get(tile.0, tile.1) == Some(&true)
@@ -228,6 +244,47 @@ pub(crate) fn strike(state: &mut GameState, attacker: Entity, target: Entity, we
         });
     } else {
         heard(state, at, Noise::Blow);
+    }
+}
+
+/// Records a blow's contact through an applier's mutation capability.
+pub(crate) fn strike_resolve(
+    r: &mut crate::base::resolve::Resolve<'_>,
+    attacker: Entity,
+    target: Entity,
+    weight: Weight,
+) {
+    let (from, at, who, whom, player) = {
+        let reads = r.reads();
+        (
+            reads.part::<Position>(attacker).map(|p| (p.x, p.y)),
+            reads.part::<Position>(target).map(|p| (p.x, p.y)),
+            reads.part::<SpawnSeq>(attacker).map(|seq| *seq),
+            reads.part::<SpawnSeq>(target).map(|seq| *seq),
+            reads.part::<Position>(r.state().player).map(|p| (p.x, p.y)),
+        )
+    };
+    let (Some(from), Some(at), Some(who), Some(whom)) = (from, at, who, whom) else {
+        return;
+    };
+    let beside = r.beside();
+    if beside.memory.visible.get(from.0, from.1) == Some(&true)
+        || beside.memory.visible.get(at.0, at.1) == Some(&true)
+    {
+        beside.fx.push(Fx::Strike {
+            who,
+            whom,
+            from,
+            at,
+            weight,
+        });
+    } else if let Some(player) = player
+        && crate::ranged::distance(player, at) <= EARSHOT
+    {
+        beside.fx.push(Fx::Heard {
+            from: at,
+            kind: Noise::Blow,
+        });
     }
 }
 

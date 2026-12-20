@@ -350,9 +350,19 @@ pub(crate) fn blow(
     }
 }
 
-/// Records damage dealt to or by the player: added to the blow it came from, or an
-/// unrolled exchange of its own (a spell, bleeding, a fall).
-pub(crate) fn damage(state: &mut GameState, target: Entity, dealt: i32, cause: DamageCause) {
+struct DamageRecord {
+    rolled: bool,
+    start: Option<FightStart>,
+    dealt: i32,
+    exchange: Exchange,
+}
+
+fn damage_record(
+    state: &GameState,
+    target: Entity,
+    dealt: i32,
+    cause: DamageCause,
+) -> Option<DamageRecord> {
     let source = match cause {
         DamageCause::Melee { attacker, .. } | DamageCause::Ranged { attacker, .. } => {
             Some(attacker)
@@ -375,7 +385,7 @@ pub(crate) fn damage(state: &mut GameState, target: Entity, dealt: i32, cause: D
             .is_some_and(|own| own.0 == *seq)
     });
     if target != player && source != Some(player) && !giver_is_player {
-        return;
+        return None;
     }
     let rolled = matches!(
         cause,
@@ -393,26 +403,11 @@ pub(crate) fn damage(state: &mut GameState, target: Entity, dealt: i32, cause: D
         .unwrap_or(0);
     let turn = state.now.turn();
     let start = begin(state, &foes_in_view(state));
-    let Some(ledger) = ledger_mut(state) else {
-        return;
-    };
-    if rolled
-        && let Some(Exchange::Blow(last)) = ledger.exchanges.iter_mut().rev().find(|exchange| {
-            matches!(exchange, Exchange::Blow(blow)
-                if blow.striker == striker && blow.struck == struck && blow.damage == 0
-                    && matches!(blow.landed, Landed::Hit | Landed::Graze))
-        })
-    {
-        last.damage = dealt;
-        return;
-    }
-    if ledger.fight.is_none() {
-        ledger.fight = start;
-        ledger.wear.fights += 1;
-    }
-    push(
-        ledger,
-        Exchange::Blow(Blow {
+    Some(DamageRecord {
+        rolled,
+        start,
+        dealt,
+        exchange: Exchange::Blow(Blow {
             turn,
             striker,
             struck,
@@ -421,7 +416,47 @@ pub(crate) fn damage(state: &mut GameState, target: Entity, dealt: i32, cause: D
             damage: dealt,
             distance,
         }),
-    );
+    })
+}
+
+fn record_damage(ledger: &mut Ledger, record: DamageRecord) {
+    let Exchange::Blow(blow) = &record.exchange else {
+        unreachable!("damage records a blow");
+    };
+    if record.rolled
+        && let Some(Exchange::Blow(last)) = ledger.exchanges.iter_mut().rev().find(|exchange| {
+            matches!(exchange, Exchange::Blow(last)
+                if last.striker == blow.striker && last.struck == blow.struck && last.damage == 0
+                    && matches!(last.landed, Landed::Hit | Landed::Graze))
+        })
+    {
+        last.damage = record.dealt;
+        return;
+    }
+    if ledger.fight.is_none() {
+        ledger.fight = record.start;
+        ledger.wear.fights += 1;
+    }
+    push(ledger, record.exchange);
+}
+
+/// The ledger write through an applier's mutation capability.
+pub(crate) fn damage_resolve(
+    r: &mut crate::base::resolve::Resolve<'_>,
+    target: Entity,
+    dealt: i32,
+    cause: DamageCause,
+) {
+    let (player, record) = {
+        let state = r.state();
+        (state.player, damage_record(state, target, dealt, cause))
+    };
+    let Some(record) = record else {
+        return;
+    };
+    if let Some(ledger) = r.parts::<&mut Ledger>(player) {
+        record_damage(ledger, record);
+    }
 }
 
 /// `Command::KeepLedger` applier, once a player turn after its action and before the

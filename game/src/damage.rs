@@ -130,7 +130,19 @@ impl Rules<Damage> for DamageRules {
             return 0;
         }
 
-        crate::sleep::harmed(r.state_mut(), target);
+        // The wake is queued like any other consequence; `sleep` still owns its applier.
+        if r.reads()
+            .entity(target)
+            .is_some_and(|it| it.has::<crate::entity::Dozing>())
+        {
+            r.push(
+                crate::verbs::Wake {
+                    actor: target,
+                    harmed: true,
+                }
+                .into(),
+            );
+        }
         // What the blow carries once the phase has leaned it: "blocked" is
         // measured from here.
         let amount = asked.ask.amount;
@@ -145,12 +157,7 @@ impl Rules<Damage> for DamageRules {
         } = cause
             && let Some(health) = r.reads().part::<Health>(target).map(|health| *health)
         {
-            fx::strike(
-                r.state_mut(),
-                attacker,
-                target,
-                fx::weigh(dealt, health, graze, opened),
-            );
+            fx::strike_resolve(r, attacker, target, fx::weigh(dealt, health, graze, opened));
         }
         // Anything aimed at it counts, not a bleed or a fall. The effect
         // carries its tile, so a killing blow still ripples.
@@ -166,11 +173,11 @@ impl Rules<Damage> for DamageRules {
             && let Some(health) = r.reads().part::<Health>(target).map(|health| *health)
         {
             let weight = fx::weigh(dealt, health, graze, opened);
-            fx::at(r.state_mut(), target, |at| Fx::Ripple { at, weight });
+            fx::at_resolve(r, target, |at| Fx::Ripple { at, weight });
         }
         if dealt == 0 {
             if amount > 0 {
-                fx::at(r.state_mut(), target, |at| Fx::Outcome {
+                fx::at_resolve(r, target, |at| Fx::Outcome {
                     at,
                     kind: fx::Outcome::Absorbed,
                 });
@@ -200,8 +207,8 @@ impl Rules<Damage> for DamageRules {
             );
             *r.beside().last_hurt = Some(hurt);
         }
-        crate::telling::ledger::damage(r.state_mut(), target, dealt, cause);
-        fx::at(r.state_mut(), target, |at| Fx::Damage {
+        crate::telling::ledger::damage_resolve(r, target, dealt, cause);
+        fx::at_resolve(r, target, |at| Fx::Damage {
             at,
             amount: dealt,
             blocked,
