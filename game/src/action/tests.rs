@@ -77,7 +77,7 @@ fn a_refusing_part_stops_the_step_and_its_holder_is_named() {
         .with(Rooted)
         .attached_to(player)
         .make(&mut state);
-    state.world.insert_one(player, Watched).unwrap();
+    state.give(player, Watched);
     state
         .events
         .on::<Consider<Move>, Rooted>(prio::TEST_PART, Side::Actor, |ctx, _, ev| {
@@ -108,8 +108,8 @@ fn a_refusal_at_the_consider_costs_no_energy() {
         .blueprints
         .clone()
         .with_reasons(Reasons::listing(&["rooted"]));
-    state.world.insert_one(player, Rooted).unwrap();
-    state.world.insert_one(player, Energy(cost::MOVE)).unwrap();
+    state.give(player, Rooted);
+    state.give(player, Energy(cost::MOVE));
     state
         .events
         .on::<Consider<Move>, Rooted>(prio::TEST_PART, Side::Actor, |ctx, _, ev| {
@@ -126,7 +126,7 @@ fn a_refusal_at_the_consider_costs_no_energy() {
 fn an_action_nobody_answers_is_considered_once() {
     let mut state = bare_state();
     let player = state.player;
-    state.world.insert_one(player, Watched).unwrap();
+    state.give(player, Watched);
     let asked = watch(&mut state, Side::Actor, |_, ev: &Consider<Move>| ev.ask.to);
 
     state.run(step(player).into());
@@ -142,7 +142,7 @@ fn a_commit_is_heard_near_the_action_and_not_beyond() {
     let near = goblin(&mut state, x + NEAR, y);
     let far = goblin(&mut state, x + NEAR + 1, y + NEAR + 1);
     for who in [near, far] {
-        state.world.insert_one(who, Watched).unwrap();
+        state.give(who, Watched);
     }
     let heard = watch(&mut state, Side::Near, |ctx, _: &Commit<Any>| ctx.holder);
 
@@ -156,8 +156,8 @@ fn a_done_reads_its_cause_and_root_from_the_turn() {
     let mut state = bare_state();
     let player = state.player;
     let goblin = goblin(&mut state, 5, 5);
-    state.world.insert_one(player, Shoves(goblin)).unwrap();
-    state.world.insert_one(goblin, Watched).unwrap();
+    state.give(player, Shoves(goblin));
+    state.give(goblin, Watched);
     state
         .events
         .on::<Done<Wait>, Shoves>(prio::TEST_PART, Side::Actor, |ctx, shoves, ev| {
@@ -198,7 +198,7 @@ fn damage_reports_what_it_dealt_and_a_killing_blow_pushes_die() {
     use crate::damage::Damage;
     let mut state = bare_state();
     let goblin = goblin(&mut state, 3, 1);
-    state.world.insert_one(goblin, Watched).unwrap();
+    state.give(goblin, Watched);
     let exits = watch(&mut state, Side::On, |_, ev: &Done<Damage>| ev.exit);
 
     state.run(
@@ -210,7 +210,7 @@ fn damage_reports_what_it_dealt_and_a_killing_blow_pushes_die() {
         .into(),
     );
     assert_eq!(*exits.borrow(), [Exit::Did(2)]);
-    assert!(state.world.contains(goblin));
+    assert!(state.entity(goblin).is_some());
 
     state.run(
         Damage {
@@ -222,7 +222,7 @@ fn damage_reports_what_it_dealt_and_a_killing_blow_pushes_die() {
     );
     assert_eq!(*exits.borrow(), [Exit::Did(2), Exit::Did(9)]);
     // `Die` ran after the Do, before the turn drained.
-    assert!(!state.world.contains(goblin));
+    assert!(state.entity(goblin).is_none());
 }
 
 #[test]
@@ -231,8 +231,8 @@ fn damage_to_the_dead_ends_interrupted() {
     use crate::damage::Damage;
     let mut state = bare_state();
     let goblin = goblin(&mut state, 3, 1);
-    state.world.insert_one(goblin, Watched).unwrap();
-    state.world.insert_one(goblin, Dead).unwrap();
+    state.give(goblin, Watched);
+    state.give(goblin, Dead);
     let exits = watch(&mut state, Side::On, |_, ev: &Done<Damage>| ev.exit);
 
     state.run(
@@ -251,7 +251,7 @@ fn damage_to_the_dead_ends_interrupted() {
 fn done_any_hears_every_verb() {
     let mut state = bare_state();
     let player = state.player;
-    state.world.insert_one(player, Watched).unwrap();
+    state.give(player, Watched);
     let verbs = watch(&mut state, Side::Actor, |ctx, _: &Done<Any>| {
         ctx.during.unwrap().verb
     });
@@ -266,7 +266,7 @@ fn done_any_hears_every_verb() {
 fn a_move_of_the_dead_or_the_gone_is_interrupted() {
     let mut state = bare_state();
     let dead = goblin(&mut state, 5, 5);
-    state.world.insert_one(dead, Dead).unwrap();
+    state.give(dead, Dead);
     let gone = goblin(&mut state, 8, 8);
     crate::holding::drop_with_holdings(&mut state, gone);
 
@@ -282,9 +282,9 @@ fn a_move_of_the_dead_or_the_gone_is_interrupted() {
 fn only_the_turns_own_actor_pays() {
     let mut state = bare_state();
     let player = state.player;
-    state.world.insert_one(player, Energy(0)).unwrap();
+    state.give(player, Energy(0));
     let goblin = goblin(&mut state, 5, 5);
-    state.world.insert_one(player, Shoves(goblin)).unwrap();
+    state.give(player, Shoves(goblin));
     state
         .events
         .on::<Done<Wait>, Shoves>(prio::TEST_PART, Side::Actor, |ctx, shoves, ev| {
@@ -306,9 +306,9 @@ fn reactions_stop_at_the_cap_the_last_refused_exhausted() {
     let mut state = bare_state();
     let player = state.player;
     let goblin = goblin(&mut state, 5, 5);
-    state.world.insert_one(player, Shoves(goblin)).unwrap();
-    state.world.insert_one(goblin, Restless).unwrap();
-    state.world.insert_one(goblin, Watched).unwrap();
+    state.give(player, Shoves(goblin));
+    state.give(goblin, Restless);
+    state.give(goblin, Watched);
     state
         .events
         .on::<Done<Wait>, Shoves>(prio::TEST_PART, Side::Actor, |ctx, shoves, ev| {
@@ -420,7 +420,7 @@ fn what_a_do_pushes_is_caused_by_it() {
 fn what_a_do_pushes_runs_before_what_its_done_pushes() {
     let mut state = bare_state();
     let player = state.player;
-    state.world.insert_one(player, Restless).unwrap();
+    state.give(player, Restless);
     state
         .events
         .on::<Done<Move>, Restless>(prio::TEST_PART, Side::Actor, |ctx, _, ev| {
@@ -458,7 +458,7 @@ fn the_turn_is_empty_once_the_queues_drain() {
 fn a_preview_pushes_nothing() {
     let mut state = bare_state();
     let player = state.player;
-    state.world.insert_one(player, Drifts).unwrap();
+    state.give(player, Drifts);
     state
         .events
         .on::<Consider<Move>, Drifts>(prio::TEST_PART, Side::Actor, |ctx, _, ev| {

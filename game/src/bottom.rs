@@ -28,8 +28,7 @@ pub(crate) fn meet(state: &mut GameState) {
         .collect();
     let player = state.player;
     let met: Vec<String> = state
-        .world
-        .query::<(hecs::Entity, &Position, &Made)>()
+        .select::<(hecs::Entity, &Position, &Made)>()
         .without::<&Dead>()
         .iter()
         .filter(|&(entity, pos, made)| {

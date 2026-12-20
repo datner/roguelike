@@ -121,13 +121,19 @@ pub(crate) fn command(state: &mut GameState, action: PlayerAction) -> Option<Com
         }
         PlayerAction::Use(item) => {
             let item = find_or(state, item, carried(state), "You do not carry that.")?;
-            if state.world.satisfies::<&crate::entity::Hold>(item) {
+            if state
+                .entity(item)
+                .is_some_and(|e| e.has::<crate::entity::Hold>())
+            {
                 return Some(Command::from(crate::verbs::Fix {
                     actor: player,
                     item,
                 }));
             }
-            if !state.world.satisfies::<&crate::entity::Descends>(item) {
+            if !state
+                .entity(item)
+                .is_some_and(|e| e.has::<crate::entity::Descends>())
+            {
                 state.log.push("You can't use that.");
                 return None;
             }

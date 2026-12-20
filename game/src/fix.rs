@@ -13,7 +13,7 @@ use crate::{Place, command};
 /// Why `actor` cannot fix `item` here, in words: not a hold, not on a way-landing's stairs up,
 /// or a dungeon with no hold. One check, shared by the refused input and nothing else.
 pub(crate) fn refusal(state: &GameState, actor: Entity, item: Entity) -> Option<&'static str> {
-    if !state.world.satisfies::<&Hold>(item) {
+    if !state.entity(item).is_some_and(|e| e.has::<Hold>()) {
         return Some("That is no hold.");
     }
     let Place::Floor { dungeon, floor, .. } = &state.place else {
@@ -105,7 +105,7 @@ mod tests {
             .find(|(_, d)| *d == "Caves")
             .unwrap()
             .0;
-        *state.world.get::<&mut Position>(state.player).unwrap() = Position { x, y };
+        state.give(state.player, Position { x, y });
     }
 
     /// A character on the first way-landing of the Caves, carrying one hold.
@@ -144,9 +144,9 @@ mod tests {
         let (mut state, hold) = on_a_landing();
         use_item(&mut state, hold);
         assert!(state.kept.held.contains(&("Caves".to_string(), 3)));
-        assert!(state.world.contains(hold), "the sign stays");
+        assert!(state.entity(hold).is_some(), "the sign stays");
         assert!(
-            !state.world.satisfies::<&Hold>(hold),
+            !state.entity(hold).unwrap().has::<Hold>(),
             "spent: it is no hold"
         );
         let at = *state.part::<Position>(state.player).unwrap();
@@ -159,14 +159,17 @@ mod tests {
         let (mut state, hold) = on_a_landing();
         // One step off the stairs up.
         let at = *state.part::<Position>(state.player).unwrap();
-        *state.world.get::<&mut Position>(state.player).unwrap() = Position {
-            x: at.x + 1,
-            y: at.y,
-        };
+        state.give(
+            state.player,
+            Position {
+                x: at.x + 1,
+                y: at.y,
+            },
+        );
         let before = state.now;
         use_item(&mut state, hold);
         assert!(state.kept.held.is_empty());
-        assert!(state.world.satisfies::<&Hold>(hold), "kept, unspent");
+        assert!(state.entity(hold).unwrap().has::<Hold>(), "kept, unspent");
         assert_eq!(state.now, before, "no turn passed");
         assert!(
             last_log(&state).contains("way-landing"),

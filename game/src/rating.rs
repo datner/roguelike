@@ -51,8 +51,7 @@ pub(crate) fn rating(state: &GameState, creature: Entity) -> u32 {
 /// itself is never counted.
 pub(crate) fn faced(state: &GameState, viewer: Entity) -> u32 {
     let mut query = state
-        .world
-        .query::<(Entity, &Position)>()
+        .select::<(Entity, &Position)>()
         .with::<&Hostile>()
         .without::<&Dozing>();
     query
