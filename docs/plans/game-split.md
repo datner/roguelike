@@ -102,6 +102,8 @@ After this plan, an edit to a system's rules rebuilds that system's crate and th
 - [why] hecs checks borrows at run time and `World::get::<&mut T>` takes `&self`, so `&GameState` has never meant read-only: any handler can write any part today. The first design (`read::<Q: QueryShared>(&self, e) -> Option<Q::Item<'_>>`) cannot be written: from `&World` every item borrows a guard that would be a local of `read`, and `derive(Query)` never implements `QueryShared` (`docs/briefs/hecs-part-access.md`; T87's block, 2026-12-20). Typed `get` over `Ref` is what hecs supports from `&self`, and it keeps the guarantee: readers cannot write **as long as `world` is private and `Reads` is the only read path, `Ctx` and `Sight` included**, which holds from slice 12 (the contract) and the ADR states. Owner, 2026-12-19: touching parts is where the entropy comes from; about 880 one-part `get`s settle absence six ways today, and `Option` from `part`/`get` is the one way after.
 - [decision] **The holding relation is core mechanism: `attach`, `detach`, `stow`, `unstow`, `put_on` and `take_off` move into `base/` and are primitives on `GameState` (`pub(crate)`), `Resolve` and `Building`; `Reads` gains `len`; tests set up through `GameState`'s primitives; `health`'s rules leave `base`.** Slice 7b. `ammo::return_nocked` stays a rule in `ammo` over those primitives. No `Reads::contains` (`entity(e).is_some()`) and no testkit wrapper for `insert_one`/`remove_one` (`GameState::give`, `take`, `forget`, `exchange` are those, checked); testkit gets wrappers when crates split (slice 14).
 - [why] The holding functions keep both sides of a relation consistent (the owner's list and the item's `Held`), `GameState::spawn` needs them, and equipment, ammo, craft and cache all call them: that is mechanism, not one system's rule, and about 15 sites passed `&mut World` for it (T90). `health` sat in `base` from slice 4 but holds rules that call `skill` (Toughness), an edge from core to a system rule the plan forbids; its types stay, its rules go with piece 8a.
+- [decision] **Spawning from a blueprint is core mechanism, and a preview spawns into a `Scratch`.** `Blueprints::builder`, `spawn_id` and `spawn_held` move into `base/` in slice 7b as an inherent `impl Blueprints` block (allowed anywhere in the crate), while the `Blueprints` type itself waits for 11b. `base/` gains `Scratch`: a throwaway world it owns, with `new`, `spawn(&Blueprints, id)`, `reads()` and `clear()`, for the bench's ratings and tests that preview a blueprint. No `World::new()` outside `base/` except in `base`'s own tests.
+- [why] T100's block, 2026-12-20: `spawn_id`/`spawn_held` call the holding functions on a bare `&mut World`, and `rating.rs` and four `blueprint.rs` tests call them on a scratch world with no `GameState`. Turning a blueprint into entities is the one way entities are made (ADR 0008), so it belongs with the holding primitives in core, and then no caller outside `base/` holds a `&mut World`. A scratch world owns a separate `World` and cannot reach the game, so it needs no capability: making it a `Building::scratch()` would weaken `Building`'s guarantee (only load and floor change build one) for nothing. Spawning into the real state and despawning after was rejected: it spends `SpawnSeq` numbers and gives `ratings` a side effect.
 - [decision] **No `Scalar`/`val` trait over newtype parts for now; absence-as-default is spelled `.map(|t| t.0).unwrap_or_default()`.** `API pressure` counts `|x| x.0` closures after reads; if the group slices leave hundreds, a design session revisits.
 - [why] It would be a second list of parts beside `with_components!` for a few characters per site; the count says whether the characters add up (brief, Newtype ergonomics).
 - [decision] **Every part with rules has one writer module, listed in `scripts/owners.tsv` (`part`, `module`, `why`).** Only the owner's files may name `&mut Part` (in a `parts` call or a derived shape's field); others change it through the owner's named verbs (`health::take`, `heal`, `fill`). The `units` step checks it by text; a part missing from the list has no owner restriction yet.
@@ -305,23 +307,27 @@ Done when: `Ctx` and `Sight` hold `Reads` and no `Reads::of(ctx.world)` remains;
 ### 7b. API gaps for the pieces — open (development)
 
 Needs: 7
+Task: T100
 
 Scout: `scripts/map.sh --sigs game/src/holding.rs`, `scripts/map.sh --sigs game/src/ammo.rs`, `scripts/map.sh --sigs game/src/base/health.rs`, `scripts/modgraph.sh game --leaving base`, `scripts/world-uses/`, T90's block (the board)
 
-Writes: `game/src/base/holding.rs` (from `game/src/holding.rs`), `game/src/base/resolve.rs`, `game/src/state/read.rs`, `game/src/state/mutation.rs`, `game/src/base/health.rs` and `game/src/health.rs` (the rules leave base), `game/src/ammo.rs` (`return_nocked`), the callers of the holding functions, `scripts/owners.tsv`, `scripts/cut-edges.tsv`, `scripts/world-uses/` (one file per piece), `scripts/core-api.txt`, `docs/decisions/0047-part-access-and-mutation.md`
+Writes: `game/src/base/holding.rs` (from `game/src/holding.rs`), `game/src/base/spawning.rs` (`Blueprints::builder`, `spawn_id`, `spawn_held` from `game/src/blueprint.rs`), `game/src/base/scratch.rs`, `game/src/rating.rs`, `game/src/blueprint.rs` (the moved methods and its four scratch-world tests), `game/src/base/resolve.rs`, `game/src/state/read.rs`, `game/src/state/mutation.rs`, `game/src/base/health.rs` and `game/src/health.rs` (the rules leave base), `game/src/ammo.rs` (`return_nocked`), the callers of the holding functions, `scripts/owners.tsv`, `scripts/cut-edges.tsv`, `scripts/world-uses/` (one file per piece), `scripts/core-api.txt`, `docs/decisions/0047-part-access-and-mutation.md`
 
 - Move `holding` into `base/` whole: `attach`, `detach`, `stow`, `unstow`, `put_on`, `take_off` and the reads `attached`, `carried` (Part access, holding). Expose the mutators as primitives on `GameState` (`pub(crate)`, beside `give`) and on `Resolve` and `Building`, all over the one implementation; callers stop passing `&mut World`.
+- Move `Blueprints::builder`, `spawn_id` and `spawn_held` into `base/spawning.rs` (an inherent `impl Blueprints` block; the type stays in `blueprint.rs` until 11b), so their holding calls are inside `base/`. Add the edge to `blueprint` to `cut-edges.tsv`, `why` naming 11b.
+- Add `base/scratch.rs` with `Scratch` (`new`, `spawn(&Blueprints, id)`, `reads()`, `clear()`; Part access). Convert `rating::ratings` and the four `blueprint.rs` tests that spawn into a scratch `World` to it.
 - `ammo::return_nocked` takes `&mut GameState` over those primitives; piece 8b makes it an applier helper over `&mut Resolve`.
 - Add `Reads::len()` (entity count). No `contains`: `reads.entity(e).is_some()`.
 - Leave in `base/health.rs` only the `Health` and `BaseHealth` types; move its rules (`start`, `take`, `heal`, `fill`, `refresh`, `from_toughness`, `hurt`, recovery) to `game/src/health.rs`, and point the `Health` row of `owners.tsv` there. The `health` → `skill` and `health` → `verbs` edges leave `base` with them: delete their `cut-edges.tsv` lines.
 - Split `scripts/world-uses/combat.tsv`, `world.tsv` and `camp.tsv` into one file per piece (slices 8a to 10b list their modules; a test file goes with its module), totals unchanged.
 - Record the API in `scripts/core-api.txt` and ADR 0047.
 
-Done when: no function outside `base/` takes `&mut World` for holding (`rg` in the hand-back); `--leaving base` lists no edge to `skill` or `verbs` from `health`; the per-piece `world-uses` files sum to the old totals; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+Done when: no function outside `base/` takes `&mut World` for holding or spawning (`rg` in the hand-back); `rating.rs` and the `blueprint.rs` tests use `Scratch`, and no `World::new()` remains outside `base/` except in `base`'s own tests; `--leaving base` lists no edge to `skill` or `verbs` from `health`; the per-piece `world-uses` files sum to the old totals; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
 ### 8a. Piece: strikes — open (development)
 
 Needs: 7b
+Task: T101
 
 Sites: 56 `.world` uses (`scripts/world-uses/strikes.tsv` after 7b) and this piece's rows of `## Measured`, `Seam`
 
@@ -340,6 +346,7 @@ Done when: `scripts/world-uses/strikes.tsv` is empty; every verb whose rules liv
 ### 8b. Piece: ranged and gear — open (development)
 
 Needs: 7b
+Task: T102
 
 Sites: 40 `.world` uses (`scripts/world-uses/ranged.tsv` after 7b) and this piece's rows of `## Measured`, `Seam`
 
@@ -358,6 +365,7 @@ Done when: `scripts/world-uses/ranged.tsv` is empty; every verb whose rules live
 ### 8c. Piece: effects and styles — open (development)
 
 Needs: 7b
+Task: T103
 
 Sites: 57 `.world` uses (`scripts/world-uses/effects.tsv` after 7b) and this piece's rows of `## Measured`, `Seam`
 
@@ -376,6 +384,7 @@ Done when: `scripts/world-uses/effects.tsv` is empty; every verb whose rules liv
 ### 8d. Piece: spells — open (development)
 
 Needs: 7b
+Task: T104
 
 Sites: 54 `.world` uses (`scripts/world-uses/spells.tsv` after 7b) and this piece's rows of `## Measured`, `Seam`
 
@@ -394,6 +403,7 @@ Done when: `scripts/world-uses/spells.tsv` is empty; every verb whose rules live
 ### 8e. Piece: techniques and skills — open (development)
 
 Needs: 7b
+Task: T105
 
 Sites: 70 `.world` uses (`scripts/world-uses/techniques.tsv` after 7b) and this piece's rows of `## Measured`, `Seam`
 
@@ -412,6 +422,7 @@ Done when: `scripts/world-uses/techniques.tsv` is empty; every verb whose rules 
 ### 9a. Piece: ai — open (development)
 
 Needs: 7b
+Task: T106
 
 Sites: 20 `.world` uses (`scripts/world-uses/ai.tsv` after 7b) and this piece's rows of `## Measured`, `Seam`
 
@@ -430,6 +441,7 @@ Done when: `scripts/world-uses/ai.tsv` is empty; every verb whose rules live her
 ### 9b. Piece: ai tests — open (development)
 
 Needs: 9a
+Task: T107
 
 Sites: 86 `.world` uses (`scripts/world-uses/ai-tests.tsv` after 7b) and this piece's rows of `## Measured`, `Seam`
 
@@ -448,6 +460,7 @@ Done when: `scripts/world-uses/ai-tests.tsv` is empty; every verb whose rules li
 ### 9c. Piece: world generation — open (development)
 
 Needs: 7b
+Task: T108
 
 Sites: 64 `.world` uses (`scripts/world-uses/generation.tsv` after 7b) and this piece's rows of `## Measured`, `Seam`
 
@@ -466,6 +479,7 @@ Done when: `scripts/world-uses/generation.tsv` is empty; every verb whose rules 
 ### 9d. Piece: light and rest — open (development)
 
 Needs: 7b
+Task: T109
 
 Sites: 47 `.world` uses (`scripts/world-uses/light.tsv` after 7b) and this piece's rows of `## Measured`, `Seam`
 
@@ -484,6 +498,7 @@ Done when: `scripts/world-uses/light.tsv` is empty; every verb whose rules live 
 ### 10a. Piece: camp — open (development)
 
 Needs: 7b
+Task: T110
 
 Sites: 67 `.world` uses (`scripts/world-uses/camp.tsv` after 7b) and this piece's rows of `## Measured`, `Seam`
 
@@ -502,6 +517,7 @@ Done when: `scripts/world-uses/camp.tsv` is empty; every verb whose rules live h
 ### 10b. Piece: telling — open (development)
 
 Needs: 7b
+Task: T111
 
 Sites: 62 `.world` uses (`scripts/world-uses/telling.tsv` after 7b) and this piece's rows of `## Measured`, `Seam`
 
@@ -535,6 +551,7 @@ Done when: `scripts/world-uses/` is empty in every file; no arm in `route.rs` us
 ### 11b. Vocabulary into base — open (development)
 
 Needs: 11
+Task: T112
 
 Scout: `scripts/modgraph.sh game --leaving base`, `scripts/cut-edges.tsv` (every `why`), `rg -n 'impl Verb for' game/src`
 
