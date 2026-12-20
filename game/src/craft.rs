@@ -597,7 +597,7 @@ pub(crate) fn salvage(state: &mut GameState, actor: Entity, item: Entity) {
     );
     state.log.push(message);
     state.unstow(actor, item);
-    crate::command::despawn_with_holdings(state, item);
+    crate::holding::drop_with_holdings(state, item);
     let mut kept = Vec::new();
     for part in &salvage.returns {
         if state
@@ -687,7 +687,7 @@ pub(crate) fn craft(
     }
     for &input in &ready.inputs {
         state.unstow(actor, input);
-        crate::command::despawn_with_holdings(state, input);
+        crate::holding::drop_with_holdings(state, input);
     }
     // A working makes a count by how well it went, each `Plain`.
     let (count, quality) = match &def.shapes {

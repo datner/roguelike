@@ -87,7 +87,7 @@ pub(crate) fn use_up(state: &mut GameState, holder: Entity, item: Entity) {
     let used = Subject::of(state.reads(), item);
     state.log.push(used.sentence("crumble", "to dust"));
     state.unstow(holder, item);
-    despawn_with_holdings(state, item);
+    holding::drop_with_holdings(state, item);
 }
 
 /// `Command::Dismiss` applier.
@@ -100,13 +100,4 @@ pub(crate) fn dismiss(state: &mut GameState, entity: Entity) {
     state.log.push(leaving.sentence("fade", "away"));
     state.give(entity, Dead);
     state.reaping.push(entity);
-}
-
-pub(crate) fn despawn_with_holdings(state: &mut GameState, entity: Entity) {
-    let mut doomed = vec![entity];
-    while let Some(next) = doomed.pop() {
-        doomed.extend(holding::attached(state.reads(), next));
-        doomed.extend(holding::carried(state.reads(), next));
-        state.drop_entity(next);
-    }
 }

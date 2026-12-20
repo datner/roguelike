@@ -5,9 +5,11 @@
 
 use hecs::Entity;
 
-use crate::action::{Action, Asked, On, Verb};
-use crate::entity::{Offered, Position, SpawnSeq};
+use crate::action::{Action, Asked, How, On, Rules, Verb};
+use crate::base::resolve::{Mutate, Resolve};
+use crate::entity::{Offered, Position};
 use crate::fx::Fx;
+use crate::reason::ReasonId;
 use crate::state::GameState;
 
 /// `actor` took `item`, one of a cache's offered finds: the rest of its group are lost.
@@ -46,29 +48,76 @@ impl Verb for Forfeit {
     }
 
     fn ask(&self, _state: &GameState) {}
+}
 
-    fn act(self, state: &mut GameState, _action: &Action, _asked: Asked<()>) {
-        let Some(group) = state.part::<Offered>(self.item).map(|offered| offered.0) else {
+/// `Forfeit`'s rules: everything but the Do is the verb's own.
+pub(crate) struct ForfeitRules;
+
+impl Rules<Forfeit> for ForfeitRules {
+    fn on(verb: &Forfeit, state: &GameState) -> On {
+        verb.on(state)
+    }
+    fn how(verb: &Forfeit, state: &GameState) -> How {
+        verb.how(state)
+    }
+    fn cost(verb: &Forfeit, state: &GameState) -> Option<i64> {
+        verb.cost(state)
+    }
+    fn ask(verb: &Forfeit, state: &GameState) {
+        verb.ask(state);
+    }
+    fn settle(_verb: &Forfeit, _state: &GameState, _ask: ()) {}
+    fn unreachable(
+        _verb: &Forfeit,
+        _state: &GameState,
+        _action: &Action,
+        _ask: &(),
+    ) -> Option<ReasonId> {
+        None
+    }
+    fn provokes(
+        _verb: &Forfeit,
+        _state: &GameState,
+        _ask: &(),
+    ) -> Option<crate::opportunity::Provoked> {
+        None
+    }
+
+    fn act(verb: Forfeit, r: &mut Resolve<'_>, _action: &Action, _asked: Asked<()>) {
+        let Some(group) = r
+            .reads()
+            .part::<Offered>(verb.item)
+            .map(|offered| offered.0)
+        else {
             return;
         };
         // The one kept is a plain find from now on: dropped and taken again, it forfeits nothing.
-        state.forget::<Offered>(self.item);
-        let mut lost: Vec<(SpawnSeq, Entity)> = state
-            .world
-            .query::<(Entity, &Offered, &SpawnSeq, &Position)>()
+        r.forget::<Offered>(verb.item);
+        // `select` yields in `SpawnSeq` order, so the loss and its effects are deterministic.
+        let lost: Vec<Entity> = r
+            .reads()
+            .select::<(Entity, &Offered, &Position)>()
             .iter()
-            .filter(|(_, offered, _, _)| offered.0 == group)
-            .map(|(entity, _, seq, _)| (*seq, entity))
+            .filter(|(_, offered, _)| offered.0 == group)
+            .map(|(entity, ..)| entity)
             .collect();
-        lost.sort();
-        for &(_, entity) in &lost {
-            if let Some(glyph) = crate::state::glyph_of(state, entity) {
-                crate::fx::at(state, entity, |at| Fx::Vanish { at, glyph });
+        for &entity in &lost {
+            let glyph = crate::state::glyph_of(r.state(), entity);
+            let at = r
+                .reads()
+                .part::<Position>(entity)
+                .map(|position| (position.x, position.y));
+            if let (Some(glyph), Some(at)) = (glyph, at) {
+                let beside = r.beside();
+                // Effects show no more than the map does: only what the player sees.
+                if beside.memory.visible.get(at.0, at.1) == Some(&true) {
+                    beside.fx.push(Fx::Vanish { at, glyph });
+                }
             }
-            crate::command::despawn_with_holdings(state, entity);
+            r.drop_with_holdings(entity);
         }
         if !lost.is_empty() {
-            state.log.push(CRUMBLE);
+            r.beside().log.push(CRUMBLE);
         }
     }
 }
@@ -82,7 +131,7 @@ mod tests {
 
     use super::*;
     use crate::blueprint::Blueprints;
-    use crate::entity::{Name, Stat};
+    use crate::entity::{Name, SpawnSeq, Stat};
     use crate::find::{FindDef, FindRoll};
     use crate::map::Tile;
     use crate::rarity::{Rarities, Rarity};

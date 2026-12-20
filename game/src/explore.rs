@@ -975,7 +975,7 @@ mod tests {
                 .filter(|&entity| entity != state.player && !state.world.satisfies::<&Item>(entity))
                 .collect();
             for creature in creatures {
-                crate::command::despawn_with_holdings(&mut state, creature);
+                crate::holding::drop_with_holdings(&mut state, creature);
             }
             let open_seen = |state: &GameState| {
                 (0..state.map.height)

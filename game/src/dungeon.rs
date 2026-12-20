@@ -1595,7 +1595,7 @@ pub(crate) mod tests {
                             .filter(|&e| e != player)
                             .collect();
                         for e in others {
-                            crate::command::despawn_with_holdings(&mut state, e);
+                            crate::holding::drop_with_holdings(&mut state, e);
                         }
                         let (x, y) = built.arrival;
                         *state.world.get::<&mut Position>(player).unwrap() = Position { x, y };

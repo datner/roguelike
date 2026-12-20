@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 18
+open_slices: 17
 ---
 
 # Plan: game-split
@@ -330,7 +330,7 @@ Writes: `game/src/base/holding.rs` (from `game/src/holding.rs`), `game/src/base/
 
 Done when: no function outside `base/` takes `&mut World` for holding or spawning (`rg` in the hand-back); `rating.rs` and the `blueprint.rs` tests use `Scratch`, and no `World::new()` remains outside `base/` except in `base`'s own tests; `--leaving base` lists no edge to `skill` or `verbs` from `health`; the per-piece `world-uses` files sum to the old totals; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 7c. Resolve gaps: the state beside the world — open (development)
+### 7c. Resolve gaps: the state beside the world — done (development)
 
 Needs: 7b
 Task: T113

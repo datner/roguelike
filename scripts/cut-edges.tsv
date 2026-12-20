@@ -43,3 +43,8 @@ base	time	ai	1	open
 base	time	assembly	2	slice 7: Wait (type, slice 9) and reject_input (function: closes when the player's input leaves time, to be decided in slice 9)
 base	time	entity	1	open
 base	zone	dungeon	1	open
+base	resolve	action	1	slice 7c: Resolve::next_action_id names ActionId; closes in slice 11 when action's types move to base
+base	resolve	dive	1	slice 7c: Beside names dive::Place; closes in slice 9 when dive's types move to base
+base	resolve	fx	1	slice 7c: Beside names Fx; closes in slice 11 when fx's types move to base
+base	resolve	skill	1	slice 7c: Mutate::skills names SkillBook; closes in slice 8 when skill's types move to base
+base	state	skill	1	slice 7c: Mutate for GameState reads the skill book; closes in slice 8 when skill's types move to base

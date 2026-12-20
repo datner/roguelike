@@ -1153,7 +1153,7 @@ mod tests {
             .filter(|&entity| crate::side::enemies(state.reads(), player, entity))
             .collect();
         for enemy in enemies {
-            crate::command::despawn_with_holdings(state, enemy);
+            crate::holding::drop_with_holdings(state, enemy);
         }
     }
 

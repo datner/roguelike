@@ -699,7 +699,7 @@ fn enter(state: &mut GameState, next: Floor, place: Place) {
         .filter(|entity| !travellers.contains(entity))
         .collect();
     for entity in left_behind {
-        crate::command::despawn_with_holdings(state, entity);
+        crate::holding::drop_with_holdings(state, entity);
     }
 
     let (width, height) = (next.map.width, next.map.height);

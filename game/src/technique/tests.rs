@@ -1961,7 +1961,7 @@ fn a_parting_shot_needs_room_behind_arrows_and_reach() {
     for (item, _) in crate::equipment::equipped(state.reads(), player) {
         if state.world.satisfies::<&crate::entity::Quiver>(item) {
             state.take_off(player, item);
-            crate::command::despawn_with_holdings(&mut state, item);
+            crate::holding::drop_with_holdings(&mut state, item);
         }
     }
     let now = state.now;

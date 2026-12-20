@@ -5,10 +5,11 @@
 
 use hecs::{Entity, EntityBuilder};
 
+use crate::base::resolve::Mutate;
 use crate::command::DamageCause;
 use crate::entity::{BaseHealth, Hardiness, Health, Skills, Wounds};
 use crate::skill;
-use crate::state::GameState;
+use crate::state::{GameState, Reads};
 use crate::verbs::Die;
 
 /// What a new holder of `Hardiness` starts with (`GameState::spawn`): the blueprint's max as its
@@ -44,12 +45,12 @@ fn grown(per_level: i32, xp: u32) -> i32 {
 }
 
 /// Max health from Toughness right now.
-fn from_toughness(state: &GameState, entity: Entity) -> i32 {
-    let Some(per_level) = state.part::<Hardiness>(entity).map(|h| h.per_level) else {
+fn from_toughness(reads: Reads<'_>, book: &skill::SkillBook, entity: Entity) -> i32 {
+    let Some(per_level) = reads.part::<Hardiness>(entity).map(|h| h.per_level) else {
         return 0;
     };
-    let xp = state.blueprints.skills().core().map_or(0, |core| {
-        state
+    let xp = book.core().map_or(0, |core| {
+        reads
             .part::<Skills>(entity)
             .map_or(0, |skills| skills.xp(core.toughness))
     });
@@ -58,12 +59,12 @@ fn from_toughness(state: &GameState, entity: Entity) -> i32 {
 
 /// Max health brought up to date with Toughness. What it gains is healed:
 /// growing tougher never leaves you hurt.
-pub(crate) fn refresh(state: &mut GameState, entity: Entity) {
-    let Some(base) = state.part::<BaseHealth>(entity).map(|base| base.0) else {
+pub(crate) fn refresh(on: &mut impl Mutate, entity: Entity) {
+    let Some(base) = on.reads().part::<BaseHealth>(entity).map(|base| base.0) else {
         return;
     };
-    let max = base + from_toughness(state, entity);
-    if let Ok(health) = state.world.query_one_mut::<&mut Health>(entity) {
+    let max = base + from_toughness(on.reads(), on.skills(), entity);
+    if let Some(health) = on.parts::<&mut Health>(entity) {
         let grown = max - health.max;
         health.max = max;
         health.current = (health.current + grown.max(0)).min(max);
@@ -88,8 +89,8 @@ pub(crate) fn take(state: &mut GameState, entity: Entity, dealt: i32) -> Option<
 
 /// Heals `entity` by up to `amount`, never past its max; returns how much it
 /// healed.
-pub(crate) fn heal(state: &mut GameState, entity: Entity, amount: i32) -> i32 {
-    let Ok(health) = state.world.query_one_mut::<&mut Health>(entity) else {
+pub(crate) fn heal(on: &mut impl Mutate, entity: Entity, amount: i32) -> i32 {
+    let Some(health) = on.parts::<&mut Health>(entity) else {
         return 0;
     };
     let healed = amount.clamp(0, (health.max - health.current).max(0));
@@ -98,8 +99,8 @@ pub(crate) fn heal(state: &mut GameState, entity: Entity, amount: i32) -> i32 {
 }
 
 /// Heals `entity` in full.
-pub(crate) fn fill(state: &mut GameState, entity: Entity) {
-    if let Ok(health) = state.world.query_one_mut::<&mut Health>(entity) {
+pub(crate) fn fill(on: &mut impl Mutate, entity: Entity) {
+    if let Some(health) = on.parts::<&mut Health>(entity) {
         health.current = health.max;
     }
 }
@@ -199,7 +200,8 @@ mod tests {
                 .unwrap();
             let state = GameState::new_as(1, data(), Some(&origin.key)).unwrap();
             // A starting Toughness level raises the declared health too.
-            let max = declared + from_toughness(&state, state.player);
+            let max =
+                declared + from_toughness(state.reads(), state.blueprints.skills(), state.player);
             assert_eq!(health(&state), (max, max), "{}", origin.key);
         }
     }

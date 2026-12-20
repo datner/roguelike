@@ -8,10 +8,204 @@
 
 use hecs::{Component, DynamicBundle, Entity, Query};
 
+use crate::action::ActionId;
 use crate::blueprint::BlueprintError;
 use crate::command::Command;
+use crate::fx::Fx;
+use crate::map::Map;
+use crate::rng::Rngs;
+use crate::skill::SkillBook;
 use crate::spawn::Spawn;
-use crate::state::GameState;
+use crate::state::{GameState, Kept, Memory, MessageLog, Reads};
+use crate::time::{Tick, Timer};
+
+/// The primitives of the mutation capability, one trait for what holds it: `Resolve` (an
+/// applier's), `Building` (a world under construction) and, transitionally, `GameState` itself,
+/// which slice 12 deletes so a caller still passing one is a compile error (a missed conversion).
+/// An owner verb serving both appliers and building (`health::refresh`) takes `&mut impl Mutate`;
+/// one that pushes commands takes `&mut Resolve`. Static dispatch only.
+#[expect(
+    dead_code,
+    reason = "the pieces (game-split 8 to 11) convert onto its primitives"
+)]
+pub(crate) trait Mutate {
+    fn reads(&self) -> Reads<'_>;
+    /// The skill book, which an owner verb reads (`health::refresh`'s Toughness).
+    fn skills(&self) -> &SkillBook;
+    /// `entity`'s parts as the shape `Q` names (`&mut Health`, or a `#[derive(hecs::Query)]`
+    /// struct when a rule touches more than one), `None` when it is gone or lacks a required
+    /// one. Plain references: no guard, no run-time borrow check. Only a part's owner module
+    /// names `&mut Part` (scripts/owners.tsv).
+    fn parts<Q: Query>(&mut self, entity: Entity) -> Option<Q::Item<'_>>;
+    fn give<C: Component>(&mut self, entity: Entity, component: C);
+    fn give_all(&mut self, entity: Entity, bundle: impl DynamicBundle);
+    /// Replaces `entity`'s `Old` with `new` in one archetype move (a state swap).
+    fn exchange<Old: Component, New: Component>(&mut self, entity: Entity, new: New);
+    fn take<T: Component>(&mut self, entity: Entity) -> Option<T>;
+    fn forget<T: Component>(&mut self, entity: Entity);
+    fn drop_entity(&mut self, entity: Entity);
+    fn attach(&mut self, owner: Entity, thing: Entity);
+    fn detach(&mut self, owner: Entity, thing: Entity);
+    fn stow(&mut self, owner: Entity, item: Entity);
+    fn unstow(&mut self, owner: Entity, item: Entity);
+    fn put_on(&mut self, owner: Entity, item: Entity, part: u32);
+    fn take_off(&mut self, owner: Entity, item: Entity);
+    /// Despawns `entity` with everything it holds, attached and carried, all the way down.
+    fn drop_with_holdings(&mut self, entity: Entity)
+    where
+        Self: Sized,
+    {
+        crate::holding::drop_with_holdings(self, entity);
+    }
+}
+
+/// The fields of the state an applier or a generator writes besides parts, as one split borrow
+/// (so `log` and `rngs` can be held at once). Not here: `world`, `now`, the queues, `timers`,
+/// `player`, `blueprints`, `next_spawn_seq`, `seed`, `events`, `turn` and `reaping`: the kernel's.
+#[expect(dead_code, reason = "the pieces (game-split 8 to 11) convert onto it")]
+pub(crate) struct Beside<'a> {
+    pub map: &'a mut Map,
+    pub log: &'a mut MessageLog,
+    pub fx: &'a mut Vec<Fx>,
+    pub rngs: &'a mut Rngs,
+    pub memory: &'a mut Memory,
+    pub place: &'a mut crate::dive::Place,
+    pub dives: &'a mut u32,
+    pub phase: &'a mut String,
+    pub kept: &'a mut Kept,
+    pub vaults: &'a mut Vec<crate::vault::Placed>,
+    pub halls: &'a mut Vec<Vec<(i32, i32)>>,
+    pub explore_slivers: &'a mut bool,
+    pub last_hurt: &'a mut Option<(String, i32, bool, bool)>,
+    pub game_over: &'a mut bool,
+    pub death: &'a mut Option<crate::view::DeathView>,
+}
+
+impl GameState {
+    fn beside(&mut self) -> Beside<'_> {
+        Beside {
+            map: &mut self.map,
+            log: &mut self.log,
+            fx: &mut self.fx,
+            rngs: &mut self.rngs,
+            memory: &mut self.memory,
+            place: &mut self.place,
+            dives: &mut self.dives,
+            phase: &mut self.phase,
+            kept: &mut self.kept,
+            vaults: &mut self.vaults,
+            halls: &mut self.halls,
+            explore_slivers: &mut self.explore_slivers,
+            last_hurt: &mut self.last_hurt,
+            game_over: &mut self.game_over,
+            death: &mut self.death,
+        }
+    }
+}
+
+/// Transitional: slice 12 deletes it with `state_mut`, so a caller still passing a `GameState`
+/// to an owner verb stops compiling.
+impl Mutate for GameState {
+    fn reads(&self) -> Reads<'_> {
+        GameState::reads(self)
+    }
+    fn skills(&self) -> &SkillBook {
+        self.blueprints.skills()
+    }
+    fn parts<Q: Query>(&mut self, entity: Entity) -> Option<Q::Item<'_>> {
+        self.world.query_one_mut::<Q>(entity).ok()
+    }
+    fn give<C: Component>(&mut self, entity: Entity, component: C) {
+        GameState::give(self, entity, component);
+    }
+    fn give_all(&mut self, entity: Entity, bundle: impl DynamicBundle) {
+        GameState::give_all(self, entity, bundle);
+    }
+    fn exchange<Old: Component, New: Component>(&mut self, entity: Entity, new: New) {
+        GameState::exchange::<Old, New>(self, entity, new);
+    }
+    fn take<T: Component>(&mut self, entity: Entity) -> Option<T> {
+        GameState::take::<T>(self, entity)
+    }
+    fn forget<T: Component>(&mut self, entity: Entity) {
+        GameState::forget::<T>(self, entity);
+    }
+    fn drop_entity(&mut self, entity: Entity) {
+        GameState::drop_entity(self, entity);
+    }
+    fn attach(&mut self, owner: Entity, thing: Entity) {
+        GameState::attach(self, owner, thing);
+    }
+    fn detach(&mut self, owner: Entity, thing: Entity) {
+        GameState::detach(self, owner, thing);
+    }
+    fn stow(&mut self, owner: Entity, item: Entity) {
+        GameState::stow(self, owner, item);
+    }
+    fn unstow(&mut self, owner: Entity, item: Entity) {
+        GameState::unstow(self, owner, item);
+    }
+    fn put_on(&mut self, owner: Entity, item: Entity, part: u32) {
+        GameState::put_on(self, owner, item, part);
+    }
+    fn take_off(&mut self, owner: Entity, item: Entity) {
+        GameState::take_off(self, owner, item);
+    }
+}
+
+/// `Mutate` for a wrapper of a `&mut GameState` named `state`: one implementation, so `Resolve`
+/// and `Building` cannot differ.
+macro_rules! mutate_via_state {
+    ($ty:ident) => {
+        impl Mutate for $ty<'_> {
+            fn reads(&self) -> Reads<'_> {
+                self.state.reads()
+            }
+            fn skills(&self) -> &SkillBook {
+                self.state.blueprints.skills()
+            }
+            fn parts<Q: Query>(&mut self, entity: Entity) -> Option<Q::Item<'_>> {
+                Mutate::parts::<Q>(&mut *self.state, entity)
+            }
+            fn give<C: Component>(&mut self, entity: Entity, component: C) {
+                self.state.give(entity, component);
+            }
+            fn give_all(&mut self, entity: Entity, bundle: impl DynamicBundle) {
+                self.state.give_all(entity, bundle);
+            }
+            fn exchange<Old: Component, New: Component>(&mut self, entity: Entity, new: New) {
+                self.state.exchange::<Old, New>(entity, new);
+            }
+            fn take<T: Component>(&mut self, entity: Entity) -> Option<T> {
+                self.state.take::<T>(entity)
+            }
+            fn forget<T: Component>(&mut self, entity: Entity) {
+                self.state.forget::<T>(entity);
+            }
+            fn drop_entity(&mut self, entity: Entity) {
+                self.state.drop_entity(entity);
+            }
+            fn attach(&mut self, owner: Entity, thing: Entity) {
+                self.state.attach(owner, thing);
+            }
+            fn detach(&mut self, owner: Entity, thing: Entity) {
+                self.state.detach(owner, thing);
+            }
+            fn stow(&mut self, owner: Entity, item: Entity) {
+                self.state.stow(owner, item);
+            }
+            fn unstow(&mut self, owner: Entity, item: Entity) {
+                self.state.unstow(owner, item);
+            }
+            fn put_on(&mut self, owner: Entity, item: Entity, part: u32) {
+                self.state.put_on(owner, item, part);
+            }
+            fn take_off(&mut self, owner: Entity, item: Entity) {
+                self.state.take_off(owner, item);
+            }
+        }
+    };
+}
 
 /// A world under construction (generation, populate, load); constructor private to `base`.
 pub(crate) struct Building<'a> {
@@ -28,18 +222,13 @@ impl<'a> Building<'a> {
         self.state
     }
 
-    pub(crate) fn attach(&mut self, owner: Entity, thing: Entity) {
-        self.state.attach(owner, thing);
-    }
-
-    pub(crate) fn stow(&mut self, owner: Entity, item: Entity) {
-        self.state.stow(owner, item);
-    }
-
-    pub(crate) fn put_on(&mut self, owner: Entity, item: Entity, part: u32) {
-        self.state.put_on(owner, item, part);
+    /// The fields a generator writes besides parts (`Beside`).
+    pub(crate) fn beside(&mut self) -> Beside<'_> {
+        self.state.beside()
     }
 }
+
+mutate_via_state!(Building);
 
 /// `pub(crate)` while `Spawn` is; the lift (slice 13) makes it `pub` with its constructor still
 /// private to core.
@@ -67,65 +256,23 @@ impl<'a> Resolve<'a> {
         self.state
     }
 
-    /// `entity`'s parts as the shape `Q` names (`&mut Health`, or a `#[derive(hecs::Query)]`
-    /// struct when a rule touches more than one), `None` when it is gone or lacks a required
-    /// one. Plain references: no guard, no run-time borrow check. Only a part's owner module
-    /// names `&mut Part` (scripts/owners.tsv).
-    pub(crate) fn parts<Q: Query>(&mut self, entity: Entity) -> Option<Q::Item<'_>> {
-        self.state.world.query_one_mut::<Q>(entity).ok()
+    /// The fields an applier writes besides parts, as one split borrow (`Beside`).
+    pub(crate) fn beside(&mut self) -> Beside<'_> {
+        self.state.beside()
     }
 
-    pub(crate) fn give<C: Component>(&mut self, entity: Entity, component: C) {
-        self.state.give(entity, component);
+    /// Schedules `timer` at `at`: add only, ADR 0006's timestamps stay the kernel's.
+    pub(crate) fn schedule(&mut self, at: Tick, timer: Timer) {
+        self.state.timers.schedule(at, timer);
     }
 
-    pub(crate) fn give_all(&mut self, entity: Entity, bundle: impl DynamicBundle) {
-        self.state.give_all(entity, bundle);
-    }
-
-    /// Replaces `entity`'s `Old` with `new` in one archetype move (a state swap).
-    pub(crate) fn exchange<Old: Component, New: Component>(&mut self, entity: Entity, new: New) {
-        self.state.exchange::<Old, New>(entity, new);
-    }
-
-    pub(crate) fn take<T: Component>(&mut self, entity: Entity) -> Option<T> {
-        self.state.take::<T>(entity)
-    }
-
-    pub(crate) fn forget<T: Component>(&mut self, entity: Entity) {
-        self.state.forget::<T>(entity);
+    /// The id the next minted action gets.
+    pub(crate) fn next_action_id(&self) -> ActionId {
+        self.state.turn.next_id()
     }
 
     pub(crate) fn spawn(&mut self, spawn: Spawn) -> Result<Entity, BlueprintError> {
         self.state.spawn(spawn)
-    }
-
-    pub(crate) fn drop_entity(&mut self, entity: Entity) {
-        self.state.drop_entity(entity);
-    }
-
-    pub(crate) fn attach(&mut self, owner: Entity, thing: Entity) {
-        self.state.attach(owner, thing);
-    }
-
-    pub(crate) fn detach(&mut self, owner: Entity, thing: Entity) {
-        self.state.detach(owner, thing);
-    }
-
-    pub(crate) fn stow(&mut self, owner: Entity, item: Entity) {
-        self.state.stow(owner, item);
-    }
-
-    pub(crate) fn unstow(&mut self, owner: Entity, item: Entity) {
-        self.state.unstow(owner, item);
-    }
-
-    pub(crate) fn put_on(&mut self, owner: Entity, item: Entity, part: u32) {
-        self.state.put_on(owner, item, part);
-    }
-
-    pub(crate) fn take_off(&mut self, owner: Entity, item: Entity) {
-        self.state.take_off(owner, item);
     }
 
     /// Queues `command` behind the running one; the queue stamps its cause.
@@ -133,3 +280,5 @@ impl<'a> Resolve<'a> {
         self.state.commands.push_back(command);
     }
 }
+
+mutate_via_state!(Resolve);

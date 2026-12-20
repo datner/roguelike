@@ -424,8 +424,15 @@ pub(crate) trait Verb: Copy + Debug + 'static {
     }
 
     /// The Do: the one mutation. Reads what parts decided only from `asked`;
-    /// fires no event.
-    fn act(self, state: &mut GameState, action: &Action, asked: Asked<Self::Ask>) -> Self::Result;
+    /// fires no event. A verb converted to its `Rules` has its Do there and never reaches this.
+    fn act(
+        self,
+        _state: &mut GameState,
+        _action: &Action,
+        _asked: Asked<Self::Ask>,
+    ) -> Self::Result {
+        unreachable!("{} runs through its Rules", Self::NAME)
+    }
 }
 
 /// A verb's rules apart from its data (game-split, Cutting the giant): what the bracket asks to

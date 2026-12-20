@@ -3,7 +3,7 @@ use hecs::Entity;
 use super::path::reach;
 use super::sight::{in_view, nearest_enemy};
 use super::{chebyshev, step_away};
-use crate::base::resolve::Resolve;
+use crate::base::resolve::{Mutate, Resolve};
 use crate::command::Command;
 use crate::entity::{
     Dead, Desperate, Dozing, EffectTarget, Fleeing, Health, Hostile, Morale, Position, Quarry,

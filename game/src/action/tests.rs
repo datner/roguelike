@@ -268,7 +268,7 @@ fn a_move_of_the_dead_or_the_gone_is_interrupted() {
     let dead = goblin(&mut state, 5, 5);
     state.world.insert_one(dead, Dead).unwrap();
     let gone = goblin(&mut state, 8, 8);
-    crate::command::despawn_with_holdings(&mut state, gone);
+    crate::holding::drop_with_holdings(&mut state, gone);
 
     for actor in [dead, gone] {
         let id = state.turn.next_id();

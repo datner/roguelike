@@ -21,7 +21,6 @@ use crate::command::Command;
 pub(crate) const ROUTING: Routing = Routing {
     route,
     gathered: ammo::gather,
-    reap: super::death::despawn_with_holdings,
 };
 
 /// `bracket` under the verb's own rules (`ViaVerb`) until its group slice gives it `<Verb>Rules`.
@@ -68,7 +67,9 @@ fn route(state: &mut GameState, command: Command) {
         Command::Start(verb, cause) => bracket_via(state, verb, cause),
         Command::Fix(verb, cause) => bracket_via(state, verb, cause),
         Command::ClimbDown(verb, cause) => bracket_via(state, verb, cause),
-        Command::Forfeit(verb, cause) => bracket_via(state, verb, cause),
+        Command::Forfeit(verb, cause) => {
+            bracket::bracket::<_, crate::cache::ForfeitRules>(state, verb, cause, ROUTING);
+        }
         Command::Ascend(verb, cause) => bracket_via(state, verb, cause),
         Command::FollowStyle(verb, cause) => bracket_via(state, verb, cause),
         Command::Recharge(verb, cause) => bracket_via(state, verb, cause),

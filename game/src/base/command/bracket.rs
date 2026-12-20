@@ -18,7 +18,6 @@ use crate::time;
 pub(crate) struct Routing {
     pub route: fn(&mut GameState, Command),
     pub gathered: fn(&mut GameState, Entity),
-    pub reap: fn(&mut GameState, Entity),
 }
 
 /// Runs a bookkeeping command (no verb, no bracket), skipping a stale actor, on the `Resolve`
@@ -60,7 +59,7 @@ pub(crate) fn apply_commands(state: &mut GameState, routing: Routing) {
     drain(state, routing);
     // Every command that could name a corpse has run: reap, in queue order.
     for entity in std::mem::take(&mut state.reaping) {
-        (routing.reap)(state, entity);
+        crate::holding::drop_with_holdings(state, entity);
     }
     // Both queues are empty: the turn's actions have all resolved.
     state.turn.clear();

@@ -531,7 +531,7 @@ fn dress(state: &mut GameState, build: &Build, level: Level) -> Result<(), Strin
     if let Some(kit) = &build.equipment {
         for (item, _) in equipment::equipped(state.reads(), player) {
             state.take_off(player, item);
-            command::despawn_with_holdings(state, item);
+            crate::holding::drop_with_holdings(state, item);
         }
         for name in kit {
             let item = spawn(state, build, Spawn::blueprint(name).carried_by(player))?;

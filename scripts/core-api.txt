@@ -27,28 +27,18 @@
   - `pub fn satisfies<Q: Query>(&self) -> bool`
 
 ## game/src/base/resolve.rs
+- `pub(crate) trait Mutate`
+- `pub(crate) struct Beside<'a>`
 - `pub(crate) struct Building<'a>`
 - `impl<'a> Building<'a>`
   - `pub(crate) fn state_mut(&mut self) -> &mut GameState`
-  - `pub(crate) fn attach(&mut self, owner: Entity, thing: Entity)`
-  - `pub(crate) fn stow(&mut self, owner: Entity, item: Entity)`
-  - `pub(crate) fn put_on(&mut self, owner: Entity, item: Entity, part: u32)`
+  - `pub(crate) fn beside(&mut self) -> Beside<'_>`
 - `pub(crate) struct Resolve<'a>`
 - `impl<'a> Resolve<'a>`
   - `pub(crate) fn state_mut(&mut self) -> &mut GameState`
   - `pub(crate) fn state(&self) -> &GameState`
-  - `pub(crate) fn parts<Q: Query>(&mut self, entity: Entity) -> Option<Q::Item<'_>>`
-  - `pub(crate) fn give<C: Component>(&mut self, entity: Entity, component: C)`
-  - `pub(crate) fn give_all(&mut self, entity: Entity, bundle: impl DynamicBundle)`
-  - `pub(crate) fn exchange<Old: Component, New: Component>(&mut self, entity: Entity, new: New)`
-  - `pub(crate) fn take<T: Component>(&mut self, entity: Entity) -> Option<T>`
-  - `pub(crate) fn forget<T: Component>(&mut self, entity: Entity)`
+  - `pub(crate) fn beside(&mut self) -> Beside<'_>`
+  - `pub(crate) fn schedule(&mut self, at: Tick, timer: Timer)`
+  - `pub(crate) fn next_action_id(&self) -> ActionId`
   - `pub(crate) fn spawn(&mut self, spawn: Spawn) -> Result<Entity, BlueprintError>`
-  - `pub(crate) fn drop_entity(&mut self, entity: Entity)`
-  - `pub(crate) fn attach(&mut self, owner: Entity, thing: Entity)`
-  - `pub(crate) fn detach(&mut self, owner: Entity, thing: Entity)`
-  - `pub(crate) fn stow(&mut self, owner: Entity, item: Entity)`
-  - `pub(crate) fn unstow(&mut self, owner: Entity, item: Entity)`
-  - `pub(crate) fn put_on(&mut self, owner: Entity, item: Entity, part: u32)`
-  - `pub(crate) fn take_off(&mut self, owner: Entity, item: Entity)`
   - `pub(crate) fn push(&mut self, command: Command)`

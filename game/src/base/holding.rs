@@ -4,6 +4,7 @@
 
 use hecs::{Entity, World};
 
+use crate::base::resolve::Mutate;
 use crate::entity::{Attachments, EquippedOn, Inventory};
 use crate::state::{GameState, Reads};
 
@@ -21,6 +22,17 @@ pub(crate) fn carried(reads: Reads<'_>, owner: Entity) -> Vec<Entity> {
         .part::<Inventory>(owner)
         .map(|inventory| inventory.0.clone())
         .unwrap_or_default()
+}
+
+/// Despawns `entity` and everything it holds, attached and carried, all the way down: the one
+/// walk of the holding relation that ends things, so no system calls upward to consume an item.
+pub(crate) fn drop_with_holdings(on: &mut impl Mutate, entity: Entity) {
+    let mut doomed = vec![entity];
+    while let Some(next) = doomed.pop() {
+        doomed.extend(attached(on.reads(), next));
+        doomed.extend(carried(on.reads(), next));
+        on.drop_entity(next);
+    }
 }
 
 pub(super) fn attach(world: &mut World, owner: Entity, thing: Entity) {

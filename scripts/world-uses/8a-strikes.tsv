@@ -6,4 +6,4 @@ game/src/damage.rs	4
 game/src/opportunity.rs	19
 game/src/strike.rs	1
 game/src/strike/tests.rs	7
-game/src/health.rs	6
+game/src/health.rs	3

@@ -87,7 +87,7 @@ impl Verb for ClimbDown {
     fn act(self, state: &mut GameState, _action: &Action, _asked: Asked<()>) {
         // The rope stays on the chasm's rim: it must not cross with the climber.
         state.unstow(self.actor, self.item);
-        crate::command::despawn_with_holdings(state, self.item);
+        crate::holding::drop_with_holdings(state, self.item);
         state.log.push("You make the rope fast and climb down.");
         crate::dive::descend(state, self.actor);
     }

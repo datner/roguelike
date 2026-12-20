@@ -108,7 +108,7 @@ pub mod command {
     pub(crate) use crate::assembly::attack::{
         shaped_blow, shaped_victims, shaped_victims_from, wielded_shape,
     };
-    pub(crate) use crate::assembly::death::{despawn_with_holdings, die, dismiss, use_up};
+    pub(crate) use crate::assembly::death::{die, dismiss, use_up};
     #[cfg(test)]
     pub(crate) use crate::assembly::movement::Step;
     pub(crate) use crate::assembly::movement::{
