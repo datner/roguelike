@@ -11,7 +11,9 @@ use std::any::{Any, TypeId};
 use std::collections::BTreeMap;
 use std::ops::ControlFlow;
 
-use hecs::{Component, Entity, World};
+use hecs::{Component, Entity};
+
+use crate::state::Reads;
 use rand_pcg::Pcg64;
 
 use crate::action::{Action, ActionId, Cause, Turn};
@@ -27,7 +29,7 @@ use crate::time::Tick;
 /// handler can read the world while drawing from the RNG and emitting commands.
 /// Fixed and typed, grown only by an ADR (0037): no container.
 pub(crate) struct Ctx<'a> {
-    pub world: &'a World,
+    pub reads: Reads<'a>,
     pub map: &'a Map,
     /// The player's view and who the player is: what perception reads
     /// (`sight`), so a handler perceives from a `Ctx` alone (ADR 0038).
@@ -61,7 +63,7 @@ impl<'a> Ctx<'a> {
     /// The player's view, for perception (ADR 0038).
     pub(crate) fn sight(&self) -> Sight<'a> {
         Sight {
-            world: self.world,
+            reads: self.reads,
             map: self.map,
             visible: self.visible,
             los: self.los,
@@ -144,12 +146,12 @@ struct Entry<E> {
     priority: i32,
     side: Side,
     /// Whether `entity` carries this handler's component.
-    applies_to: fn(&World, Entity) -> bool,
+    applies_to: fn(Reads<'_>, Entity) -> bool,
     call: ErasedHandler<E>,
 }
 
-fn has_component<C: Component>(world: &World, entity: Entity) -> bool {
-    world.entity(entity).is_ok_and(|e| e.has::<C>())
+fn has_component<C: Component>(reads: Reads<'_>, entity: Entity) -> bool {
+    reads.entity(entity).is_some_and(|e| e.has::<C>())
 }
 
 /// Handlers keyed by event type.
@@ -184,10 +186,10 @@ impl EventRegistry {
     ) -> &mut Self {
         let call: ErasedHandler<E> = Box::new(move |ctx: &mut Ctx<'_>, holder: Entity, ev: E| {
             ctx.holder = holder;
-            let world = ctx.world;
-            match world.get::<&C>(holder) {
-                Ok(component) => handler(ctx, &component, ev),
-                Err(_) => ControlFlow::Continue(ev),
+            let reads = ctx.reads;
+            match reads.part::<C>(holder) {
+                Some(component) => handler(ctx, &component, ev),
+                None => ControlFlow::Continue(ev),
             }
         });
         let entries = self
@@ -224,7 +226,7 @@ impl EventRegistry {
         at: Side,
         ev: E,
     ) -> ControlFlow<E, E> {
-        self.calls::<E>(ctx.world, target, at)
+        self.calls::<E>(ctx.reads, target, at)
             .into_iter()
             .try_fold(ev, |ev, (entry, holder)| (entry.call)(ctx, holder, ev))
     }
@@ -240,8 +242,8 @@ impl EventRegistry {
 
     /// Whether `E` fired at `target` on side `at` runs any handler: `target`
     /// or one of its attachments holds a part that answers it there.
-    pub fn hears<E: 'static>(&self, world: &World, target: Entity, at: Side) -> bool {
-        !self.calls::<E>(world, target, at).is_empty()
+    pub fn hears<E: 'static>(&self, reads: Reads<'_>, target: Entity, at: Side) -> bool {
+        !self.calls::<E>(reads, target, at).is_empty()
     }
 
     /// The handlers `E` fired at `target` on side `at` runs, in order: `E`'s
@@ -249,7 +251,7 @@ impl EventRegistry {
     /// order, so this nesting already yields (priority, slot) order.
     fn calls<E: 'static>(
         &self,
-        world: &World,
+        reads: Reads<'_>,
         target: Entity,
         at: Side,
     ) -> Vec<(&Entry<E>, Entity)> {
@@ -261,7 +263,7 @@ impl EventRegistry {
             return Vec::new();
         };
         let mut holders = vec![target];
-        if let Ok(attachments) = world.get::<&Attachments>(target) {
+        if let Some(attachments) = reads.part::<Attachments>(target) {
             holders.extend(attachments.0.iter().copied());
         }
         entries
@@ -270,7 +272,7 @@ impl EventRegistry {
             .flat_map(|entry| {
                 holders
                     .iter()
-                    .filter(move |&&holder| (entry.applies_to)(world, holder))
+                    .filter(move |&&holder| (entry.applies_to)(reads, holder))
                     .map(move |&holder| (entry, holder))
             })
             .collect()
@@ -290,7 +292,7 @@ impl EventRegistry {
         ev: E,
         trace: &mut dyn FnMut(Entity, &E, &E),
     ) -> ControlFlow<E, E> {
-        let calls = self.calls::<E>(ctx.world, target, at);
+        let calls = self.calls::<E>(ctx.reads, target, at);
         let mut ev = ev;
         for (entry, holder) in calls {
             let before = ev.clone();
@@ -324,6 +326,7 @@ pub fn settle<E>(flow: ControlFlow<E, E>) -> E {
 mod tests {
     use super::*;
     use crate::map::{Grid, Tile};
+    use hecs::World;
 
     struct Trace(Vec<&'static str>);
 
@@ -367,7 +370,7 @@ mod tests {
         let mut rngs = Rngs::new(0, 0);
         let mut out = Out::default();
         let mut ctx = Ctx {
-            world,
+            reads: Reads::of(world),
             map: &map,
             visible: &Grid::new(1, 1, false),
             los: &Grid::new(1, 1, false),
@@ -450,7 +453,7 @@ mod tests {
         // The handler is given the part, not its holder: it names the holder
         // it ran for through `ctx.holder`.
         registry.on::<Trace, Tag>(0, Side::Actor, |ctx, _, mut t| {
-            let held = ctx.world.get::<&Tag>(ctx.holder).expect("holds the part");
+            let held = ctx.reads.part::<Tag>(ctx.holder).expect("holds the part");
             t.0.push(held.0);
             ControlFlow::Continue(t)
         });

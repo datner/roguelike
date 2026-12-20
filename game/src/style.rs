@@ -166,26 +166,26 @@ fn shield_blow(
         && ctx
             .blueprints
             .means()
-            .melee(&ev.verb.how_in(Reads::of(ctx.world), ctx.blueprints).means);
+            .melee(&ev.verb.how_in(ctx.reads, ctx.blueprints).means);
     if !melee {
         return ControlFlow::Continue(ev);
     }
     let Strike {
         attacker, target, ..
     } = ev.verb;
-    let Some(dice) = combat::strike(Reads::of(ctx.world), ctx.blueprints.skills(), target) else {
+    let Some(dice) = combat::strike(ctx.reads, ctx.blueprints.skills(), target) else {
         return ControlFlow::Continue(ev);
     };
     let back = Strike::of(target, attacker, dice);
     let action = Action::of(
-        Reads::of(ctx.world),
+        ctx.reads,
         ctx.blueprints,
         VerbId(Strike::NAME),
         target,
         On::Creature(attacker),
-        back.how_in(Reads::of(ctx.world), ctx.blueprints),
+        back.how_in(ctx.reads, ctx.blueprints),
     );
-    if principle(Reads::of(ctx.world), style, &action, Does::ShieldBlow) {
+    if principle(ctx.reads, style, &action, Does::ShieldBlow) {
         ctx.out.react(
             crate::verbs::Ride {
                 actor: target,
@@ -242,26 +242,26 @@ fn riposte(
         && ctx
             .blueprints
             .means()
-            .melee(&ev.verb.how_in(Reads::of(ctx.world), ctx.blueprints).means);
+            .melee(&ev.verb.how_in(ctx.reads, ctx.blueprints).means);
     if !melee {
         return ControlFlow::Continue(ev);
     }
     let Strike {
         attacker, target, ..
     } = ev.verb;
-    let Some(dice) = combat::strike(Reads::of(ctx.world), ctx.blueprints.skills(), target) else {
+    let Some(dice) = combat::strike(ctx.reads, ctx.blueprints.skills(), target) else {
         return ControlFlow::Continue(ev);
     };
     let back = Strike::of(target, attacker, dice);
     let action = Action::of(
-        Reads::of(ctx.world),
+        ctx.reads,
         ctx.blueprints,
         VerbId(Strike::NAME),
         target,
         On::Creature(attacker),
-        back.how_in(Reads::of(ctx.world), ctx.blueprints),
+        back.how_in(ctx.reads, ctx.blueprints),
     );
-    if principle(Reads::of(ctx.world), style, &action, Does::Riposte) {
+    if principle(ctx.reads, style, &action, Does::Riposte) {
         ctx.out.react(Command::Strike(back, None));
     }
     ControlFlow::Continue(ev)

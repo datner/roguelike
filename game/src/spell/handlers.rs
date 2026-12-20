@@ -1,6 +1,6 @@
 use std::ops::ControlFlow;
 
-use hecs::{Entity, World};
+use hecs::Entity;
 
 use crate::action::Consider;
 use crate::blueprint::Blueprints;
@@ -34,9 +34,9 @@ pub(crate) fn register(registry: &mut EventRegistry) {
             amount: ticks / TICKS_PER_TURN,
         });
         let recharging = ctx
-            .world
-            .get::<&Recharging>(ev.verb.spell)
-            .is_ok_and(|recharging| recharging.0.is_active(ctx.now));
+            .reads
+            .part::<Recharging>(ev.verb.spell)
+            .is_some_and(|recharging| recharging.0.is_active(ctx.now));
         if recharging {
             return ev.refuse(reason(ctx, crate::reason::NOT_READY));
         }
@@ -51,7 +51,7 @@ pub(crate) fn register(registry: &mut EventRegistry) {
         let price = mana_price(
             rule,
             ev.ask.power,
-            mastery(ctx.world, ctx.blueprints, caster),
+            mastery(ctx.reads, ctx.blueprints, caster),
         );
         ev.ask.way = Some(Way::Mana);
         ev.ask.stat = Some(rule.stat);
@@ -60,8 +60,7 @@ pub(crate) fn register(registry: &mut EventRegistry) {
             resource: "mana".to_string(),
             amount: u64::from(price),
         });
-        let pool = pool(Reads::of(ctx.world), caster)
-            .map_or(0, |(mana, rates)| mana.current(rates, ctx.now));
+        let pool = pool(ctx.reads, caster).map_or(0, |(mana, rates)| mana.current(rates, ctx.now));
         if pool < price {
             return ev.refuse(reason(ctx, crate::reason::NO_MANA));
         }
@@ -81,7 +80,7 @@ pub(crate) fn register(registry: &mut EventRegistry) {
             resource: "heat".to_string(),
             amount: u64::from(price),
         });
-        if let Ok(heat) = ctx.world.get::<&Heat>(caster) {
+        if let Some(heat) = ctx.reads.part::<Heat>(caster) {
             let total = heat.current(ctx.now).saturating_add(price);
             if total > heat.limit {
                 ev.ask.costs.push(CostLine {
@@ -94,16 +93,16 @@ pub(crate) fn register(registry: &mut EventRegistry) {
     });
 
     registry.on::<Asking, SummonLimit>(prio::SUMMON_LIMIT, Side::Actor, |ctx, limit, ev| {
-        let Ok(summon) = ctx
-            .world
-            .get::<&Summon>(ev.verb.spell)
+        let Some(summon) = ctx
+            .reads
+            .part::<Summon>(ev.verb.spell)
             .map(|summon| *summon)
         else {
             return ControlFlow::Continue(ev);
         };
         let held = ctx
-            .world
-            .query::<&Summoned>()
+            .reads
+            .select::<&Summoned>()
             .iter()
             .filter(|summoned| summoned.owner == ev.verb.actor)
             .count();
@@ -121,7 +120,7 @@ pub(crate) fn register(registry: &mut EventRegistry) {
         let price = blood_price(
             rule,
             ev.ask.power,
-            mastery(ctx.world, ctx.blueprints, caster),
+            mastery(ctx.reads, ctx.blueprints, caster),
         );
         ev.ask.way = Some(Way::Blood);
         ev.ask.stat = Some(rule.stat);
@@ -131,8 +130,8 @@ pub(crate) fn register(registry: &mut EventRegistry) {
             amount: u64::try_from(price).unwrap_or(0),
         });
         let health = ctx
-            .world
-            .get::<&Health>(caster)
+            .reads
+            .part::<Health>(caster)
             .map_or(0, |health| health.current);
         if health <= price {
             return ev.refuse(reason(ctx, crate::reason::FATAL));
@@ -151,11 +150,11 @@ pub(crate) fn register(registry: &mut EventRegistry) {
 
     registry.on::<Asking, Fizzle>(prio::FIZZLE, Side::Actor, |ctx, rule, mut ev| {
         let caster = ev.verb.actor;
-        let armor = total_armor(Reads::of(ctx.world), caster);
+        let armor = total_armor(ctx.reads, caster);
         let worn = i64::from(armor.weight()).max(0);
         let modifier = ctx
-            .world
-            .get::<&Stats>(caster)
+            .reads
+            .part::<Stats>(caster)
             .map_or(0, |stats| stats.modifier(rule.stat));
         let chance = i64::from(rule.base_bp) + i64::from(rule.per_armor_bp) * worn
             - i64::from(rule.per_modifier_bp) * i64::from(modifier);
@@ -180,20 +179,18 @@ pub(super) fn discipline_skill(blueprints: &Blueprints, way: Way) -> Option<Skil
 }
 
 pub(super) fn discipline_level(
-    world: &World,
+    reads: Reads<'_>,
     blueprints: &Blueprints,
     caster: Entity,
     way: Way,
 ) -> u32 {
-    discipline_skill(blueprints, way).map_or(0, |id| {
-        skill::level(skill::xp(Reads::of(world), caster, id))
-    })
+    discipline_skill(blueprints, way).map_or(0, |id| skill::level(skill::xp(reads, caster, id)))
 }
 
-fn mastery(world: &World, blueprints: &Blueprints, caster: Entity) -> Mastery {
+fn mastery(reads: Reads<'_>, blueprints: &Blueprints, caster: Entity) -> Mastery {
     Mastery {
-        channeling: discipline_level(world, blueprints, caster, Way::Mana),
-        bloodletting: discipline_level(world, blueprints, caster, Way::Blood),
+        channeling: discipline_level(reads, blueprints, caster, Way::Mana),
+        bloodletting: discipline_level(reads, blueprints, caster, Way::Blood),
     }
 }
 

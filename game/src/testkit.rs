@@ -737,8 +737,7 @@ mod tests {
             .on::<Done<Move>, Lava>(PART, Side::On, |ctx, _, ev| {
                 let lava = ctx.holder;
                 if let Exit::Did(_) = ev.exit
-                    && let Some(dice) =
-                        combat::strike(Reads::of(ctx.world), ctx.blueprints.skills(), lava)
+                    && let Some(dice) = combat::strike(ctx.reads, ctx.blueprints.skills(), lava)
                 {
                     let strike = Strike {
                         reach: Reach::Place,
@@ -1174,9 +1173,7 @@ mod tests {
             .events
             .on::<Done<Wait>, Volley>(PART, Side::Actor, |ctx, volley, ev| {
                 let attacker = ev.verb.actor;
-                if let Some(dice) =
-                    combat::strike(Reads::of(ctx.world), ctx.blueprints.skills(), attacker)
-                {
+                if let Some(dice) = combat::strike(ctx.reads, ctx.blueprints.skills(), attacker) {
                     for _ in 0..2 {
                         ctx.out.push(Strike::of(attacker, volley.0, dice).into());
                     }
@@ -1224,22 +1221,20 @@ mod tests {
 
     /// The creatures within a step of `who`, itself included, but not
     /// `not`, in the order they were made.
-    fn near(world: &hecs::World, who: Entity, not: Entity) -> Vec<Entity> {
-        let Ok(at) = world.get::<&Position>(who).map(|at| *at) else {
+    fn near(reads: Reads<'_>, who: Entity, not: Entity) -> Vec<Entity> {
+        let Some(at) = reads.part::<Position>(who).map(|at| *at) else {
             return Vec::new();
         };
-        let mut found: Vec<(u64, Entity)> = world
-            .query::<(Entity, &Position, &Health, &crate::entity::SpawnSeq)>()
+        reads
+            .select::<(Entity, &Position, &Health)>()
             .iter()
-            .filter(|(entity, pos, _, _)| {
+            .filter(|(entity, pos, _)| {
                 *entity != not
-                    && !world.satisfies::<&Dead>(*entity)
+                    && reads.part::<Dead>(*entity).is_none()
                     && (pos.x - at.x).abs().max((pos.y - at.y).abs()) <= 1
             })
-            .map(|(entity, _, _, seq)| (seq.0, entity))
-            .collect();
-        found.sort_unstable();
-        found.into_iter().map(|(_, entity)| entity).collect()
+            .map(|(entity, _, _)| entity)
+            .collect()
     }
 
     fn beguile(state: &mut GameState) {
@@ -1287,8 +1282,7 @@ mod tests {
             .events
             .on::<Done<Resist>, Beguiling>(PART, Side::On, |ctx, beguiling, ev| {
                 let Resist { who, against } = ev.verb;
-                let Some(dice) = combat::strike(Reads::of(ctx.world), ctx.blueprints.skills(), who)
-                else {
+                let Some(dice) = combat::strike(ctx.reads, ctx.blueprints.skills(), who) else {
                     return Continue(ev);
                 };
                 match ev.exit {
@@ -1308,7 +1302,7 @@ mod tests {
                                 .into(),
                             );
                         }
-                        let victims = near(ctx.world, who, against);
+                        let victims = near(ctx.reads, who, against);
                         if !victims.is_empty() {
                             use rand::RngExt;
                             let at = ctx

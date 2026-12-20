@@ -696,9 +696,11 @@ pub(crate) fn register(registry: &mut crate::event::EventRegistry) {
         prio::STUMBLES,
         crate::event::Side::Actor,
         |ctx, stumbles, mut ev| {
-            let fleeing = ctx
-                .during
-                .is_some_and(|action| ctx.world.satisfies::<&crate::entity::Fleeing>(action.actor));
+            let fleeing = ctx.during.is_some_and(|action| {
+                ctx.reads
+                    .part::<crate::entity::Fleeing>(action.actor)
+                    .is_some()
+            });
             if fleeing {
                 ev.ask.stumble_bp = Some(stumbles.chance_bp);
             }

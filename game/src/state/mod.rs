@@ -219,7 +219,7 @@ impl GameState {
     /// The player's view, for perception (ADR 0038).
     pub(crate) fn sight(&self) -> crate::fov::Sight<'_> {
         crate::fov::Sight {
-            world: &self.world,
+            reads: self.reads(),
             map: &self.map,
             visible: &self.memory.visible,
             los: &self.memory.los,

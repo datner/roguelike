@@ -3,8 +3,8 @@
 //! Every read is generic over `T: Component`, never over hecs's `ComponentRef`, so a reader
 //! cannot ask for `&mut T`: a `Ref` only derefs to `&T`. That makes `&GameState` read-only
 //! once `world` is private (game-split slice 12); until then `state.world` still hands out
-//! `&mut` through `&self`, which the `world-uses` ratchet retires. Iteration goes through `ids`,
-//! in `SpawnSeq` order, so no rule depends on hecs's archetype order (ADR 0006, 0008).
+//! `&mut` through `&self`, which the `world-uses` ratchet retires. Iteration goes through
+//! `select`, in `SpawnSeq` order, so no rule depends on hecs's archetype order (ADR 0006, 0008).
 //!
 //! Writing through a read does not compile:
 //!
@@ -45,8 +45,46 @@ impl<'a> Reads<'a> {
         self.0.entity(entity).ok().map(|inner| EntityView { inner })
     }
 
-    pub fn select<Q: Query + QueryShared>(&self) -> QueryBorrow<'a, Q> {
-        self.0.query::<Q>()
+    /// Every entity matching `Q`, iterated in `SpawnSeq` order (see `Select`).
+    pub fn select<Q: Query + QueryShared>(&self) -> Select<'a, Q> {
+        Select(
+            self.0.query::<(&'static SpawnSeq, Q)>(),
+            std::marker::PhantomData,
+        )
+    }
+}
+
+/// A query over what `GameState::spawn` made (everything in a running game carries a
+/// `SpawnSeq`). `with`/`without` keep the hecs chain; `iter` collects and sorts by `SpawnSeq`,
+/// so no rule depends on hecs's archetype order (ADR 0006, 0008), which a save does not keep.
+pub struct Select<'a, Q: Query, I: Query = (&'static SpawnSeq, Q)>(
+    QueryBorrow<'a, I>,
+    std::marker::PhantomData<Q>,
+);
+
+impl<'a, Q: Query, I: Query> Select<'a, Q, I> {
+    pub fn with<R: Query>(self) -> Select<'a, Q, hecs::With<I, R>> {
+        Select(self.0.with::<R>(), std::marker::PhantomData)
+    }
+
+    pub fn without<R: Query>(self) -> Select<'a, Q, hecs::Without<I, R>> {
+        Select(self.0.without::<R>(), std::marker::PhantomData)
+    }
+}
+
+impl<Q: Query, I: Query> Select<'_, Q, I>
+where
+    I: for<'q> Query<Item<'q> = (&'q SpawnSeq, Q::Item<'q>)>,
+{
+    /// The matches in `SpawnSeq` order.
+    pub fn iter(&mut self) -> std::vec::IntoIter<Q::Item<'_>> {
+        let mut found: Vec<_> = self.0.iter().collect();
+        found.sort_unstable_by_key(|(seq, _)| **seq);
+        found
+            .into_iter()
+            .map(|(_, item)| item)
+            .collect::<Vec<_>>()
+            .into_iter()
     }
 }
 
@@ -67,22 +105,9 @@ impl GameState {
         self.reads().entity(entity)
     }
 
-    /// Every entity matching `F` (a component, a tuple, `With`/`Without`/`Or`), in `SpawnSeq`
-    /// order. The caller reads each through `part` or `entity`. Only what `GameState::spawn`
-    /// made carries a `SpawnSeq`, which is everything in a running game.
-    pub fn ids<F: Query>(&self) -> Vec<Entity> {
-        let mut found: Vec<(SpawnSeq, Entity)> = self
-            .world
-            .query::<(Entity, &SpawnSeq)>()
-            .with::<F>()
-            .iter()
-            .map(|(entity, &seq)| (seq, entity))
-            .collect();
-        found.sort_unstable();
-        found.into_iter().map(|(_, entity)| entity).collect()
-    }
-
-    pub fn select<Q: Query + QueryShared>(&self) -> QueryBorrow<'_, Q> {
+    /// Every entity matching `Q`, in `SpawnSeq` order (`Select`). Only what
+    /// `GameState::spawn` made carries a `SpawnSeq`, which is everything in a running game.
+    pub fn select<Q: Query + QueryShared>(&self) -> Select<'_, Q> {
         self.reads().select()
     }
 }

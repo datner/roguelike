@@ -1,10 +1,10 @@
 # file	count: .world uses outside game/src/base/ for slice 9 (ai and world); lower a count as uses go, delete a line at 0 (units.sh)
 game/src/ai/glimpse.rs	1
 game/src/ai/intent.rs	2
-game/src/ai/mod.rs	10
+game/src/ai/mod.rs	9
 game/src/ai/morale.rs	5
 game/src/ai/path.rs	2
-game/src/ai/sight.rs	5
+game/src/ai/sight.rs	1
 game/src/ai/tests.rs	86
 game/src/climb.rs	7
 game/src/dive.rs	17
@@ -14,6 +14,6 @@ game/src/fov.rs	1
 game/src/light.rs	22
 game/src/phase.rs	5
 game/src/rest.rs	6
-game/src/sleep.rs	13
+game/src/sleep.rs	12
 game/src/sprint.rs	2
 game/src/vault.rs	4

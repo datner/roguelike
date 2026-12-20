@@ -7,6 +7,7 @@ base	event	blueprint	1	open
 base	event	command	1	open
 base	event	entity	1	open
 base	event	fov	1	open
+base	event	state	1	slice 7: Ctx.reads is state::Reads; closes when state moves to base (slice 7, the physical move)
 base	health	command	1	open
 base	health	entity	1	open
 base	health	skill	1	open

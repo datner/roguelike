@@ -5,7 +5,7 @@
 
 use std::ops::RangeInclusive;
 
-use hecs::{Entity, World};
+use hecs::Entity;
 
 use crate::entity::{Appearance, Eyes, Item, Light, Position, SpawnSeq};
 use crate::equipment;
@@ -39,7 +39,7 @@ pub(crate) fn within(from: Position, to: Position, radius: i32) -> bool {
 /// alone (ADR 0038).
 #[derive(Clone, Copy)]
 pub(crate) struct Sight<'a> {
-    pub world: &'a World,
+    pub reads: Reads<'a>,
     pub map: &'a Map,
     pub visible: &'a Grid<bool>,
     /// In line of the player (`Memory::los`).

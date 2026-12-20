@@ -233,7 +233,7 @@ pub(crate) fn register(registry: &mut EventRegistry) {
         prio::DOZING,
         crate::event::Side::On,
         |ctx, _, mut ev| {
-            if let Ok(sleeps) = ctx.world.get::<&Sleeps>(ev.verb.target) {
+            if let Some(sleeps) = ctx.reads.part::<Sleeps>(ev.verb.target) {
                 ev.ask.hit_bp = ev.ask.hit_bp.saturating_add(sleeps.hit_bp);
                 ev.ask.perfect_bp = 0;
             }

@@ -291,7 +291,7 @@ fn attempt_as<V: crate::action::Reports>(
 ) -> Option<Why> {
     let mut out = Out::of(Some(action.id));
     let mut ctx = Ctx {
-        world: &state.world,
+        reads: Reads::of(&state.world),
         map: &state.map,
         visible: &state.memory.visible,
         los: &state.memory.los,
@@ -349,7 +349,7 @@ fn tell_near<E: Clone + 'static>(state: &mut GameState, action: &Action, ev: E) 
     let mut heard = crate::action::sides(state.reads(), action);
     if state.events.heard_at::<E>(Side::Near) {
         let near = crate::action::near(state.reads(), action, |entity| {
-            state.events.hears::<E>(&state.world, entity, Side::Near)
+            state.events.hears::<E>(state.reads(), entity, Side::Near)
         });
         heard.extend(near.into_iter().map(|entity| (entity, Side::Near)));
     }
@@ -366,7 +366,7 @@ fn tell_to<E: Clone + 'static>(
 ) {
     let mut out = Out::of(Some(action.id));
     let mut ctx = Ctx {
-        world: &state.world,
+        reads: Reads::of(&state.world),
         map: &state.map,
         visible: &state.memory.visible,
         los: &state.memory.los,
@@ -525,7 +525,7 @@ pub(crate) fn dispatch<E: 'static>(
 ) -> std::ops::ControlFlow<E, E> {
     let mut out = Out::default();
     let mut ctx = Ctx {
-        world: &state.world,
+        reads: Reads::of(&state.world),
         map: &state.map,
         visible: &state.memory.visible,
         los: &state.memory.los,

@@ -157,7 +157,7 @@ pub(super) fn ready_from(
             level
                 + match casting.way {
                     Some(Way::Scroll) => {
-                        discipline_level(world, &state.blueprints, actor, Way::Scroll)
+                        discipline_level(Reads::of(world), &state.blueprints, actor, Way::Scroll)
                     }
                     _ => 0,
                 },

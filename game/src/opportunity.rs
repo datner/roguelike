@@ -12,13 +12,12 @@ use hecs::Entity;
 use crate::action::{Action, Any, Asked, Attempt, Cause, Commit, On, Reach, Verb, VerbId};
 use crate::combat::{Dice, Outcome};
 use crate::command::{Command, Move};
-use crate::entity::{Dead, Does, Dozing, Fleeing, Held, Opportunist, Position, SpawnSeq, Timed};
+use crate::entity::{Dead, Does, Dozing, Fleeing, Held, Opportunist, Position, Timed};
 use crate::event::{EventRegistry, Side};
 use crate::grammar::Subject;
 use crate::prio;
 use crate::ranged::Fire;
 use crate::state::GameState;
-use crate::state::Reads;
 use crate::strike::{Strike, Struck};
 
 /// What an action does that may give a foe its free blow.
@@ -190,55 +189,51 @@ pub(crate) fn opportunists(
     action: &Action,
     provoked: Provoked,
 ) -> Vec<Entity> {
-    let world = sight.world;
+    let world = sight.reads;
     let mover = action.actor;
-    if provoked == Provoked::Shot
-        && crate::style::answers(Reads::of(world), mover, action, Does::ShootsFree)
-    {
+    if provoked == Provoked::Shot && crate::style::answers(world, mover, action, Does::ShootsFree) {
         return Vec::new();
     }
-    let Some(at) = world.get::<&Position>(mover).ok().map(|pos| *pos) else {
+    let Some(at) = world.part::<Position>(mover).map(|pos| *pos) else {
         return Vec::new();
     };
-    let mut found: Vec<(SpawnSeq, Entity, Position)> = world
-        .query::<(Entity, &Position, &SpawnSeq)>()
+    let found: Vec<(Entity, Position)> = world
+        .select::<(Entity, &Position)>()
         .with::<&Opportunist>()
         .without::<&Dead>()
         .without::<&Dozing>()
         .without::<&Fleeing>()
         .iter()
-        .map(|(entity, pos, seq)| (*seq, entity, *pos))
-        .filter(|&(_, entity, _)| entity != mover)
+        .map(|(entity, pos)| (entity, *pos))
+        .filter(|&(entity, _)| entity != mover)
         .collect();
-    found.sort_by_key(|&(seq, ..)| seq);
     found
         .into_iter()
-        .filter(|&(_, foe, from)| {
-            if !crate::side::enemies(Reads::of(world), foe, mover)
-                || !crate::effect::openings(Reads::of(world), foe, now).is_empty()
+        .filter(|&(foe, from)| {
+            if !crate::side::enemies(world, foe, mover)
+                || !crate::effect::openings(world, foe, now).is_empty()
                 || !crate::ai::perceives(sight, foe, from, mover, at)
             {
                 return false;
             }
-            let Some(dice) = crate::combat::strike(Reads::of(world), blueprints.skills(), foe)
-            else {
+            let Some(dice) = crate::combat::strike(world, blueprints.skills(), foe) else {
                 return false;
             };
-            let reach = crate::strike::weapon_reach(Reads::of(world), dice.weapon);
+            let reach = crate::strike::weapon_reach(world, dice.weapon);
             let apart = |(x, y): (i32, i32)| (from.x - x).abs().max((from.y - y).abs());
             // Stands fast: the mirror of stepping out, a step that ends inside
             // the reach from outside it.
             let stands_fast = || {
                 let strike = crate::strike::Strike::of(foe, mover, dice);
                 let held = Action::of(
-                    Reads::of(world),
+                    world,
                     blueprints,
                     crate::action::VerbId(crate::strike::Strike::NAME),
                     foe,
                     crate::action::On::Creature(mover),
-                    strike.how_in(Reads::of(world), blueprints),
+                    strike.how_in(world, blueprints),
                 );
-                crate::style::answers(Reads::of(world), foe, &held, Does::StandsFast)
+                crate::style::answers(world, foe, &held, Does::StandsFast)
             };
             match provoked {
                 Provoked::Step { to } => {
@@ -248,7 +243,7 @@ pub(crate) fn opportunists(
                 Provoked::Shot => apart((at.x, at.y)) <= reach,
             }
         })
-        .map(|(_, foe, _)| foe)
+        .map(|(foe, _)| foe)
         .collect()
 }
 
@@ -281,9 +276,9 @@ pub(crate) fn register(registry: &mut EventRegistry) {
     // cost spent at the Commit: the step not taken, the shot not loosed.
     registry.on::<Attempt<Any>, Held>(prio::HELD, Side::Actor, |ctx, _, ev| {
         let held = ctx
-            .world
-            .get::<&Timed>(ctx.holder)
-            .is_ok_and(|timed| timed.is_active(ctx.now));
+            .reads
+            .part::<Timed>(ctx.holder)
+            .is_some_and(|timed| timed.is_active(ctx.now));
         if held && ev.provokes.is_some() {
             let pinned = ctx.blueprints.reasons().own(crate::reason::PINNED);
             return ev.refuse(pinned);

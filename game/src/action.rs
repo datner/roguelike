@@ -574,7 +574,7 @@ pub(crate) fn consider<V: Verb>(state: &GameState, action: &Action, verb: V) -> 
     let mut rngs = state.rngs.clone();
     let mut out = Out::default();
     let mut ctx = Ctx {
-        world: &state.world,
+        reads: state.reads(),
         map: &state.map,
         visible: &state.memory.visible,
         los: &state.memory.los,

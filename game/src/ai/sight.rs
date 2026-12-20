@@ -54,7 +54,7 @@ pub(crate) fn perceives(
     if actor == sight.player {
         return flag(sight.visible, at);
     }
-    let eyes = fov::eyes(Reads::of(sight.world), actor);
+    let eyes = fov::eyes(sight.reads, actor);
     in_line(sight, me, other, at)
         && (fov::within(me, at, eyes.dark)
             || flag(sight.lit, at) && fov::within(me, at, eyes.clear))
@@ -83,9 +83,9 @@ pub(super) fn in_line(
 /// the two differ since sight is line and light (ADR 0041).
 pub(crate) fn in_view(sight: &crate::fov::Sight<'_>, actor: Entity) -> bool {
     sight
-        .world
-        .get::<&Position>(actor)
-        .is_ok_and(|pos| flag(sight.visible, *pos))
+        .reads
+        .part::<Position>(actor)
+        .is_some_and(|pos| flag(sight.visible, *pos))
 }
 
 /// Whether `actor` perceives the player (`perceives`, from where it stands).
@@ -95,10 +95,10 @@ pub(crate) fn in_view(sight: &crate::fov::Sight<'_>, actor: Entity) -> bool {
 /// this.
 #[cfg(test)]
 pub(crate) fn can_see_player(sight: &crate::fov::Sight<'_>, actor: Entity) -> bool {
-    let Ok(me) = sight.world.get::<&Position>(actor).map(|p| *p) else {
+    let Some(me) = sight.reads.part::<Position>(actor).map(|p| *p) else {
         return false;
     };
-    let Ok(at) = sight.world.get::<&Position>(sight.player).map(|p| *p) else {
+    let Some(at) = sight.reads.part::<Position>(sight.player).map(|p| *p) else {
         return false;
     };
     perceives(sight, actor, me, sight.player, at)

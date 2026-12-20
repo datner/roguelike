@@ -874,6 +874,27 @@ mod tests {
     }
 
     #[test]
+    fn select_iterates_in_spawn_order_after_a_reload() {
+        let state = new_game(7);
+        let loaded = reload(&state, data_blueprints().with_camp(None));
+        let order = |state: &GameState| -> Vec<(u64, hecs::Entity)> {
+            state
+                .select::<(&crate::entity::SpawnSeq, hecs::Entity)>()
+                .iter()
+                .map(|(seq, entity)| (seq.0, entity))
+                .collect()
+        };
+        for state in [&state, &loaded] {
+            let seqs: Vec<u64> = order(state).iter().map(|&(seq, _)| seq).collect();
+            assert!(seqs.len() > 1);
+            assert!(seqs.windows(2).all(|pair| pair[0] < pair[1]), "{seqs:?}");
+        }
+        let seqs =
+            |state: &GameState| -> Vec<u64> { order(state).iter().map(|&(seq, _)| seq).collect() };
+        assert_eq!(seqs(&state), seqs(&loaded));
+    }
+
+    #[test]
     fn vaults_survive_a_round_trip() {
         let mut state = new_game(1);
         state.vaults = vec![crate::vault::Placed {

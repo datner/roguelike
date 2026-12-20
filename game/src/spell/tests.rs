@@ -1,7 +1,6 @@
 use super::*;
 use crate::entity::{Armor, Binding, Health};
 use crate::input::PlayerAction;
-use crate::state::Reads;
 use crate::state::tests::bare_state;
 use crate::testkit::{last_log, see_everything, thing};
 use crate::time::Tick;
@@ -521,8 +520,8 @@ fn echoing(state: &mut GameState) -> std::rc::Rc<std::cell::RefCell<Vec<&'static
         |ctx, _, ev| {
             let Cast { actor, spell, at } = ev.verb;
             if let crate::action::Exit::Did(()) = ev.exit
-                && let Some(target) = crate::technique::creature_at(Reads::of(ctx.world), at)
-                && let Some(dice) = strike(Reads::of(ctx.world), actor, spell, None, 1)
+                && let Some(target) = crate::technique::creature_at(ctx.reads, at)
+                && let Some(dice) = strike(ctx.reads, actor, spell, None, 1)
             {
                 ctx.out
                     .react(Strike::caught(actor, target, dice, Some(spell)).into());
