@@ -69,16 +69,6 @@ impl Verb for ClimbDown {
     }
 
     fn ask(&self, _state: &GameState) {}
-
-    fn unreachable(&self, state: &GameState, _action: &Action, _ask: &()) -> Option<ReasonId> {
-        refusal(state, self.actor)
-    }
-
-    /// Going over the edge turns your back: every foe in reach strikes, as it
-    /// does at a thrower, and a blow that kills ends the climb.
-    fn provokes(&self, _state: &GameState, _ask: &()) -> Option<Provoked> {
-        Some(Provoked::Shot)
-    }
 }
 
 /// `ClimbDown`'s rules: everything but the Do is the verb's own.
@@ -101,13 +91,15 @@ impl Rules<ClimbDown> for ClimbDownRules {
     fn unreachable(
         verb: &ClimbDown,
         state: &GameState,
-        action: &Action,
-        ask: &(),
+        _action: &Action,
+        _ask: &(),
     ) -> Option<ReasonId> {
-        verb.unreachable(state, action, ask)
+        refusal(state, verb.actor)
     }
-    fn provokes(verb: &ClimbDown, state: &GameState, ask: &()) -> Option<Provoked> {
-        verb.provokes(state, ask)
+    /// Going over the edge turns your back: every foe in reach strikes, as it
+    /// does at a thrower, and a blow that kills ends the climb.
+    fn provokes(_verb: &ClimbDown, _state: &GameState, _ask: &()) -> Option<Provoked> {
+        Some(Provoked::Shot)
     }
 
     fn act(verb: ClimbDown, r: &mut Resolve<'_>, _action: &Action, _asked: Asked<()>) {

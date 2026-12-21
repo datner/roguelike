@@ -42,41 +42,6 @@ impl Verb for Perform {
     }
 
     fn ask(&self, _state: &GameState) {}
-
-    /// Its footprint finds what it strikes; its skills are its blows' own
-    /// (`Strike::how_in`), named when each strikes.
-    fn how(&self, state: &GameState) -> How {
-        How {
-            means: crate::means::of(
-                state.reads(),
-                &state.blueprints,
-                &[Some(self.technique)],
-                crate::means::MeansId::MELEE,
-            ),
-            reach: Reach::Footprint,
-            with: Some(self.technique),
-            ..How::default()
-        }
-    }
-
-    /// What `refusal` finds: the technique isn't ready, or can't be aimed
-    /// there. A shot's own refusal (`ranged`, no reasons yet) is `not_ready`.
-    fn unreachable(&self, state: &GameState, _action: &Action, _ask: &()) -> Option<ReasonId> {
-        Some(match refusal(state, self.actor, self.technique, self.at)? {
-            Refusal::Reason { reason, .. } => reason,
-            Refusal::Shot(_) => state.blueprints.reasons().own(reason::NOT_READY),
-        })
-    }
-
-    /// A technique that looses a shot provokes as a shot, its own step back
-    /// with it (`PartingShot`): both are one action, begun inside reach. A
-    /// melee technique never provokes.
-    fn provokes(&self, state: &GameState, _ask: &()) -> Option<crate::opportunity::Provoked> {
-        ready(state, self.actor, self.technique)
-            .ok()
-            .filter(|ready| ready.loose)
-            .map(|_| crate::opportunity::Provoked::Shot)
-    }
 }
 
 /// `Perform`'s rules (game-split 8e): the Do over `Resolve`; the rest stay the verb's own, which
@@ -87,8 +52,20 @@ impl Rules<Perform> for PerformRules {
     fn on(verb: &Perform, state: &GameState) -> On {
         verb.on(state)
     }
+    /// Its footprint finds what it strikes; its skills are its blows' own
+    /// (`Strike::how_in`), named when each strikes.
     fn how(verb: &Perform, state: &GameState) -> How {
-        verb.how(state)
+        How {
+            means: crate::means::of(
+                state.reads(),
+                &state.blueprints,
+                &[Some(verb.technique)],
+                crate::means::MeansId::MELEE,
+            ),
+            reach: Reach::Footprint,
+            with: Some(verb.technique),
+            ..How::default()
+        }
     }
     fn cost(verb: &Perform, state: &GameState) -> Option<i64> {
         verb.cost(state)
@@ -97,20 +74,31 @@ impl Rules<Perform> for PerformRules {
         verb.ask(state);
     }
     fn settle(_verb: &Perform, _state: &GameState, _ask: ()) {}
+    /// What `refusal` finds: the technique isn't ready, or can't be aimed
+    /// there. A shot's own refusal (`ranged`, no reasons yet) is `not_ready`.
     fn unreachable(
         verb: &Perform,
         state: &GameState,
-        action: &Action,
-        ask: &(),
+        _action: &Action,
+        _ask: &(),
     ) -> Option<ReasonId> {
-        verb.unreachable(state, action, ask)
+        Some(match refusal(state, verb.actor, verb.technique, verb.at)? {
+            Refusal::Reason { reason, .. } => reason,
+            Refusal::Shot(_) => state.blueprints.reasons().own(reason::NOT_READY),
+        })
     }
+    /// A technique that looses a shot provokes as a shot, its own step back
+    /// with it (`PartingShot`): both are one action, begun inside reach. A
+    /// melee technique never provokes.
     fn provokes(
         verb: &Perform,
         state: &GameState,
-        ask: &(),
+        _ask: &(),
     ) -> Option<crate::opportunity::Provoked> {
-        verb.provokes(state, ask)
+        ready(state, verb.actor, verb.technique)
+            .ok()
+            .filter(|ready| ready.loose)
+            .map(|_| crate::opportunity::Provoked::Shot)
     }
 
     fn act(verb: Perform, r: &mut Resolve<'_>, action: &Action, _asked: Asked<()>) {

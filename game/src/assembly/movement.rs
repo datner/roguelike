@@ -293,13 +293,6 @@ impl Verb for Move {
         destination(state, self.actor, self.dir).map_or(On::Nothing, |(x, y)| On::Tile(x, y))
     }
 
-    fn how(&self, _state: &GameState) -> How {
-        How {
-            reach: Reach::Place,
-            ..How::default()
-        }
-    }
-
     /// A step onto rubble or into a closed door costs more, the phase may
     /// slow every step, and a sprinter's step that its stamina pays for
     /// costs half.
@@ -333,13 +326,6 @@ impl Verb for Move {
             stumble_bp: None,
         }
     }
-
-    /// A step that goes somewhere; a bump, a door or a wall never does.
-    fn provokes(&self, state: &GameState, ask: &Step) -> Option<crate::opportunity::Provoked> {
-        ask.to
-            .filter(|&to| walks_to(state, self.actor, to))
-            .map(|to| crate::opportunity::Provoked::Step { to })
-    }
 }
 
 /// `Move`'s rules: everything but the Do is the verb's own.
@@ -349,8 +335,11 @@ impl Rules<Move> for MoveRules {
     fn on(verb: &Move, state: &GameState) -> On {
         verb.on(state)
     }
-    fn how(verb: &Move, state: &GameState) -> How {
-        verb.how(state)
+    fn how(_verb: &Move, _state: &GameState) -> How {
+        How {
+            reach: Reach::Place,
+            ..How::default()
+        }
     }
     fn cost(verb: &Move, state: &GameState) -> Option<i64> {
         verb.cost(state)
@@ -369,12 +358,15 @@ impl Rules<Move> for MoveRules {
     ) -> Option<ReasonId> {
         None
     }
+    /// A step that goes somewhere; a bump, a door or a wall never does.
     fn provokes(
         verb: &Move,
         state: &GameState,
         ask: &Step,
     ) -> Option<crate::opportunity::Provoked> {
-        verb.provokes(state, ask)
+        ask.to
+            .filter(|&to| walks_to(state, verb.actor, to))
+            .map(|to| crate::opportunity::Provoked::Step { to })
     }
 
     fn act(verb: Move, r: &mut Resolve<'_>, _action: &Action, asked: Asked<Step>) {
