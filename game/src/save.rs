@@ -1,3 +1,22 @@
 //! Kept path: this module lives in `base` now (docs/plans/game-split.md).
 
 pub use crate::base::save::*;
+
+/// Loads a save and rebuilds the event handlers a state cannot carry.
+pub fn read(
+    text: &str,
+    blueprints: crate::blueprint::Blueprints,
+) -> Result<crate::state::GameState, crate::base::save::LoadError> {
+    let mut state = crate::base::save::read_raw(text, blueprints)?;
+    state.events = crate::assembly::event_registry();
+    Ok(state)
+}
+
+/// Rebuilds a game from `to_ron` output, event handlers included.
+pub fn from_ron(
+    text: &str,
+    blueprints: crate::blueprint::Blueprints,
+) -> Result<crate::state::GameState, crate::base::save::LoadError> {
+    let table = blueprints.damage_types().clone();
+    crate::damage_type::scoped(&table, || read(text, blueprints))
+}

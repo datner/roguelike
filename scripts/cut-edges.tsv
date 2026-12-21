@@ -1,3 +1,2 @@
 # set	from	to	count	why: edges leaving a core set (scripts/modgraph.sh game --leaving SET); the file only shrinks (units.sh)
-base	command	spell	1	slice 7: moved command names spell; closes in slice 8 when spell's types move to base
-base	save	assembly	1	slice 11g: moved into base whole and names assembly; closes when its types move to base (11h to 11j)
+base	command	spell	1	11j: Cast's data moved to base, but impl Verb for Cast (spell/mod.rs) has type Ask = Casting, which names Way, Price and School; base::spell -> spell stays

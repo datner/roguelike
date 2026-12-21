@@ -12,7 +12,6 @@ use ron::extensions::Extensions;
 use ron::ser::PrettyConfig;
 use serde::{Deserialize, Serialize};
 
-use crate::assembly::event_registry;
 use crate::blueprint::{BlueprintId, Blueprints, OnHitDef, SummonDef};
 use crate::entity::{
     Ability, Attuned, Bar, Blow, Called, Crumbles, Dash, Deepest, Delivers, Descends, Epitaph,
@@ -437,14 +436,7 @@ fn header(text: &str) -> Result<Header, ron::error::SpannedError> {
     }
 }
 
-/// Rebuilds a `GameState` from `to_ron` output, resolving blueprint names
-/// against `blueprints`. The visible set is recomputed, not loaded.
-pub fn from_ron(text: &str, blueprints: Blueprints) -> Result<GameState, LoadError> {
-    let table = blueprints.damage_types().clone();
-    crate::damage_type::scoped(&table, || read(text, blueprints))
-}
-
-fn read(text: &str, blueprints: Blueprints) -> Result<GameState, LoadError> {
+pub(crate) fn read_raw(text: &str, blueprints: Blueprints) -> Result<GameState, LoadError> {
     let header = header(text).map_err(LoadError::Parse)?;
     if header.version != SAVE_VERSION {
         return Err(LoadError::Version {
@@ -499,6 +491,7 @@ fn read(text: &str, blueprints: Blueprints) -> Result<GameState, LoadError> {
     for SavedTimer { at, order, timer } in save.timers.queue {
         let timer = match timer {
             SavedTimerKind::ExpireEffect(e) => Timer::ExpireEffect(timer_entity(e)?),
+
             SavedTimerKind::BleedTick(e) => Timer::BleedTick(timer_entity(e)?),
             SavedTimerKind::Regenerate(e) => Timer::Regenerate(timer_entity(e)?),
             SavedTimerKind::LastOut(e) => Timer::LastOut(timer_entity(e)?),
@@ -536,7 +529,6 @@ fn read(text: &str, blueprints: Blueprints) -> Result<GameState, LoadError> {
         next_seq: save.timers.next_seq,
     };
     state.blueprints = blueprints;
-    state.events = event_registry();
     Ok(state)
 }
 
@@ -878,7 +870,7 @@ mod tests {
     }
 
     fn reload(state: &GameState, blueprints: Blueprints) -> GameState {
-        from_ron(&to_ron(state).unwrap(), blueprints).unwrap()
+        crate::save::from_ron(&to_ron(state).unwrap(), blueprints).unwrap()
     }
 
     #[test]
@@ -1031,7 +1023,7 @@ mod tests {
             scripted_turn(&mut state);
         }
         let saved = to_ron(&state).unwrap();
-        let loaded = from_ron(&saved, data_blueprints()).unwrap();
+        let loaded = crate::save::from_ron(&saved, data_blueprints()).unwrap();
         assert_eq!(to_ron(&loaded).unwrap(), saved);
         assert_eq!(loaded.memory.visible, state.memory.visible);
     }
@@ -1498,7 +1490,9 @@ mod tests {
             .with(summon)
             .attached_to(player)
             .make(&mut state);
+
         state.give(player, SummonLimit { max: 2 });
+
         let wolf = thing("spirit wolf")
             .at(2, 1)
             .health(8)
@@ -1681,14 +1675,18 @@ mod tests {
             1,
         );
         assert_ne!(other, saved);
-        let err = from_ron(&other, test_blueprints()).err().unwrap();
+        let err = crate::save::from_ron(&other, test_blueprints())
+            .err()
+            .unwrap();
         assert!(
             matches!(err, LoadError::Version { found, expected: SAVE_VERSION } if found == SAVE_VERSION + 1),
             "{err}"
         );
 
         let different_layout = "(version: 0, whatever: [1, 2])";
-        let err = from_ron(different_layout, test_blueprints()).err().unwrap();
+        let err = crate::save::from_ron(different_layout, test_blueprints())
+            .err()
+            .unwrap();
         assert!(matches!(err, LoadError::Version { found: 0, .. }), "{err}");
         assert_eq!(
             err.to_string(),
@@ -1706,7 +1704,9 @@ mod tests {
             "the goblin's knife is saved"
         );
         let broken = saved.replace("\"Bleeding\"", "\"Nope\"");
-        let err = from_ron(&broken, data_blueprints()).err().unwrap();
+        let err = crate::save::from_ron(&broken, data_blueprints())
+            .err()
+            .unwrap();
         assert!(matches!(&err, LoadError::UnknownBlueprint(name) if name == "Nope"));
         assert_eq!(err.to_string(), "save refers to unknown blueprint \"Nope\"");
     }
@@ -1752,7 +1752,9 @@ mod tests {
             .map(|line| format!("{line}\n"))
             .collect();
         assert_ne!(broken, saved);
-        let err = from_ron(&broken, test_blueprints()).err().unwrap();
+        let err = crate::save::from_ron(&broken, test_blueprints())
+            .err()
+            .unwrap();
         assert!(matches!(err, LoadError::MissingSpawnSeq(0)));
         assert_eq!(err.to_string(), "saved entity 0 has no SpawnSeq");
     }
