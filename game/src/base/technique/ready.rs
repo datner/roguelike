@@ -1,6 +1,7 @@
 use hecs::Entity;
 
 use crate::base::combat::{BlowMods, Dice};
+use crate::base::command::Command;
 use crate::base::components::Stats;
 use crate::base::entity::{
     Area, Combo, Dash, Need, Performed, Pool, PoolRates, Rider, Stamina, StyleBonus, Technique,
@@ -9,8 +10,7 @@ use crate::base::reason::ReasonId;
 use crate::base::resolve::{Mutate, Resolve};
 use crate::base::skill::SkillId;
 use crate::base::skill_book as skill;
-use crate::command::Command;
-use crate::state::{GameState, Reads};
+use crate::base::state::{GameState, Reads};
 
 use super::perform::Perform;
 use super::{known, name};

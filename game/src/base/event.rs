@@ -13,16 +13,16 @@ use std::ops::ControlFlow;
 
 use hecs::{Component, Entity};
 
-use crate::state::Reads;
+use crate::base::state::Reads;
 use rand_pcg::Pcg64;
 
 use crate::base::action::{Action, ActionId, Cause};
 use crate::base::blueprints::Blueprints;
+use crate::base::command::Command;
 use crate::base::entity::Attachments;
 use crate::base::fov::Sight;
 use crate::base::time::Tick;
 use crate::base::turn::Turn;
-use crate::command::Command;
 use crate::map::{Grid, Map};
 use crate::rng::{Rngs, Stream};
 
@@ -498,6 +498,7 @@ mod tests {
     }
 
     #[test]
+
     fn the_same_priority_may_be_reused_across_events() {
         struct Other;
         let mut registry = EventRegistry::new();

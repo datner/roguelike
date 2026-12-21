@@ -7,7 +7,7 @@ use crate::base::blueprint::BlueprintError;
 use crate::base::blueprints::{Blueprints, ComponentDef};
 use crate::base::entity::{Origin, Position};
 use crate::base::spawn::Spawn;
-use crate::state::GameState;
+use crate::base::state::GameState;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -207,7 +207,7 @@ impl GameState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::state::tests::test_blueprints;
+    use crate::base::state::tests::test_blueprints;
 
     fn origin(key: &str, blueprint: &str) -> OriginDef {
         OriginDef {

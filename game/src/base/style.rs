@@ -15,10 +15,10 @@ use crate::base::resolve::{Mutate, Resolve};
 use crate::base::skill::{Domain, SkillId};
 use crate::base::skill_book::{self as skill, SkillBook};
 use crate::base::spawn::Spawn;
+use crate::base::state::{GameState, Reads};
 use crate::base::technique::{Missing, Names};
 use crate::base::verbs::FollowStyle;
 use crate::holding;
-use crate::state::{GameState, Reads};
 
 /// A `Style` as written in RON and saves: skills by name.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -179,7 +179,7 @@ pub(crate) fn invent_resolve(r: &mut Resolve<'_>, learner: Entity) {
                 "{style} teaches {} something new: the {noun}.",
                 whom.noun()
             )),
-            crate::state::LineKind::Growth,
+            crate::base::state::LineKind::Growth,
         );
     }
 }
@@ -224,7 +224,7 @@ pub(crate) fn invent(state: &mut GameState, learner: Entity) {
                 "{style} teaches {} something new: the {noun}.",
                 whom.noun()
             )),
-            crate::state::LineKind::Growth,
+            crate::base::state::LineKind::Growth,
         );
     }
 }
@@ -498,6 +498,7 @@ pub(crate) fn has_principle(reads: Reads<'_>, creature: Entity, does: Does) -> b
 }
 
 crate::base::turn::rules_with_act!(FollowStyleRules for FollowStyle, |verb, r, _action| {
+
     let attached = follow(r, verb.actor, verb.style);
     if attached && r.state().player == verb.actor {
         let unmet = unmet_followed(r.state(), verb.actor).contains(&verb.style);

@@ -10,15 +10,15 @@ use hecs::{Component, DynamicBundle, Entity, Query};
 
 use crate::base::action::ActionId;
 use crate::base::blueprint::BlueprintError;
+use crate::base::command::Command;
 use crate::base::fx::Fx;
 use crate::base::skill_book::SkillBook;
 use crate::base::spawn::Spawn;
+use crate::base::state::{GameState, Kept, Memory, MessageLog, Reads};
 use crate::base::time::{Tick, Timer};
 use crate::base::view;
-use crate::command::Command;
 use crate::map::Map;
 use crate::rng::Rngs;
-use crate::state::{GameState, Kept, Memory, MessageLog, Reads};
 use crate::vault;
 
 /// The primitives of the mutation capability, one trait for what holds it: `Resolve` (an

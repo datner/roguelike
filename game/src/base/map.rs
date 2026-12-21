@@ -222,7 +222,7 @@ pub(crate) mod tests {
     #[test]
     fn the_player_sees_through_a_slit_but_never_walks_onto_one() {
         use crate::command::{Command, Move};
-        let mut state = crate::state::tests::bare_state();
+        let mut state = crate::base::state::tests::bare_state();
         state.map.set(2, 1, Tile::Slit);
         state.run(Command::UpdateFov);
         assert_eq!(state.memory.visible.get(5, 1), Some(&true));
@@ -238,7 +238,7 @@ pub(crate) mod tests {
 
     #[test]
     fn an_arrow_loosed_across_a_slit_lands_beyond_it() {
-        let mut state = crate::state::tests::bare_state();
+        let mut state = crate::base::state::tests::bare_state();
         state.map.set(3, 1, Tile::Slit);
         let flight = crate::ranged::flight(&state, state.player, (1, 1), (6, 1), 8);
         assert_eq!((flight.landing, flight.hit), ((6, 1), None));
@@ -247,7 +247,7 @@ pub(crate) mod tests {
     #[test]
     fn a_creature_paths_round_a_slit() {
         use crate::base::spawn::Spawn;
-        let mut state = crate::state::tests::bare_state();
+        let mut state = crate::base::state::tests::bare_state();
         for y in 1..=2 {
             state.map.set(3, y, Tile::Slit);
         }

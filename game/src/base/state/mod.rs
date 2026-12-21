@@ -5,11 +5,11 @@ use std::collections::VecDeque;
 use hecs::{Entity, World};
 
 use crate::base::blueprints::Blueprints;
+use crate::base::command::Command;
 use crate::base::entity::{Energy, SpawnSeq, Speed};
 use crate::base::explore::ExploreItems;
 use crate::base::time::{Tick, Timers};
 use crate::base::view;
-use crate::command::Command;
 use crate::event::EventRegistry;
 use crate::map::{Grid, Map};
 use crate::rng::Rngs;

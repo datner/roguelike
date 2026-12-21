@@ -20,9 +20,9 @@ use crate::base::equipment::equipped;
 use crate::base::fx;
 use crate::base::grammar::{Subject, capitalize};
 use crate::base::resolve::{Mutate, Resolve};
+use crate::base::state::{GameState, Reads};
 use crate::damage_type::DamageTypeTable;
 use crate::rating;
-use crate::state::{GameState, Reads};
 
 pub use crate::base::skill::{Domain, SkillId};
 
@@ -498,6 +498,7 @@ pub(crate) fn train_resolve(
         .iter()
         .filter_map(|&skill| {
             let def = r.skills().get(skill)?;
+
             Some((skill, def.name.to_lowercase(), def.weight))
         })
         .collect();
@@ -739,7 +740,7 @@ fn charge(state: &mut GameState, learner: Entity, gains: &[(SkillId, u32)]) {
     if let Some(domain) = fired {
         state
             .commands
-            .push_back(crate::command::Command::Spark { learner, domain });
+            .push_back(crate::base::command::Command::Spark { learner, domain });
     }
 }
 
@@ -781,7 +782,7 @@ fn charge_resolve(r: &mut Resolve<'_>, learner: Entity, gains: &[(SkillId, u32)]
     };
     r.give(learner, spark);
     if let Some(domain) = fired {
-        r.push(crate::command::Command::Spark { learner, domain });
+        r.push(crate::base::command::Command::Spark { learner, domain });
     }
 }
 
@@ -868,7 +869,7 @@ fn gain_prepared(
         let name = name.clone();
         on.beside().log.push_kind(
             capitalize(&format!("{whose} {name} skill rises to {level}.")),
-            crate::state::LineKind::Growth,
+            crate::base::state::LineKind::Growth,
         );
         // A weightless skill is a tag (the short bow) the Skills view hides:
         // its rise stays in the log but never rises over the map.
@@ -965,8 +966,8 @@ pub(crate) mod tests {
     use super::*;
     use crate::base::components::Stat;
     use crate::base::health::Health;
+    use crate::base::state::tests::bare_state;
     use crate::command::Attack;
-    use crate::state::tests::bare_state;
     use crate::testkit::{sure_hits, thing};
 
     fn def(name: &str, domain: Domain, weight: u32) -> SkillDef {
@@ -1289,7 +1290,7 @@ pub(crate) mod tests {
             vec![(at, "unarmed".to_string(), 2), (at, "blunt".to_string(), 1)]
         );
         let (_, _, kind) = state.log.recent_with_kind(1).next().unwrap();
-        assert_eq!(kind, crate::state::LineKind::Growth);
+        assert_eq!(kind, crate::base::state::LineKind::Growth);
 
         state.fx.clear();
         let short_bow = id(&state, "Short bow");
@@ -1297,7 +1298,7 @@ pub(crate) mod tests {
         assert!(state.fx.is_empty(), "a weightless skill rises unseen");
         let (line, _, kind) = state.log.recent_with_kind(1).next().unwrap();
         assert!(line.contains("short bow"));
-        assert_eq!(kind, crate::state::LineKind::Growth);
+        assert_eq!(kind, crate::base::state::LineKind::Growth);
 
         let goblin = goblin(&mut state, 2);
         gain(&mut state, goblin, &[(unarmed, xp_for(2))]);
@@ -1306,26 +1307,26 @@ pub(crate) mod tests {
 
     #[test]
     fn a_blows_line_is_an_event_and_a_loaded_log_is_all_events() {
-        let mut log = crate::state::MessageLog::default();
+        let mut log = crate::base::state::MessageLog::default();
         log.push("You hit.");
         log.push_kind(
             "Your dodge skill rises to 2.",
-            crate::state::LineKind::Growth,
+            crate::base::state::LineKind::Growth,
         );
         let kinds: Vec<_> = log.recent_with_kind(2).map(|l| l.2).collect();
         assert_eq!(
             kinds,
             [
-                crate::state::LineKind::Growth,
-                crate::state::LineKind::Event
+                crate::base::state::LineKind::Growth,
+                crate::base::state::LineKind::Event
             ]
         );
         let saved = ron::to_string(&log).unwrap();
-        let loaded: crate::state::MessageLog = ron::from_str(&saved).unwrap();
+        let loaded: crate::base::state::MessageLog = ron::from_str(&saved).unwrap();
         assert!(
             loaded
                 .recent_with_kind(5)
-                .all(|l| l.2 == crate::state::LineKind::Event)
+                .all(|l| l.2 == crate::base::state::LineKind::Event)
         );
     }
 
@@ -1337,7 +1338,7 @@ pub(crate) mod tests {
     }
 
     fn spark_state(seed: u64) -> GameState {
-        let mut state = crate::state::tests::bare_state_seeded(seed);
+        let mut state = crate::base::state::tests::bare_state_seeded(seed);
         crate::testkit::see_everything(&mut state);
         state
     }
@@ -1365,7 +1366,7 @@ pub(crate) mod tests {
     fn fired(state: &mut GameState) -> Option<Domain> {
         let mut fired = None;
         state.commands.retain(|command| match command {
-            crate::command::Command::Spark { domain, .. } => {
+            crate::base::command::Command::Spark { domain, .. } => {
                 fired = Some(*domain);
                 false
             }

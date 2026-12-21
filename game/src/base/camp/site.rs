@@ -248,7 +248,7 @@ pub(crate) mod tests {
     use super::super::scene::{Beat, fix, words};
     use super::*;
     use crate::base::components::Appearance;
-    use crate::state::tests::test_blueprints;
+    use crate::base::state::tests::test_blueprints;
 
     /// A camp for tests: a small room, the entrance to the test dungeon
     /// two steps east of where you arrive.
@@ -362,9 +362,9 @@ pub(crate) mod tests {
         blueprints: Blueprints,
         dungeon: &str,
         records: &[crate::base::legacy::Record],
-    ) -> crate::state::GameState {
+    ) -> crate::base::state::GameState {
         let mut state =
-            crate::state::GameState::new_in_lineage(3, blueprints, None, records).unwrap();
+            crate::base::state::GameState::new_in_lineage(3, blueprints, None, records).unwrap();
         let (x, y) = state
             .blueprints
             .camp()
@@ -458,7 +458,7 @@ pub(crate) mod tests {
             );
             crate::time::take_turn(&mut state, PlayerAction::Descend);
         };
-        let seen = |state: &crate::state::GameState| {
+        let seen = |state: &crate::base::state::GameState| {
             state
                 .log
                 .recent_with_kind(10_000)
@@ -473,7 +473,7 @@ pub(crate) mod tests {
                 y: sign.1,
             },
         );
-        state.run(crate::command::Command::UpdateFov);
+        state.run(crate::base::command::Command::UpdateFov);
         assert_eq!(seen(&state), 1);
     }
 
@@ -488,7 +488,7 @@ pub(crate) mod tests {
         use crate::input::PlayerAction;
         let blueprints = shipped();
         let fixed = crate::testkit::first_dive(&blueprints);
-        let state = crate::state::GameState::new_in_lineage(seed, blueprints, None, records);
+        let state = crate::base::state::GameState::new_in_lineage(seed, blueprints, None, records);
         let mut state = state.unwrap();
         let entrance = state
             .blueprints
@@ -572,7 +572,7 @@ pub(crate) mod tests {
             }
             assert_eq!(round, Some(true), "round the arm's footprint (seed {seed})");
         }
-        let first = crate::state::GameState::new_in_lineage(0, shipped(), None, &[]).unwrap();
+        let first = crate::base::state::GameState::new_in_lineage(0, shipped(), None, &[]).unwrap();
         let records = [crate::base::legacy::record(&first, "Old")];
         for seed in crate::testkit::sweep() {
             let (held, _) = dive_to_landing(seed, &records, keys[0]);
@@ -615,7 +615,7 @@ pub(crate) mod tests {
     #[test]
     fn a_later_character_of_the_lineage_is_never_held() {
         let blueprints = shipped();
-        let first = crate::state::GameState::new(3, shipped()).unwrap();
+        let first = crate::base::state::GameState::new(3, shipped()).unwrap();
         let record = crate::base::legacy::record(&first, "Before");
         let state = at_entrance(blueprints, "Castle", std::slice::from_ref(&record));
         assert!(fix(&state).is_none());
@@ -623,11 +623,11 @@ pub(crate) mod tests {
     }
 
     /// The log's lines after the seed, oldest first, hints left out.
-    fn opening(state: &crate::state::GameState) -> Vec<String> {
+    fn opening(state: &crate::base::state::GameState) -> Vec<String> {
         let mut lines: Vec<String> = state
             .log
             .recent_with_kind(usize::MAX / 2)
-            .filter(|(_, _, kind)| *kind != crate::state::LineKind::Hint)
+            .filter(|(_, _, kind)| *kind != crate::base::state::LineKind::Hint)
             .map(|(line, ..)| line.clone())
             .collect();
         lines.reverse();
@@ -643,13 +643,13 @@ pub(crate) mod tests {
         let camp = shipped().camp().cloned().unwrap();
         let scene = camp.scene().expect("the shipped camp has his scene");
         let said: Vec<String> = scene.beats.iter().map(|b| b.text().to_string()).collect();
-        let first = crate::state::GameState::new_in_lineage(3, shipped(), None, &[]).unwrap();
+        let first = crate::base::state::GameState::new_in_lineage(3, shipped(), None, &[]).unwrap();
         let log = opening(&first);
         assert!(log.starts_with(&said), "{log:?}");
         assert!(!log.contains(&camp.arrival_line), "{log:?}");
 
         let record = crate::base::legacy::record(&first, "Before");
-        let later = crate::state::GameState::new_in_lineage(
+        let later = crate::base::state::GameState::new_in_lineage(
             3,
             shipped(),
             None,

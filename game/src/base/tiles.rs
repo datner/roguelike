@@ -148,7 +148,7 @@ mod tests {
         let blueprints = crate::blueprint::Blueprints::load(&data)
             .unwrap()
             .with_camp(None);
-        let mut state = crate::state::GameState::new(3, blueprints).unwrap();
+        let mut state = crate::base::state::GameState::new(3, blueprints).unwrap();
         let tiles = state.blueprints.tiles().clone();
         let view = crate::state::render_view(&state, 40, 20);
         let centre = view.get(20, 10).unwrap();

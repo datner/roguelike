@@ -6,9 +6,10 @@ use rand::RngExt;
 use rand_pcg::Pcg64;
 use serde::{Deserialize, Serialize};
 
+use crate::base::blueprint::BlueprintError;
+use crate::base::blueprints::Blueprints;
 use crate::base::dive::{Stamp, floor_seed};
-use crate::blueprint::{BlueprintError, Blueprints};
-use crate::dungeon::Dungeon;
+use crate::base::dungeon::Dungeon;
 use crate::map::{Grid, Map, Tile};
 use crate::zone::mix;
 
@@ -51,7 +52,7 @@ pub struct Thing {
     #[serde(default)]
     pub blueprint: Option<String>,
     #[serde(default)]
-    pub find: Option<crate::find::FindRoll>,
+    pub find: Option<crate::base::find::FindRoll>,
     #[serde(default)]
     pub offered: bool,
     #[serde(default)]
@@ -229,7 +230,7 @@ pub(crate) fn applies(vault: &Vault, dungeon_key: &str, floor: u32, phase: &str)
 
 /// The tile of a thing of the first dive's `FirstSign` vault in the player's view, if one is:
 /// the hint fires on it and a frontend points its notice there (`Fx::Sign`).
-pub(crate) fn sign_seen(state: &crate::state::GameState) -> Option<(i32, i32)> {
+pub(crate) fn sign_seen(state: &crate::base::state::GameState) -> Option<(i32, i32)> {
     state
         .vaults
         .iter()
@@ -525,8 +526,8 @@ pub(crate) fn stamp_floor(
 mod tests {
     use super::*;
     use crate::base::resolve::Mutate;
+    use crate::base::state::tests::test_blueprints;
     use crate::blueprint::ron_options;
-    use crate::state::tests::test_blueprints;
 
     const GOOD: &str = r####"(layout: ["###", "#g.", "###"], things: {'g': (blueprint: "Goblin", asleep: true)}, dungeons: ["Test"])"####;
 
@@ -836,7 +837,7 @@ mod tests {
             .unwrap();
         let mut checked = false;
         for seed in 0..20 {
-            let mut state = crate::state::GameState::new(seed, blueprints.clone()).unwrap();
+            let mut state = crate::base::state::GameState::new(seed, blueprints.clone()).unwrap();
             let stairs = stairs_of(&state.map).unwrap();
             let player = state.player;
             *state.parts::<&mut Position>(player).unwrap() = Position {
@@ -966,7 +967,7 @@ mod tests {
         let mut archers = 0;
         for seed in 1..=20u64 {
             for floor in [2u32, 3, 5, 8] {
-                let mut state = crate::state::GameState::new(seed, data.clone()).unwrap();
+                let mut state = crate::base::state::GameState::new(seed, data.clone()).unwrap();
                 state.vaults.clear();
                 crate::dive::go(&mut state, "Castle".into(), "Stillness".into(), 1, floor);
                 assert!(

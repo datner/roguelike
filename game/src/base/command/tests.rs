@@ -1,10 +1,10 @@
 use super::*;
+use crate::base::state::GameState;
+use crate::base::state::tests::bare_state;
 use crate::command::{Attack, apply_commands};
 use crate::entity::{DamageTypeId, Melee};
 use crate::fx::Fx;
 use crate::spawn::Spawn;
-use crate::state::GameState;
-use crate::state::tests::bare_state;
 use crate::testkit::{last_log, sure_hits, thing};
 
 /// For damage tests that don't care where the hit came from; an effect
@@ -195,7 +195,7 @@ fn a_pursuer_through_a_closed_door_arrives_half_a_turn_after_one_through_a_doorw
 
 fn stumbler(chance_bp: u32, fleeing: bool) -> (GameState, Entity) {
     let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
-    let mut state = crate::state::tests::bare_state_with(data);
+    let mut state = crate::base::state::tests::bare_state_with(data);
     let goblin = thing("goblin")
         .health(5)
         .hostile()
@@ -503,7 +503,7 @@ fn bumping_a_creature_attacks_instead_of_moving() {
     );
     assert_eq!(
         crate::testkit::last_mark(&state).source,
-        Some(crate::state::Source::Melee)
+        Some(crate::base::state::Source::Melee)
     );
 }
 

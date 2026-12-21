@@ -58,7 +58,7 @@ impl Beat {
 
 /// The fix on `state`'s first dive, while it holds: the camp has one, and this character is a
 /// lineage's first and has not yet come home.
-pub(crate) fn fix(state: &crate::state::GameState) -> Option<&FirstDive> {
+pub(crate) fn fix(state: &crate::base::state::GameState) -> Option<&FirstDive> {
     if !state.kept.first_dive_fixed {
         return None;
     }
@@ -66,7 +66,7 @@ pub(crate) fn fix(state: &crate::state::GameState) -> Option<&FirstDive> {
 }
 
 /// The words of the game's own reason `name`, from `data/reasons.ron`.
-pub(crate) fn words(state: &crate::state::GameState, name: &str) -> String {
+pub(crate) fn words(state: &crate::base::state::GameState, name: &str) -> String {
     let reasons = state.blueprints.reasons();
     reasons.words(reasons.own(name), "", "")
 }

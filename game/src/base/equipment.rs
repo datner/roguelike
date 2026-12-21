@@ -10,10 +10,10 @@ use crate::base::damage_type::{DamageTypeId, DamageTypes};
 use crate::base::entity::{Body, BodyPart, Equippable, EquippedOn, PartKind, Weapon};
 use crate::base::grammar::{Subject, capitalize};
 use crate::base::resolve::{Mutate, Resolve};
+use crate::base::state::{GameState, Reads};
 use crate::base::turn::rules_with_act;
 use crate::base::verbs::{Equip, Unequip};
 use crate::holding;
-use crate::state::{GameState, Reads};
 
 /// The first part of `kind` not in `occupied`, by index.
 pub(crate) fn free_part(body: &[BodyPart], occupied: &[u32], kind: PartKind) -> Option<u32> {
@@ -228,13 +228,13 @@ pub(crate) fn return_nocked(m: &mut impl Mutate, actor: Entity, launcher: Entity
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::command::Command;
-    use crate::command::tests::BLOW;
+    use crate::base::command::Command;
+    use crate::base::command::tests::BLOW;
+    use crate::base::state::tests::bare_state;
     use crate::damage::Damage;
     use crate::entity::{Armor, Health};
     use crate::input::PlayerAction;
     use crate::spawn::Spawn;
-    use crate::state::tests::bare_state;
     use crate::testkit::{last_log, thing};
     use crate::time::take_turn;
     use crate::view::{ItemRef, equipment_view, inventory_view};

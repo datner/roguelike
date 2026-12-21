@@ -75,8 +75,14 @@ owners() {
 # closing brace, and the one line of any other `#[cfg(test)]` item (an enum variant, a `use`).
 base_paths() {
   local src=$1 mods
-  mods=$(find "$src" -mindepth 1 -maxdepth 1 \( -name '*.rs' -o -type d \) -exec basename {} .rs \; |
-    grep -vx 'base\|lib' | paste -sd'|' -)
+  # Inline modules in lib.rs (`pub mod command { .. }`) re-export assembly items
+  # beside base ones, so they are names a base path can reach too.
+  mods=$(
+    {
+      find "$src" -mindepth 1 -maxdepth 1 \( -name '*.rs' -o -type d \) -exec basename {} .rs \;
+      grep -oE '^pub mod [A-Za-z_]+ \{' "$src/lib.rs" | sed -E 's/^pub mod ([A-Za-z_]+) \{/\1/'
+    } | grep -vx 'base\|lib' | sort -u | paste -sd'|' -
+  )
   [[ -n $mods ]] || return 0
   find "$src/base" -name '*.rs' ! -name tests.rs ! -path '*/tests/*' -print0 | sort -z |
     xargs -0 awk -v MODS="$mods" '
@@ -91,6 +97,7 @@ base_paths() {
         }
         if (line ~ /^[ \t]*#\[cfg\(test\)\][ \t]*$/) { pending = 1; next }
         if (line ~ /^[ \t]*\/\//) next
+        if (pending && line ~ /^[ \t]*$/) next
         if (pending && line !~ /^[ \t]*#/) { pending = 0; next }
         while (match(line, "(^|[^A-Za-z_:])crate::(" MODS ")::")) {
           m = substr(line, RSTART, RLENGTH); sub(/^[^c]*/, "", m)

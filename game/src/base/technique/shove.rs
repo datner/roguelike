@@ -1,14 +1,14 @@
 use hecs::Entity;
 
+use crate::base::command::Command;
 use crate::base::entity::Rider;
 use crate::base::grammar::Subject;
 use crate::base::ranged;
 use crate::base::spell;
-use crate::command::Command;
+use crate::base::state::GameState;
 use crate::effect;
 use crate::map::Tile;
 use crate::sleep;
-use crate::state::GameState;
 
 use super::perform::stagger_resolve;
 use crate::base::resolve::Resolve;

@@ -498,6 +498,7 @@ fn a_floor_logs_the_place_and_its_traces_in_one_line_the_same_each_time() {
             floor: 1,
         };
         state.populate().unwrap();
+
         let line = crate::testkit::last_log(&state).to_string();
         (line, arrival, state.rngs.clone())
     };

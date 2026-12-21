@@ -46,13 +46,13 @@ use crate::base::health::BaseHealth;
 use crate::base::health::Health;
 use crate::base::skill::SkillId;
 use crate::base::skill_book::SkillBook;
+use crate::base::state::GameState;
 use crate::base::style::StyleDef;
 use crate::base::technique::{Missing, Names, TechniqueDef};
 use crate::base::telling::epitaph::Epitaph;
 use crate::base::telling::ledger::{Bar, Deepest, Ledger};
 use crate::base::time::{Tick, Timer, TimerKey, Timers};
 use crate::base::worth::Worth;
-use crate::state::GameState;
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
 pub const SAVE_VERSION: u32 = 117;
@@ -859,13 +859,13 @@ mod tests {
     use crate::command::Wait;
 
     use super::*;
+    use crate::base::state::tests::{bare_state, test_blueprints};
     use crate::command::{Attack, Command};
     use crate::entity::{DamageTypeId, Stat};
     use crate::input::{Dir, PlayerAction};
     use crate::map::Grid;
     use crate::map::Tile;
     use crate::spawn::Spawn;
-    use crate::state::tests::{bare_state, test_blueprints};
     use crate::testkit::thing;
     use crate::time::{Step, step, take_turn};
     use crate::verbs::{ApplyEffect, Die};
@@ -1054,7 +1054,7 @@ mod tests {
     fn the_rest_budget_and_the_pending_tick_survive_a_round_trip() {
         let mut state = new_game(4);
         // Loading looks around; so must the game it is compared with.
-        state.run(crate::command::Command::UpdateFov);
+        state.run(crate::base::command::Command::UpdateFov);
         let player = state.player;
         state.give(player, RestBudget { left: 7 });
         let loaded = reload(&state, data_blueprints().with_camp(None));
@@ -1146,7 +1146,7 @@ mod tests {
 
         let loaded = reload(&state, test_blueprints());
         let worn = crate::equipment::equipped(loaded.reads(), loaded.player);
-        let find = |has: fn(crate::state::EntityView<'_>) -> bool| {
+        let find = |has: fn(crate::base::state::EntityView<'_>) -> bool| {
             worn.iter()
                 .map(|&(item, _)| item)
                 .find(|&item| loaded.entity(item).is_some_and(has))
@@ -1815,7 +1815,7 @@ mod tests {
     #[test]
     fn a_holders_home_survives_a_round_trip() {
         let mut state = new_game(4);
-        state.run(crate::command::Command::UpdateFov);
+        state.run(crate::base::command::Command::UpdateFov);
         let player = state.player;
         state.give(player, crate::entity::Home { x: 3, y: 4 });
         let loaded = reload(&state, data_blueprints().with_camp(None));
@@ -1829,7 +1829,7 @@ mod tests {
     #[test]
     fn a_flight_and_a_steadied_nerve_survive_a_round_trip() {
         let mut state = new_game(4);
-        state.run(crate::command::Command::UpdateFov);
+        state.run(crate::base::command::Command::UpdateFov);
         let player = state.player;
         let fleeing = crate::entity::Fleeing {
             chased: Tick(250),

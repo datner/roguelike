@@ -9,7 +9,7 @@ use serde::Deserialize;
 
 use crate::base::blueprint::BlueprintError;
 use crate::base::resolve::Resolve;
-use crate::state::{GameState, LineKind};
+use crate::base::state::{GameState, LineKind};
 use crate::{ai, combat, vault};
 
 /// What a hint explains the first time it happens.
@@ -143,8 +143,8 @@ pub(crate) fn fresh(state: &GameState, trigger: Trigger) -> Vec<(String, String)
 /// Logs `fresh` (from `fresh`) and records each key as seen: the half of `fire` that writes, so
 /// an applier holding `Beside` can call it.
 pub(crate) fn keep(
-    log: &mut crate::state::MessageLog,
-    kept: &mut crate::state::Kept,
+    log: &mut crate::base::state::MessageLog,
+    kept: &mut crate::base::state::Kept,
     fresh: Vec<(String, String)>,
 ) {
     for (key, text) in fresh {
@@ -217,9 +217,9 @@ mod tests {
     use hecs::Entity;
 
     use super::*;
-    use crate::command::Command;
+    use crate::base::command::Command;
+    use crate::base::state::tests::{bare_state, bare_state_with};
     use crate::entity::{Dozing, Material, Telegraph};
-    use crate::state::tests::{bare_state, bare_state_with};
     use crate::testkit::{blank, thing};
 
     const ALL: [Trigger; 15] = [

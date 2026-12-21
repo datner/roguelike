@@ -9,15 +9,15 @@ use serde::{Deserialize, Serialize};
 use crate::base::resolve::Resolve;
 
 use crate::base::combat::Outcome;
+use crate::base::command::DamageCause;
 use crate::base::components::{Dead, Name};
 use crate::base::entity::{Ammo, Giver, Launcher, Position, SpawnSeq};
 use crate::base::health::Health;
 use crate::base::resolve::Mutate;
 use crate::base::spell;
-use crate::command::DamageCause;
+use crate::base::state::{GameState, Reads};
 use crate::map::Tile;
 use crate::rest;
-use crate::state::{GameState, Reads};
 
 /// How many exchanges a fight keeps: about the last minute of it.
 pub const EXCHANGES: usize = 16;

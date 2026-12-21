@@ -7,8 +7,8 @@ use hecs::Entity;
 
 use crate::base::action::{On, Verb};
 use crate::base::effect::DurationChange;
+use crate::base::state::GameState;
 use crate::cost;
-use crate::state::GameState;
 
 /// The same for a verb whose Do lives on its `<Verb>Rules` (`rules_with_act!`): no `act` here.
 macro_rules! plain_rules {
@@ -498,12 +498,13 @@ plain_rules!(ModifyDuration, "ModifyDuration", |v, s| {
 });
 
 #[cfg(test)]
+
 mod tests {
     use super::*;
+    use crate::base::state::tests::bare_state;
     use crate::entity::{Dead, Energy, Position};
     use crate::prio;
     use crate::reason::Reasons;
-    use crate::state::tests::bare_state;
     use crate::testkit::thing;
 
     struct Numb;

@@ -11,11 +11,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::base::resolve::Resolve;
 
-use crate::blueprint::{BlueprintError, Blueprints};
-use crate::discovery::{self, DiscoveryDef, Grant, Granted, Requirement};
-use crate::entity::{Dozing, Hostile, Position, Sparks};
-use crate::skill::{Domain, SkillId};
-use crate::state::GameState;
+use crate::base::blueprint::BlueprintError;
+use crate::base::blueprints::Blueprints;
+use crate::base::discovery::{self, DiscoveryDef, Grant, Granted, Requirement};
+use crate::base::entity::{Dozing, Hostile, Position, Sparks};
+use crate::base::skill::{Domain, SkillId};
+use crate::base::state::GameState;
 
 /// What a spark gives, as written in RON: discovery's grants, plus a lump of
 /// xp, kept apart from `Grant` so discoveries' RON stays as it is.
@@ -241,11 +242,11 @@ pub(crate) fn bring(r: &mut Resolve<'_>, learner: Entity, domain: Domain) {
     };
     r.beside().log.push_kind(
         format!("Something comes clear: {what}."),
-        crate::state::LineKind::Growth,
+        crate::base::state::LineKind::Growth,
     );
     let player = r.state().player;
     if learner == player {
-        crate::fx::at(r, learner, |at| crate::fx::Fx::Spark { at });
+        crate::base::fx::at(r, learner, |at| crate::base::fx::Fx::Spark { at });
     }
     match gift.given {
         Given::Xp(xp) => crate::skill::gain_on(r, learner, &xp, player),
@@ -303,8 +304,8 @@ fn strongest(state: &GameState, learner: Entity) -> Option<Entity> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::base::state::tests::bare_state_with;
     use crate::entity::{Learner, Skills, Spark};
-    use crate::state::tests::bare_state_with;
 
     fn learner() -> GameState {
         let blueprints = crate::testkit::blueprints();
@@ -409,7 +410,7 @@ mod tests {
         crate::skill::train(&mut state, player, &[magic], target, crate::skill::BASE_XP);
         let mut fired = None;
         state.commands.retain(|command| match command {
-            crate::command::Command::Spark { domain, .. } => {
+            crate::base::command::Command::Spark { domain, .. } => {
                 fired = Some(*domain);
                 false
             }
@@ -423,6 +424,6 @@ mod tests {
 
     /// The tests drive the real command, as play does.
     fn bring(state: &mut GameState, learner: Entity, domain: Domain) {
-        state.run(crate::command::Command::Spark { learner, domain });
+        state.run(crate::base::command::Command::Spark { learner, domain });
     }
 }

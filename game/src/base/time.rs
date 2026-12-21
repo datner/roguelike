@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::base::command::Command;
 use crate::base::entity::{Energy, SpawnSeq, Speed};
+use crate::base::state::GameState;
 use crate::cost::TICKS_PER_TURN;
-use crate::state::GameState;
 
 #[derive(
     Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,

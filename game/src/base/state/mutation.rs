@@ -4,7 +4,7 @@ use hecs::Entity;
 
 use crate::base::blueprint::BlueprintError;
 use crate::base::spawn::{Held, Source, Spawn};
-use crate::state::GameState;
+use crate::base::state::GameState;
 use crate::{health, holding, laid, rest};
 
 impl GameState {
@@ -158,8 +158,8 @@ impl GameState {
 #[cfg(test)]
 mod tests {
     use crate::base::spawn::Spawn;
+    use crate::base::state::GameState;
     use crate::save::parts_of;
-    use crate::state::GameState;
 
     /// What `GameState::spawn` gives a creature, a laid thing and a player: the bundles their
     /// owners build must add exactly what the `start` calls after spawning added.

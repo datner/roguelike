@@ -1124,7 +1124,7 @@ pub(crate) mod tests {
     fn a_dungeon_naming_an_unknown_creature_fails_at_load() {
         let mut dungeon = test_dungeon();
         dungeon.encounters[0].members[0].blueprint = "Dragon".into();
-        let loaded = crate::state::tests::test_blueprints()
+        let loaded = crate::base::state::tests::test_blueprints()
             .with_dungeons(BTreeMap::from([("Lair".to_string(), dungeon)]));
         assert!(matches!(
             loaded,
@@ -1132,7 +1132,7 @@ pub(crate) mod tests {
         ));
         let mut dungeon = test_dungeon();
         dungeon.items[0].blueprint = Some("Grail".into());
-        let loaded = crate::state::tests::test_blueprints()
+        let loaded = crate::base::state::tests::test_blueprints()
             .with_dungeons(BTreeMap::from([("Lair".to_string(), dungeon)]));
         assert!(
             matches!(loaded, Err(BlueprintError::BadDungeon { why, .. }) if why.contains("Grail"))
@@ -1159,11 +1159,11 @@ pub(crate) mod tests {
     }
 
     fn load(dungeon: Dungeon) -> Result<Blueprints, BlueprintError> {
-        crate::state::tests::test_blueprints()
+        crate::base::state::tests::test_blueprints()
             .with_dungeons(BTreeMap::from([("Lair".to_string(), dungeon)]))
     }
 
-    fn count_named(state: &crate::state::GameState, noun: &str) -> usize {
+    fn count_named(state: &crate::base::state::GameState, noun: &str) -> usize {
         state
             .select::<&crate::base::components::Name>()
             .iter()
@@ -1180,10 +1180,10 @@ pub(crate) mod tests {
                 items: vec![],
                 ..test_dungeon()
             });
-            let blueprints = crate::state::tests::test_blueprints()
+            let blueprints = crate::base::state::tests::test_blueprints()
                 .with_dungeons(BTreeMap::from([("Test".to_string(), dungeon)]))
                 .unwrap();
-            let state = crate::state::GameState::new(5, blueprints).unwrap();
+            let state = crate::base::state::GameState::new(5, blueprints).unwrap();
             let on_bottom = floors == 1;
             assert_eq!(
                 count_named(&state, "goblin shaman"),
@@ -1353,36 +1353,36 @@ pub(crate) mod tests {
     }
 
     /// The first floor of the caves in `phase`, from camp, by its stairs.
-    fn caves_in(phase: &str) -> crate::state::GameState {
+    fn caves_in(phase: &str) -> crate::base::state::GameState {
         use crate::base::entity::Position;
         let data = crate::base::blueprints::Blueprints::load(&crate::testkit::data()).unwrap();
-        let mut state = crate::state::GameState::new(5, data).unwrap();
+        let mut state = crate::base::state::GameState::new(5, data).unwrap();
         state.phase = phase.into();
         let camp = state.blueprints.camp().unwrap();
         let (x, y) = camp.entrances.iter().find(|(_, d)| d == "Caves").unwrap().0;
         let player = state.player;
         *state.parts::<&mut Position>(player).unwrap() = Position { x, y };
-        state.run(crate::command::Command::from(crate::base::verbs::Descend(
-            player,
-        )));
+        state.run(crate::base::command::Command::from(
+            crate::base::verbs::Descend(player),
+        ));
         state
     }
 
     /// A new game on a dungeon of exactly `encounters`.
-    fn game_with(seed: u64, mut encounters: Vec<Encounter>) -> crate::state::GameState {
+    fn game_with(seed: u64, mut encounters: Vec<Encounter>) -> crate::base::state::GameState {
         encounters.push(every_second_floor());
         let dungeon = Dungeon {
             encounters,
             items: Vec::new(),
             ..test_dungeon()
         };
-        let blueprints = crate::state::tests::test_blueprints()
+        let blueprints = crate::base::state::tests::test_blueprints()
             .with_dungeons(BTreeMap::from([("Test".to_string(), dungeon)]))
             .unwrap();
-        crate::state::GameState::new(seed, blueprints).unwrap()
+        crate::base::state::GameState::new(seed, blueprints).unwrap()
     }
 
-    fn goblin_tiles(state: &crate::state::GameState) -> Vec<(i32, i32)> {
+    fn goblin_tiles(state: &crate::base::state::GameState) -> Vec<(i32, i32)> {
         let mut found: Vec<_> = state
             .select::<(
                 &crate::base::components::Name,
@@ -1409,7 +1409,7 @@ pub(crate) mod tests {
                     // Walking distance is never less than this.
                     let apart = (at.0 - group[0].0).abs().max((at.1 - group[0].1).abs());
                     assert!(
-                        apart <= crate::state::GROUP_RADIUS,
+                        apart <= crate::base::state::GROUP_RADIUS,
                         "seed {seed}: {at:?} far from {:?}",
                         group[0]
                     );
@@ -1533,18 +1533,18 @@ pub(crate) mod tests {
         }
     }
 
-    fn game_with_fixtures(seed: u64, fixtures: Vec<Fixture>) -> crate::state::GameState {
+    fn game_with_fixtures(seed: u64, fixtures: Vec<Fixture>) -> crate::base::state::GameState {
         let dungeon = Dungeon {
             fixtures,
             ..test_dungeon()
         };
-        let blueprints = crate::state::tests::test_blueprints()
+        let blueprints = crate::base::state::tests::test_blueprints()
             .with_dungeons(BTreeMap::from([("Test".to_string(), dungeon)]))
             .unwrap();
-        crate::state::GameState::new(seed, blueprints).unwrap()
+        crate::base::state::GameState::new(seed, blueprints).unwrap()
     }
 
-    fn named_at(state: &crate::state::GameState, name: &str) -> Vec<(i32, i32)> {
+    fn named_at(state: &crate::base::state::GameState, name: &str) -> Vec<(i32, i32)> {
         let mut found: Vec<_> = state
             .select::<(
                 &crate::base::components::Name,
@@ -1596,7 +1596,7 @@ pub(crate) mod tests {
 
     #[test]
     fn fixtures_leave_creatures_and_items_where_they_were() {
-        let others = |state: &crate::state::GameState| {
+        let others = |state: &crate::base::state::GameState| {
             let mut found: Vec<_> = state
                 .select::<(
                     &crate::base::components::Name,
@@ -1625,7 +1625,7 @@ pub(crate) mod tests {
     #[test]
     fn a_blocking_fixture_cannot_be_walked_onto() {
         use crate::input::PlayerAction;
-        let mut state = crate::state::tests::bare_state();
+        let mut state = crate::base::state::tests::bare_state();
         crate::testkit::thing("fire")
             .look('&', crate::cell::Rgb(255, 120, 40))
             .with(crate::base::components::BlocksMovement)
@@ -1643,7 +1643,7 @@ pub(crate) mod tests {
     #[test]
 
     fn explore_routes_round_a_blocking_fixture() {
-        let mut state = crate::state::tests::bare_state();
+        let mut state = crate::base::state::tests::bare_state();
         for x in 0..state.map.width {
             for y in 0..state.map.height {
                 state.map.set(x, y, Tile::Wall);
@@ -1687,7 +1687,7 @@ pub(crate) mod tests {
             fixtures: vec![fixture("Brazier", Spot::Clear, 1)],
             ..test_dungeon()
         };
-        let loaded = crate::state::tests::test_blueprints()
+        let loaded = crate::base::state::tests::test_blueprints()
             .with_dungeons(BTreeMap::from([("Lair".to_string(), dungeon)]));
         assert!(
             matches!(loaded, Err(BlueprintError::BadDungeon { why, .. }) if why.contains("Brazier"))
@@ -1730,7 +1730,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_group_anchors_on_its_spot_when_the_floor_has_one() {
-        let mut state = crate::state::tests::bare_state_seeded(0);
+        let mut state = crate::base::state::tests::bare_state_seeded(0);
         let mut map = crate::map::tests::room();
         map.set(30, 10, Tile::Door);
         state.map = map;
@@ -1748,8 +1748,8 @@ pub(crate) mod tests {
         assert!(goblins.iter().all(|at| beside.contains(at)));
     }
 
-    fn room_state(seed: u64) -> crate::state::GameState {
-        let mut state = crate::state::tests::bare_state_seeded(seed);
+    fn room_state(seed: u64) -> crate::base::state::GameState {
+        let mut state = crate::base::state::tests::bare_state_seeded(seed);
         state.map = crate::map::tests::room();
         state
     }
@@ -1786,7 +1786,8 @@ pub(crate) mod tests {
             for phase in &phases {
                 for floor in 1..=dungeon.floors {
                     for seed in crate::testkit::seeds(1, 3) {
-                        let mut state = crate::state::GameState::new(seed, data.clone()).unwrap();
+                        let mut state =
+                            crate::base::state::GameState::new(seed, data.clone()).unwrap();
                         let built = crate::dive::build(
                             seed,
                             dungeon,
@@ -1861,7 +1862,7 @@ pub(crate) mod tests {
                 &state.map,
                 &occupied,
                 (1, 1),
-                crate::state::CREATURE_MIN_DISTANCE,
+                crate::base::state::CREATURE_MIN_DISTANCE,
                 &mut rng,
             );
             state.place(&encounter, (1, 1), 0).unwrap();
@@ -1899,7 +1900,7 @@ pub(crate) mod tests {
     fn an_empty_group_fails_at_load() {
         let mut dungeon = test_dungeon();
         dungeon.encounters[0].members.clear();
-        let loaded = crate::state::tests::test_blueprints()
+        let loaded = crate::base::state::tests::test_blueprints()
             .with_dungeons(BTreeMap::from([("Lair".to_string(), dungeon)]));
         assert!(matches!(
             loaded,
@@ -1907,7 +1908,7 @@ pub(crate) mod tests {
         ));
     }
 
-    fn made(state: &crate::state::GameState) -> Vec<String> {
+    fn made(state: &crate::base::state::GameState) -> Vec<String> {
         state
             .select::<&crate::base::entity::Made>()
             .iter()
@@ -1947,7 +1948,7 @@ pub(crate) mod tests {
         use crate::base::components::Natural;
         use crate::base::damage_type::{Armor, DamageTypeId, DamageTypes};
         let data = crate::base::blueprints::Blueprints::load(&crate::testkit::data()).unwrap();
-        let mut state = crate::state::GameState::new(5, data).unwrap();
+        let mut state = crate::base::state::GameState::new(5, data).unwrap();
         for (native, element) in [
             ("EmberImp", DamageTypeId::FIRE),
             ("RimeWisp", DamageTypeId::COLD),

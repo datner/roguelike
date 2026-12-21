@@ -18,5 +18,6 @@ mod tests {
     #[test]
     fn runs() {
         crate::rules::run();
+        crate::shim::run();
     }
 }

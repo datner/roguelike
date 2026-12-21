@@ -20,10 +20,10 @@ use crate::base::grammar::Subject;
 use crate::base::reason::ReasonId;
 use crate::base::resolve::{Mutate, Resolve};
 use crate::base::spawn::Spawn;
+use crate::base::state::GameState;
 use crate::base::verbs::{Craft, Salvage as SalvageVerb};
 use crate::base::view::ItemRef;
 use crate::holding;
-use crate::state::GameState;
 
 /// The most slots a recipe has, so a craft's choices fit in a `Command`.
 pub const MAX_SLOTS: usize = 3;
@@ -163,7 +163,7 @@ pub(crate) struct Fitting {
 }
 
 impl Fitting {
-    pub(crate) fn of_thing(reads: crate::state::Reads<'_>, thing: Entity) -> Self {
+    pub(crate) fn of_thing(reads: crate::base::state::Reads<'_>, thing: Entity) -> Self {
         Self {
             stock: reads
                 .part::<crate::base::entity::Stock>(thing)
@@ -1136,9 +1136,9 @@ const SCAVENGING_BP_PER_LEVEL: u32 = 250;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::base::state::tests::bare_state;
     use crate::blueprint::ComponentDef;
     use crate::entity::{Item, Name, Yield};
-    use crate::state::tests::bare_state;
     use crate::testkit::thing;
     use crate::verbs::Die;
 
@@ -1211,7 +1211,7 @@ mod tests {
     /// The real data, the player a learner in the bare room.
     fn learner() -> GameState {
         let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
-        let mut state = crate::state::tests::bare_state_with(data);
+        let mut state = crate::base::state::tests::bare_state_with(data);
         let player = state.player;
         state.give(player, crate::entity::Learner);
         state
@@ -2052,7 +2052,7 @@ mod tests {
         let player = state.player;
         crate::time::submit(
             state,
-            crate::command::Command::from(crate::verbs::Craft {
+            crate::base::command::Command::from(crate::verbs::Craft {
                 actor: player,
                 recipe: 0,
                 inputs: chosen,
@@ -2184,7 +2184,7 @@ mod tests {
         };
         let (name, requires) = (discovery.name.clone(), discovery.requires.clone());
         let ready_to_be_inspired = |rare: bool| {
-            let mut state = crate::state::tests::bare_state_with(data.clone());
+            let mut state = crate::base::state::tests::bare_state_with(data.clone());
             let player = state.player;
             let mut skills = crate::entity::Skills::default();
             for &(skill, level) in &requires {

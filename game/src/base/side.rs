@@ -5,7 +5,7 @@
 use hecs::Entity;
 
 use crate::base::entity::{Hostile, Summoned};
-use crate::state::Reads;
+use crate::base::state::Reads;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Side {
@@ -39,7 +39,7 @@ pub(crate) fn enemies(reads: Reads<'_>, a: Entity, b: Entity) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::state::tests::bare_state;
+    use crate::base::state::tests::bare_state;
     use crate::testkit::thing;
 
     #[test]

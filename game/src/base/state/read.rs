@@ -24,7 +24,7 @@
 use hecs::{Component, Entity, EntityRef, Query, QueryBorrow, QueryShared, Ref, World};
 
 use crate::base::entity::SpawnSeq;
-use crate::state::GameState;
+use crate::base::state::GameState;
 
 #[derive(Clone, Copy)]
 pub struct Reads<'a>(&'a World);

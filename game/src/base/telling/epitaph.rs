@@ -91,8 +91,8 @@ impl Epitaph {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::base::state::GameState;
     use crate::legacy::{Ending, record};
-    use crate::state::GameState;
     use crate::telling::facts::Key;
     use crate::telling::samples;
     use crate::telling::words::Temper;

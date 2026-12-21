@@ -6,7 +6,7 @@ use hecs::{Entity, World};
 
 use crate::base::entity::{Attachments, EquippedOn, Inventory};
 use crate::base::resolve::Mutate;
-use crate::state::{GameState, Reads};
+use crate::base::state::{GameState, Reads};
 
 /// What `owner` has attached, in attachment order.
 pub(crate) fn attached(reads: Reads<'_>, owner: Entity) -> Vec<Entity> {

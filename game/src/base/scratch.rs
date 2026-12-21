@@ -6,7 +6,7 @@ use hecs::{Entity, World};
 
 use crate::base::blueprint::{BlueprintError, BlueprintId};
 use crate::base::blueprints::Blueprints;
-use crate::state::Reads;
+use crate::base::state::Reads;
 
 pub(crate) struct Scratch {
     world: World,

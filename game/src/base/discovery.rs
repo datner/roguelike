@@ -12,7 +12,7 @@ use crate::base::grammar::Subject;
 use crate::base::resolve::{Mutate, Resolve};
 use crate::base::skill_book::{self as skill, SkillId};
 use crate::base::spawn::Spawn;
-use crate::state::{GameState, LineKind};
+use crate::base::state::{GameState, LineKind};
 use crate::{holding, view};
 
 /// What a discovery needs, as written in RON.
@@ -472,9 +472,9 @@ pub fn proficiencies(state: &GameState) -> Vec<ProficiencyView> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::base::state::tests::bare_state_with;
     use crate::combat;
     use crate::entity::{Footwork, Learner, Skills};
-    use crate::state::tests::bare_state_with;
     use crate::testkit::{last_log, thing};
 
     fn data() -> Blueprints {
@@ -498,6 +498,7 @@ mod tests {
     fn train_once(state: &mut GameState) {
         let melee = state.blueprints.skills().id("Melee").unwrap();
         let goblin = thing("goblin").hostile().make(state);
+
         let player = state.player;
         skill::train(state, player, &[melee], goblin, 1);
     }

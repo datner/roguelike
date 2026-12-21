@@ -12,7 +12,7 @@ use crate::base::blueprints::{Blueprints, ComponentDef};
 use crate::base::craft;
 use crate::base::entity::{Position, Quality};
 use crate::base::spawn::Spawn;
-use crate::state::GameState;
+use crate::base::state::GameState;
 
 fn any_floor() -> (u32, u32) {
     (1, u32::MAX)
@@ -329,7 +329,7 @@ mod tests {
     }
 
     fn with(table: Vec<FindDef>) -> Result<Blueprints, BlueprintError> {
-        crate::state::tests::test_blueprints()
+        crate::base::state::tests::test_blueprints()
             .with_rarities(rarities())
             .with_finds(table)
     }
@@ -459,9 +459,9 @@ mod tests {
     }
 
     use crate::base::craft::{Crafting, Give, PropertyDef, RecipeDef, Slot};
+    use crate::base::state::tests::bare_state_seeded;
     use crate::dungeon::Scatter;
     use crate::entity::{Focus, Material, Name, School};
-    use crate::state::tests::bare_state_seeded;
 
     fn recipe_entry(recipe: &str) -> FindDef {
         FindDef {
@@ -498,6 +498,7 @@ mod tests {
         let dungeon = crate::dungeon::Dungeon {
             encounters: Vec::new(),
             items: vec![scatter("Cinder"), scatter("Withy")],
+
             ..crate::dungeon::tests::test_dungeon()
         };
         let mut table = vec![recipe_entry("Staff")];

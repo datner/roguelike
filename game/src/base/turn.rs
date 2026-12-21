@@ -14,8 +14,8 @@ use hecs::Entity;
 use crate::base::blueprints::Blueprints;
 use crate::base::entity::{Position, SpawnSeq};
 use crate::base::reason::ReasonId;
+use crate::base::state::{GameState, Reads};
 use crate::event::{Ctx, Out, Side, settle};
-use crate::state::{GameState, Reads};
 
 /// How many reactions deep from its root an action may be. Past it, it ends
 /// `Refused` (`reason::EXHAUSTED`): two fencers who never miss a perfect
@@ -232,19 +232,19 @@ macro_rules! rules_with_act {
         pub(crate) struct $rules;
 
         impl $crate::base::turn::Rules<$verb> for $rules {
-            fn on(verb: &$verb, state: &$crate::state::GameState) -> $crate::base::turn::On {
+            fn on(verb: &$verb, state: &$crate::base::state::GameState) -> $crate::base::turn::On {
                 $crate::base::turn::Verb::on(verb, state)
             }
-            fn cost(verb: &$verb, state: &$crate::state::GameState) -> Option<i64> {
+            fn cost(verb: &$verb, state: &$crate::base::state::GameState) -> Option<i64> {
                 $crate::base::turn::Verb::cost(verb, state)
             }
-            fn ask(verb: &$verb, state: &$crate::state::GameState) {
+            fn ask(verb: &$verb, state: &$crate::base::state::GameState) {
                 $crate::base::turn::Verb::ask(verb, state);
             }
-            fn settle(_verb: &$verb, _state: &$crate::state::GameState, _ask: ()) {}
+            fn settle(_verb: &$verb, _state: &$crate::base::state::GameState, _ask: ()) {}
             fn unreachable(
                 _verb: &$verb,
-                _state: &$crate::state::GameState,
+                _state: &$crate::base::state::GameState,
                 _action: &$crate::base::action::Action,
                 _ask: &(),
             ) -> Option<$crate::base::reason::ReasonId> {
@@ -252,7 +252,7 @@ macro_rules! rules_with_act {
             }
             fn provokes(
                 _verb: &$verb,
-                _state: &$crate::state::GameState,
+                _state: &$crate::base::state::GameState,
                 _ask: &(),
             ) -> Option<$crate::base::provoked::Provoked> {
                 None

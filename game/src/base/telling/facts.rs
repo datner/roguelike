@@ -7,9 +7,9 @@ use serde::{Deserialize, Serialize};
 use super::ledger::{Blow, Exchange, Landed, Ledger, Pool, Who};
 use crate::base::health::Health;
 use crate::base::skill::Domain;
+use crate::base::state::GameState;
 use crate::base::telling::ledger::Deepest;
 use crate::combat;
-use crate::state::GameState;
 
 /// What a skill does in a fight, as the facts need it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -998,6 +998,7 @@ fn ground(state: &GameState) -> Vec<(&'static str, usize)> {
             if !seen(x, y) {
                 continue;
             }
+
             match map.get(x, y) {
                 Some(Tile::DeepWater) => water += 1,
                 Some(Tile::Chasm) => chasm += 1,
@@ -1068,12 +1069,12 @@ fn in_tunnel(map: &crate::map::Map, at: (i32, i32)) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::base::command::Command;
     use crate::base::resolve::Mutate;
-    use crate::command::Command;
+    use crate::base::state::tests::{bare_state, bare_state_seeded};
     use crate::command::Move;
     use crate::entity::{AmmoKind, BlocksMovement, SpawnSeq, Stat};
     use crate::input::Dir;
-    use crate::state::tests::{bare_state, bare_state_seeded};
     use crate::telling::ledger::{FightStart, Pools};
     use crate::testkit::{see_everything, thing};
 
@@ -1407,7 +1408,8 @@ mod tests {
     fn a_save_round_trips_the_ledger() {
         let state = fought(3, true);
         let text = crate::save::to_ron(&state).unwrap();
-        let loaded = crate::save::from_ron(&text, crate::state::tests::test_blueprints()).unwrap();
+        let loaded =
+            crate::save::from_ron(&text, crate::base::state::tests::test_blueprints()).unwrap();
         let ledger = |state: &GameState| (*state.part::<Ledger>(state.player).unwrap()).clone();
         assert_eq!(ledger(&loaded), ledger(&state));
     }
@@ -1415,7 +1417,7 @@ mod tests {
     /// A floor of the test caves and its goblins (the test content has no traces, so each
     /// blueprint is its own family).
     fn arrived() -> (GameState, Vec<hecs::Entity>) {
-        let state = GameState::new(5, crate::state::tests::test_blueprints()).unwrap();
+        let state = GameState::new(5, crate::base::state::tests::test_blueprints()).unwrap();
         let goblins: Vec<hecs::Entity> = state
             .select::<(hecs::Entity, &crate::entity::Made)>()
             .iter()
@@ -1555,7 +1557,7 @@ mod tests {
     #[test]
     fn a_family_is_new_on_the_first_floor_it_lives_on_and_not_below_it() {
         use crate::dungeon::{Encounter, tests::test_dungeon};
-        let blueprints = crate::state::tests::test_blueprints();
+        let blueprints = crate::base::state::tests::test_blueprints();
         let dungeon = crate::dungeon::Dungeon {
             encounters: vec![Encounter {
                 count: crate::dungeon::Amount::Curve(vec![(3, 2)]),

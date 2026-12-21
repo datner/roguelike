@@ -14,7 +14,7 @@ use crate::base::entity::{
     Teaches,
 };
 use crate::base::spawn::Spawn;
-use crate::state::GameState;
+use crate::base::state::GameState;
 
 /// Bumped on any change to the lineage file's format; a file of another version is ignored.
 pub const LINEAGE_VERSION: u32 = 3;
@@ -498,6 +498,7 @@ pub(crate) fn build_ruins(state: &mut GameState, records: &[Record]) -> Result<(
         return Ok(());
     }
     let legacy = state.blueprints.legacy().clone();
+
     // Only here, once, at creation: never part of a running game's `Rngs`.
     let mut rng = Pcg64::new(u128::from(state.seed), crate::rng::stream::LEGACY);
     let mut gap = 0;
@@ -696,8 +697,8 @@ pub fn from_ron(text: &str) -> Result<Lineage, LineageError> {
 mod tests {
 
     use super::*;
+    use crate::base::command::{Command, DamageCause};
     use crate::blueprint::Blueprints;
-    use crate::command::{Command, DamageCause};
     use crate::damage::Damage;
 
     fn pit_fighter() -> GameState {
@@ -1498,6 +1499,7 @@ mod tests {
     fn the_life_tells_no_fact_the_account_stated() {
         use crate::telling::Key;
         let blueprints = data();
+
         let skill = worded_skill(&blueprints);
         let (mut told_life, mut left_out) = (0, 0);
         for seed in crate::testkit::seeds(60, 600) {

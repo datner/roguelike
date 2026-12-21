@@ -1,11 +1,11 @@
 use hecs::Entity;
 
+use crate::base::command::Command;
 use crate::base::entity::Telegraph;
 use crate::base::grammar::Subject;
 use crate::base::resolve::{Mutate, Resolve};
-use crate::command::Command;
+use crate::base::state::{GameState, Reads};
 use crate::holding;
-use crate::state::{GameState, Reads};
 
 /// `actor` performs `technique`, which it knows, at the tile `at` (ADR 0024):
 /// a verb (ADR 0037).

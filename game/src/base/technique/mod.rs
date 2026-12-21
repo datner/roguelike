@@ -18,7 +18,7 @@ use hecs::Entity;
 
 use crate::base::components::Name;
 use crate::base::entity::{Position, Technique};
-use crate::state::{GameState, Reads};
+use crate::base::state::{GameState, Reads};
 use crate::{explore, holding};
 
 pub use defs::{ComboDef, NeedDef, RiderDef, StyleBonusDef, TechniqueDef};

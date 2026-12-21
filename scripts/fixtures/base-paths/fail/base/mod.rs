@@ -5,4 +5,5 @@ mod tests {
 
 pub fn go() {
     crate::rules::run();
+    crate::shim::run();
 }

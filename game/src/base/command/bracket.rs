@@ -8,10 +8,10 @@ use crate::assembly;
 use crate::base::action::{Action, Cause, Exit, On, Rules, Verb, Why};
 use crate::base::components::{Appearance, Dead};
 use crate::base::resolve::Resolve;
+use crate::base::state::{GameState, Reads};
 use crate::base::time;
 use crate::base::turn::{Any, Attempt, Commit, Done, MAX_REACTIONS};
 use crate::event::{Ctx, Out, Side, settle};
-use crate::state::{GameState, Reads};
 
 /// What the assembly gives the drain: plain functions, no trait.
 #[derive(Clone, Copy)]
@@ -200,7 +200,7 @@ pub(crate) fn bracket_with_resolve<V: Verb, R: Rules<V>>(
 }
 
 /// What the log needs to know of `action` (docs/plans/log-colour.md).
-fn log_stamp(state: &GameState, action: &Action) -> crate::state::Stamp {
+fn log_stamp(state: &GameState, action: &Action) -> crate::base::state::Stamp {
     let glyph = |entity: Entity| {
         state
             .part::<Appearance>(entity)
@@ -224,7 +224,7 @@ fn log_stamp(state: &GameState, action: &Action) -> crate::state::Stamp {
         .chain(ancestors.iter().copied())
         .filter_map(|link| state.turn.action(link))
         .any(|link| matches!(link.verb.0, "Fire" | "Throw"));
-    crate::state::Stamp {
+    crate::base::state::Stamp {
         root_verb,
         missile,
         id: action.id,

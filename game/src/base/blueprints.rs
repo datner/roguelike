@@ -998,6 +998,7 @@ impl Blueprints {
         self.resolved.push(ResolvedBlueprint {
             name: name.to_string(),
             inherits: inherits.map(str::to_string),
+
             components,
             followed: None,
             on_hit: None,
@@ -1498,6 +1499,7 @@ fn check_eyes(raw: &BTreeMap<String, Blueprint>) -> Result<(), BlueprintError> {
 /// On-hit effects are applied with `ApplyEffect`, which needs a `Duration`
 /// (possibly inherited, hence checked on `flat`). Reported against the
 /// blueprint that wrote the entry, like `check_references`.
+
 fn check_effect_durations(
     raw: &BTreeMap<String, Blueprint>,
     flat: &BTreeMap<String, Blueprint>,
@@ -1998,6 +2000,7 @@ mod tests {
     }
 
     #[test]
+
     fn known_techniques_are_inherited_replaced_and_checked() {
         let with = |mut blueprint: Blueprint, techniques: Option<&[&str]>| {
             blueprint.techniques =
@@ -2398,7 +2401,8 @@ mod tests {
         let reads = scratch.reads();
         let attachments = holding::attached(reads, goblin);
         assert_eq!(attachments.len(), 3);
-        let has = |e, f: fn(&crate::state::EntityView<'_>) -> bool| f(&reads.entity(e).unwrap());
+        let has =
+            |e, f: fn(&crate::base::state::EntityView<'_>) -> bool| f(&reads.entity(e).unwrap());
         assert!(has(attachments[0], |v| v.has::<Armor>()));
         assert!(has(attachments[1], |v| v.has::<OnHit>()));
         assert!(has(attachments[2], |v| v.has::<Technique>()));
