@@ -6,12 +6,10 @@
 use hecs::Entity;
 
 use crate::action::{On, Verb, rules_with_act};
-use crate::command;
 use crate::cost;
 use crate::effect::DurationChange;
 use crate::state::GameState;
 
-/// Implements `Verb` for a verb that asks and reports nothing. `$v` names the
 /// verb and `$s` the state in every expression, which are its own.
 macro_rules! plain {
     // A verb with its own `$rules` type here: the Do runs on it through `rules_with_act!`.
@@ -79,9 +77,9 @@ macro_rules! plain_rules {
             fn ask(&self, _state: &GameState) {}
         }
 
-        impl From<$name> for command::Command {
+        impl From<$name> for crate::base::command::Command {
             fn from(verb: $name) -> Self {
-                command::Command::$name(verb, None)
+                crate::base::command::Command::$name(verb, None)
             }
         }
     };
@@ -90,12 +88,11 @@ macro_rules! plain_rules {
 /// Take every floor item on the actor's tile into their `Inventory`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct PickUp(pub Entity);
-plain!(PickUp, PickUpRules, "PickUp", |v, s| {
+plain_rules!(PickUp, "PickUp", |v, s| {
     actor: v.0,
     on: On::Nothing,
     who: [Some(v.0), None],
     cost: Some(cost::PICK_UP),
-    act: command::pick_up(s, v.0),
 });
 
 /// Put `item` from the actor's `Inventory` down on their tile.
@@ -104,12 +101,11 @@ pub(crate) struct Drop {
     pub actor: Entity,
     pub item: Entity,
 }
-plain!(Drop, DropRules, "Drop", |v, s| {
+plain_rules!(Drop, "Drop", |v, s| {
     actor: v.actor,
     on: On::Item(v.item),
     who: [Some(v.actor), Some(v.item)],
     cost: Some(cost::DROP),
-    act: command::drop_item(s, v.actor, v.item),
 });
 
 /// Move `item` from the actor's `Inventory` onto a body part: `part`, or the
@@ -184,12 +180,11 @@ pub(crate) struct Study {
     pub actor: Entity,
     pub item: Entity,
 }
-plain!(Study, StudyRules, "Study", |v, s| {
+plain_rules!(Study, "Study", |v, s| {
     actor: v.actor,
     on: On::Item(v.item),
     who: [Some(v.actor), Some(v.item)],
     cost: Some(cost::STUDY),
-    act: crate::training::study(s, v.actor, v.item),
 });
 
 /// Make recipe `recipe` (an index into `Blueprints::recipes`), each slot from
@@ -223,34 +218,31 @@ plain_rules!(Salvage, "Salvage", |v, s| {
 /// Close an open door beside the actor (`command::close_door`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Close(pub Entity);
-plain!(Close, CloseRules, "Close", |v, s| {
+plain_rules!(Close, "Close", |v, s| {
     actor: v.0,
     on: On::Nothing,
     who: [Some(v.0), None],
     cost: Some(cost::CLOSE),
-    act: command::close_door(s, v.0),
 });
 
 /// Forced into a chasm (`command::fall`): a consequence of a shove.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Fall(pub Entity);
-plain!(Fall, FallRules, "Fall", |v, s| {
+plain_rules!(Fall, "Fall", |v, s| {
     actor: v.0,
     on: On::Nothing,
     who: [Some(v.0), None],
     cost: None,
-    act: command::fall(s, v.0),
 });
 
 /// Forced into deep water (`command::sink`): a consequence of a shove.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Sink(pub Entity);
-plain!(Sink, SinkRules, "Sink", |v, s| {
+plain_rules!(Sink, "Sink", |v, s| {
     actor: v.0,
     on: On::Nothing,
     who: [Some(v.0), None],
     cost: None,
-    act: command::sink(s, v.0),
 });
 
 /// Start or stop sprinting (`sprint::toggle`). Free: the steps pay.
@@ -292,12 +284,11 @@ plain_rules!(Wake, "Wake", |v, s| {
 /// Take the stairs down to the next floor (`dive::descend`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Descend(pub Entity);
-plain!(Descend, DescendRules, "Descend", |v, s| {
+plain_rules!(Descend, "Descend", |v, s| {
     actor: v.0,
     on: On::Nothing,
     who: [Some(v.0), None],
     cost: Some(cost::STAIRS),
-    act: s.push(crate::command::Command::EnterFloor(crate::dive::FloorEntry::Next(v.0))),
 });
 
 /// Start a dive at camp's entrance on `floor`: floor 1 or a landing held there (`fix::starts`).
@@ -306,12 +297,11 @@ pub(crate) struct Start {
     pub actor: Entity,
     pub floor: u32,
 }
-plain!(Start, StartRules, "Start", |v, s| {
+plain_rules!(Start, "Start", |v, s| {
     actor: v.actor,
     on: On::Nothing,
     who: [Some(v.actor), None],
     cost: Some(cost::STAIRS),
-    act: s.push(crate::command::Command::EnterFloor(crate::dive::FloorEntry::Start { actor: v.actor, floor: v.floor })),
 });
 
 /// Fix a hold on the way-landing the actor stands on (`fix::fix`).
@@ -320,23 +310,21 @@ pub(crate) struct Fix {
     pub actor: Entity,
     pub item: Entity,
 }
-plain!(Fix, FixRules, "Fix", |v, s| {
+plain_rules!(Fix, "Fix", |v, s| {
     actor: v.actor,
     on: On::Item(v.item),
     who: [Some(v.actor), Some(v.item)],
     cost: Some(cost::DROP),
-    act: crate::fix::fix(s, v.actor, v.item),
 });
 
 /// Take the stairs up, back to camp (`dive::ascend`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Ascend(pub Entity);
-plain!(Ascend, AscendRules, "Ascend", |v, s| {
+plain_rules!(Ascend, "Ascend", |v, s| {
     actor: v.0,
     on: On::Nothing,
     who: [Some(v.0), None],
     cost: Some(cost::STAIRS),
-    act: s.push(crate::command::Command::EnterFloor(crate::dive::FloorEntry::Camp(v.0))),
 });
 
 /// Take up a style `actor` knows, or set aside the one they follow
@@ -360,12 +348,11 @@ pub(crate) struct Recharge {
     pub spell: Entity,
     pub duration: u64,
 }
-plain!(Recharge, RechargeRules, "Recharge", |v, s| {
+plain_rules!(Recharge, "Recharge", |v, s| {
     actor: v.spell,
     on: On::Nothing,
     who: [Some(v.spell), None],
     cost: None,
-    act: crate::spell::recharge_resolve(s, v.spell, v.duration),
 });
 
 /// `item`, which `holder` carries, is used up (a read scroll).
@@ -374,21 +361,19 @@ pub(crate) struct UseUp {
     pub holder: Entity,
     pub item: Entity,
 }
-plain!(UseUp, UseUpRules, "UseUp", |v, s| {
+plain_rules!(UseUp, "UseUp", |v, s| {
     actor: v.holder,
     on: On::Item(v.item),
     who: [Some(v.holder), Some(v.item)],
     cost: None,
-    act: command::use_up(s, v.holder, v.item),
 });
 
 pub(crate) use crate::base::health::Die;
-plain!(Die, DieRules, "Die", |v, s| {
+plain_rules!(Die, "Die", |v, s| {
     actor: v.entity,
     on: On::Nothing,
     who: [Some(v.entity), None],
     cost: None,
-    act: command::die(s, v.entity),
 });
 
 /// Spawn the effect `blueprint` (which must carry a `Duration`), start it now,
@@ -416,12 +401,11 @@ pub(crate) struct Ride {
     pub target: Entity,
     pub rider: crate::entity::Rider,
 }
-plain!(Ride, RideRules, "Ride", |v, s| {
+plain_rules!(Ride, "Ride", |v, s| {
     actor: v.actor,
     on: On::Creature(v.target),
     who: [Some(v.actor), Some(v.target)],
     cost: None,
-    act: crate::technique::ride(s, v.actor, v.target, v.rider),
 });
 
 /// Take `amount` from `caster`'s mana pool (`spell::spend_mana`).
@@ -430,12 +414,11 @@ pub(crate) struct SpendMana {
     pub caster: Entity,
     pub amount: u32,
 }
-plain!(SpendMana, SpendManaRules, "SpendMana", |v, s| {
+plain_rules!(SpendMana, "SpendMana", |v, s| {
     actor: v.caster,
     on: On::Nothing,
     who: [Some(v.caster), None],
     cost: None,
-    act: crate::spell::spend_mana_resolve(s, v.caster, v.amount),
 });
 
 /// Bank `amount` heat on `caster` (`spell::add_heat`), venting it as a fire
@@ -445,12 +428,11 @@ pub(crate) struct AddHeat {
     pub caster: Entity,
     pub amount: u32,
 }
-plain!(AddHeat, AddHeatRules, "AddHeat", |v, s| {
+plain_rules!(AddHeat, "AddHeat", |v, s| {
     actor: v.caster,
     on: On::Nothing,
     who: [Some(v.caster), None],
     cost: None,
-    act: crate::spell::add_heat_resolve(s, v.caster, v.amount),
 });
 
 /// A bleeding effect's tick: the effect acts, on its holder (`effect::bleed_tick`).
@@ -479,24 +461,22 @@ plain_rules!(Regenerate, "Regenerate", |v, s| {
 /// and the scheduler's, so it costs no one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct LastOut(pub Entity);
-plain!(LastOut, LastOutRules, "LastOut", |v, s| {
+plain_rules!(LastOut, "LastOut", |v, s| {
     actor: v.0,
     on: On::Nothing,
     who: [Some(v.0), None],
     cost: None,
-    act: crate::laid::last_out(s, v.0),
 });
 
 /// A summon leaves: its binding ran out or its owner died. Despawned with
 /// what it holds, like a death but without one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Dismiss(pub Entity);
-plain!(Dismiss, DismissRules, "Dismiss", |v, s| {
+plain_rules!(Dismiss, "Dismiss", |v, s| {
     actor: v.0,
     on: On::Nothing,
     who: [Some(v.0), None],
     cost: None,
-    act: command::dismiss(s, v.0),
 });
 
 /// An effect's end is due (`effect::expire_effect`): the effect is its actor,
@@ -523,9 +503,9 @@ impl Verb for ExpireEffect {
     fn ask(&self, _state: &GameState) {}
 }
 
-impl From<ExpireEffect> for command::Command {
+impl From<ExpireEffect> for crate::base::command::Command {
     fn from(verb: ExpireEffect) -> Self {
-        command::Command::ExpireEffect(verb, None)
+        crate::base::command::Command::ExpireEffect(verb, None)
     }
 }
 
