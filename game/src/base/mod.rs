@@ -27,6 +27,7 @@ pub(crate) mod scratch;
 pub mod side;
 pub mod skill;
 mod spawning;
+pub(crate) mod spell;
 pub mod state;
 pub(crate) mod strike;
 pub mod time;

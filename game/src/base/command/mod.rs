@@ -131,7 +131,7 @@ pub(crate) enum Command {
     /// Cast `spell`, which `actor` knows, at the tile `at` (ADR 0014).
     Cast(spell::Cast, Option<Cause>),
     /// A cast's price, taken (`Cast`'s first consequence).
-    Pay(spell::Pay, Option<Cause>),
+    Pay(crate::base::spell::Pay, Option<Cause>),
     /// Perform `technique`, which `actor` knows, at the tile `at` (ADR 0024).
     Perform(crate::technique::Perform, Option<Cause>),
     /// An opportunist's free blow at a mover, its answer to the mover's

@@ -113,20 +113,7 @@ pub(crate) struct Casting {
     pub fizzle_bp: u32,
 }
 
-/// What a cast costs, set in its Consider by the discipline that claimed it,
-/// and taken by `Pay`'s Do.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Price {
-    /// The spell recharges for this many ticks.
-    Recharge(u64),
-    Mana(u32),
-    /// Heat banked on the caster, which may vent.
-    Heat(u32),
-    /// The caster's own health.
-    Blood(i32),
-    /// The scroll is used up.
-    UseUp,
-}
+pub(crate) use crate::base::spell::{Pay, Price};
 
 /// How a cast is paid for, set by the discipline that claims it. Decides
 /// which discipline skill paying trains (ADR 0017).
@@ -280,50 +267,6 @@ impl From<Cast> for Command {
     }
 }
 
-/// `caster` pays for a cast what the discipline that claimed it priced in
-/// `Consider<Cast>`: the cast's first consequence, its own action so a part
-/// may answer it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Pay {
-    pub caster: Entity,
-    pub spell: Entity,
-    pub price: Price,
-}
-
-impl Verb for Pay {
-    const NAME: &'static str = "Pay";
-    type Ask = ();
-    type Result = ();
-
-    fn actor(&self) -> Entity {
-        self.caster
-    }
-
-    fn on(&self, _state: &GameState) -> On {
-        On::Item(self.spell)
-    }
-
-    fn how(&self, state: &GameState) -> How {
-        How {
-            means: crate::means::of(
-                state.reads(),
-                &state.blueprints,
-                &[Some(self.spell)],
-                MeansId::SPELL,
-            ),
-            with: Some(self.spell),
-            ..How::default()
-        }
-    }
-
-    /// A consequence: the cast has paid its energy.
-    fn cost(&self, _state: &GameState) -> Option<i64> {
-        None
-    }
-
-    fn ask(&self, _state: &GameState) {}
-}
-
 /// `Pay`'s rules: the Consider is the verb's own, the Do is here.
 pub(crate) struct PayRules;
 
@@ -332,7 +275,16 @@ impl Rules<Pay> for PayRules {
         verb.on(state)
     }
     fn how(verb: &Pay, state: &GameState) -> How {
-        verb.how(state)
+        How {
+            means: crate::means::of(
+                state.reads(),
+                &state.blueprints,
+                &[Some(verb.spell)],
+                MeansId::SPELL,
+            ),
+            with: Some(verb.spell),
+            ..How::default()
+        }
     }
     fn cost(verb: &Pay, state: &GameState) -> Option<i64> {
         verb.cost(state)

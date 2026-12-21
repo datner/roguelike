@@ -67,6 +67,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/side.rs` (~100) — Who fights whom (ADR 0015). Until there are factions there are two sides: hostile creatures and the player's. A summon is on its owner's side, so a goblin shaman's summons are hostile and the player's fight for them.
 - [module] `game/src/base/skill.rs` (~100) — The skill vocabulary the closed lists name: a skill's id and its domain. The book that hands the ids out and every rule over them stay in `skill`, which re-exports these.
 - [module] `game/src/base/spawning.rs` (~100) — Spawning a blueprint's own parts and what it holds, into a bare `World`. They sit in `base` so their holding calls do (no function outside `base` takes `&mut World` for holding); the type stays in `blueprint` until 11b (`scripts/cut-edges.tsv`).
+- [module] `game/src/base/spell.rs` (~100) — What a cast costs and the price-taking payload, as values. The rules that price a cast and take it stay in `spell`, which re-exports these.
 - [module] `game/src/base/state/log.rs` (~500) — The message log: one line type, so a line's text, why, kind and mark can never drift apart. Only the texts are saved.
 - [module] `game/src/base/state/mod.rs` (~300) — `GameState`, the message log, and `render_view`, which turns what the player knows into a `Grid<Cell>`.
 - [module] `game/src/base/state/mutation.rs` (~200) — Changing the world: `Spawn` creates, the checked helpers change.

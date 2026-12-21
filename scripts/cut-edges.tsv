@@ -1,4 +1,5 @@
 # set	from	to	count	why: edges leaving a core set (scripts/modgraph.sh game --leaving SET); the file only shrinks (units.sh)
+base	action	blueprint	1	slice 11b: Action::of names Blueprints and style::following; closes in 11f when blueprint moves to base
 base	cell	tiles	1	open
 base	command	action	2	slice 7: moved command names action; closes in slice 11 when action's types move to base
 base	command	assembly	2	slice 7: Attack, Move and Wait sit in assembly until slices 8 and 9 move them to base
@@ -7,7 +8,6 @@ base	command	climb	1	slice 7: moved command names climb; closes in slice 9 when 
 base	command	entity	1	slice 7: moved command names entity; closes in slice 11 when entity's types move to base
 base	command	ranged	1	slice 7: moved command names ranged; closes in slice 8 when ranged's types move to base
 base	command	spell	1	slice 7: moved command names spell; closes in slice 8 when spell's types move to base
-base	command	opportunity	1	slice 7: moved command names opportunity; closes in slice 8 when opportunity's types move to base
 base	command	strike	1	slice 7: moved command names strike; closes in slice 8 when strike's types move to base
 base	command	technique	1	slice 7: moved command names technique; closes in slice 8 when technique's types move to base
 base	command	verbs	1	slice 7: moved command names verbs; closes in slice 10 when verbs's types move to base
