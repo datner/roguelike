@@ -250,14 +250,6 @@ impl Verb for Burst {
         On::Tile(self.at.0, self.at.1)
     }
 
-    fn how(&self, _state: &GameState) -> How {
-        How {
-            means: Means::of(MeansId::SPELL),
-            reach: Reach::Footprint,
-            ..How::default()
-        }
-    }
-
     /// Nobody's turn: it goes off on its own.
     fn cost(&self, _state: &GameState) -> Option<i64> {
         None
@@ -273,8 +265,12 @@ impl Rules<Burst> for BurstRules {
     fn on(verb: &Burst, state: &GameState) -> On {
         verb.on(state)
     }
-    fn how(verb: &Burst, state: &GameState) -> How {
-        verb.how(state)
+    fn how(_verb: &Burst, _state: &GameState) -> How {
+        How {
+            means: Means::of(MeansId::SPELL),
+            reach: Reach::Footprint,
+            ..How::default()
+        }
     }
     fn cost(verb: &Burst, state: &GameState) -> Option<i64> {
         verb.cost(state)

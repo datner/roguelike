@@ -180,28 +180,6 @@ impl Verb for Strike {
         [Some(self.attacker), Some(self.target)]
     }
 
-    /// The skills it uses: the technique's `uses`, else the weapon's
-    /// (`skill::melee`), as `combat::blow_strike` names them.
-    fn how(&self, state: &GameState) -> How {
-        self.how_in(state.reads(), &state.blueprints)
-    }
-
-    /// A contact strike at a creature beyond its weapon's reach is refused:
-    /// the riposte, or anything else that strikes from where it stands, never
-    /// lands across a room.
-    fn unreachable(&self, state: &GameState, action: &Action, _odds: &Odds) -> Option<ReasonId> {
-        // A technique's blow reaches as far as its own footprint says
-        // (`technique::inspect`), not as far as the weapon.
-        if action.reach != Reach::Contact || self.via.is_some() {
-            return None;
-        }
-        let at = |entity| state.part::<Position>(entity).map(|pos| *pos);
-        let (from, to) = (at(self.attacker)?, at(self.target)?);
-        let apart = (from.x - to.x).abs().max((from.y - to.y).abs());
-        (apart > weapon_reach(state.reads(), self.dice.weapon) || !clear_between(state, from, to))
-            .then(|| state.blueprints.reasons().out_of_reach())
-    }
-
     /// A consequence: the bump or technique that struck it has paid.
     fn cost(&self, _state: &GameState) -> Option<i64> {
         None
@@ -209,10 +187,6 @@ impl Verb for Strike {
 
     fn ask(&self, state: &GameState) -> Odds {
         combat::base_odds(state, &self.dice, self.attacker, self.target).0
-    }
-
-    fn settle(&self, state: &GameState, odds: Odds) -> Odds {
-        combat::sure_into_opening(state, self, odds)
     }
 }
 
@@ -224,7 +198,7 @@ impl Rules<Strike> for StrikeRules {
         verb.on(state)
     }
     fn how(verb: &Strike, state: &GameState) -> How {
-        verb.how(state)
+        verb.how_in(state.reads(), &state.blueprints)
     }
     fn cost(verb: &Strike, state: &GameState) -> Option<i64> {
         verb.cost(state)
@@ -233,15 +207,27 @@ impl Rules<Strike> for StrikeRules {
         verb.ask(state)
     }
     fn settle(verb: &Strike, state: &GameState, ask: Odds) -> Odds {
-        verb.settle(state, ask)
+        combat::sure_into_opening(state, verb, ask)
     }
+    /// A contact strike at a creature beyond its weapon's reach is refused:
+    /// the riposte, or anything else that strikes from where it stands, never
+    /// lands across a room.
     fn unreachable(
         verb: &Strike,
         state: &GameState,
         action: &Action,
-        ask: &Odds,
+        _ask: &Odds,
     ) -> Option<ReasonId> {
-        verb.unreachable(state, action, ask)
+        // A technique's blow reaches as far as its own footprint says
+        // (`technique::inspect`), not as far as the weapon.
+        if action.reach != Reach::Contact || verb.via.is_some() {
+            return None;
+        }
+        let at = |entity| state.part::<Position>(entity).map(|pos| *pos);
+        let (from, to) = (at(verb.attacker)?, at(verb.target)?);
+        let apart = (from.x - to.x).abs().max((from.y - to.y).abs());
+        (apart > weapon_reach(state.reads(), verb.dice.weapon) || !clear_between(state, from, to))
+            .then(|| state.blueprints.reasons().out_of_reach())
     }
     fn provokes(
         _verb: &Strike,

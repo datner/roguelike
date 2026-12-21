@@ -308,10 +308,16 @@ pub fn aim(state: &GameState, shot: Shot, at: (i32, i32)) -> Option<Aim> {
     // Commit will (a bow dancer's shot gives no blow).
     let actor = state.player;
     let shot_action = match shot {
-        Shot::Fire => Some(Action::of_verb(state, &crate::ranged::Fire { actor, at })),
-        Shot::Throw(item) => item
-            .find(state.reads(), &held(state))
-            .map(|item| Action::of_verb(state, &crate::ranged::Throw { actor, item, at })),
+        Shot::Fire => Some(Action::of_verb::<_, crate::ranged::FireRules>(
+            state,
+            &crate::ranged::Fire { actor, at },
+        )),
+        Shot::Throw(item) => item.find(state.reads(), &held(state)).map(|item| {
+            Action::of_verb::<_, crate::ranged::ThrowRules>(
+                state,
+                &crate::ranged::Throw { actor, item, at },
+            )
+        }),
         Shot::Cast(_) | Shot::Technique(_) => None,
     };
     // A flask breaks where the flight ends, so the preview marks its burst.
@@ -409,7 +415,10 @@ fn aim_cast(state: &GameState, spell: ItemRef, at: (i32, i32)) -> Option<Aim> {
             spell,
             at,
         };
-        crate::opportunity::shot_opportunists(state, &Action::of_verb(state, &cast))
+        crate::opportunity::shot_opportunists(
+            state,
+            &Action::of_verb::<_, crate::spell::CastRules>(state, &cast),
+        )
     } else {
         Vec::new()
     };
@@ -503,7 +512,10 @@ fn aim_technique(state: &GameState, technique: ItemRef, at: (i32, i32)) -> Optio
             technique,
             at,
         };
-        crate::opportunity::shot_opportunists(state, &Action::of_verb(state, &perform))
+        crate::opportunity::shot_opportunists(
+            state,
+            &Action::of_verb::<_, crate::technique::PerformRules>(state, &perform),
+        )
     } else {
         Vec::new()
     };

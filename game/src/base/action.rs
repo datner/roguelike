@@ -108,56 +108,37 @@ pub(crate) trait Verb: Copy + Debug + 'static {
         [Some(self.actor()), None]
     }
 
-    /// Its means, reach, skills and what it is done with.
-    fn how(&self, _state: &GameState) -> How {
-        How::default()
-    }
-
     /// The energy it costs its actor; `None` for a consequence, paid for by
     /// what caused it. Charged only when the actor is its root's.
     fn cost(&self, state: &GameState) -> Option<i64>;
 
     /// The answer before any part has its say.
     fn ask(&self, state: &GameState) -> Self::Ask;
-
-    /// The verb's own rules, after every part (ADR 0036's sure opening).
-    fn settle(&self, _state: &GameState, ask: Self::Ask) -> Self::Ask {
-        ask
-    }
-
-    /// The verb's own refusal, if no part refused it: what its reach cannot
-    /// cross (a contact strike at a creature beyond its weapon), or what no
-    /// part answered (a cast no discipline claimed, read from `ask` before
-    /// `settle`). It reads the world only, so it is no draw and no log.
-    fn unreachable(
-        &self,
-        _state: &GameState,
-        _action: &Action,
-        _ask: &Self::Ask,
-    ) -> Option<ReasonId> {
-        None
-    }
-
-    /// What it does that may give a foe a free blow (docs/plans/opportunity.md):
-    /// a step, or a shot or bolt loosed. Read once by the bracket from the
-    /// settled answer, and carried on `Commit<Any>`, so a part at `Side::Near`
-    /// that answers every provoking verb registers once (ADR 0038). `None`,
-    /// the default, for everything that never provokes.
-    fn provokes(&self, _state: &GameState, _ask: &Self::Ask) -> Option<Provoked> {
-        None
-    }
 }
 
 /// A verb's rules apart from its data (game-split, Cutting the giant): what the bracket asks to
 /// Consider, charge and Do it, on a unit type the routing names. `act` gets `Resolve`.
 pub(crate) trait Rules<V: Verb> {
     fn on(verb: &V, state: &GameState) -> On;
-    fn how(verb: &V, state: &GameState) -> How;
+    fn how(_verb: &V, _state: &GameState) -> How {
+        How::default()
+    }
     fn cost(verb: &V, state: &GameState) -> Option<i64>;
     fn ask(verb: &V, state: &GameState) -> V::Ask;
-    fn settle(verb: &V, state: &GameState, ask: V::Ask) -> V::Ask;
-    fn unreachable(verb: &V, state: &GameState, action: &Action, ask: &V::Ask) -> Option<ReasonId>;
-    fn provokes(verb: &V, state: &GameState, ask: &V::Ask) -> Option<Provoked>;
+    fn settle(_verb: &V, _state: &GameState, ask: V::Ask) -> V::Ask {
+        ask
+    }
+    fn unreachable(
+        _verb: &V,
+        _state: &GameState,
+        _action: &Action,
+        _ask: &V::Ask,
+    ) -> Option<ReasonId> {
+        None
+    }
+    fn provokes(_verb: &V, _state: &GameState, _ask: &V::Ask) -> Option<Provoked> {
+        None
+    }
     fn act(verb: V, r: &mut Resolve<'_>, action: &Action, asked: Asked<V::Ask>) -> V::Result;
 }
 

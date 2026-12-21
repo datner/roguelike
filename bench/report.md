@@ -118,9 +118,9 @@ The floor bot (`docs/plans/floor-bot.md`) plays each build from camp through rea
 - hedge mage (competent) in Caves: keypresses per floor 76 (target 150–300)
 - hedge mage (competent) in Caves: walk 225.9 steps a stop (at most 208)
 - wanderer (competent) in Caves: floors to Poise 15 ~25 (target 36–90)
-- fletcher (competent) in Caves: fight length 8.8 (target 3–8)
+- fletcher (competent) in Caves: fight length 8.7 (target 3–8)
 - fletcher (competent) in Caves: keypresses per floor 301 (target 150–300)
-- fletcher (competent) in Caves: floors to Poise 15 ~29 (target 36–90)
+- fletcher (competent) in Caves: floors to Poise 15 ~30 (target 36–90)
 - pit fighter in Caves in the Embers: keypresses per floor 72 (target 150–300)
 - pit fighter in Caves in the Embers: floors to Dodge 5 ~3 (target 3–12)
 - pit fighter in Caves in the Embers: floors to Dodge 15 ~28 (target 36–90)
@@ -155,10 +155,10 @@ The floor bot (`docs/plans/floor-bot.md`) plays each build from camp through rea
 - hedge mage (competent) in Caves in the Embers: keypresses per floor 0 (target 150–300)
 - wanderer (competent) in Caves in the Embers: keypresses per floor 59 (target 150–300)
 - wanderer (competent) in Caves in the Embers: floors to Poise 15 ~32 (target 36–90)
-- fletcher (competent) in Caves in the Embers: fight length 10.1 (target 3–8)
-- fletcher (competent) in Caves in the Embers: keypresses per floor 93 (target 150–300)
+- fletcher (competent) in Caves in the Embers: fight length 10.3 (target 3–8)
+- fletcher (competent) in Caves in the Embers: keypresses per floor 80 (target 150–300)
 - fletcher (competent) in Caves in the Embers: floors to Poise 10 ~10 (target 12–48)
-- fletcher (competent) in Caves in the Embers: floors to Poise 15 ~21 (target 36–90)
+- fletcher (competent) in Caves in the Embers: floors to Poise 15 ~20 (target 36–90)
 - pit fighter in Castle: fight length 13.2 (target 3–8)
 - pit fighter in Castle: keypresses per floor 55 (target 150–300)
 - pit fighter in Castle: floors to Poise 15 ~119 (target 36–90)
@@ -212,7 +212,7 @@ Caves, the starting phase, 6 floors.
 | duelist (competent) | competent | 5% | 3 | 1 (19 of 20 runs) | goblin 30% |
 | hedge mage (competent) | competent | 0% | 3 | 2 (18 of 20 runs) | goblin archer 30% |
 | wanderer (competent) | competent | 0% | 4 | 2 (19 of 20 runs) | goblin archer 35% |
-| fletcher (competent) | competent | 5% | 4 | 2 (19 of 20 runs) | goblin 35% |
+| fletcher (competent) | competent | 5% | 4 | 2 (19 of 20 runs) | goblin archer 35% |
 | sabre | naive | 5% | 4 | 1 (20 of 20 runs) | goblin 15% |
 | tri-sword | naive | 5% | 4 | 1 (20 of 20 runs) | goblin 25% |
 | sabre after 10 | naive | 45% | 6 | 1 (19 of 20 runs) | — |

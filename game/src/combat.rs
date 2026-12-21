@@ -409,7 +409,7 @@ pub(crate) fn odds_explained_by(
         reach,
         ..Strike::of(attacker, defender, *dice)
     };
-    let asked = crate::action::preview(state, strike);
+    let asked = crate::action::preview::<_, crate::strike::StrikeRules>(state, strike);
     let reasons = reasons(state, &strike, &asked);
     (asked.ask, reasons)
 }

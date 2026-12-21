@@ -123,7 +123,9 @@ pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
             }
         }
         Command::ClimbDown(verb, _) => {
-            let Some(why) = crate::action::preview(state, verb).refused else {
+            let Some(why) =
+                crate::action::preview::<_, crate::climb::ClimbDownRules>(state, verb).refused
+            else {
                 return false;
             };
             let words = state.blueprints.reasons().words(why.reason, "", "");
@@ -166,7 +168,9 @@ pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
                 technique,
                 at,
             };
-            let Some(why) = crate::action::preview(state, verb).refused else {
+            let Some(why) =
+                crate::action::preview::<_, crate::technique::PerformRules>(state, verb).refused
+            else {
                 return false;
             };
             // The same world the Consider read, so `refusal` finds what it did;

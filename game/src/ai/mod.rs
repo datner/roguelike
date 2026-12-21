@@ -7,6 +7,7 @@ mod morale;
 mod path;
 mod sight;
 
+use crate::base::action::Rules;
 use crate::base::resolve::{Mutate, Resolve};
 pub use intent::{Intent, IntentKind, Sighted, intents};
 pub(crate) use intent::{intent, sighted};
@@ -173,17 +174,17 @@ fn hold_ground(state: &GameState, actor: Entity, plan: Plan) -> Plan {
             }
             let step = crate::command::Move { actor, dir };
             (
-                Action::of_verb(state, &step),
+                Action::of_verb::<_, crate::assembly::movement::MoveRules>(state, &step),
                 crate::opportunity::Provoked::Step { to },
             )
         }
         Plan::Cast { spell, at, .. } => {
             let cast = crate::spell::Cast { actor, spell, at };
-            if cast.provokes(state, &cast.ask(state)).is_none() {
+            if crate::spell::CastRules::provokes(&cast, state, &cast.ask(state)).is_none() {
                 return plan;
             }
             (
-                Action::of_verb(state, &cast),
+                Action::of_verb::<_, crate::spell::CastRules>(state, &cast),
                 crate::opportunity::Provoked::Shot,
             )
         }
@@ -193,11 +194,11 @@ fn hold_ground(state: &GameState, actor: Entity, plan: Plan) -> Plan {
                 technique,
                 at,
             };
-            if perform.provokes(state, &()).is_none() {
+            if crate::technique::PerformRules::provokes(&perform, state, &()).is_none() {
                 return plan;
             }
             (
-                Action::of_verb(state, &perform),
+                Action::of_verb::<_, crate::technique::PerformRules>(state, &perform),
                 crate::opportunity::Provoked::Shot,
             )
         }

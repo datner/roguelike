@@ -140,7 +140,12 @@ fn a_means_from_data_that_does_not_roll_always_lands() {
         via: Some(focus),
         ..strike(&state, dummy)
     };
-    assert!(!state.blueprints.means().rolls(&focused.how(&state).means));
+    assert!(
+        !state
+            .blueprints
+            .means()
+            .rolls(&crate::strike::StrikeRules::how(&focused, &state).means)
+    );
     state.run(focused.into());
     assert_eq!(health(&state, dummy), 1000 - 4, "it landed, odds ignored");
     assert_eq!(state.rngs.combat, plain, "no odds were drawn, only damage");

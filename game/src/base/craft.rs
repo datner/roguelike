@@ -7,7 +7,7 @@ use hecs::Entity;
 use rand::RngExt;
 use serde::Deserialize;
 
-use crate::action::{Action, Asked, How, On, Rules, Verb};
+use crate::action::{Action, Asked, On, Rules, Verb};
 use crate::base::resolve::{Mutate, Resolve};
 use crate::blueprint::{BlueprintError, BlueprintId, ComponentDef};
 use crate::entity::{
@@ -645,9 +645,6 @@ impl Rules<SalvageVerb> for SalvageRules {
     fn on(verb: &SalvageVerb, state: &GameState) -> On {
         verb.on(state)
     }
-    fn how(verb: &SalvageVerb, state: &GameState) -> How {
-        verb.how(state)
-    }
     fn cost(verb: &SalvageVerb, state: &GameState) -> Option<i64> {
         verb.cost(state)
     }
@@ -780,9 +777,6 @@ pub(crate) struct CraftRules;
 impl Rules<Craft> for CraftRules {
     fn on(verb: &Craft, state: &GameState) -> On {
         verb.on(state)
-    }
-    fn how(verb: &Craft, state: &GameState) -> How {
-        verb.how(state)
     }
     fn cost(verb: &Craft, state: &GameState) -> Option<i64> {
         verb.cost(state)

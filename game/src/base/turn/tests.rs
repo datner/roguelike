@@ -349,7 +349,7 @@ fn reactions_stop_at_the_cap_the_last_refused_exhausted() {
 #[test]
 fn only_reactions_count_toward_the_depth() {
     let mut state = bare_state();
-    let action = Action::of_verb(
+    let action = Action::of_verb::<_, crate::assembly::movement::WaitRules>(
         &state,
         &Wait {
             actor: state.player,
@@ -377,7 +377,8 @@ fn a_tile_is_heard_by_what_stands_on_it_but_the_actor_in_spawn_order() {
     let player = state.player;
     let (first, second) = (goblin(&mut state, 3, 1), goblin(&mut state, 3, 1));
     let beside = goblin(&mut state, 4, 1);
-    let mut action = Action::of_verb(&state, &Wait { actor: player });
+    let mut action =
+        Action::of_verb::<_, crate::assembly::movement::WaitRules>(&state, &Wait { actor: player });
     action.on = On::Tile(3, 1);
 
     assert_eq!(
@@ -385,7 +386,8 @@ fn a_tile_is_heard_by_what_stands_on_it_but_the_actor_in_spawn_order() {
         [(player, Side::Actor), (first, Side::On), (second, Side::On)]
     );
     // The actor is no occupant of the tile it acts on, only its actor.
-    let mut action = Action::of_verb(&state, &Wait { actor: first });
+    let mut action =
+        Action::of_verb::<_, crate::assembly::movement::WaitRules>(&state, &Wait { actor: first });
     action.on = On::Tile(3, 1);
     assert_eq!(
         sides(state.reads(), &action),
@@ -485,7 +487,7 @@ fn a_preview_pushes_nothing() {
             ControlFlow::Continue(ev)
         });
 
-    let _ = preview(&state, step(player));
+    let _ = preview::<_, crate::assembly::movement::MoveRules>(&state, step(player));
 
     assert!(state.commands.is_empty() && state.set_off.is_empty());
     assert!(state.turn.is_empty());
@@ -507,7 +509,7 @@ fn a_rewritten_destination_is_where_the_step_goes_and_what_the_preview_says() {
         });
     let (x, y) = at(&state, player);
 
-    let asked = preview(&state, step(player));
+    let asked = preview::<_, crate::assembly::movement::MoveRules>(&state, step(player));
     state.run(step(player).into());
 
     assert_eq!(

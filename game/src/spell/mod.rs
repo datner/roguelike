@@ -115,20 +115,6 @@ impl Verb for Cast {
         [Some(self.actor), Some(self.spell)]
     }
 
-    fn how(&self, state: &GameState) -> How {
-        How {
-            means: crate::means::of(
-                state.reads(),
-                &state.blueprints,
-                &[Some(self.spell)],
-                MeansId::SPELL,
-            ),
-            reach: Reach::Footprint,
-            skills: skill::cast(state.reads(), state.blueprints.skills(), self.spell),
-            with: Some(self.spell),
-        }
-    }
-
     fn cost(&self, _state: &GameState) -> Option<i64> {
         Some(crate::cost::CAST)
     }
@@ -158,22 +144,6 @@ impl Verb for Cast {
             fizzle_bp: 0,
         }
     }
-
-    /// A cast no discipline claimed has no way to be paid for.
-    fn unreachable(&self, state: &GameState, _action: &Action, ask: &Casting) -> Option<ReasonId> {
-        let reasons = state.blueprints.reasons();
-        (ask.way.is_none() || !knows(state.reads(), self.actor, self.spell)).then(|| {
-            reasons
-                .id(crate::reason::NO_WAY)
-                .unwrap_or_else(|| reasons.exhausted())
-        })
-    }
-
-    /// A bolt flies, so it provokes; an area, a touch or a summons does not.
-    fn provokes(&self, state: &GameState, ask: &Casting) -> Option<crate::opportunity::Provoked> {
-        let ready = ready_from(state, self.actor, self.spell, ask.clone());
-        is_missile(&ready).then_some(crate::opportunity::Provoked::Shot)
-    }
 }
 
 /// `Cast`'s rules: the Consider is the verb's own, the Do is here.
@@ -184,7 +154,17 @@ impl Rules<Cast> for CastRules {
         verb.on(state)
     }
     fn how(verb: &Cast, state: &GameState) -> How {
-        verb.how(state)
+        How {
+            means: crate::means::of(
+                state.reads(),
+                &state.blueprints,
+                &[Some(verb.spell)],
+                MeansId::SPELL,
+            ),
+            reach: Reach::Footprint,
+            skills: skill::cast(state.reads(), state.blueprints.skills(), verb.spell),
+            with: Some(verb.spell),
+        }
     }
     fn cost(verb: &Cast, state: &GameState) -> Option<i64> {
         verb.cost(state)
@@ -195,20 +175,28 @@ impl Rules<Cast> for CastRules {
     fn settle(_verb: &Cast, _state: &GameState, ask: Casting) -> Casting {
         ask
     }
+    /// A cast no discipline claimed has no way to be paid for.
     fn unreachable(
         verb: &Cast,
         state: &GameState,
-        action: &Action,
+        _action: &Action,
         ask: &Casting,
     ) -> Option<ReasonId> {
-        verb.unreachable(state, action, ask)
+        let reasons = state.blueprints.reasons();
+        (ask.way.is_none() || !knows(state.reads(), verb.actor, verb.spell)).then(|| {
+            reasons
+                .id(crate::reason::NO_WAY)
+                .unwrap_or_else(|| reasons.exhausted())
+        })
     }
+    /// A bolt flies, so it provokes; an area, a touch or a summons does not.
     fn provokes(
         verb: &Cast,
         state: &GameState,
         ask: &Casting,
     ) -> Option<crate::opportunity::Provoked> {
-        verb.provokes(state, ask)
+        let ready = ready_from(state, verb.actor, verb.spell, ask.clone());
+        is_missile(&ready).then_some(crate::opportunity::Provoked::Shot)
     }
 
     fn act(verb: Cast, r: &mut Resolve<'_>, action: &Action, asked: Asked<Casting>) {

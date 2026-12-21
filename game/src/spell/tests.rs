@@ -585,7 +585,7 @@ fn a_refused_cast_is_done_refused_by_the_caster_for_its_reason() {
     let (mut state, _, missile) = mage();
     let player = state.player;
     spend_mana(&mut state, player, 8);
-    let asked = crate::action::preview(
+    let asked = crate::action::preview::<_, crate::spell::CastRules>(
         &state,
         Cast {
             actor: player,

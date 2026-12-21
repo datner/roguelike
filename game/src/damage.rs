@@ -6,7 +6,7 @@
 
 use hecs::Entity;
 
-use crate::action::{Action, Asked, How, On, Rules, Verb};
+use crate::action::{Action, Asked, On, Rules, Verb};
 use crate::base::resolve::{Mutate, Resolve};
 use crate::command::{Command, DamageCause};
 use crate::entity::{Armor, DamageTypes, Health, Ripples};
@@ -63,9 +63,6 @@ pub(crate) struct DamageRules;
 impl Rules<Damage> for DamageRules {
     fn on(verb: &Damage, state: &GameState) -> On {
         verb.on(state)
-    }
-    fn how(verb: &Damage, state: &GameState) -> How {
-        verb.how(state)
     }
     fn cost(verb: &Damage, state: &GameState) -> Option<i64> {
         verb.cost(state)
@@ -287,5 +284,7 @@ fn hurt_by(state: &GameState, cause: DamageCause) -> String {
 /// Tests use it (through `combat::preview_damage`); no frontend previews damage yet.
 #[cfg(test)]
 pub(crate) fn preview_dealt(state: &GameState, damage: Damage) -> i32 {
-    crate::action::preview(state, damage).ask.dealt()
+    crate::action::preview::<_, crate::damage::DamageRules>(state, damage)
+        .ask
+        .dealt()
 }

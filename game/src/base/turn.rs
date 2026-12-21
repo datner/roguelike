@@ -11,7 +11,6 @@ use std::ops::ControlFlow;
 
 use hecs::Entity;
 
-use crate::base::resolve::Resolve;
 use crate::blueprint::Blueprints;
 use crate::entity::{Position, SpawnSeq};
 use crate::event::{Ctx, Out, Side, settle};
@@ -60,8 +59,8 @@ impl Action {
     }
 
     /// `verb` as its actor would take it now.
-    pub(crate) fn of_verb<V: Verb>(state: &GameState, verb: &V) -> Self {
-        Self::of_rules::<V, ViaVerb>(state, verb)
+    pub(crate) fn of_verb<V: Verb, R: Rules<V>>(state: &GameState, verb: &V) -> Self {
+        Self::of_rules::<V, R>(state, verb)
     }
 
     /// `of_verb`, by the rules the routing names for `V` (the bracket's).
@@ -236,9 +235,6 @@ macro_rules! rules_with_act {
             fn on(verb: &$verb, state: &$crate::state::GameState) -> $crate::action::On {
                 $crate::action::Verb::on(verb, state)
             }
-            fn how(verb: &$verb, state: &$crate::state::GameState) -> $crate::action::How {
-                $crate::action::Verb::how(verb, state)
-            }
             fn cost(verb: &$verb, state: &$crate::state::GameState) -> Option<i64> {
                 $crate::action::Verb::cost(verb, state)
             }
@@ -275,39 +271,6 @@ macro_rules! rules_with_act {
     };
 }
 pub(crate) use rules_with_act;
-
-/// Every verb's rules still on `Verb`: groups 8 to 11 move each to a `<Verb>Rules`; slice 12
-/// deletes this.
-pub(crate) struct ViaVerb;
-
-impl<V: Verb> Rules<V> for ViaVerb {
-    fn on(verb: &V, state: &GameState) -> On {
-        verb.on(state)
-    }
-    fn how(verb: &V, state: &GameState) -> How {
-        verb.how(state)
-    }
-    fn cost(verb: &V, state: &GameState) -> Option<i64> {
-        verb.cost(state)
-    }
-    fn ask(verb: &V, state: &GameState) -> V::Ask {
-        verb.ask(state)
-    }
-    fn settle(verb: &V, state: &GameState, ask: V::Ask) -> V::Ask {
-        verb.settle(state, ask)
-    }
-    fn unreachable(verb: &V, state: &GameState, action: &Action, ask: &V::Ask) -> Option<ReasonId> {
-        verb.unreachable(state, action, ask)
-    }
-    fn provokes(verb: &V, state: &GameState, ask: &V::Ask) -> Option<crate::opportunity::Provoked> {
-        verb.provokes(state, ask)
-    }
-    /// `ViaVerb` only answers Consider-side questions (`Action::of_verb`, `preview`); no route
-    /// names it, so it has no Do. A verb that acts has its own `Rules`.
-    fn act(_verb: V, _r: &mut Resolve<'_>, _action: &Action, _asked: Asked<V::Ask>) -> V::Result {
-        unreachable!("{} runs through its Rules", V::NAME)
-    }
-}
 
 /// The Consider: fired as a question at the actor, then at what it acts on.
 /// Each handler gets the answer so far and returns it rewritten
@@ -507,12 +470,12 @@ pub(crate) fn consider<V: Verb, R: Rules<V>>(
 
 /// What `verb`'s Do would get if its actor took it now: its Consider and
 /// nothing more, so a preview and the action agree.
-pub(crate) fn preview<V: Verb>(state: &GameState, verb: V) -> Asked<V::Ask> {
+pub(crate) fn preview<V: Verb, R: Rules<V>>(state: &GameState, verb: V) -> Asked<V::Ask> {
     let action = Action {
         id: state.turn.next_id(),
-        ..Action::of_verb(state, &verb)
+        ..Action::of_verb::<V, R>(state, &verb)
     };
-    consider::<_, ViaVerb>(state, &action, verb)
+    consider::<_, R>(state, &action, verb)
 }
 
 /// Where an action's Consider and Done are heard, in order: the actor, then

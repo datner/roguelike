@@ -654,7 +654,8 @@ fn a_perform_out_of_reach_is_refused_by_its_own_consider_and_never_runs() {
         at: (4, 1),
     };
 
-    let refused = crate::action::preview(&state, verb).refused;
+    let refused =
+        crate::action::preview::<_, crate::technique::perform::PerformRules>(&state, verb).refused;
     let out_of_reach = state.blueprints.reasons().out_of_reach();
     assert_eq!(
         refused,

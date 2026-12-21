@@ -5,7 +5,7 @@
 use hecs::Entity;
 
 use crate::Place;
-use crate::action::{Action, Asked, How, On, Rules, Verb};
+use crate::action::{Action, Asked, On, Rules, Verb};
 use crate::base::resolve::{Mutate, Resolve};
 use crate::cost;
 use crate::entity::Position;
@@ -77,9 +77,6 @@ pub(crate) struct ClimbDownRules;
 impl Rules<ClimbDown> for ClimbDownRules {
     fn on(verb: &ClimbDown, state: &GameState) -> On {
         verb.on(state)
-    }
-    fn how(verb: &ClimbDown, state: &GameState) -> How {
-        verb.how(state)
     }
     fn cost(verb: &ClimbDown, state: &GameState) -> Option<i64> {
         verb.cost(state)

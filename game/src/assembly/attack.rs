@@ -1,6 +1,7 @@
 use hecs::Entity;
 
-use crate::action::{Action, Cause, How, On, Reach, Verb, rules_with_act};
+use crate::action::{Action, Asked, Cause, How, On, Reach, Rules, Verb};
+use crate::base::resolve::Resolve;
 use crate::combat;
 use crate::entity::{Hits, Strikes, Weapon};
 use crate::equipment;
@@ -31,14 +32,6 @@ impl Verb for Attack {
         [Some(self.attacker), Some(self.target)]
     }
 
-    fn how(&self, _state: &GameState) -> How {
-        How {
-            means: crate::means::Means::of(crate::means::MeansId::MELEE),
-            reach: Reach::Contact,
-            ..How::default()
-        }
-    }
-
     fn cost(&self, _state: &GameState) -> Option<i64> {
         None
     }
@@ -46,9 +39,29 @@ impl Verb for Attack {
     fn ask(&self, _state: &GameState) {}
 }
 
-rules_with_act!(AttackRules for Attack, |v, r, action| {
-    attack_resolve(r, action, v.attacker, v.target)
-});
+pub(crate) struct AttackRules;
+
+impl Rules<Attack> for AttackRules {
+    fn on(verb: &Attack, state: &GameState) -> On {
+        verb.on(state)
+    }
+    fn how(_verb: &Attack, _state: &GameState) -> How {
+        How {
+            means: crate::means::Means::of(crate::means::MeansId::MELEE),
+            reach: Reach::Contact,
+            ..How::default()
+        }
+    }
+    fn cost(verb: &Attack, state: &GameState) -> Option<i64> {
+        verb.cost(state)
+    }
+    fn ask(verb: &Attack, state: &GameState) {
+        verb.ask(state);
+    }
+    fn act(v: Attack, r: &mut Resolve<'_>, action: &Action, _asked: Asked<()>) {
+        attack_resolve(r, action, v.attacker, v.target)
+    }
+}
 
 impl From<Attack> for Command {
     fn from(verb: Attack) -> Self {

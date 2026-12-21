@@ -5,7 +5,7 @@
 
 use hecs::Entity;
 
-use crate::action::{Action, Asked, How, On, Rules, Verb};
+use crate::action::{Action, Asked, On, Rules, Verb};
 use crate::base::resolve::{Mutate, Resolve};
 use crate::entity::{Offered, Position};
 use crate::fx::Fx;
@@ -51,9 +51,6 @@ pub(crate) struct ForfeitRules;
 impl Rules<Forfeit> for ForfeitRules {
     fn on(verb: &Forfeit, state: &GameState) -> On {
         verb.on(state)
-    }
-    fn how(verb: &Forfeit, state: &GameState) -> How {
-        verb.how(state)
     }
     fn cost(verb: &Forfeit, state: &GameState) -> Option<i64> {
         verb.cost(state)

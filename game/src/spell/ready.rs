@@ -109,7 +109,8 @@ pub(crate) fn inspect_cast(
     }
     // No part asks where a cast is aimed: its own tile stands in.
     let at = ranged::position(state, actor).unwrap_or_default();
-    let asked = crate::action::preview(state, Cast { actor, spell, at });
+    let asked =
+        crate::action::preview::<_, crate::spell::CastRules>(state, Cast { actor, spell, at });
     let blocked = asked.refused.map(|why| {
         let with = name(reads, spell);
         state.blueprints.reasons().words(why.reason, &with, "")

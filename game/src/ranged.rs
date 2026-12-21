@@ -357,7 +357,17 @@ impl Rules<Throw> for ThrowRules {
         verb.on(state)
     }
     fn how(verb: &Throw, state: &GameState) -> How {
-        verb.how(state)
+        How {
+            means: crate::means::of(
+                state.reads(),
+                &state.blueprints,
+                &[Some(verb.item)],
+                MeansId::MISSILE,
+            ),
+            reach: Reach::Flight,
+            skills: shot_skills(state, ready_throw(state, verb.actor, verb.item).ok()),
+            with: Some(verb.item),
+        }
     }
     fn cost(verb: &Throw, state: &GameState) -> Option<i64> {
         verb.cost(state)
@@ -374,8 +384,16 @@ impl Rules<Throw> for ThrowRules {
     ) -> Option<ReasonId> {
         None
     }
-    fn provokes(verb: &Throw, state: &GameState, ask: &()) -> Option<crate::opportunity::Provoked> {
-        verb.provokes(state, ask)
+    /// Only a throw that will leave the hand: a refused one is none.
+    fn provokes(
+        verb: &Throw,
+        state: &GameState,
+        _ask: &(),
+    ) -> Option<crate::opportunity::Provoked> {
+        ready_throw(state, verb.actor, verb.item)
+            .and_then(|ready| check(state, verb.actor, &ready, verb.at))
+            .is_ok()
+            .then_some(crate::opportunity::Provoked::Shot)
     }
     /// Applies `Command::Throw`.
     fn act(verb: Throw, r: &mut Resolve<'_>, _action: &Action, _asked: Asked<()>) {
@@ -392,8 +410,16 @@ impl Rules<Fire> for FireRules {
     fn on(verb: &Fire, state: &GameState) -> On {
         verb.on(state)
     }
+    /// Its skills are its arrow's strike's (`skill::missile`), so a style's
+    /// principle that answers the shot (bow dancing's `ShootsFree`) scopes to
+    /// the launcher in hand, as a strike's does to the weapon.
     fn how(verb: &Fire, state: &GameState) -> How {
-        verb.how(state)
+        How {
+            means: Means::of(MeansId::MISSILE),
+            reach: Reach::Flight,
+            skills: shot_skills(state, ready_fire(state, verb.actor).ok()),
+            ..How::default()
+        }
     }
     fn cost(verb: &Fire, state: &GameState) -> Option<i64> {
         verb.cost(state)
@@ -410,8 +436,12 @@ impl Rules<Fire> for FireRules {
     ) -> Option<ReasonId> {
         None
     }
-    fn provokes(verb: &Fire, state: &GameState, ask: &()) -> Option<crate::opportunity::Provoked> {
-        verb.provokes(state, ask)
+    /// Only a shot that will be loosed: a refused one (`fire` logs why) is none.
+    fn provokes(verb: &Fire, state: &GameState, _ask: &()) -> Option<crate::opportunity::Provoked> {
+        ready_fire(state, verb.actor)
+            .and_then(|ready| check(state, verb.actor, &ready, verb.at))
+            .is_ok()
+            .then_some(crate::opportunity::Provoked::Shot)
     }
     /// Applies `Command::Fire`.
     fn act(verb: Fire, r: &mut Resolve<'_>, _action: &Action, _asked: Asked<()>) {
@@ -511,20 +541,6 @@ impl Verb for Land {
         [Some(self.missile), None]
     }
 
-    fn how(&self, state: &GameState) -> How {
-        How {
-            means: crate::means::of(
-                state.reads(),
-                &state.blueprints,
-                &[Some(self.missile)],
-                MeansId::MISSILE,
-            ),
-            reach: Reach::Flight,
-            with: Some(self.missile),
-            ..How::default()
-        }
-    }
-
     /// A consequence: the shot or throw that sent it has paid.
     fn cost(&self, _state: &GameState) -> Option<i64> {
         None
@@ -541,7 +557,17 @@ impl Rules<Land> for LandRules {
         verb.on(state)
     }
     fn how(verb: &Land, state: &GameState) -> How {
-        verb.how(state)
+        How {
+            means: crate::means::of(
+                state.reads(),
+                &state.blueprints,
+                &[Some(verb.missile)],
+                MeansId::MISSILE,
+            ),
+            reach: Reach::Flight,
+            with: Some(verb.missile),
+            ..How::default()
+        }
     }
     fn cost(verb: &Land, state: &GameState) -> Option<i64> {
         verb.cost(state)
@@ -654,33 +680,11 @@ impl Verb for Throw {
         [Some(self.actor), Some(self.item)]
     }
 
-    fn how(&self, state: &GameState) -> How {
-        How {
-            means: crate::means::of(
-                state.reads(),
-                &state.blueprints,
-                &[Some(self.item)],
-                MeansId::MISSILE,
-            ),
-            reach: Reach::Flight,
-            skills: shot_skills(state, ready_throw(state, self.actor, self.item).ok()),
-            with: Some(self.item),
-        }
-    }
-
     fn cost(&self, _state: &GameState) -> Option<i64> {
         Some(cost::THROW)
     }
 
     fn ask(&self, _state: &GameState) {}
-
-    /// Only a throw that will leave the hand: a refused one is none.
-    fn provokes(&self, state: &GameState, _ask: &()) -> Option<crate::opportunity::Provoked> {
-        ready_throw(state, self.actor, self.item)
-            .and_then(|ready| check(state, self.actor, &ready, self.at))
-            .is_ok()
-            .then_some(crate::opportunity::Provoked::Shot)
-    }
 }
 
 impl From<Throw> for Command {
@@ -702,31 +706,11 @@ impl Verb for Fire {
         On::Tile(self.at.0, self.at.1)
     }
 
-    /// Its skills are its arrow's strike's (`skill::missile`), so a style's
-    /// principle that answers the shot (bow dancing's `ShootsFree`) scopes to
-    /// the launcher in hand, as a strike's does to the weapon.
-    fn how(&self, state: &GameState) -> How {
-        How {
-            means: Means::of(MeansId::MISSILE),
-            reach: Reach::Flight,
-            skills: shot_skills(state, ready_fire(state, self.actor).ok()),
-            ..How::default()
-        }
-    }
-
     fn cost(&self, _state: &GameState) -> Option<i64> {
         Some(cost::FIRE)
     }
 
     fn ask(&self, _state: &GameState) {}
-
-    /// Only a shot that will be loosed: a refused one (`fire` logs why) is none.
-    fn provokes(&self, state: &GameState, _ask: &()) -> Option<crate::opportunity::Provoked> {
-        ready_fire(state, self.actor)
-            .and_then(|ready| check(state, self.actor, &ready, self.at))
-            .is_ok()
-            .then_some(crate::opportunity::Provoked::Shot)
-    }
 }
 
 impl From<Fire> for Command {

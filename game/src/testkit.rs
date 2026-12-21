@@ -505,9 +505,6 @@ impl crate::action::Rules<Resist> for ResistRules {
     fn on(verb: &Resist, state: &GameState) -> On {
         verb.on(state)
     }
-    fn how(verb: &Resist, state: &GameState) -> crate::action::How {
-        verb.how(state)
-    }
     fn cost(verb: &Resist, state: &GameState) -> Option<i64> {
         verb.cost(state)
     }
@@ -1365,7 +1362,8 @@ mod tests {
     #[test]
     fn the_preview_names_the_check_before_the_blow() {
         let (state, succubus, _) = temptation(CERTAIN);
-        let asked = preview(&state, blow(&state, state.player, succubus));
+        let asked =
+            preview::<_, crate::strike::StrikeRules>(&state, blow(&state, state.player, succubus));
         let why = asked.refused.expect("she refuses the blow as it stands");
         assert_eq!(why.by, succubus);
         assert_eq!(state.blueprints.reasons().says(why.reason), TESTED);

@@ -9,9 +9,7 @@ use std::ops::ControlFlow;
 
 use hecs::Entity;
 
-use crate::action::{
-    Action, Any, Asked, Attempt, Cause, Commit, How, On, Reach, Rules, Verb, VerbId,
-};
+use crate::action::{Action, Any, Asked, Attempt, Cause, Commit, On, Reach, Rules, Verb, VerbId};
 use crate::base::resolve::{Mutate, Resolve};
 use crate::combat::{Dice, Outcome};
 use crate::command::{Command, Move};
@@ -66,7 +64,7 @@ impl Blow {
             && crate::style::answers(
                 state.reads(),
                 foe,
-                &Action::of_verb(state, &fire),
+                &Action::of_verb::<_, crate::ranged::FireRules>(state, &fire),
                 Does::PointBlank,
             )
         {
@@ -144,7 +142,11 @@ pub fn step_opportunists(state: &GameState, dir: crate::input::Dir) -> Vec<Threa
         actor: state.player,
         dir,
     };
-    named(state, &Action::of_verb(state, &step), Provoked::Step { to })
+    named(
+        state,
+        &Action::of_verb::<_, crate::assembly::movement::MoveRules>(state, &step),
+        Provoked::Step { to },
+    )
 }
 
 /// Who would strike the player for the shot `action` (a `Fire`, `Throw`,
@@ -164,7 +166,7 @@ pub(crate) fn step_provokes(state: &GameState, actor: Entity, dir: crate::input:
         &state.sight(),
         &state.blueprints,
         state.now,
-        &Action::of_verb(state, &Move { actor, dir }),
+        &Action::of_verb::<_, crate::assembly::movement::MoveRules>(state, &Move { actor, dir }),
         Provoked::Step {
             to: (x + dx, y + dy),
         },
@@ -291,9 +293,6 @@ pub(crate) struct FreeBlowRules;
 impl Rules<FreeBlow> for FreeBlowRules {
     fn on(verb: &FreeBlow, state: &GameState) -> On {
         verb.on(state)
-    }
-    fn how(verb: &FreeBlow, state: &GameState) -> How {
-        verb.how(state)
     }
     fn cost(verb: &FreeBlow, state: &GameState) -> Option<i64> {
         verb.cost(state)
@@ -478,7 +477,7 @@ mod tests {
             actor: state.player,
             at: (5, 9),
         };
-        let shot = Action::of_verb(&state, &fire);
+        let shot = Action::of_verb::<_, crate::ranged::FireRules>(&state, &fire);
         assert_eq!(shot_opportunists(&state, &shot).len(), 2);
         // A bump at a creature is no walk, so it warns of nothing.
         assert!(step_opportunists(&state, Dir::E).is_empty());
@@ -831,7 +830,10 @@ mod tests {
                 actor: player,
                 at: (5, 9),
             };
-            let warned = shot_opportunists(&state, &Action::of_verb(&state, &fire));
+            let warned = shot_opportunists(
+                &state,
+                &Action::of_verb::<_, crate::ranged::FireRules>(&state, &fire),
+            );
             assert_eq!(warned.len(), drawn, "level {level}");
             state.run(fire.into());
             assert_eq!(blows(&state), drawn, "level {level}");
