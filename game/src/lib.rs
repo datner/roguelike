@@ -115,7 +115,7 @@ pub mod command {
         Move, Wait, close_door, drop_item, fall, fightable_at, floor_items_under, pick_up, place,
         relocate, sink, thing_blocks, walks_to,
     };
-    #[cfg(any(test, feature = "testing"))]
+    #[cfg(test)]
     pub(crate) use crate::assembly::route::apply_commands;
     #[cfg(test)]
     pub(crate) use crate::assembly::route::bracket_with;
