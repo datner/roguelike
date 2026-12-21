@@ -269,8 +269,9 @@ fn apply_bookkeeping(r: &mut Resolve<'_>, command: Command) {
         | Command::Pay(..)
         | Command::Perform(..)
         | Command::FreeBlow(..)
-        // The clock is the drain's own (ADR 0006); this arm never runs.
-        | Command::AdvanceClock { .. } => {}
+        // The clock and the reaping list are the drain's own (ADR 0006, 0048); these arms never run.
+        | Command::AdvanceClock { .. }
+        | Command::Reap(..) => {}
         #[cfg(test)]
         Command::Eat(..) | Command::Resist(..) => {}
         // Slice 4 of docs/plans/sparks.md says what a spark brings.
@@ -284,7 +285,6 @@ fn apply_bookkeeping(r: &mut Resolve<'_>, command: Command) {
         Command::SetRoute { actor, to } => {
             state.give(actor, crate::entity::Route { to });
         }
-        Command::Reap(entity) => state.reaping.push(entity),
         Command::UpdateFov => {
             fov::update(state);
             crate::lore::sight(state);

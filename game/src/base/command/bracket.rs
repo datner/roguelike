@@ -125,12 +125,12 @@ fn drain_impl(state: &mut GameState, routing: Routing, due_timers: bool) {
             return;
         }
         applied += 1;
-        // The clock is the kernel's own field (ADR 0006): the drain moves it here,
-        // never through a `Resolve`.
-        if let Command::AdvanceClock { ticks } = command {
-            time::advance_clock(state, ticks);
-        } else {
-            (routing.route)(state, command);
+        // The clock and the reaping list are the kernel's own fields (ADR 0006, 0048):
+        // the drain moves them here, never through a `Resolve`.
+        match command {
+            Command::AdvanceClock { ticks } => time::advance_clock(state, ticks),
+            Command::Reap(entity) => state.reaping.push(entity),
+            other => (routing.route)(state, other),
         }
     }
 }
