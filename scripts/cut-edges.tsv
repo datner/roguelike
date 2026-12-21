@@ -1,6 +1,5 @@
 # set	from	to	count	why: edges leaving a core set (scripts/modgraph.sh game --leaving SET); the file only shrinks (units.sh)
 base	command	spell	1	slice 7: moved command names spell; closes in slice 8 when spell's types move to base
-base	command	strike	1	slice 7: moved command names strike; closes in slice 8 when strike's types move to base
 base	command	verbs	1	slice 7: moved command names verbs; closes in slice 10 when verbs's types move to base
 base	input	view	1	open
 base	time	ai	1	open
@@ -13,8 +12,6 @@ base	dungeon	surface	1	slice 11f: moved into base whole and names surface; close
 base	equipment	ammo	1	slice 11f: moved into base whole and names ammo; closes when its types move to base (11h to 11j)
 base	find	craft	1	slice 11f: moved into base whole and names craft; closes when its types move to base (11h to 11j)
 base	style	combat	1	slice 11f: moved into base whole and names combat; closes when its types move to base (11h to 11j)
-base	style	skill	1	slice 11f: moved into base whole and names skill; closes when its types move to base (11h to 11j)
-base	style	strike	1	slice 11f: moved into base whole and names strike; closes when its types move to base (11h to 11j)
 base	style	view	1	slice 11f: moved into base whole and names view; closes when its types move to base (11h to 11j)
 base	skill_book	combat	1	slice 11f: moved into base whole and names combat; closes when its types move to base (11h to 11j)
 base	camp	surface	1	slice 11f: moved into base whole and names surface; closes when its types move to base (11h to 11j)
@@ -28,3 +25,4 @@ base	save	assembly	1	slice 11g: moved into base whole and names assembly; closes
 base	movement	assembly	1	slice 11h: moved into base and names assembly; closes when its types move to base (11i to 11j)
 base	verbs	command	1	slice 11h: moved into base and names command; closes when its types move to base (11i to 11j)
 base	verbs	effect	1	slice 11h: moved into base and names effect; closes when its types move to base (11i to 11j)
+base	strike	combat	1	slice 11j: moved into base and names combat; closes when its types move to base (11j)

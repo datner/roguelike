@@ -161,31 +161,7 @@ fn clear_between(state: &GameState, from: Position, to: Position) -> bool {
 
 pub(crate) use crate::base::strike::Struck;
 
-/// `attacker` strikes `target` with `dice`. Its own module, as `Damage` is:
-/// it asks (the odds) and reports (the outcome), with handlers on both.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Strike {
-    pub attacker: Entity,
-    pub target: Entity,
-    pub dice: Dice,
-    /// The technique that struck it; its `uses` are the skills the strike
-    /// trains, instead of the weapon's.
-    pub via: Option<Entity>,
-    /// Percent added to the damage rolled (a technique's `BlowMods`).
-    pub damage_pct: i32,
-    /// Percent more the attacker learns from it.
-    pub xp_pct: u32,
-    /// How it finds its target: `Contact` for a blow, `Flight` for a shot or
-    /// throw (and the preview of its odds).
-    pub reach: Reach,
-    /// How a missile left its shooter, for a shot or throw's strike: its
-    /// skills are the missile's, not the weapon's.
-    pub launch: Option<Launch>,
-    /// What its kind of strike is unless a part it is done with names other
-    /// means (`Delivers`): the action's means is read from the world
-    /// (`how_in`).
-    pub means: MeansId,
-}
+pub(crate) use crate::base::strike::Strike;
 
 impl Verb for Strike {
     const NAME: &'static str = "Strike";

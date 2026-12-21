@@ -110,7 +110,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/state/mutation.rs` (~200) — Changing the world: `Spawn` creates, the checked helpers change.
 - [module] `game/src/base/state/read.rs` (~100) — Reading parts (docs/plans/game-split.md, Part access): one entity asked for typed parts.
 - [module] `game/src/base/state/tests.rs` (~1000) — (no module doc).
-- [module] `game/src/base/strike.rs` (~100) — What a strike reports, as a value. The blow's rules stay in `strike`, which re-exports this.
+- [module] `game/src/base/strike.rs` (~100) — What a strike carries and reports, as a value. The blow's rules stay in `strike`, which re-exports this.
 - [module] `game/src/base/style.rs` (~1500) — Styles (ADR 0019): practices a creature discovers and follows. A style grows by uses that follow it; its principles switch on at levels of its skill, so a fresh style changes nothing. Known styles are carried and inert; the followed one is attached.
 - [module] `game/src/base/technique/aim.rs` (~300) — (no module doc).
 - [module] `game/src/base/technique/defs.rs` (~300) — (no module doc).
