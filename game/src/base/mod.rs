@@ -50,6 +50,7 @@ pub mod rarity;
 pub(crate) mod reason;
 pub(crate) mod reasons;
 pub mod resolve;
+pub mod rest;
 pub mod rng;
 pub(crate) mod save;
 pub(crate) mod scratch;

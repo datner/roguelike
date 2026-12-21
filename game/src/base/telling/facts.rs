@@ -9,7 +9,6 @@ use crate::base::health::Health;
 use crate::base::skill::Domain;
 use crate::base::state::GameState;
 use crate::base::telling::ledger::Deepest;
-use crate::combat;
 
 /// What a skill does in a fight, as the facts need it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -535,7 +534,7 @@ pub(crate) fn of_life(
 
 /// The facts of the player's death, from the death just recorded, the ledger and the
 /// world as it was when they fell. Called once, from the death itself.
-pub(crate) fn of_death(state: &GameState) -> Facts {
+pub(crate) fn of_death(state: &GameState, outnumbered: u32) -> Facts {
     let mut facts = Facts::default();
     let player = state.player;
     let ledger = state
@@ -582,7 +581,7 @@ pub(crate) fn of_death(state: &GameState) -> Facts {
         30 + share(amount, max) * 7 / 10,
     );
 
-    let numbers = combat::outnumbered(state, player);
+    let numbers = outnumbered;
     if numbers >= 1 {
         facts.add(Fact::Numbers(numbers), 30 + 20 * numbers);
     }
@@ -1129,7 +1128,7 @@ mod tests {
     }
 
     fn has(state: &GameState, matches: impl Fn(&Fact) -> bool) -> bool {
-        of_death(state).has(matches)
+        of_death(state, 0).has(matches)
     }
 
     #[test]

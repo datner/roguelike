@@ -226,22 +226,7 @@ pub fn rest_step(state: &mut GameState) -> bool {
 /// just woken.
 pub(crate) const JUST_WOKEN: u64 = 5;
 
-/// Health still to regain on this floor, for the status line; `None` for a
-/// creature that doesn't regenerate.
-pub fn budget(state: &GameState) -> Option<u32> {
-    let player = state.player;
-    if !state
-        .entity(player)
-        .is_some_and(|view| view.has::<Regeneration>())
-    {
-        return None;
-    }
-    Some(
-        state
-            .part::<RestBudget>(player)
-            .map_or(0, |budget| budget.left),
-    )
-}
+pub use crate::base::rest::budget;
 
 #[cfg(test)]
 mod tests {

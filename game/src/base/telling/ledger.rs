@@ -14,10 +14,10 @@ use crate::base::components::{Dead, Name};
 use crate::base::entity::{Ammo, Giver, Launcher, Position, SpawnSeq};
 use crate::base::health::Health;
 use crate::base::resolve::Mutate;
+use crate::base::rest;
 use crate::base::spell;
 use crate::base::state::{GameState, Reads};
 use crate::map::Tile;
-use crate::rest;
 
 /// How many exchanges a fight keeps: about the last minute of it.
 pub const EXCHANGES: usize = 16;

@@ -61,7 +61,10 @@ pub(crate) fn die(r: &mut Resolve<'_>, entity: Entity) {
         };
         // `of_death` reads the death it completes.
         *r.beside().death = Some(death);
-        let facts = crate::telling::facts::of_death(r.state());
+        let facts = crate::telling::facts::of_death(
+            r.state(),
+            crate::combat::outnumbered(r.state(), r.state().player),
+        );
         if let Some(death) = r.beside().death.as_mut() {
             death.facts = facts;
         }
