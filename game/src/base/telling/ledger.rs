@@ -8,12 +8,15 @@ use serde::{Deserialize, Serialize};
 
 use crate::base::resolve::Resolve;
 
+use crate::base::combat::Outcome;
+use crate::base::components::{Dead, Name};
+use crate::base::entity::{Ammo, Giver, Launcher, Position, SpawnSeq};
+use crate::base::health::Health;
 use crate::base::resolve::Mutate;
-use crate::combat::Outcome;
 use crate::command::DamageCause;
-use crate::entity::{Ammo, Dead, Giver, Health, Launcher, Name, Position, SpawnSeq};
 use crate::map::Tile;
 use crate::state::{GameState, Reads};
+use crate::{rest, spell};
 
 /// How many exchanges a fight keeps: about the last minute of it.
 pub const EXCHANGES: usize = 16;
@@ -240,12 +243,12 @@ pub(crate) fn pools(state: &GameState) -> Pools {
         }
     }
     Pools {
-        rest: matches!(state.place, crate::dive::Place::Floor { .. })
-            .then(|| crate::rest::budget(state))
+        rest: matches!(state.place, crate::base::dive::Place::Floor { .. })
+            .then(|| rest::budget(state))
             .flatten(),
-        stamina: crate::technique::stamina(state, player)
+        stamina: crate::base::technique::stamina(state, player)
             .map(|(pool, rates)| pool.current(rates, state.now)),
-        mana: crate::spell::pool(state.reads(), player)
+        mana: spell::pool(state.reads(), player)
             .map(|(pool, rates)| pool.current(rates, state.now)),
         arrows: (shoots || arrows > 0).then_some(arrows),
     }
@@ -558,7 +561,7 @@ pub(crate) fn keep(r: &mut Resolve<'_>) {
 
 /// Notes health and pools on arriving at a floor (`dive::enter`).
 pub(crate) fn arrive(state: &mut GameState) {
-    let crate::dive::Place::Floor { dungeon, floor, .. } = state.place.clone() else {
+    let crate::base::dive::Place::Floor { dungeon, floor, .. } = state.place.clone() else {
         return;
     };
     let Some(health) = health(state, state.player) else {
@@ -594,7 +597,7 @@ pub(crate) fn open(state: &GameState, (x, y): (i32, i32)) -> bool {
     Tile::is_open(state.map.get(x, y))
         && !state
             .select::<&Position>()
-            .with::<&crate::entity::BlocksMovement>()
+            .with::<&crate::base::components::BlocksMovement>()
             .iter()
             .any(|pos| (pos.x, pos.y) == (x, y))
 }

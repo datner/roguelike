@@ -9,8 +9,9 @@
 use hecs::Entity;
 use serde::Deserialize;
 
-use crate::blueprint::{BlueprintError, Blueprints};
-use crate::entity::Delivers;
+use crate::base::blueprint::BlueprintError;
+use crate::base::blueprints::Blueprints;
+use crate::base::entity::Delivers;
 use crate::state::Reads;
 
 /// The three the game's own code builds strikes with: a means file must list

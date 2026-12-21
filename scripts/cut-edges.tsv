@@ -1,1 +1,29 @@
 # set	from	to	count	why: edges leaving a core set (scripts/modgraph.sh game --leaving SET); the file only shrinks (units.sh)
+base	blueprints	fov	1	open: fov::FAR
+base	blueprints	spark	1	open: spark::Gift, spark::SparkTable, spark::resolve, spark::resolve_table
+base	blueprints	vault	1	open: vault::Vault, vault::check
+base	camp	ranged	2	open: ranged::distance
+base	camp	vault	2	open: vault::Mark, vault::mark, vault::shortest
+base	command	assembly	1	open: assembly::route
+base	content	spark	1	open: spark::SparkTable
+base	content	vault	1	open: vault::Vault
+base	discovery	view	1	open: view::facts
+base	entity	spark	1	open: spark::SparkEntry
+base	hint	ai	1	open: ai::intents
+base	hint	combat	1	open: combat::outnumbered
+base	hint	vault	1	open: vault::sign_seen
+base	resolve	vault	1	open: vault::Placed
+base	resolve	view	1	open: view::DeathView
+base	skill_book	fx	1	open: fx::at
+base	skill_book	rating	1	open: rating::faced, rating::rating
+base	state	health	1	open: health::start
+base	state	laid	1	open: laid::start
+base	state	rest	1	open: rest::schedule, rest::start
+base	state	vault	1	open: vault::Placed
+base	state	view	1	open: view::DeathView
+base	technique	effect	1	open: effect::apply_effect_resolve, effect::braces, effect::unbalance_resolve
+base	technique	explore	1	open: explore::known_hazards
+base	technique	sleep	1	open: sleep::harmed
+base	telling	combat	1	open: combat::outnumbered
+base	telling	rest	1	open: rest::budget
+base	telling	spell	1	open: spell::pool

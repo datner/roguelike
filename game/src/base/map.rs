@@ -230,7 +230,9 @@ pub(crate) mod tests {
             actor: state.player,
             dir: crate::Dir::E,
         }));
-        let at = state.part::<crate::entity::Position>(state.player).unwrap();
+        let at = state
+            .part::<crate::base::entity::Position>(state.player)
+            .unwrap();
         assert_eq!((at.x, at.y), (1, 1));
     }
 
@@ -244,14 +246,14 @@ pub(crate) mod tests {
 
     #[test]
     fn a_creature_paths_round_a_slit() {
-        use crate::spawn::Spawn;
+        use crate::base::spawn::Spawn;
         let mut state = crate::state::tests::bare_state();
         for y in 1..=2 {
             state.map.set(3, y, Tile::Slit);
         }
         assert!(!Tile::is_way(state.map.get(3, 1)));
         let goblin = state.spawn(Spawn::blueprint("Goblin").at(4, 1)).unwrap();
-        let from = crate::entity::Position { x: 4, y: 1 };
+        let from = crate::base::entity::Position { x: 4, y: 1 };
         let dir = crate::ai::path_step(&state, goblin, from, (2, 1)).expect("a way round");
         let (dx, dy) = dir.delta();
         assert_ne!(state.map.get(from.x + dx, from.y + dy), Some(&Tile::Slit));

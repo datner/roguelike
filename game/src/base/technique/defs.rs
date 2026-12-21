@@ -1,8 +1,9 @@
 use serde::{Deserialize, Serialize};
 
-use crate::blueprint::BlueprintId;
-use crate::entity::{Combo, Need, PartKind, Rider, StyleBonus, Technique};
-use crate::skill::{Domain, SkillBook, SkillId};
+use crate::base::blueprint::BlueprintId;
+use crate::base::entity::{Combo, Need, PartKind, Rider, StyleBonus, Technique};
+use crate::base::skill::{Domain, SkillId};
+use crate::base::skill_book::SkillBook;
 
 /// A `Technique` as written in RON and saves: skills and effects by name.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

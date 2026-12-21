@@ -8,16 +8,17 @@
 
 use hecs::{Component, DynamicBundle, Entity, Query};
 
-use crate::action::ActionId;
+use crate::base::action::ActionId;
+use crate::base::blueprint::BlueprintError;
+use crate::base::fx::Fx;
+use crate::base::skill_book::SkillBook;
 use crate::base::spawn::Spawn;
-use crate::blueprint::BlueprintError;
+use crate::base::time::{Tick, Timer};
 use crate::command::Command;
-use crate::fx::Fx;
 use crate::map::Map;
 use crate::rng::Rngs;
-use crate::skill::SkillBook;
 use crate::state::{GameState, Kept, Memory, MessageLog, Reads};
-use crate::time::{Tick, Timer};
+use crate::{vault, view};
 
 /// The primitives of the mutation capability, one trait for what holds it: `Resolve` (an
 /// applier's), `Building` (a world under construction) and `GameState` itself, which code that
@@ -72,16 +73,16 @@ pub(crate) struct Beside<'a> {
     pub fx: &'a mut Vec<Fx>,
     pub rngs: &'a mut Rngs,
     pub memory: &'a mut Memory,
-    pub place: &'a mut crate::dive::Place,
+    pub place: &'a mut crate::base::dive::Place,
     pub dives: &'a mut u32,
     pub phase: &'a mut String,
     pub kept: &'a mut Kept,
-    pub vaults: &'a mut Vec<crate::vault::Placed>,
+    pub vaults: &'a mut Vec<vault::Placed>,
     pub halls: &'a mut Vec<Vec<(i32, i32)>>,
     pub explore_slivers: &'a mut bool,
     pub last_hurt: &'a mut Option<(String, i32, bool, bool)>,
     pub game_over: &'a mut bool,
-    pub death: &'a mut Option<crate::view::DeathView>,
+    pub death: &'a mut Option<view::DeathView>,
 }
 
 impl GameState {
@@ -260,7 +261,7 @@ impl<'a> Resolve<'a> {
 
     /// Schedules `timer` at `at`: add only, ADR 0006's timestamps stay the kernel's.
     pub(crate) fn schedule(&mut self, at: Tick, timer: Timer) {
-        crate::time::schedule(self.state, at, timer);
+        crate::base::time::schedule(self.state, at, timer);
     }
 
     /// The id the next minted action gets.

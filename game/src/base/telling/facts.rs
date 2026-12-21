@@ -5,8 +5,10 @@
 use serde::{Deserialize, Serialize};
 
 use super::ledger::{Blow, Exchange, Landed, Ledger, Pool, Who};
-use crate::entity::{Deepest, Health};
-use crate::skill::Domain;
+use crate::base::health::Health;
+use crate::base::skill::Domain;
+use crate::base::telling::ledger::Deepest;
+use crate::combat;
 use crate::state::GameState;
 
 /// What a skill does in a fight, as the facts need it.
@@ -414,7 +416,10 @@ fn share(part: i32, whole: i32) -> u32 {
 }
 
 /// What a skill does in a fight; `None` for one that is no fighting skill.
-fn kind_of(book: &crate::skill::SkillBook, id: crate::skill::SkillId) -> Option<SkillKind> {
+fn kind_of(
+    book: &crate::base::skill_book::SkillBook,
+    id: crate::base::skill::SkillId,
+) -> Option<SkillKind> {
     let core = book.core();
     match book.get(id)?.domain {
         Domain::Magic => Some(SkillKind::Spell),
@@ -429,13 +434,16 @@ fn kind_of(book: &crate::skill::SkillBook, id: crate::skill::SkillId) -> Option<
 /// The best fighting skill (martial or magic), its level and kind.
 fn best_skill(state: &GameState) -> Option<(String, u32, SkillKind)> {
     let book = state.blueprints.skills();
-    let skills = state.part::<crate::entity::Skills>(state.player)?.0.clone();
+    let skills = state
+        .part::<crate::base::entity::Skills>(state.player)?
+        .0
+        .clone();
     skills
         .into_iter()
         .filter_map(|(id, xp)| {
             let def = book.get(id)?;
             let kind = kind_of(book, id)?;
-            let level = crate::skill::level(xp);
+            let level = crate::base::skill_book::level(xp);
             (level > 0).then(|| (def.name.clone(), level, kind))
         })
         .max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(&a.0)))
@@ -458,15 +466,15 @@ pub const CAMP_KNOWS: [Key; 7] = [
 /// what camp saw of the life. `gap` is the index of how long ago it ended (`Legacy::gaps`,
 /// shortest first), `ago` that gap's name. Who may know which of them is the speaker's `know`.
 pub(crate) fn of_life(
-    blueprints: &crate::blueprint::Blueprints,
-    record: &crate::legacy::Record,
+    blueprints: &crate::base::blueprints::Blueprints,
+    record: &crate::base::legacy::Record,
     gap: usize,
     ago: &str,
 ) -> Facts {
     let mut facts = record.facts.clone().unwrap_or_default();
     let below = match &record.place {
-        crate::dive::Place::Floor { dungeon, .. } => Some(dungeon.clone()),
-        crate::dive::Place::Camp => None,
+        crate::base::dive::Place::Floor { dungeon, .. } => Some(dungeon.clone()),
+        crate::base::dive::Place::Camp => None,
     };
     if let Some(dungeon) = below {
         facts.add(Fact::WentDown { dungeon }, 60);
@@ -495,14 +503,14 @@ pub(crate) fn of_life(
     let named = |name: &String| {
         let found = blueprints.get(name)?;
         let noun = found.components.iter().find_map(|part| match part {
-            crate::blueprint::ComponentDef::Name(noun) => Some(noun.0.clone()),
+            crate::base::blueprints::ComponentDef::Name(noun) => Some(noun.0.clone()),
             _ => None,
         })?;
         let weapon = found.components.iter().any(|part| {
             matches!(
                 part,
-                crate::blueprint::ComponentDef::Weapon(_)
-                    | crate::blueprint::ComponentDef::Launcher(_)
+                crate::base::blueprints::ComponentDef::Weapon(_)
+                    | crate::base::blueprints::ComponentDef::Launcher(_)
             )
         });
         Some((noun, weapon))
@@ -574,7 +582,7 @@ pub(crate) fn of_death(state: &GameState) -> Facts {
         30 + share(amount, max) * 7 / 10,
     );
 
-    let numbers = crate::combat::outnumbered(state, player);
+    let numbers = combat::outnumbered(state, player);
     if numbers >= 1 {
         facts.add(Fact::Numbers(numbers), 30 + 20 * numbers);
     }
@@ -603,7 +611,7 @@ pub(crate) fn of_death(state: &GameState) -> Facts {
         facts.add(Fact::JustWoken, 70);
     }
 
-    if let Some(pos) = state.part::<crate::entity::Position>(player) {
+    if let Some(pos) = state.part::<crate::base::entity::Position>(player) {
         let free = super::ledger::neighbours((pos.x, pos.y))
             .into_iter()
             .filter(|&tile| super::ledger::open(state, tile))
@@ -694,7 +702,7 @@ pub(crate) fn of_death(state: &GameState) -> Facts {
     }
 
     let mut deepest = false;
-    if let crate::dive::Place::Floor { dungeon, floor, .. } = &state.place {
+    if let crate::base::dive::Place::Floor { dungeon, floor, .. } = &state.place {
         let before = state
             .part::<Deepest>(player)
             .and_then(|deepest| deepest.of(dungeon));
@@ -782,7 +790,7 @@ pub(crate) fn of_death(state: &GameState) -> Facts {
     }
 
     if deepest
-        && let (Some(arrival), crate::dive::Place::Floor { dungeon, floor, .. }) =
+        && let (Some(arrival), crate::base::dive::Place::Floor { dungeon, floor, .. }) =
             (&wear.arrival, &state.place)
         && arrival.dungeon == *dungeon
         && arrival.floor == *floor
@@ -861,8 +869,8 @@ pub fn arrival(families: &[Family]) -> Facts {
 /// Whether `family` lives on no earlier floor of `dungeon` in `phase`. Every family is on no
 /// earlier floor of the first, where nothing is new yet, so nothing is new there.
 fn new_here(
-    blueprints: &crate::blueprint::Blueprints,
-    dungeon: &crate::dungeon::Dungeon,
+    blueprints: &crate::base::blueprints::Blueprints,
+    dungeon: &crate::base::dungeon::Dungeon,
     phase: &str,
     floor: u32,
     family: &str,
@@ -887,8 +895,9 @@ fn new_here(
 /// The facts of the floor the player has just reached: its creatures (the player's enemies),
 /// grouped by family. Reads the world only; draws nothing.
 pub(crate) fn of_arrival(state: &GameState) -> Facts {
-    use crate::entity::{Dead, Dozing, Made, Name, Position, Sighted};
-    let crate::dive::Place::Floor {
+    use crate::base::components::{Dead, Name};
+    use crate::base::entity::{Dozing, Made, Position, Sighted};
+    let crate::base::dive::Place::Floor {
         dungeon,
         phase,
         floor,
@@ -975,7 +984,7 @@ pub const GROUND: [(&str, u32); 6] = [
 /// player stands in one. Only what is seen, so a line built from it never says what is not
 /// there (docs/plans/strata.md, The arrival is told from the ground).
 fn ground(state: &GameState) -> Vec<(&'static str, usize)> {
-    use crate::entity::{Light, Position};
+    use crate::base::entity::{Light, Position};
     use crate::map::Tile;
     let map = &state.map;
     let seen = |x: i32, y: i32| state.memory.visible.get(x, y) == Some(&true);

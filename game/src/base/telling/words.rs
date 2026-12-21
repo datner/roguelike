@@ -12,7 +12,7 @@ use super::facts::{Band, Fact, Facts, Key, SkillKind};
 use super::ledger::Pool;
 use super::tell::State;
 use super::traces::Traces;
-use crate::blueprint::BlueprintError;
+use crate::base::blueprint::BlueprintError;
 use crate::content::{Content, Source, Table, optional, required};
 
 /// The attitude an angle or a fragment has; an angle leans to fragments of its own.
@@ -311,7 +311,7 @@ pub enum On {
 impl On {
     /// Whether the fragment told last in a sentence is one it hangs on.
     #[must_use]
-    pub fn holds(&self, told: &crate::telling::Told) -> bool {
+    pub fn holds(&self, told: &crate::base::telling::Told) -> bool {
         match self {
             Self::Id(id) => *id == told.fragment,
             Self::Of(key, role) => told.fact == *key && told.role == *role,

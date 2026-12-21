@@ -7,10 +7,11 @@ use rand::RngExt;
 use rand_pcg::Pcg64;
 use serde::{Deserialize, Serialize};
 
+use crate::base::blueprint::{BlueprintError, BlueprintId};
+use crate::base::blueprints::{Blueprints, ComponentDef};
 use crate::base::craft;
-use crate::blueprint::{BlueprintError, BlueprintId, Blueprints, ComponentDef};
-use crate::entity::{Position, Quality};
-use crate::spawn::Spawn;
+use crate::base::entity::{Position, Quality};
+use crate::base::spawn::Spawn;
 use crate::state::GameState;
 
 fn any_floor() -> (u32, u32) {

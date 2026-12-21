@@ -9,6 +9,7 @@ use rand_pcg::Pcg64;
 use super::wear;
 use super::{Camp, CampLayout, CellSet, LotId};
 use crate::map::Tile;
+use crate::ranged;
 
 /// A piece under this many cells goes back to the land.
 pub const SMALLEST: usize = 12;
@@ -163,7 +164,7 @@ fn distance_from_inn(camp: &Camp, lot: &CellSet) -> i32 {
     );
     camp.inn
         .iter()
-        .map(|at| crate::ranged::distance(middle, at))
+        .map(|at| ranged::distance(middle, at))
         .min()
         .unwrap_or(0)
 }

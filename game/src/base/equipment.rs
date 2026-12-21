@@ -4,17 +4,16 @@
 
 use hecs::Entity;
 
-use crate::action::rules_with_act;
 use crate::base::combat::Dice;
+use crate::base::components::{Melee, Natural, Stat};
 use crate::base::damage_type::{DamageTypeId, DamageTypes};
+use crate::base::entity::{Body, BodyPart, Equippable, EquippedOn, PartKind, Weapon};
+use crate::base::grammar::{Subject, capitalize};
 use crate::base::resolve::{Mutate, Resolve};
-use crate::entity::{
-    Body, BodyPart, Equippable, EquippedOn, Melee, Natural, PartKind, Stat, Weapon,
-};
-use crate::grammar::{Subject, capitalize};
+use crate::base::turn::rules_with_act;
+use crate::base::verbs::{Equip, Unequip};
 use crate::holding;
 use crate::state::{GameState, Reads};
-use crate::verbs::{Equip, Unequip};
 
 /// The first part of `kind` not in `occupied`, by index.
 pub(crate) fn free_part(body: &[BodyPart], occupied: &[u32], kind: PartKind) -> Option<u32> {
@@ -121,13 +120,13 @@ fn plan(
 /// that `before` (from `style::unmet_followed`) had met.
 fn warn_unmet(r: &mut Resolve<'_>, actor: Entity, before: &[Entity]) {
     if actor == r.state().player
-        && crate::style::unmet_followed(r.state(), actor)
+        && crate::base::style::unmet_followed(r.state(), actor)
             .iter()
             .any(|style| !before.contains(style))
     {
-        let fresh = crate::hint::fresh(r.state(), crate::hint::Trigger::StyleUnmet);
+        let fresh = crate::base::hint::fresh(r.state(), crate::base::hint::Trigger::StyleUnmet);
         let beside = r.beside();
-        crate::hint::keep(beside.log, beside.kept, fresh);
+        crate::base::hint::keep(beside.log, beside.kept, fresh);
     }
 }
 
@@ -186,7 +185,7 @@ fn tell_unequipped(r: &mut Resolve<'_>, actor: Entity, item: Entity) {
 }
 
 rules_with_act!(EquipRules for Equip, |v, r, _action| {
-    let before = crate::style::unmet_followed(r.state(), v.actor);
+    let before = crate::base::style::unmet_followed(r.state(), v.actor);
     let worn = match wear(r, v.actor, v.item, v.part) {
         Ok(worn) => worn,
         Err(message) => {
@@ -210,7 +209,7 @@ rules_with_act!(EquipRules for Equip, |v, r, _action| {
 });
 
 rules_with_act!(UnequipRules for Unequip, |v, r, _action| {
-    let before = crate::style::unmet_followed(r.state(), v.actor);
+    let before = crate::base::style::unmet_followed(r.state(), v.actor);
     match take_off(r, v.actor, v.item) {
         Ok(()) => tell_unequipped(r, v.actor, v.item),
         Err(message) => r.beside().log.push(message),

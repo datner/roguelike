@@ -9,8 +9,9 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::blueprint::{BlueprintError, BlueprintId, Blueprints};
-use crate::skill::SkillId;
+use crate::base::blueprint::{BlueprintError, BlueprintId};
+use crate::base::blueprints::Blueprints;
+use crate::base::skill::SkillId;
 
 /// `data/thoughts.ron` as written.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use serde::Deserialize;
 
-use crate::blueprint::BlueprintError;
+use crate::base::blueprint::BlueprintError;
 use crate::map::Tile;
 
 /// A sprite, by its place in `Tiles`. Assigned at load, never saved:

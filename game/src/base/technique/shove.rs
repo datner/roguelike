@@ -1,11 +1,13 @@
 use hecs::Entity;
 
+use crate::base::entity::Rider;
+use crate::base::grammar::Subject;
 use crate::base::ranged;
 use crate::base::spell;
 use crate::command::Command;
-use crate::entity::Rider;
-use crate::grammar::Subject;
+use crate::effect;
 use crate::map::Tile;
+use crate::sleep;
 use crate::state::GameState;
 
 use super::perform::stagger_resolve;
@@ -16,7 +18,7 @@ use crate::base::resolve::Resolve;
 pub(crate) fn ride(r: &mut Resolve<'_>, actor: Entity, target: Entity, rider: Rider) {
     let alive = r
         .state()
-        .part::<crate::entity::Health>(target)
+        .part::<crate::base::health::Health>(target)
         .is_some_and(|health| health.current > 0);
     if !alive {
         return;
@@ -24,7 +26,7 @@ pub(crate) fn ride(r: &mut Resolve<'_>, actor: Entity, target: Entity, rider: Ri
     match rider {
         Rider::Shove { tiles } => shove(r, actor, target, tiles),
         Rider::Effect(blueprint) => {
-            crate::effect::apply_effect_resolve(r, target, blueprint, Some(actor));
+            effect::apply_effect_resolve(r, target, blueprint, Some(actor));
         }
     }
 }
@@ -94,7 +96,7 @@ fn shove(r: &mut Resolve<'_>, pusher: Entity, target: Entity, tiles: i32) {
     };
     // A braced creature holds its ground, whether the shove is a rider or a
     // weapon's knock-back.
-    if !crate::effect::braces(r.state().reads(), target, r.state().now).is_empty() {
+    if !effect::braces(r.state().reads(), target, r.state().now).is_empty() {
         let held = Subject::of(r.state().reads(), target);
         r.beside().log.push(held.sentence("hold", "firm"));
         return;
@@ -102,23 +104,23 @@ fn shove(r: &mut Resolve<'_>, pusher: Entity, target: Entity, tiles: i32) {
     let Some(Landing { at, ends }) = shove_landing(r.state(), pusher, target, tiles) else {
         return;
     };
-    if let Some(command) = crate::sleep::harmed(r.state(), target) {
+    if let Some(command) = sleep::harmed(r.state(), target) {
         r.push(command);
     }
     // Before a drop too: the player hauls out of water where the shove left them.
-    crate::command::relocate(r, target, at, crate::fx::Moved::Shoved);
+    crate::command::relocate(r, target, at, crate::base::fx::Moved::Shoved);
     // A broken wind-up leaves it open: a free shove makes no opening of its own.
     let broken = at != start && stagger_resolve(r, target);
     match ends {
         Ends::Drop(Tile::DeepWater) => {
-            return r.push(Command::from(crate::verbs::Sink(target)));
+            return r.push(Command::from(crate::base::verbs::Sink(target)));
         }
         Ends::Drop(_) => {
-            return r.push(Command::from(crate::verbs::Fall(target)));
+            return r.push(Command::from(crate::base::verbs::Fall(target)));
         }
         // Driven into something solid: an opening. A shove across open floor makes none.
-        Ends::Stopped => crate::effect::unbalance_resolve(r, target),
-        Ends::Free if broken => crate::effect::unbalance_resolve(r, target),
+        Ends::Stopped => effect::unbalance_resolve(r, target),
+        Ends::Free if broken => effect::unbalance_resolve(r, target),
         Ends::Free => {}
     }
     let shoved = Subject::of(r.state().reads(), target);
@@ -136,7 +138,7 @@ fn shove(r: &mut Resolve<'_>, pusher: Entity, target: Entity, tiles: i32) {
 #[cfg(test)]
 pub(crate) fn shove_now(state: &mut GameState, pusher: Entity, target: Entity, tiles: i32) {
     state.run(
-        crate::verbs::Ride {
+        crate::base::verbs::Ride {
             actor: pusher,
             target,
             rider: Rider::Shove { tiles },

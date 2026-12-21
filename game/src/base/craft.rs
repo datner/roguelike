@@ -7,20 +7,23 @@ use hecs::Entity;
 use rand::RngExt;
 use serde::Deserialize;
 
-use crate::action::{Action, Asked, On, Rules, Verb};
-use crate::base::resolve::{Mutate, Resolve};
-use crate::blueprint::{BlueprintError, BlueprintId, ComponentDef};
-use crate::entity::{
-    Armor, DamageTypeId, Focus, Found, Made, Material, Name, OnHit, OnHitEntry, Position,
-    Projectile, Quality, Recipes, Salvage, School, SpawnSeq, Weapon, Yields,
+use crate::base::action::{Action, Asked, On, Rules, Verb};
+use crate::base::blueprint::{BlueprintError, BlueprintId};
+use crate::base::blueprints::ComponentDef;
+use crate::base::components::{Name, School};
+use crate::base::damage_type::{Armor, DamageTypeId};
+use crate::base::entity::{
+    Focus, Found, Made, Material, OnHit, OnHitEntry, Position, Projectile, Quality, Recipes,
+    Salvage, SpawnSeq, Weapon, Yields,
 };
-use crate::grammar::Subject;
+use crate::base::grammar::Subject;
+use crate::base::reason::ReasonId;
+use crate::base::resolve::{Mutate, Resolve};
+use crate::base::spawn::Spawn;
+use crate::base::verbs::{Craft, Salvage as SalvageVerb};
+use crate::base::view::ItemRef;
 use crate::holding;
-use crate::reason::ReasonId;
-use crate::spawn::Spawn;
 use crate::state::GameState;
-use crate::verbs::{Craft, Salvage as SalvageVerb};
-use crate::view::ItemRef;
 
 /// The most slots a recipe has, so a craft's choices fit in a `Command`.
 pub const MAX_SLOTS: usize = 3;
@@ -163,20 +166,20 @@ impl Fitting {
     pub(crate) fn of_thing(reads: crate::state::Reads<'_>, thing: Entity) -> Self {
         Self {
             stock: reads
-                .part::<crate::entity::Stock>(thing)
+                .part::<crate::base::entity::Stock>(thing)
                 .map(|s| s.0.clone()),
             properties: reads
                 .part::<Material>(thing)
                 .map(|m| m.0.clone())
                 .unwrap_or_default(),
             workable: reads
-                .part::<crate::entity::Workable>(thing)
+                .part::<crate::base::entity::Workable>(thing)
                 .map(|w| w.0.clone())
                 .unwrap_or_default(),
         }
     }
 
-    pub(crate) fn of_blueprint(blueprint: &crate::blueprint::ResolvedBlueprint) -> Self {
+    pub(crate) fn of_blueprint(blueprint: &crate::base::blueprints::ResolvedBlueprint) -> Self {
         let mut fitting = Self::default();
         for part in &blueprint.components {
             match part {
@@ -213,7 +216,7 @@ pub(crate) fn fits(recipe: &RecipeDef, slot: &Slot, thing: &Fitting) -> bool {
 /// The name of the one resolved blueprint that is `input` made into `into`:
 /// what a working produces (docs/plans/stock.md).
 pub(crate) fn shaped(
-    blueprints: &crate::blueprint::Blueprints,
+    blueprints: &crate::base::blueprints::Blueprints,
     input: &str,
     into: &str,
 ) -> Option<String> {
@@ -232,7 +235,7 @@ pub(crate) fn shaped(
 /// recipe and slot order, materials by name: `data/fits.txt`, so a content
 /// change that widens a slot shows in its diff (docs/plans/stock.md).
 #[cfg(test)]
-pub(crate) fn fit_table(blueprints: &crate::blueprint::Blueprints) -> String {
+pub(crate) fn fit_table(blueprints: &crate::base::blueprints::Blueprints) -> String {
     let mut table = String::new();
     for recipe in blueprints.recipes() {
         for slot in &recipe.slots {
@@ -380,13 +383,13 @@ pub(crate) fn ready(
                 if inputs.contains(&thing) {
                     return Err(format!(
                         "{} already goes into another part.",
-                        crate::grammar::capitalize(&noun)
+                        crate::base::grammar::capitalize(&noun)
                     ));
                 }
                 if !fits(thing, slot) {
                     return Err(format!(
                         "{} won't do for the {}: it takes {}.",
-                        crate::grammar::capitalize(&noun),
+                        crate::base::grammar::capitalize(&noun),
                         slot.role,
                         a(&slot.takes())
                     ));
@@ -664,7 +667,7 @@ impl Rules<SalvageVerb> for SalvageRules {
         _verb: &SalvageVerb,
         _state: &GameState,
         _ask: &(),
-    ) -> Option<crate::opportunity::Provoked> {
+    ) -> Option<crate::base::provoked::Provoked> {
         None
     }
 
@@ -715,7 +718,7 @@ pub(crate) fn craft_resolve(
     let properties = properties_of(r.state(), &materials);
     let book = r.state().blueprints.skills().clone();
     let skills: Vec<_> = def.skills.iter().filter_map(|name| book.id(name)).collect();
-    let level = crate::skill::effective(r.state().reads(), &book, actor, &skills);
+    let level = crate::base::skill_book::effective(r.state().reads(), &book, actor, &skills);
     let hardness = def
         .shapes
         .as_ref()
@@ -729,9 +732,10 @@ pub(crate) fn craft_resolve(
         .unwrap_or(0);
     let over = i64::from(level) - i64::from(def.difficulty + hardness);
     let made = quality(over, r.beside().rngs.craft.random_range(0..100));
-    let share = (crate::skill::BASE_XP / u32::try_from(ready.inputs.len()).unwrap_or(1)).max(1);
+    let share =
+        (crate::base::skill_book::BASE_XP / u32::try_from(ready.inputs.len()).unwrap_or(1)).max(1);
     for &input in &ready.inputs {
-        crate::skill::grow_resolve(r, actor, &skills, input, share);
+        crate::base::skill_book::grow_resolve(r, actor, &skills, input, share);
     }
     for &input in &ready.inputs {
         r.unstow(actor, input);
@@ -761,11 +765,11 @@ pub(crate) fn craft_resolve(
         line = format!("{stem} ({count} in all).");
     }
     r.beside().log.push(line);
-    let fresh = crate::hint::fresh(r.state(), crate::hint::Trigger::Workbench);
+    let fresh = crate::base::hint::fresh(r.state(), crate::base::hint::Trigger::Workbench);
     let beside = r.beside();
-    crate::hint::keep(beside.log, beside.kept, fresh);
+    crate::base::hint::keep(beside.log, beside.kept, fresh);
     if properties.iter().any(|property| property == "rare") {
-        crate::discovery::inspire_resolve(r, actor);
+        crate::base::discovery::inspire_resolve(r, actor);
     }
 }
 
@@ -797,7 +801,7 @@ impl Rules<Craft> for CraftRules {
         _verb: &Craft,
         _state: &GameState,
         _ask: &(),
-    ) -> Option<crate::opportunity::Provoked> {
+    ) -> Option<crate::base::provoked::Provoked> {
         None
     }
 
@@ -1095,7 +1099,7 @@ pub(crate) fn leave_yields(r: &mut Resolve<'_>, dead: Entity) {
         .core()
         .map(|core| core.scavenging);
     let level = scavenging.map_or(0, |skill| {
-        crate::skill::level(crate::skill::xp(r.reads(), player, skill))
+        crate::base::skill_book::level(crate::base::skill_book::xp(r.reads(), player, skill))
     });
     for entry in yields {
         let chance = entry.chance_bp + level * SCAVENGING_BP_PER_LEVEL;
@@ -1114,7 +1118,13 @@ pub(crate) fn leave_yields(r: &mut Resolve<'_>, dead: Entity) {
             // Picking over what a fight left trains Scavenging, by the kind
             // of creature (ADR 0017).
             if let Some(skill) = scavenging {
-                crate::skill::train_resolve(r, player, &[skill], dead, crate::skill::BASE_XP / 2);
+                crate::base::skill_book::train_resolve(
+                    r,
+                    player,
+                    &[skill],
+                    dead,
+                    crate::base::skill_book::BASE_XP / 2,
+                );
             }
         }
     }

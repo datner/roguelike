@@ -8,17 +8,20 @@ use std::collections::BTreeMap;
 use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
-use crate::base::resolve::{Mutate, Resolve};
-use crate::blueprint::BlueprintError;
-use crate::combat::{CERTAIN, Dice, Odds, Outcome};
-use crate::damage_type::DamageTypeTable;
-use crate::entity::{
-    Area, Body, Chain, DamageTypeId, Delay, EquippedOn, Familiarity, Learner, Name, PartKind,
-    School, Shape, Skills, Spark, Spell, SpellDamage, Summon, Trains, Weapon,
+use crate::base::blueprint::BlueprintError;
+use crate::base::combat::{CERTAIN, Dice, Odds, Outcome};
+use crate::base::components::{Name, School, Spell, SpellDamage};
+use crate::base::damage_type::DamageTypeId;
+use crate::base::entity::{
+    Area, Body, Chain, Delay, EquippedOn, Familiarity, Learner, PartKind, Shape, Skills, Spark,
+    Summon, Trains, Weapon,
 };
-use crate::equipment::equipped;
-use crate::grammar::{Subject, capitalize};
+use crate::base::equipment::equipped;
+use crate::base::grammar::{Subject, capitalize};
+use crate::base::resolve::{Mutate, Resolve};
+use crate::damage_type::DamageTypeTable;
 use crate::state::{GameState, Reads};
+use crate::{fx, rating};
 
 pub use crate::base::skill::{Domain, SkillId};
 
@@ -318,7 +321,7 @@ pub(crate) fn melee(
             // A blow struck from behind a shield uses it (the Spear and
             // shield style follows Shield); the weapon is not the shield.
             if equipped(reads, attacker).into_iter().any(|(item, _)| {
-                item != weapon && reads.part::<crate::entity::Block>(item).is_some()
+                item != weapon && reads.part::<crate::base::entity::Block>(item).is_some()
             }) {
                 skills.push(core.shield);
             }
@@ -472,7 +475,7 @@ pub(crate) fn train_resolve(
         return;
     }
     let mut skills = skills.to_vec();
-    skills.extend(crate::style::following(
+    skills.extend(crate::base::style::following(
         r.reads(),
         r.skills(),
         learner,
@@ -482,9 +485,14 @@ pub(crate) fn train_resolve(
     skills.dedup();
     let thriving: Vec<(SkillId, u32)> = skills
         .iter()
-        .map(|&skill| (skill, crate::style::thriving(r.state(), learner, skill)))
+        .map(|&skill| {
+            (
+                skill,
+                crate::base::style::thriving(r.state(), learner, skill),
+            )
+        })
         .collect();
-    let attunement = crate::phase::attuning(r.state());
+    let attunement = crate::base::phase::attuning(r.state());
     let mut defs: Vec<(SkillId, String, u32)> = skills
         .iter()
         .filter_map(|&skill| {
@@ -503,8 +511,8 @@ pub(crate) fn train_resolve(
     // Only uses with stakes reach here, so only they charge a spark or
     // invent or inspire.
     charge_resolve(r, learner, &gains, odds(r.state(), learner));
-    crate::style::invent_resolve(r, learner);
-    crate::discovery::inspire_resolve(r, learner);
+    crate::base::style::invent_resolve(r, learner);
+    crate::base::discovery::inspire_resolve(r, learner);
 }
 
 /// `learner` used `skills` against `subject`: each gains `base` XP, less the
@@ -525,8 +533,8 @@ pub(crate) fn train(
     // Only uses with stakes reach here, so only they charge a spark or
     // invent or inspire.
     charge(state, learner, &gains);
-    crate::style::invent(state, learner);
-    crate::discovery::inspire(state, learner);
+    crate::base::style::invent(state, learner);
+    crate::base::discovery::inspire(state, learner);
 }
 
 /// `train` without its moment of inspiration: a use that counts, decaying
@@ -547,7 +555,7 @@ pub(crate) fn grow(
     // A followed style trains along with any use that follows it.
     let mut skills = skills.to_vec();
     let book = state.blueprints.skills();
-    skills.extend(crate::style::following(
+    skills.extend(crate::base::style::following(
         state.reads(),
         book,
         learner,
@@ -557,7 +565,7 @@ pub(crate) fn grow(
     skills.dedup();
     let thriving: Vec<(SkillId, u32)> = skills
         .iter()
-        .map(|&skill| (skill, crate::style::thriving(state, learner, skill)))
+        .map(|&skill| (skill, crate::base::style::thriving(state, learner, skill)))
         .collect();
     let kind = state
         .part::<Name>(subject)
@@ -582,7 +590,7 @@ pub(crate) fn grow(
     // The dive's phase attunes every use (docs/plans/phases.md), a share of
     // it: it rides along with everything, so at full XP it would outgrow
     // the skills that earned it.
-    if let Some(attunement) = crate::phase::attuning(state) {
+    if let Some(attunement) = crate::base::phase::attuning(state) {
         gains.push((attunement, base / ATTUNE_SHARE));
     }
     gain(state, learner, &gains);
@@ -602,12 +610,22 @@ pub(crate) fn grow_resolve(
     }
     let mut skills = skills.to_vec();
     let book = r.state().blueprints.skills().clone();
-    skills.extend(crate::style::following(r.reads(), &book, learner, &skills));
+    skills.extend(crate::base::style::following(
+        r.reads(),
+        &book,
+        learner,
+        &skills,
+    ));
     skills.sort();
     skills.dedup();
     let thriving: Vec<(SkillId, u32)> = skills
         .iter()
-        .map(|&skill| (skill, crate::style::thriving(r.state(), learner, skill)))
+        .map(|&skill| {
+            (
+                skill,
+                crate::base::style::thriving(r.state(), learner, skill),
+            )
+        })
         .collect();
     let kind = r
         .state()
@@ -631,11 +649,11 @@ pub(crate) fn grow_resolve(
         }
         r.give(learner, familiarity);
     }
-    if let Some(attunement) = crate::phase::attuning(r.state()) {
+    if let Some(attunement) = crate::base::phase::attuning(r.state()) {
         gains.push((attunement, base / ATTUNE_SHARE));
     }
     let player = r.state().player;
-    crate::skill::gain_on(r, learner, &gains, player);
+    crate::base::skill_book::gain_on(r, learner, &gains, player);
     gains
 }
 
@@ -770,8 +788,8 @@ fn charge_resolve(r: &mut Resolve<'_>, learner: Entity, gains: &[(SkillId, u32)]
 /// world shows, summed, against its own rating, clamped to the meter's band
 /// (docs/plans/sparks.md, Decisions).
 fn odds(state: &GameState, learner: Entity) -> u32 {
-    let own = crate::rating::rating(state, learner).max(1);
-    let faced = crate::rating::faced(state, learner);
+    let own = rating::rating(state, learner).max(1);
+    let faced = rating::faced(state, learner);
     (faced * 10_000 / own).clamp(SPARK_ODDS_FLOOR, SPARK_ODDS_CAP)
 }
 
@@ -854,7 +872,7 @@ fn gain_prepared(
         // A weightless skill is a tag (the short bow) the Skills view hides:
         // its rise stays in the log but never rises over the map.
         if learner == player && *weight > 0 {
-            crate::fx::at(on, learner, |at| crate::fx::Fx::Grew {
+            fx::at(on, learner, |at| crate::base::fx::Fx::Grew {
                 at,
                 skill: name,
                 level,
@@ -944,8 +962,9 @@ impl Familiarity {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::base::components::Stat;
+    use crate::base::health::Health;
     use crate::command::Attack;
-    use crate::entity::{Health, Stat};
     use crate::state::tests::bare_state;
     use crate::testkit::{sure_hits, thing};
 
@@ -1243,7 +1262,7 @@ pub(crate) mod tests {
         let mut state = bare_state();
         let player = state.player;
         let at = {
-            let p = state.part::<crate::entity::Position>(player).unwrap();
+            let p = state.part::<crate::base::entity::Position>(player).unwrap();
             (p.x, p.y)
         };
         state.memory.visible.set(at.0, at.1, true);
@@ -1258,7 +1277,9 @@ pub(crate) mod tests {
             .fx
             .iter()
             .filter_map(|fx| match fx {
-                crate::fx::Fx::Grew { at, skill, level } => Some((*at, skill.clone(), *level)),
+                crate::base::fx::Fx::Grew { at, skill, level } => {
+                    Some((*at, skill.clone(), *level))
+                }
                 _ => None,
             })
             .collect();
@@ -1322,7 +1343,7 @@ pub(crate) mod tests {
 
     fn spawn(state: &mut GameState, name: &str, at: (i32, i32)) -> Entity {
         state
-            .spawn(crate::spawn::Spawn::blueprint(name).at(at.0, at.1))
+            .spawn(crate::base::spawn::Spawn::blueprint(name).at(at.0, at.1))
             .unwrap()
     }
 

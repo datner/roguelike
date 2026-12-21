@@ -4,8 +4,8 @@
 
 use hecs::{Entity, World};
 
+use crate::base::entity::{Attachments, EquippedOn, Inventory};
 use crate::base::resolve::Mutate;
-use crate::entity::{Attachments, EquippedOn, Inventory};
 use crate::state::{GameState, Reads};
 
 /// What `owner` has attached, in attachment order.

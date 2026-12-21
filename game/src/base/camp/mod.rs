@@ -42,18 +42,18 @@ pub(crate) mod tests {
     fn an_empty_layout_round_trips_the_lineage_file() {
         let blueprints = crate::testkit::blueprints();
         let site = &blueprints.camp().expect("a camp ships").map;
-        let lineage = crate::legacy::Lineage {
+        let lineage = crate::base::legacy::Lineage {
             camp: super::CampLayout::empty(site.width, site.height),
             ..Default::default()
         };
-        let text = crate::legacy::to_ron(&lineage).unwrap();
-        let read = crate::legacy::from_ron(&text).unwrap();
+        let text = crate::base::legacy::to_ron(&lineage).unwrap();
+        let read = crate::base::legacy::from_ron(&text).unwrap();
         assert_eq!(read.camp, lineage.camp);
-        assert_eq!(read.version, crate::legacy::LINEAGE_VERSION);
+        assert_eq!(read.version, crate::base::legacy::LINEAGE_VERSION);
         // A file from before the camp grew reads as nothing grown.
         let old = "(version: 2, records: [])";
         assert_eq!(
-            crate::legacy::from_ron(old).unwrap().camp,
+            crate::base::legacy::from_ron(old).unwrap().camp,
             super::CampLayout::default()
         );
     }
@@ -63,12 +63,12 @@ pub(crate) mod tests {
     fn a_fresh_lineages_camp_floor_is_the_site() {
         let blueprints = crate::testkit::blueprints();
         let site = blueprints.camp().expect("a camp ships").map.clone();
-        let lineage = crate::legacy::Lineage {
+        let lineage = crate::base::legacy::Lineage {
             camp: super::CampLayout::empty(site.width, site.height),
             ..Default::default()
         };
         let state = crate::state::GameState::new_of(3, blueprints, None, &lineage).unwrap();
-        assert_eq!(state.place, crate::dive::Place::Camp);
+        assert_eq!(state.place, crate::base::dive::Place::Camp);
         assert_eq!(state.map, site);
         assert_eq!((site.width, site.height), (160, 60));
     }

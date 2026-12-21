@@ -7,9 +7,10 @@
 
 use serde::Deserialize;
 
+use crate::base::blueprint::BlueprintError;
 use crate::base::resolve::Resolve;
-use crate::blueprint::BlueprintError;
 use crate::state::{GameState, LineKind};
+use crate::{ai, combat, vault};
 
 /// What a hint explains the first time it happens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -156,24 +157,24 @@ pub(crate) fn keep(
 /// hostile, a wind-up's ground or being outnumbered explains. Each check runs only while its
 /// hint is unseen.
 pub(crate) fn sight(r: &mut Resolve<'_>) {
-    if pending(r.state(), Trigger::HostileSeen) && !crate::ai::intents(r.state()).is_empty() {
+    if pending(r.state(), Trigger::HostileSeen) && !ai::intents(r.state()).is_empty() {
         fire_in(r, Trigger::HostileSeen);
     }
     if pending(r.state(), Trigger::Telegraph)
-        && !crate::technique::telegraphed(r.state()).is_empty()
+        && !crate::base::technique::telegraphed(r.state()).is_empty()
     {
         fire_in(r, Trigger::Telegraph);
     }
     if pending(r.state(), Trigger::Outnumbered)
-        && crate::combat::outnumbered(r.state(), r.state().player) > 0
+        && combat::outnumbered(r.state(), r.state().player) > 0
     {
         fire_in(r, Trigger::Outnumbered);
     }
     if pending(r.state(), Trigger::FirstSign)
-        && let Some(at) = crate::vault::sign_seen(r.state())
+        && let Some(at) = vault::sign_seen(r.state())
     {
         fire_in(r, Trigger::FirstSign);
-        r.beside().fx.push(crate::fx::Fx::Sign { at });
+        r.beside().fx.push(crate::base::fx::Fx::Sign { at });
     }
 }
 

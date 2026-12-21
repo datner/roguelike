@@ -5,7 +5,7 @@
 use super::facts::{Fact, Facts, Family, SkillKind, Weighed, arrival, grounded};
 use super::ledger::Pool;
 use super::tell::About;
-use crate::entity::Pronoun;
+use crate::base::components::Pronoun;
 
 /// A death to tell.
 #[derive(Debug, Clone, PartialEq, Eq)]

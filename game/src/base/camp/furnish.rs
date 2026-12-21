@@ -15,7 +15,7 @@ use rand_pcg::Pcg64;
 use super::building::{Building, Feature, Piece};
 use super::layout::ShellTile;
 use super::shell::{Cell, Ground, Item, Shell, add, chebyshev, n4, n8, roll, shuffle};
-use crate::blueprint::{Blueprints, ComponentDef};
+use crate::base::blueprints::{Blueprints, ComponentDef};
 use crate::map::Tile;
 
 /// How far an outside piece stands from its building.

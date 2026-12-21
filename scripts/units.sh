@@ -14,11 +14,13 @@
 #     (or `&'a mut Part`) outside the module's files and outside tests fails;
 #   - world uses: no `.world` field read outside game/src/base/ (a method named `world`, like
 #     `Palette::world`, is not counted);
+#   - base paths: no `crate::<top-level module>::` path in game/src/base/ outside tests, so every
+#     edge leaving base is a `use` the ratchet above sees;
 #   - core API: scripts/core-api.txt is `scripts/map.sh --sigs` of the read API and `Resolve`;
 #     any difference fails, so a widening is one reviewed line in the same commit.
 # One line per failure; exit 1 on any. `--test` runs the guard on scripts/fixtures/units/*.tsv and
 # scripts/fixtures/cut-edges/fail-*.tsv, each of which must fail (and ok.tsv, which must pass),
-# and the same for scripts/fixtures/owners/, world-uses/ and core-api/.
+# and the same for scripts/fixtures/owners/, world-uses/, base-paths/ and core-api/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -64,6 +66,38 @@ owners() {
     }
     END { exit bad ? 1 : 0 }
   ' "$tsv" "${files[@]}"
+}
+
+# base_paths SRC: `file:line path` for each `crate::<module>::` under SRC/base/ outside tests, where
+# <module> is a top-level module of SRC other than base. modgraph (cargo-modules, --no-fns
+# --no-types) counts only `use` lines, so a full path in a body is an edge the ratchet never sees
+# (game-split 11k). Tests are `tests.rs`, `tests/`, a `#[cfg(test)]` line's `mod NAME {` to its
+# closing brace, and the one line of any other `#[cfg(test)]` item (an enum variant, a `use`).
+base_paths() {
+  local src=$1 mods
+  mods=$(find "$src" -mindepth 1 -maxdepth 1 \( -name '*.rs' -o -type d \) -exec basename {} .rs \; |
+    grep -vx 'base\|lib' | paste -sd'|' -)
+  [[ -n $mods ]] || return 0
+  find "$src/base" -name '*.rs' ! -name tests.rs ! -path '*/tests/*' -print0 | sort -z |
+    xargs -0 awk -v MODS="$mods" '
+      FNR == 1 { pending = 0; depth = 0; skip = 0 }
+      {
+        line = $0
+        if (skip) { depth += gsub(/\{/, "{", line) - gsub(/\}/, "}", line); if (depth <= 0) skip = 0; next }
+        if (pending && line ~ /^[ \t]*(pub(\([a-z]+\))?[ \t]+)?mod[ \t]+[A-Za-z_]+[ \t]*\{/) {
+          pending = 0; skip = 1
+          depth = gsub(/\{/, "{", line) - gsub(/\}/, "}", line); if (depth <= 0) skip = 0
+          next
+        }
+        if (line ~ /^[ \t]*#\[cfg\(test\)\][ \t]*$/) { pending = 1; next }
+        if (line ~ /^[ \t]*\/\//) next
+        if (pending && line !~ /^[ \t]*#/) { pending = 0; next }
+        while (match(line, "(^|[^A-Za-z_:])crate::(" MODS ")::")) {
+          m = substr(line, RSTART, RLENGTH); sub(/^[^c]*/, "", m)
+          print FILENAME ":" FNR " " m
+          line = substr(line, RSTART + RLENGTH)
+        }
+      }'
 }
 
 # world_counts SRC: `file count` of `.world` field reads outside SRC/base/, one line per file
@@ -182,6 +216,9 @@ if [[ ${1:-} == --test ]]; then
     if world_uses "${f%/}" $d/actual.txt >/dev/null 2>&1; then echo "units.sh: $f should fail but passes"; rc=1; fi
   done
   world_uses $d/ok $d/actual.txt >/dev/null 2>&1 || { echo "units.sh: $d/ok should pass but fails"; rc=1; }
+  d=scripts/fixtures/base-paths
+  [[ -z $(base_paths $d/fail) ]] && { echo "units.sh: $d/fail should fail but passes"; rc=1; }
+  [[ -n $(base_paths $d/ok) ]] && { echo "units.sh: $d/ok should pass but fails"; rc=1; }
   d=scripts/fixtures/core-api
   for f in $d/fail-*.txt; do
     if core_api "$f" $d/actual.txt >/dev/null 2>&1; then echo "units.sh: $f should fail but passes"; rc=1; fi
@@ -248,6 +285,8 @@ done < <(jq -r '.packages[] | .name as $n | .dependencies[] | select(.path != nu
 if [[ $tsv == scripts/units.tsv ]]; then
   out=$(ratchet scripts/cut-edges.tsv) || { echo "$out"; fail=1; }
   out=$(owners scripts/owners.tsv game/src) || { echo "$out"; fail=1; }
+  out=$(base_paths game/src)
+  if [[ -n $out ]]; then echo "base names a top-level module by full path (hoist it into a use):"; echo "$out"; fail=1; fi
   out=$(world_counts game/src)
   if [[ -n $out ]]; then echo "world is named outside base/:"; echo "$out"; fail=1; fi
   out=$(core_api scripts/core-api.txt 2>&1) || { echo "$out"; fail=1; }

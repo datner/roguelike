@@ -1,7 +1,7 @@
 //! The technique list's row, as a value; `technique::techniques` fills it.
 
-use crate::entity::Shape;
-use crate::view::ItemRef;
+use crate::base::entity::Shape;
+use crate::base::view::ItemRef;
 
 /// One technique the player knows, for the technique list.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -4,7 +4,7 @@
 
 use serde::Deserialize;
 
-use crate::blueprint::BlueprintError;
+use crate::base::blueprint::BlueprintError;
 
 /// A reason the bracket itself gives: the action is too many reactions deep
 /// from its root (`action::MAX_REACTIONS`). Every reasons file must list it.

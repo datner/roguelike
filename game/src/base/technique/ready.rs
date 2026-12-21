@@ -1,15 +1,15 @@
 use hecs::Entity;
 
 use crate::base::combat::{BlowMods, Dice};
+use crate::base::components::Stats;
+use crate::base::entity::{
+    Area, Combo, Dash, Need, Performed, Pool, PoolRates, Rider, Stamina, StyleBonus, Technique,
+};
 use crate::base::reason::ReasonId;
 use crate::base::resolve::{Mutate, Resolve};
 use crate::base::skill::SkillId;
 use crate::base::skill_book as skill;
 use crate::command::Command;
-use crate::entity::{
-    Area, Combo, Dash, Need, Performed, Pool, PoolRates, Rider, Stamina, Stats, StyleBonus,
-    Technique,
-};
 use crate::state::{GameState, Reads};
 
 use super::perform::Perform;
@@ -46,12 +46,12 @@ pub(crate) fn stamina(state: &GameState, actor: Entity) -> Option<(Pool, PoolRat
     let mut rates = pool.rates(stats);
     // The phase's StaminaRecovery, the one place it is read. A pool spans a
     // change of phase only across stairs, so reading today's rate is enough.
-    let slower = crate::phase::rule(state, actor, |rule| match rule {
-        crate::phase::Rule::StaminaRecovery(pct) => Some(pct),
+    let slower = crate::base::phase::rule(state, actor, |rule| match rule {
+        crate::base::phase::Rule::StaminaRecovery(pct) => Some(pct),
         _ => None,
     });
     let ticks = i64::try_from(rates.regen_ticks).unwrap_or(i64::MAX);
-    rates.regen_ticks = u64::try_from(crate::phase::grown(ticks, slower)).unwrap_or(u64::MAX);
+    rates.regen_ticks = u64::try_from(crate::base::phase::grown(ticks, slower)).unwrap_or(u64::MAX);
     Some((pool, rates))
 }
 
@@ -172,7 +172,7 @@ pub(crate) fn close_chain(state: &mut GameState, actor: Entity, group: &str) {
     if recharge > 0 {
         state
             .commands
-            .push_back(Command::from(crate::verbs::Recharge {
+            .push_back(Command::from(crate::base::verbs::Recharge {
                 spell: opener,
                 duration: recharge,
             }));
@@ -190,7 +190,7 @@ pub(crate) fn close_chain_resolve(r: &mut Resolve<'_>, actor: Entity, group: &st
         .part::<Technique>(opener)
         .map_or(0, |data| recharge_of(r.reads(), actor, &data));
     if recharge > 0 {
-        r.push(Command::from(crate::verbs::Recharge {
+        r.push(Command::from(crate::base::verbs::Recharge {
             spell: opener,
             duration: recharge,
         }));
@@ -226,11 +226,11 @@ pub(crate) fn end_chain(state: &mut GameState, actor: Entity, command: &Command)
 
 /// Whether `actor` follows the style whose skill is `style`.
 pub(crate) fn following(reads: Reads<'_>, actor: Entity, style: SkillId) -> bool {
-    crate::style::followed(reads, actor)
+    crate::base::style::followed(reads, actor)
         .into_iter()
         .any(|thing| {
             reads
-                .part::<crate::entity::Style>(thing)
+                .part::<crate::base::entity::Style>(thing)
                 .is_some_and(|followed| followed.skill == style)
         })
 }

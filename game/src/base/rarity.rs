@@ -6,7 +6,7 @@ use rand::RngExt;
 use rand_pcg::Pcg64;
 use serde::Deserialize;
 
-use crate::blueprint::BlueprintError;
+use crate::base::blueprint::BlueprintError;
 
 /// One rarity: its name and its odds in percent (docs/plans/vaults.md).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]

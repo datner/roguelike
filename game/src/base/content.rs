@@ -9,8 +9,10 @@ use std::sync::Arc;
 
 use serde::de::DeserializeOwned;
 
-use crate::blueprint::{BlueprintError, ron_options};
+use crate::base::blueprint::BlueprintError;
+use crate::base::blueprints::ron_options;
 use crate::damage_type::DamageTypeTable;
+use crate::{spark, vault};
 
 /// Where content comes from. Paths are relative to the content root and
 /// `/`-separated (`"entities"`, `"telling/angles.ron"`).
@@ -235,26 +237,24 @@ impl Loader {
     /// Every table the game has, in the order content was once read, all
     /// wanted.
     pub fn all() -> Self {
+        use crate::base::blueprints::RawEntities;
+        use crate::base::camp::{CampFile, Settlement};
+        use crate::base::craft::Crafting;
+        use crate::base::discovery::DiscoveryDefs;
+        use crate::base::dungeon::Dungeon;
+        use crate::base::explain::ExplanationsDef;
+        use crate::base::find::FindDef;
+        use crate::base::hint::Hints;
+        use crate::base::legacy::Legacy;
         use crate::base::means_table::MeansTable;
+        use crate::base::origin::OriginDef;
+        use crate::base::phase::Phase;
+        use crate::base::rarity::Rarities;
         use crate::base::reasons::Reasons;
-        use crate::blueprint::RawEntities;
-        use crate::camp::{CampFile, Settlement};
-        use crate::craft::Crafting;
-        use crate::discovery::DiscoveryDefs;
-        use crate::dungeon::Dungeon;
-        use crate::explain::ExplanationsDef;
-        use crate::find::FindDef;
-        use crate::hint::Hints;
-        use crate::legacy::Legacy;
-        use crate::origin::OriginDef;
-        use crate::phase::Phase;
-        use crate::rarity::Rarities;
-        use crate::skill::SkillBook;
-        use crate::spark::SparkTable;
-        use crate::telling::Words;
-        use crate::thought::ThoughtsDef;
-        use crate::tiles::Tiles;
-        use crate::vault::Vault;
+        use crate::base::skill_book::SkillBook;
+        use crate::base::telling::Words;
+        use crate::base::thought::ThoughtsDef;
+        use crate::base::tiles::Tiles;
         let mut loader = Self::new();
         loader
             .register::<DamageTypeTable>()
@@ -262,7 +262,7 @@ impl Loader {
             .register::<Words>()
             .register::<RawEntities>()
             .register::<DiscoveryDefs>()
-            .register::<SparkTable>()
+            .register::<spark::SparkTable>()
             .register::<ThoughtsDef>()
             .register::<ExplanationsDef>()
             .register::<Tiles>()
@@ -270,7 +270,7 @@ impl Loader {
             .register::<Vec<Phase>>()
             .register::<BTreeMap<String, Dungeon>>()
             .register::<Rarities>()
-            .register::<BTreeMap<String, Vault>>()
+            .register::<BTreeMap<String, vault::Vault>>()
             .register::<Legacy>()
             .register::<Reasons>()
             .register::<Hints>()
@@ -285,7 +285,7 @@ impl Loader {
             .want::<Words>()
             .want::<RawEntities>()
             .want::<DiscoveryDefs>()
-            .want::<SparkTable>()
+            .want::<spark::SparkTable>()
             .want::<ThoughtsDef>()
             .want::<ExplanationsDef>()
             .want::<Tiles>()
@@ -293,7 +293,7 @@ impl Loader {
             .want::<Vec<Phase>>()
             .want::<BTreeMap<String, Dungeon>>()
             .want::<Rarities>()
-            .want::<BTreeMap<String, Vault>>()
+            .want::<BTreeMap<String, vault::Vault>>()
             .want::<Legacy>()
             .want::<Reasons>()
             .want::<Hints>()

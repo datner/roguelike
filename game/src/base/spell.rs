@@ -5,8 +5,10 @@ use crate::base::entity::{School, Stat};
 use hecs::Entity;
 
 use crate::base::action::{On, Verb};
+use crate::base::components::{BlocksMovement, Dead};
+use crate::base::entity::Position;
+use crate::base::health::Health;
 use crate::base::state::{GameState, Reads};
-use crate::entity::{BlocksMovement, Dead, Health, Position};
 
 /// Whether a living creature or a blocker stands on `tile`: what a shape's
 /// tiles and a shove's landing both stop at, so it is base's one read.

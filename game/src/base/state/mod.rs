@@ -4,15 +4,15 @@ use std::collections::VecDeque;
 
 use hecs::{Entity, World};
 
+use crate::base::blueprints::Blueprints;
+use crate::base::entity::{Energy, SpawnSeq, Speed};
 use crate::base::explore::ExploreItems;
-use crate::blueprint::Blueprints;
+use crate::base::time::{Tick, Timers};
 use crate::command::Command;
-use crate::entity::{Energy, SpawnSeq, Speed};
 use crate::event::EventRegistry;
-use crate::holding;
 use crate::map::{Grid, Map};
 use crate::rng::Rngs;
-use crate::time::{Tick, Timers};
+use crate::{holding, vault, view};
 
 mod log;
 mod mutation;
@@ -43,24 +43,24 @@ pub struct Memory {
     /// Tiles the player sees now: the visible set, as one flag per tile.
     /// Recomputed once per player turn (`Command::UpdateFov`), never per
     /// actor (ADR 0007): in line and near (dark sight) or lit (ADR 0041).
-    #[serde(with = "crate::save::saved_grid")]
+    #[serde(with = "crate::base::save::saved_grid")]
     pub visible: Grid<bool>,
     /// Tiles in line of the player out to `fov::FAR`, nothing opaque between:
     /// by symmetry, the tiles from which the player is in line too. What every
     /// creature's sight starts from (ADR 0041).
-    #[serde(with = "crate::save::saved_grid")]
+    #[serde(with = "crate::base::save::saved_grid")]
     pub los: Grid<bool>,
     /// Tiles some light reaches this turn (`light::lit_tiles` of every source).
-    #[serde(with = "crate::save::saved_grid")]
+    #[serde(with = "crate::base::save::saved_grid")]
     pub lit: Grid<bool>,
     /// Tiles the player has ever seen; their terrain is remembered.
-    #[serde(with = "crate::save::saved_grid")]
+    #[serde(with = "crate::base::save::saved_grid")]
     pub seen: Grid<bool>,
     /// The item last seen on each tile, drawn dimmed while out of view.
     /// Refreshed only for visible tiles, so it goes stale like the
     /// player's memory would.
-    #[serde(with = "crate::save::saved_grid")]
-    pub remembered_items: Grid<Option<crate::entity::Appearance>>,
+    #[serde(with = "crate::base::save::saved_grid")]
+    pub remembered_items: Grid<Option<crate::base::components::Appearance>>,
 }
 
 impl Memory {
@@ -113,7 +113,7 @@ pub(crate) struct Kept {
 pub struct GameState {
     #[serde(skip)]
     pub(in crate::base) world: World,
-    #[serde(with = "crate::save::saved_grid")]
+    #[serde(with = "crate::base::save::saved_grid")]
     pub map: Map,
     pub log: MessageLog,
     /// One stream per subsystem (ADR 0005).
@@ -128,7 +128,7 @@ pub struct GameState {
     /// The actions the turn being resolved has caused (ADR 0037); empty
     /// between turns, never saved.
     #[serde(skip)]
-    pub(crate) turn: crate::action::Turn,
+    pub(crate) turn: crate::base::turn::Turn,
     /// Creatures marked `Dead` whose despawn waits for the queue to drain
     /// (`apply_commands` flushes it in push order), so every queued command
     /// still names a live id. Empty between turns, never saved.
@@ -160,7 +160,7 @@ pub struct GameState {
     /// How the player died, once they have. Not saved: a dead character's
     /// save is gone.
     #[serde(skip)]
-    pub(crate) death: Option<crate::view::DeathView>,
+    pub(crate) death: Option<view::DeathView>,
     /// What the player sees now and remembers of this floor.
     pub memory: Memory,
     pub(crate) next_spawn_seq: u64,
@@ -190,7 +190,7 @@ pub struct GameState {
     pub(crate) lit_everywhere: bool,
     /// The vaults stamped on this floor (`vault.rs`): their things are placed, and their
     /// footprints kept clear of encounters. Saved.
-    pub(crate) vaults: Vec<crate::vault::Placed>,
+    pub(crate) vaults: Vec<vault::Placed>,
     /// The halls dug on this floor (`figure::Laid`), each its disc: where a
     /// `Spot::Hall` group stands. Saved, as `vaults` are; empty in an old save.
     #[serde(default)]
@@ -198,12 +198,12 @@ pub struct GameState {
     /// Effects since the frontend last took them, for animation only:
     /// never read by the simulation, never saved (ADR 0022).
     #[serde(skip)]
-    pub(crate) fx: Vec<crate::fx::Fx>,
+    pub(crate) fx: Vec<crate::base::fx::Fx>,
     /// What the lineage has grown at camp (docs/specs/camp-generation.md, The stored camp),
     /// which a homecoming builds the camp floor from. Never saved: the lineage file keeps it,
     /// and a loaded game takes it from there (`set_camp_layout`).
     #[serde(skip)]
-    pub(crate) camp_layout: crate::camp::CampLayout,
+    pub(crate) camp_layout: crate::base::camp::CampLayout,
 }
 
 /// The player field's skipped default: the save envelope sets the real one.
@@ -225,13 +225,13 @@ impl GameState {
     }
 
     /// The camp a loaded game comes home to: the lineage file's, since a save never carries it.
-    pub fn set_camp_layout(&mut self, layout: crate::camp::CampLayout) {
+    pub fn set_camp_layout(&mut self, layout: crate::base::camp::CampLayout) {
         self.camp_layout = layout;
     }
 
     /// How the character is referred to when told about (docs/plans/telling.md), chosen
     /// with their name before play.
-    pub fn set_pronoun(&mut self, pronoun: crate::entity::Pronoun) {
+    pub fn set_pronoun(&mut self, pronoun: crate::base::components::Pronoun) {
         self.give(self.player, pronoun);
     }
 
@@ -268,7 +268,7 @@ impl GameState {
             rngs,
             commands: VecDeque::new(),
             set_off: VecDeque::new(),
-            turn: crate::action::Turn::default(),
+            turn: crate::base::turn::Turn::default(),
             reaping: Vec::new(),
             events,
             blueprints,
@@ -293,7 +293,7 @@ impl GameState {
             vaults: Vec::new(),
             halls: Vec::new(),
             fx: Vec::new(),
-            camp_layout: crate::camp::CampLayout::default(),
+            camp_layout: crate::base::camp::CampLayout::default(),
         }
     }
 

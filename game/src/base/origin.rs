@@ -3,9 +3,10 @@
 use hecs::Entity;
 use serde::Deserialize;
 
-use crate::blueprint::{BlueprintError, Blueprints, ComponentDef};
-use crate::entity::{Origin, Position};
-use crate::spawn::Spawn;
+use crate::base::blueprint::BlueprintError;
+use crate::base::blueprints::{Blueprints, ComponentDef};
+use crate::base::entity::{Origin, Position};
+use crate::base::spawn::Spawn;
 use crate::state::GameState;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -100,7 +101,7 @@ pub struct OriginView {
 /// says the same about them.
 pub fn origins(blueprints: &Blueprints) -> Vec<OriginView> {
     let noun = |name: &str| -> Option<String> { Some(blueprints.get(name)?.noun()?.to_string()) };
-    let nouns = |ids: &[crate::blueprint::BlueprintId]| -> Vec<String> {
+    let nouns = |ids: &[crate::base::blueprint::BlueprintId]| -> Vec<String> {
         ids.iter()
             .filter_map(|&id| Some(blueprints.by_id(id)?.noun()?.to_string()))
             .collect()
@@ -123,7 +124,11 @@ pub fn origins(blueprints: &Blueprints) -> Vec<OriginView> {
                     skills
                         .filter_map(|&(id, xp)| {
                             let def = blueprints.skills().get(id)?;
-                            Some(format!("{} {}", def.name, crate::skill::level(xp)))
+                            Some(format!(
+                                "{} {}",
+                                def.name,
+                                crate::base::skill_book::level(xp)
+                            ))
                         })
                         .collect(),
                 );

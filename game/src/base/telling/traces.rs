@@ -20,7 +20,8 @@ use super::tell::{
     choose, connective, shuffle, tidy, tries, words_in,
 };
 use super::words::{AT_LEAST, Angle, Form, Occasion, Place, Role, Tone, Want, Words};
-use crate::blueprint::{BlueprintError, Blueprints};
+use crate::base::blueprint::BlueprintError;
+use crate::base::blueprints::Blueprints;
 use crate::content::Source;
 use crate::rng::stream;
 

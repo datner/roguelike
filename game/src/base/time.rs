@@ -6,8 +6,8 @@ use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
 use crate::base::command::Command;
+use crate::base::entity::{Energy, SpawnSeq, Speed};
 use crate::cost::TICKS_PER_TURN;
-use crate::entity::{Energy, SpawnSeq, Speed};
 use crate::state::GameState;
 
 #[derive(
@@ -72,10 +72,10 @@ impl Timer {
 
     pub(crate) fn command(self) -> Command {
         match self {
-            Timer::ExpireEffect(effect) => Command::from(crate::verbs::ExpireEffect(effect)),
-            Timer::BleedTick(effect) => crate::verbs::BleedTick(effect).into(),
-            Timer::Regenerate(holder) => crate::verbs::Regenerate(holder).into(),
-            Timer::LastOut(thing) => crate::verbs::LastOut(thing).into(),
+            Timer::ExpireEffect(effect) => Command::from(crate::base::verbs::ExpireEffect(effect)),
+            Timer::BleedTick(effect) => crate::base::verbs::BleedTick(effect).into(),
+            Timer::Regenerate(holder) => crate::base::verbs::Regenerate(holder).into(),
+            Timer::LastOut(thing) => crate::base::verbs::LastOut(thing).into(),
         }
     }
 }

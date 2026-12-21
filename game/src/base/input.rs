@@ -1,6 +1,6 @@
 //! The rendering seam's input (ADR 0001): frontends translate raw keys into `InputEvent`.
 
-use crate::view::ItemRef;
+use crate::base::view::ItemRef;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Dir {
@@ -167,7 +167,7 @@ pub enum PlayerAction {
     /// (docs/plans/crafting.md).
     Craft {
         recipe: u32,
-        inputs: [Option<ItemRef>; crate::craft::MAX_SLOTS],
+        inputs: [Option<ItemRef>; crate::base::craft::MAX_SLOTS],
     },
 }
 

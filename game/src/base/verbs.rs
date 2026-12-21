@@ -5,9 +5,9 @@
 
 use hecs::Entity;
 
-use crate::action::{On, Verb};
+use crate::base::action::{On, Verb};
+use crate::base::effect::DurationChange;
 use crate::cost;
-use crate::effect::DurationChange;
 use crate::state::GameState;
 
 /// The same for a verb whose Do lives on its `<Verb>Rules` (`rules_with_act!`): no `act` here.
@@ -168,7 +168,7 @@ plain_rules!(Study, "Study", |v, s| {
 pub(crate) struct Craft {
     pub actor: Entity,
     pub recipe: u32,
-    pub inputs: [Option<Entity>; crate::craft::MAX_SLOTS],
+    pub inputs: [Option<Entity>; crate::base::craft::MAX_SLOTS],
 }
 plain_rules!(Craft, "Craft", |v, s| {
     actor: v.actor,
@@ -358,7 +358,7 @@ plain_rules!(Die, "Die", |v, s| {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ApplyEffect {
     pub target: Entity,
-    pub blueprint: crate::blueprint::BlueprintId,
+    pub blueprint: crate::base::blueprint::BlueprintId,
     pub giver: Option<Entity>,
 }
 plain_rules!(ApplyEffect, "ApplyEffect", |v, s| {
@@ -374,7 +374,7 @@ plain_rules!(ApplyEffect, "ApplyEffect", |v, s| {
 pub(crate) struct Ride {
     pub actor: Entity,
     pub target: Entity,
-    pub rider: crate::entity::Rider,
+    pub rider: crate::base::entity::Rider,
 }
 plain_rules!(Ride, "Ride", |v, s| {
     actor: v.actor,

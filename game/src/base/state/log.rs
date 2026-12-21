@@ -5,9 +5,9 @@ use std::collections::VecDeque;
 
 use serde::{Deserialize, Serialize};
 
-use crate::action::{ActionId, VerbId};
+use crate::base::action::{ActionId, VerbId};
+use crate::base::grammar::{Subject, capitalize};
 use crate::cell::Rgb;
-use crate::grammar::{Subject, capitalize};
 
 /// Saved as the plain list of texts it always was: a loaded log reads as
 /// `Event`s, `Plain`, with no thread.

@@ -3,10 +3,10 @@
 use hecs::Entity;
 use serde::Deserialize;
 
-use crate::blueprint::BlueprintError;
+use crate::base::blueprint::BlueprintError;
+use crate::base::damage_type::{DamageTypeId, DamageTypes};
+use crate::base::dive::Place;
 use crate::cell::Rgb;
-use crate::dive::Place;
-use crate::entity::{DamageTypeId, DamageTypes};
 use crate::state::GameState;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -275,7 +275,7 @@ pub(crate) fn rule(state: &GameState, who: Entity, pick: impl Fn(Rule) -> Option
     let boon: u32 = kind.iter().map(|&(_, pct)| pct).sum();
     let strength: u32 = hard.iter().map(|&(_, pct)| pct).sum();
     let level = attunement(state, phase).map_or(0, |skill| {
-        crate::skill::level(crate::skill::xp(state.reads(), who, skill))
+        crate::base::skill_book::level(crate::base::skill_book::xp(state.reads(), who, skill))
     });
     let softened = (level * SOFTEN_PER_LEVEL).min(MOST_SOFTENED);
     boon + strength * (100 - softened) / 100
@@ -290,14 +290,14 @@ impl Rule {
 }
 
 /// `phase`'s attunement skill, if it has one the content knows.
-fn attunement(state: &GameState, phase: &Phase) -> Option<crate::skill::SkillId> {
+fn attunement(state: &GameState, phase: &Phase) -> Option<crate::base::skill::SkillId> {
     let name = phase.attunement.as_ref()?;
     state.blueprints.skills().id(name)
 }
 
 /// The attunement a use with stakes trains now: the phase's of the dive the
 /// player is on. Camp is in no phase yet.
-pub(crate) fn attuning(state: &GameState) -> Option<crate::skill::SkillId> {
+pub(crate) fn attuning(state: &GameState) -> Option<crate::base::skill::SkillId> {
     on_dive(state).and_then(|phase| attunement(state, phase))
 }
 
@@ -551,8 +551,8 @@ pub(crate) mod tests {
     }
 
     fn at_camp() -> GameState {
-        let blueprints =
-            crate::state::tests::test_blueprints().with_camp(Some(crate::camp::tests::test_camp()));
+        let blueprints = crate::state::tests::test_blueprints()
+            .with_camp(Some(crate::base::camp::tests::test_camp()));
         GameState::new(9, blueprints).unwrap()
     }
 
@@ -602,7 +602,7 @@ pub(crate) mod tests {
         let blueprints = crate::state::tests::test_blueprints()
             .with_phases(phases)
             .unwrap()
-            .with_camp(Some(crate::camp::tests::test_camp()));
+            .with_camp(Some(crate::base::camp::tests::test_camp()));
         let mut state = GameState::new(9, blueprints).unwrap();
         assert_eq!(weather(&state), Some(dust));
         turn(&mut state, 1);
@@ -616,7 +616,7 @@ pub(crate) mod tests {
         let blueprints = crate::state::tests::test_blueprints()
             .with_phases(phases)
             .unwrap()
-            .with_camp(Some(crate::camp::tests::test_camp()));
+            .with_camp(Some(crate::base::camp::tests::test_camp()));
         let mut state = GameState::new(9, blueprints).unwrap();
         assert_eq!(air(&state), Some("room"));
         turn(&mut state, 1);
@@ -692,7 +692,7 @@ pub(crate) mod tests {
 
     #[test]
     fn move_cost_makes_a_step_dearer_only_in_its_phase() {
-        use crate::entity::Energy;
+        use crate::base::entity::Energy;
         for (mut state, cost) in [
             (crate::state::tests::bare_state(), crate::cost::MOVE),
             (in_embers(), crate::cost::MOVE * 3 / 2),
@@ -709,25 +709,25 @@ pub(crate) mod tests {
 
     #[test]
     fn stamina_recovery_slows_stamina_only_in_its_phase() {
-        use crate::entity::{Pool, Stamina};
+        use crate::base::entity::{Pool, Stamina};
         let pool = Stamina(Pool {
             value: 0,
             max: 10,
-            as_of: crate::time::Tick::default(),
+            as_of: crate::base::time::Tick::default(),
             regen_ticks: 100,
             growth: Vec::new(),
         });
         for (mut state, ticks) in [(crate::state::tests::bare_state(), 100), (in_embers(), 200)] {
             let player = state.player;
             state.give(player, pool.clone());
-            let (_, rates) = crate::technique::stamina(&state, player).unwrap();
+            let (_, rates) = crate::base::technique::stamina(&state, player).unwrap();
             assert_eq!(rates.regen_ticks, ticks);
         }
     }
 
     #[test]
     fn light_reach_carries_a_held_light_farther_only_in_its_phase() {
-        use crate::entity::Light;
+        use crate::base::entity::Light;
         let lit_at_edge = |mut state: GameState| {
             let player = state.player;
             crate::testkit::thing("torch")
@@ -749,20 +749,20 @@ pub(crate) mod tests {
 
     /// A learner on a floor of the shipped data in `phase`, and a goblin.
     fn attuning_in(phase: &str) -> (GameState, Entity) {
-        let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let data = crate::base::blueprints::Blueprints::load(&crate::testkit::data()).unwrap();
         let mut state = crate::state::tests::bare_state_with(data);
         set_floor_phase(&mut state, phase);
         let player = state.player;
-        state.give(player, crate::entity::Learner);
+        state.give(player, crate::base::entity::Learner);
         let goblin = state
-            .spawn(crate::spawn::Spawn::blueprint("Goblin").at(3, 1))
+            .spawn(crate::base::spawn::Spawn::blueprint("Goblin").at(3, 1))
             .unwrap();
         (state, goblin)
     }
 
     fn level_of(state: &GameState, who: Entity, skill: &str) -> u32 {
         let id = state.blueprints.skills().id(skill).unwrap();
-        crate::skill::level(crate::skill::xp(state.reads(), who, id))
+        crate::base::skill_book::level(crate::base::skill_book::xp(state.reads(), who, id))
     }
 
     #[test]
@@ -771,15 +771,15 @@ pub(crate) mod tests {
         let player = state.player;
         let xp = |state: &GameState| {
             let id = state.blueprints.skills().id("Rime attunement").unwrap();
-            crate::skill::xp(state.reads(), player, id)
+            crate::base::skill_book::xp(state.reads(), player, id)
         };
-        crate::skill::train(&mut state, player, &[], goblin, 10);
+        crate::base::skill_book::train(&mut state, player, &[], goblin, 10);
         assert!(xp(&state) > 0);
         assert_eq!(level_of(&state, player, "Mire attunement"), 0);
         let before = xp(&state);
         state.place = Place::Camp;
         state.phase = "Rime".into();
-        crate::skill::train(&mut state, player, &[], goblin, 10);
+        crate::base::skill_book::train(&mut state, player, &[], goblin, 10);
         assert_eq!(xp(&state), before, "camp is in no phase yet");
     }
 
@@ -795,8 +795,8 @@ pub(crate) mod tests {
         };
         assert_eq!(mud(&state, player), 25);
         let id = state.blueprints.skills().id("Mire attunement").unwrap();
-        let attuned = vec![(id, crate::skill::xp_for(10))];
-        crate::skill::gain(&mut state, player, &attuned);
+        let attuned = vec![(id, crate::base::skill_book::xp_for(10))];
+        crate::base::skill_book::gain(&mut state, player, &attuned);
         assert_eq!(
             mud(&state, player),
             12,
@@ -813,13 +813,13 @@ pub(crate) mod tests {
             let (mut state, goblin) = attuning_in(phase);
             let player = state.player;
             state
-                .spawn(crate::spawn::Spawn::blueprint("Brawling").attached_to(player))
+                .spawn(crate::base::spawn::Spawn::blueprint("Brawling").attached_to(player))
                 .unwrap();
             let book = state.blueprints.skills();
             let used = [book.id("Melee").unwrap(), book.id("Unarmed").unwrap()];
-            crate::skill::train(&mut state, player, &used, goblin, 10);
+            crate::base::skill_book::train(&mut state, player, &used, goblin, 10);
             let id = state.blueprints.skills().id("Brawling").unwrap();
-            crate::skill::xp(state.reads(), player, id)
+            crate::base::skill_book::xp(state.reads(), player, id)
         };
         assert_eq!(brawling_xp("Stillness"), 10);
         assert_eq!(brawling_xp("Embers"), 15, "brawling thrives in the embers");
@@ -832,14 +832,17 @@ pub(crate) mod tests {
             let player = state.player;
             let book = state.blueprints.skills();
             let ready = vec![
-                (book.id("Toughness").unwrap(), crate::skill::xp_for(3)),
+                (
+                    book.id("Toughness").unwrap(),
+                    crate::base::skill_book::xp_for(3),
+                ),
                 (
                     book.id("Embers attunement").unwrap(),
-                    crate::skill::xp_for(2),
+                    crate::base::skill_book::xp_for(2),
                 ),
             ];
-            crate::skill::gain(&mut state, player, &ready);
-            let idea = crate::discovery::ideas(&state)
+            crate::base::skill_book::gain(&mut state, player, &ready);
+            let idea = crate::base::discovery::ideas(&state)
                 .into_iter()
                 .find(|idea| idea.name == "Ember-hardened")
                 .unwrap();
@@ -851,8 +854,8 @@ pub(crate) mod tests {
                 .map(|p| p.name.clone())
                 .unwrap();
             assert_eq!(idea.phase, Some((embers, phase == "Embers")));
-            crate::skill::train(&mut state, player, &[], goblin, 10);
-            crate::discovery::proficiencies(&state)
+            crate::base::skill_book::train(&mut state, player, &[], goblin, 10);
+            crate::base::discovery::proficiencies(&state)
                 .iter()
                 .any(|p| p.name == "ember-hardened")
         };
@@ -924,7 +927,7 @@ pub(crate) mod tests {
             .unwrap();
         let mut state = crate::state::tests::bare_state_with(blueprints);
         assert_eq!(palette(&state).sat, 100, "camp is the top");
-        let floors = crate::dungeon::tests::test_dungeon().floors;
+        let floors = crate::base::dungeon::tests::test_dungeon().floors;
         assert!(floors > 1);
         let mut at = |floor| {
             state.place = Place::Floor {

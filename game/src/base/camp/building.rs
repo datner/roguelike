@@ -3,7 +3,8 @@
 //! `data/camp/households.ron`, checked once against the blueprints at load, so a bad legend or a
 //! household that names a building nobody drew fails the load, never a placement.
 
-use crate::blueprint::{BlueprintError, Blueprints, ComponentDef};
+use crate::base::blueprint::BlueprintError;
+use crate::base::blueprints::{Blueprints, ComponentDef};
 use crate::content::{Content, Source, Table, folder, optional};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;

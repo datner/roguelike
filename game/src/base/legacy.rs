@@ -6,13 +6,14 @@ use rand::RngExt;
 use rand_pcg::Pcg64;
 use serde::{Deserialize, Serialize};
 
-use crate::blueprint::BlueprintError;
-use crate::dive::Place;
-use crate::entity::{
-    Ability, Discovered, Item, Made, Memoir, Name, Note, Origin, Position, Reveals, Skills,
-    Stashed, Teaches,
+use crate::base::blueprint::BlueprintError;
+use crate::base::components::Name;
+use crate::base::dive::Place;
+use crate::base::entity::{
+    Ability, Discovered, Item, Made, Memoir, Note, Origin, Position, Reveals, Skills, Stashed,
+    Teaches,
 };
-use crate::spawn::Spawn;
+use crate::base::spawn::Spawn;
 use crate::state::GameState;
 
 /// Bumped on any change to the lineage file's format; a file of another version is ignored.
@@ -103,7 +104,7 @@ pub struct Record {
     pub name: String,
     /// How they are told about; a record from before pronouns reads as "they".
     #[serde(default)]
-    pub pronoun: crate::entity::Pronoun,
+    pub pronoun: crate::base::components::Pronoun,
     /// The origin's key; `None` for a character made without one.
     pub origin: Option<String>,
     pub turn: u64,
@@ -125,7 +126,7 @@ pub struct Record {
     /// What the death left to be told, kept as facts so the words can change under it
     /// (docs/plans/telling.md); `None` in a record from before, and for a life abandoned.
     #[serde(default)]
-    pub facts: Option<crate::telling::Facts>,
+    pub facts: Option<crate::base::telling::Facts>,
     /// The seed of its telling: the same facts and seed give the same account.
     #[serde(default)]
     pub seed: u64,
@@ -166,7 +167,7 @@ pub struct Lineage {
     pub records: Vec<Record>,
     /// Empty in a file from before the camp grew (version 2 and older).
     #[serde(default)]
-    pub camp: crate::camp::CampLayout,
+    pub camp: crate::base::camp::CampLayout,
 }
 
 /// Reads only the version, so another version's layout can't fail first.
@@ -193,7 +194,7 @@ pub fn record(state: &GameState, name: &str) -> Record {
                 .0
                 .iter()
                 .filter_map(|&(id, xp)| {
-                    let level = crate::skill::level(xp);
+                    let level = crate::base::skill_book::level(xp);
                     (level > 0).then_some((book.get(id)?.name.clone(), level))
                 })
                 .collect()
@@ -217,12 +218,12 @@ pub fn record(state: &GameState, name: &str) -> Record {
                 .map(|(item, _, _)| item),
         );
     }
-    let mut techniques = crate::technique::known(state.reads(), player);
+    let mut techniques = crate::base::technique::known(state.reads(), player);
     techniques.retain(|&technique| !state.part::<Ability>(technique).is_some());
     Record {
         name: name.to_string(),
         pronoun: state
-            .part::<crate::entity::Pronoun>(player)
+            .part::<crate::base::components::Pronoun>(player)
             .map(|pronoun| *pronoun)
             .unwrap_or_default(),
         origin: state.part::<Origin>(player).map(|origin| origin.0.clone()),
@@ -235,7 +236,7 @@ pub fn record(state: &GameState, name: &str) -> Record {
             }),
         place: state.place.clone(),
         skills,
-        styles: made(crate::style::known(state.reads(), player)),
+        styles: made(crate::base::style::known(state.reads(), player)),
         techniques: made(techniques),
         discoveries: state
             .part::<Discovered>(player)
@@ -246,11 +247,11 @@ pub fn record(state: &GameState, name: &str) -> Record {
         facts: state.death.as_ref().map(|death| death.facts.clone()),
         seed: state.seed.wrapping_add(state.now.turn()),
         bar: state
-            .part::<crate::telling::Bar>(player)
+            .part::<crate::base::telling::Bar>(player)
             .map(|bar| bar.ornaments.clone())
             .unwrap_or_default(),
         recent: state
-            .part::<crate::telling::Bar>(player)
+            .part::<crate::base::telling::Bar>(player)
             .map(|bar| bar.recent.clone())
             .unwrap_or_default(),
         hints: state.kept.hints.iter().cloned().collect(),
@@ -285,7 +286,7 @@ const BEST: usize = 3;
 
 /// `record` for reading: what the death panel and the title's Fallen list
 /// say. A name the content no longer has is shown as it was recorded.
-pub fn summary(blueprints: &crate::blueprint::Blueprints, record: &Record) -> LifeView {
+pub fn summary(blueprints: &crate::base::blueprints::Blueprints, record: &Record) -> LifeView {
     let origin = record.origin.as_ref().map(|key| {
         blueprints
             .origins()
@@ -328,10 +329,12 @@ pub fn summary(blueprints: &crate::blueprint::Blueprints, record: &Record) -> Li
 /// for one from before facts, the `plain` line from what it does have, the blow and the floor.
 /// `None` for a life not lost to a death and for content with no telling.
 fn telling_of(
-    blueprints: &crate::blueprint::Blueprints,
+    blueprints: &crate::base::blueprints::Blueprints,
     record: &Record,
-) -> Option<crate::telling::Telling> {
-    use crate::telling::{About, Fact, Facts, Occasion, Speaker, Weighed, tell, tell::tell_as};
+) -> Option<crate::base::telling::Telling> {
+    use crate::base::telling::facts::{Fact, Facts, Weighed};
+    use crate::base::telling::words::Occasion;
+    use crate::base::telling::{About, Speaker, tell, tell::tell_as};
     let Ending::Died { by } = &record.ending else {
         return None;
     };
@@ -392,11 +395,13 @@ fn telling_of(
 /// `None` for a record with no facts, and when nothing is left to say or the content has no
 /// words for what is.
 fn life_of(
-    blueprints: &crate::blueprint::Blueprints,
+    blueprints: &crate::base::blueprints::Blueprints,
     record: &Record,
-    account: &crate::telling::Telling,
-) -> Option<crate::telling::Telling> {
-    use crate::telling::{About, Facts, Key, Occasion, Speaker, Weighed, tell};
+    account: &crate::base::telling::Telling,
+) -> Option<crate::base::telling::Telling> {
+    use crate::base::telling::facts::{Facts, Key, Weighed};
+    use crate::base::telling::tell::{About, Speaker, tell};
+    use crate::base::telling::words::Occasion;
     /// Mixed into the account's seed; any odd constant that is not the seed itself.
     const LIFE_SEED: u64 = 0x9E37_79B9_7F4A_7C15;
     let stated = account.stated();
@@ -448,14 +453,14 @@ fn life_of(
 /// death's bar and last angles with its own telling added, so an ornament stays barred and an
 /// angle less likely across lives. Other endings tell nothing and leave it as it was.
 pub(crate) fn bar(
-    blueprints: &crate::blueprint::Blueprints,
+    blueprints: &crate::base::blueprints::Blueprints,
     records: &[Record],
-) -> crate::telling::Bar {
+) -> crate::base::telling::Bar {
     let Some(newest) = records.first() else {
-        return crate::telling::Bar::default();
+        return crate::base::telling::Bar::default();
     };
     let mut narrator =
-        crate::telling::Speaker::narrator_with(newest.bar.clone(), newest.recent.clone());
+        crate::base::telling::Speaker::narrator_with(newest.bar.clone(), newest.recent.clone());
     if let Some(telling) = telling_of(blueprints, newest) {
         narrator.used(&telling);
         if let Some(life) = life_of(blueprints, newest, &telling) {
@@ -466,7 +471,7 @@ pub(crate) fn bar(
             narrator.recent = recent;
         }
     }
-    crate::telling::Bar {
+    crate::base::telling::Bar {
         ornaments: narrator.bar,
         recent: narrator.recent,
     }
@@ -512,8 +517,13 @@ pub(crate) fn build_ruins(state: &mut GameState, records: &[Record]) -> Result<(
             .at(spot.0, spot.1)
             .with(Note(format!("An abandoned camp, left {} ago.", this.name)));
         // Its teller is rolled from its own seed, never the legacy stream.
-        let epitaph =
-            crate::telling::Epitaph::roll(&state.blueprints, record, state.seed, gap, &this.name);
+        let epitaph = crate::base::telling::Epitaph::roll(
+            &state.blueprints,
+            record,
+            state.seed,
+            gap,
+            &this.name,
+        );
         state.spawn(match epitaph {
             Some(epitaph) => ruin.with(epitaph),
             None => ruin,
@@ -555,7 +565,7 @@ pub(crate) fn build_ruins(state: &mut GameState, records: &[Record]) -> Result<(
     // so the ruins are what they were. A first life has no gap behind it.
     if let Some((least, most)) = newest {
         let places = rng.random_range(least..=most);
-        crate::phase::turn(state, usize::try_from(places).unwrap_or(0));
+        crate::base::phase::turn(state, usize::try_from(places).unwrap_or(0));
     }
     Ok(())
 }
@@ -628,7 +638,7 @@ fn around(map: &crate::map::Map, spot: (i32, i32)) -> Vec<(i32, i32)> {
 
 /// The deepest floor of each dungeon the lives in `records` reached, for the facts of a
 /// death (`telling::facts`).
-pub(crate) fn deepest(records: &[Record]) -> crate::telling::Deepest {
+pub(crate) fn deepest(records: &[Record]) -> crate::base::telling::Deepest {
     let mut deepest: Vec<(String, u32)> = Vec::new();
     for record in records {
         if let Place::Floor { dungeon, floor, .. } = &record.place {
@@ -638,7 +648,7 @@ pub(crate) fn deepest(records: &[Record]) -> crate::telling::Deepest {
             }
         }
     }
-    crate::telling::Deepest(deepest)
+    crate::base::telling::Deepest(deepest)
 }
 
 /// `lineage` as the lineage file writes it, at this build's version.

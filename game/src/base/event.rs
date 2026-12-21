@@ -16,14 +16,15 @@ use hecs::{Component, Entity};
 use crate::state::Reads;
 use rand_pcg::Pcg64;
 
-use crate::action::{Action, ActionId, Cause, Turn};
-use crate::blueprint::Blueprints;
+use crate::base::action::{Action, ActionId, Cause};
+use crate::base::blueprints::Blueprints;
+use crate::base::entity::Attachments;
+use crate::base::fov::Sight;
+use crate::base::time::Tick;
+use crate::base::turn::Turn;
 use crate::command::Command;
-use crate::entity::Attachments;
-use crate::fov::Sight;
 use crate::map::{Grid, Map};
 use crate::rng::{Rngs, Stream};
-use crate::time::Tick;
 
 /// What a handler can see and do. The fields are disjoint borrows so a
 /// handler can read the world while drawing from the RNG and emitting commands.
@@ -546,13 +547,14 @@ mod tests {
 
         let mut registry = EventRegistry::new();
         registry.on::<Trace, A>(0, Side::Actor, move |ctx, _, t| {
-            ctx.out.push(crate::verbs::Die { entity: target }.into());
+            ctx.out
+                .push(crate::base::health::Die { entity: target }.into());
             ControlFlow::Continue(t)
         });
 
         let (_, out) = run(&registry, &world, target);
         assert!(
-            matches!(out.as_slice(), [Command::Die(crate::verbs::Die { entity }, _)] if *entity == target)
+            matches!(out.as_slice(), [Command::Die(crate::base::health::Die { entity }, _)] if *entity == target)
         );
     }
 

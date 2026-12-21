@@ -5,14 +5,15 @@
 use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
+use crate::base::blueprint::{BlueprintError, BlueprintId};
+use crate::base::blueprints::{Blueprints, ComponentDef};
+use crate::base::entity::{Discovered, Proficiency, Revealed};
+use crate::base::grammar::Subject;
 use crate::base::resolve::{Mutate, Resolve};
 use crate::base::skill_book::{self as skill, SkillId};
-use crate::blueprint::{BlueprintError, BlueprintId, Blueprints, ComponentDef};
-use crate::entity::{Discovered, Proficiency, Revealed};
-use crate::grammar::Subject;
-use crate::holding;
-use crate::spawn::Spawn;
+use crate::base::spawn::Spawn;
 use crate::state::{GameState, LineKind};
+use crate::{holding, view};
 
 /// What a discovery needs, as written in RON.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -130,7 +131,7 @@ pub(crate) fn resolve(
                     });
                 }
             };
-            let fits = |bp: &crate::blueprint::ResolvedBlueprint| match def.grants {
+            let fits = |bp: &crate::base::blueprints::ResolvedBlueprint| match def.grants {
                 Grant::Proficiency(_) => bp.components.contains(&ComponentDef::Proficiency),
                 Grant::Style(_) => bp.style.is_some(),
                 Grant::Technique(_) => bp.technique.is_some(),
@@ -162,7 +163,7 @@ pub(crate) fn met(state: &GameState, learner: Entity, (skill, level): (SkillId, 
 
 /// Whether the player is on a dive in the phase `key`.
 pub(crate) fn in_phase(state: &GameState, key: &str) -> bool {
-    crate::phase::on_dive(state).is_some_and(|phase| phase.key == key)
+    crate::base::phase::on_dive(state).is_some_and(|phase| phase.key == key)
 }
 
 pub(crate) fn made(state: &GameState, learner: Entity) -> Vec<String> {
@@ -207,20 +208,20 @@ pub(crate) fn holds(state: &GameState, learner: Entity, granted: &Granted) -> bo
         Granted::Blueprint { id, .. } => *id,
         Granted::Recipe(recipe) => {
             return state
-                .part::<crate::entity::Recipes>(learner)
+                .part::<crate::base::entity::Recipes>(learner)
                 .is_some_and(|known| known.0.iter().any(|name| name == recipe));
         }
     };
     let noun = state.blueprints.by_id(grants).and_then(|bp| bp.noun());
-    if noun.is_some_and(|noun| crate::technique::knows(state.reads(), learner, noun)) {
+    if noun.is_some_and(|noun| crate::base::technique::knows(state.reads(), learner, noun)) {
         return true;
     }
     let made = |thing: Entity| {
         state
-            .part::<crate::entity::Made>(thing)
+            .part::<crate::base::entity::Made>(thing)
             .is_some_and(|made| state.blueprints.id(&made.0) == Some(grants))
     };
-    crate::style::known(state.reads(), learner)
+    crate::base::style::known(state.reads(), learner)
         .into_iter()
         .chain(holding::attached(state.reads(), learner))
         .any(made)
@@ -251,10 +252,10 @@ pub(crate) fn inspire_resolve(r: &mut Resolve<'_>, learner: Entity) {
     r.give(learner, Discovered(discovered));
 }
 
-fn fire_resolve(r: &mut Resolve<'_>, trigger: crate::hint::Trigger) {
-    let fresh = crate::hint::fresh(r.state(), trigger);
+fn fire_resolve(r: &mut Resolve<'_>, trigger: crate::base::hint::Trigger) {
+    let fresh = crate::base::hint::fresh(r.state(), trigger);
     let beside = r.beside();
-    crate::hint::keep(beside.log, beside.kept, fresh);
+    crate::base::hint::keep(beside.log, beside.kept, fresh);
 }
 
 /// `bestow` through an applier's mutation capability.
@@ -262,13 +263,13 @@ pub(crate) fn bestow_resolve(r: &mut Resolve<'_>, learner: Entity, name: &str, g
     let (grants, carried) = match granted {
         Granted::Blueprint { id, carried } => (id, carried),
         Granted::Recipe(recipe) => {
-            crate::craft::learn_resolve(r, learner, &recipe);
+            crate::base::craft::learn_resolve(r, learner, &recipe);
             let message = Subject::of(r.reads(), learner).sentence("discover", name);
             r.beside()
                 .log
                 .push_kind(format!("Inspiration. {message}"), LineKind::Growth);
             if learner == r.state().player {
-                fire_resolve(r, crate::hint::Trigger::Discovery);
+                fire_resolve(r, crate::base::hint::Trigger::Discovery);
             }
             return;
         }
@@ -287,12 +288,12 @@ pub(crate) fn bestow_resolve(r: &mut Resolve<'_>, learner: Entity, name: &str, g
         .log
         .push_kind(format!("Inspiration. {message}"), LineKind::Growth);
     if learner == r.state().player {
-        fire_resolve(r, crate::hint::Trigger::Discovery);
+        fire_resolve(r, crate::base::hint::Trigger::Discovery);
         if r.reads()
             .entity(made)
             .is_some_and(|view| view.satisfies::<&Proficiency>())
         {
-            fire_resolve(r, crate::hint::Trigger::Proficiency);
+            fire_resolve(r, crate::base::hint::Trigger::Proficiency);
         }
     }
 }
@@ -305,13 +306,13 @@ pub(crate) fn bestow(r: &mut Resolve<'_>, learner: Entity, name: &str, granted: 
     let (grants, carried) = match granted {
         Granted::Blueprint { id, carried } => (id, carried),
         Granted::Recipe(recipe) => {
-            crate::craft::learn(r, learner, &recipe);
+            crate::base::craft::learn(r, learner, &recipe);
             let message = Subject::of(r.state().reads(), learner).sentence("discover", name);
             r.beside()
                 .log
                 .push_kind(format!("Inspiration. {message}"), LineKind::Growth);
             if learner == player {
-                crate::hint::fire_in(r, crate::hint::Trigger::Discovery);
+                crate::base::hint::fire_in(r, crate::base::hint::Trigger::Discovery);
             }
             return;
         }
@@ -330,13 +331,13 @@ pub(crate) fn bestow(r: &mut Resolve<'_>, learner: Entity, name: &str, granted: 
         .log
         .push_kind(format!("Inspiration. {message}"), LineKind::Growth);
     if learner == player {
-        crate::hint::fire_in(r, crate::hint::Trigger::Discovery);
+        crate::base::hint::fire_in(r, crate::base::hint::Trigger::Discovery);
         if r.state()
             .reads()
             .entity(made)
-            .is_some_and(|view| view.satisfies::<&crate::entity::Proficiency>())
+            .is_some_and(|view| view.satisfies::<&crate::base::entity::Proficiency>())
         {
-            crate::hint::fire_in(r, crate::hint::Trigger::Proficiency);
+            crate::base::hint::fire_in(r, crate::base::hint::Trigger::Proficiency);
         }
     }
 }
@@ -418,7 +419,7 @@ pub fn ideas(state: &GameState) -> Vec<IdeaView> {
         })
         // A followed style close to inventing something (ADR 0024).
         .chain(
-            crate::style::near_inventions(state, player)
+            crate::base::style::near_inventions(state, player)
                 .into_iter()
                 .filter_map(|(style, level, technique, noun)| {
                     Some(IdeaView {
@@ -461,7 +462,7 @@ pub fn proficiencies(state: &GameState) -> Vec<ProficiencyView> {
                 .to_string();
             ProficiencyView {
                 explains: state.blueprints.explanation_of(&name).map(str::to_string),
-                facts: crate::view::facts(state, thing),
+                facts: view::facts(state, thing),
                 name,
             }
         })

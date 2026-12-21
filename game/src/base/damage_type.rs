@@ -17,7 +17,7 @@ use serde::de::{self, EnumAccess, MapAccess, VariantAccess, Visitor};
 use serde::ser::SerializeStruct;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::blueprint::BlueprintError;
+use crate::base::blueprint::BlueprintError;
 
 /// How many types there are at most: a set of them is one `u16`, an `Armor`
 /// one array.

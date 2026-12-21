@@ -2,14 +2,14 @@
 
 use hecs::Entity;
 
-use crate::action::Cause;
+use crate::base::action::Cause;
 use crate::base::cache;
 use crate::base::climb;
 use crate::base::damage::Damage;
+use crate::base::damage_type::DamageTypes;
 use crate::base::ranged;
+use crate::base::strike::Strike;
 use crate::base::verbs;
-use crate::entity::DamageTypes;
-use crate::strike::Strike;
 
 use crate::base::attack::Attack;
 use crate::base::health::Die;
@@ -21,7 +21,11 @@ pub(crate) mod bracket;
 pub(crate) mod tests;
 
 #[cfg(test)]
-use crate::entity::{Dead, Energy, Found, Health, Position, Strikes, Weapon};
+use crate::base::components::Dead;
+#[cfg(test)]
+use crate::base::entity::{Energy, Found, Position, Strikes, Weapon};
+#[cfg(test)]
+use crate::base::health::Health;
 #[cfg(test)]
 use crate::input::Dir;
 #[cfg(test)]

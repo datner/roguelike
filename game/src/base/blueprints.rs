@@ -13,9 +13,10 @@
 
 use crate::base::camp::{self, Camp};
 use crate::base::dungeon::{self, Dungeon};
-use crate::origin::OriginDef;
-use crate::phase::Phase;
-use crate::tiles::Tiles;
+use crate::base::origin::OriginDef;
+use crate::base::phase::Phase;
+use crate::base::tiles::Tiles;
+use crate::{fov, spark, vault};
 use std::collections::BTreeMap;
 use std::mem::discriminant;
 use std::path::Path;
@@ -24,28 +25,34 @@ use hecs::EntityBuilder;
 use ron::extensions::Extensions;
 use serde::{Deserialize, Serialize};
 
+use crate::base::components::Natural;
+use crate::base::components::{
+    Appearance, BlocksMovement, FlightLook, Melee, Name, Player, Spell, SpellDamage, Stats,
+    Throwable,
+};
+use crate::base::damage_type::Armor;
 use crate::base::discovery::{self, Discovery, DiscoveryDef};
-use crate::base::technique::{Missing, Names, RiderDef, TechniqueDef};
-use crate::entity::{
+use crate::base::entity::{
     Ability, Braced, Called, Crumbles, Delivers, Descends, Desperate, Draws, Eyes, Furniture,
     Glimpse, Hardiness, Hazard, Held, Hold, Holds, KeepsClear, Keepsake, Lasts, Lays, Material,
-    Natural, Note, Obscures, OffBalance, Offered, Opportunist, Quiet, Rallies, Recipes, Relic,
-    Ripples, Roams, Salvage, Shatters, Skirmish, Skittish, Sleeps, SpellRiders, SprintAi, Steady,
-    Stock, Stumbles, TakesCover, Teaches, TechniqueAi, Unwatched, Verb, WindUp, Workable, Worth,
-    Yields,
+    Note, Obscures, OffBalance, Offered, Opportunist, Quiet, Rallies, Recipes, Relic, Ripples,
+    Roams, Salvage, Shatters, Skirmish, Skittish, Sleeps, SpellRiders, SprintAi, Steady, Stock,
+    Stumbles, TakesCover, Teaches, TechniqueAi, Unwatched, Verb, WindUp, Workable, Yields,
 };
-use crate::entity::{
-    Ammo, Appearance, Area, Armor, Binding, Blast, Bleeding, Block, BlocksMovement, BloodCasting,
-    Blow, Body, BodyPart, Chain, CooldownCasting, Dash, Deflect, Delay, Duration, Equippable,
-    Fizzle, FlightLook, Focus, Footwork, Graze, Health, Heat, HeatCasting, Hostile, Item, Launcher,
-    Learner, Lesson, Light, Loose, Mana, ManaCasting, Melee, Morale, Name, OnHit, OnHitEntry,
-    PartKind, Player, Proficiency, Projectile, Quiver, Reaches, Regeneration, Scroll, Skills,
-    Sparks, Speed, Spell, SpellAi, SpellDamage, Spends, Stamina, Stats, Strikes, Style, Summon,
-    SummonLimit, Technique, Tempers, Throwable, Trains, Weapon,
+use crate::base::entity::{
+    Ammo, Area, Binding, Blast, Bleeding, Block, BloodCasting, Blow, Body, BodyPart, Chain,
+    CooldownCasting, Dash, Deflect, Delay, Duration, Equippable, Fizzle, Focus, Footwork, Graze,
+    Heat, HeatCasting, Hostile, Item, Launcher, Learner, Lesson, Light, Loose, Mana, ManaCasting,
+    Morale, OnHit, OnHitEntry, PartKind, Proficiency, Projectile, Quiver, Reaches, Regeneration,
+    Scroll, Skills, Sparks, Speed, SpellAi, Spends, Stamina, Strikes, Style, Summon, SummonLimit,
+    Technique, Tempers, Trains, Weapon,
 };
-use crate::equipment::free_part;
-use crate::skill::{SkillBook, xp_for};
-use crate::style::StyleDef;
+use crate::base::equipment::free_part;
+use crate::base::health::Health;
+use crate::base::skill_book::{SkillBook, xp_for};
+use crate::base::style::StyleDef;
+use crate::base::technique::{Missing, Names, RiderDef, TechniqueDef};
+use crate::base::worth::Worth;
 
 pub use crate::base::blueprint::{BlueprintError, BlueprintId};
 
@@ -87,7 +94,7 @@ macro_rules! component_defs {
     };
 }
 
-crate::entity::with_components!(component_defs);
+crate::base::entity::with_components!(component_defs);
 
 /// A `Summon` as written in RON: the creature by blueprint name.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -225,14 +232,14 @@ pub struct Blueprints {
     /// What skill combinations inspire (`data/discoveries.ron`, ADR 0018).
     discoveries: Vec<Discovery>,
     /// Each domain's spark entries (`data/sparks.ron`, docs/plans/sparks.md).
-    sparks: BTreeMap<crate::skill::Domain, Vec<crate::spark::Gift>>,
+    sparks: BTreeMap<crate::base::skill::Domain, Vec<spark::Gift>>,
     /// What an idea still lacks, in the character's words
     /// (`data/thoughts.ron`, docs/plans/growth-felt.md).
-    thoughts: crate::thought::Thoughts,
+    thoughts: crate::base::thought::Thoughts,
     /// What each skill, proficiency, style and principle does
     /// (`data/explanations.ron`, docs/plans/self-explaining.md); empty for
     /// content without the file.
-    explanations: crate::explain::Explanations,
+    explanations: crate::base::explain::Explanations,
     /// Sprites (`data/tiles.ron`, ADR 0023).
     tiles: Tiles,
     /// The dungeons (`data/dungeons/`), by file stem: how their floors are
@@ -250,23 +257,23 @@ pub struct Blueprints {
     origins: Vec<OriginDef>,
     /// How many lives a lineage keeps and what time leaves of them
     /// (`data/legacy.ron`).
-    legacy: crate::legacy::Legacy,
+    legacy: crate::base::legacy::Legacy,
     /// Properties and recipes (`data/properties.ron`, `data/recipes.ron`,
     /// docs/plans/crafting.md).
-    crafting: crate::craft::Crafting,
+    crafting: crate::base::craft::Crafting,
     /// What told text is built from (`data/telling/`, docs/plans/telling.md); empty for content
     /// without any, which then tells nothing.
     telling: crate::base::telling::Words,
     /// Why an action may be refused (`data/reasons.ron`, ADR 0037).
     reasons: crate::base::reasons::Reasons,
     /// What to tell a newcomer the first time a thing happens (`data/hints.ron`).
-    hints: crate::hint::Hints,
+    hints: crate::base::hint::Hints,
     /// The rarities a rolled thing's odds come from (`data/rarity.ron`, docs/plans/vaults.md).
     rarities: crate::rarity::Rarities,
     /// Handmade layouts stamped into floors (`data/vaults/`, docs/plans/vaults.md).
-    vaults: BTreeMap<String, crate::vault::Vault>,
+    vaults: BTreeMap<String, vault::Vault>,
     /// Everything that can lie about (`data/finds.ron`, docs/plans/finds.md).
-    finds: Vec<crate::find::FindDef>,
+    finds: Vec<crate::base::find::FindDef>,
     /// What an action can be (`data/means.ron`, ADR 0037).
     means: crate::base::means_table::MeansTable,
     /// What damages can be (`data/damage.ron`, ADR 0037).
@@ -307,11 +314,13 @@ impl std::fmt::Display for BlueprintError {
             Self::BadThoughts(why) => write!(f, "thoughts: {why}"),
             Self::BadExplanations(why) => write!(f, "explanations: {why}"),
             Self::UnknownOrigin(key) => write!(f, "no origin {key:?}"),
-            Self::BadEyes(name) => write!(
-                f,
-                "{name}: Eyes need 0 <= dark, clear <= far <= {}",
-                crate::fov::FAR
-            ),
+            Self::BadEyes(name) => {
+                write!(
+                    f,
+                    "{name}: Eyes need 0 <= dark, clear <= far <= {}",
+                    fov::FAR
+                )
+            }
             Self::TechniqueWithoutVerb(name) => {
                 write!(f, "technique {name:?} has no Verb to be logged with")
             }
@@ -426,11 +435,15 @@ impl Blueprints {
                 content.require::<SkillBook>()?.clone(),
             )?
             .with_discoveries(content.require::<discovery::DiscoveryDefs>()?.0.clone())?
-            .with_sparks(content.require::<crate::spark::SparkTable>()?.clone())?
-            .with_thoughts(content.require::<crate::thought::ThoughtsDef>()?.clone())?
+            .with_sparks(content.require::<spark::SparkTable>()?.clone())?
+            .with_thoughts(
+                content
+                    .require::<crate::base::thought::ThoughtsDef>()?
+                    .clone(),
+            )?
             .with_explanations(
                 content
-                    .require::<crate::explain::ExplanationsDef>()?
+                    .require::<crate::base::explain::ExplanationsDef>()?
                     .clone(),
             )?
             .with_tiles(content.require::<Tiles>()?.clone())?
@@ -438,22 +451,22 @@ impl Blueprints {
             .with_phases(content.require::<Vec<Phase>>()?.clone())?
             .with_dungeons(content.require::<BTreeMap<String, Dungeon>>()?.clone())?
             .with_rarities(content.require::<crate::rarity::Rarities>()?.clone())
-            .with_vaults(
-                content
-                    .require::<BTreeMap<String, crate::vault::Vault>>()?
-                    .clone(),
-            )?
-            .with_legacy(content.require::<crate::legacy::Legacy>()?.clone())?
+            .with_vaults(content.require::<BTreeMap<String, vault::Vault>>()?.clone())?
+            .with_legacy(content.require::<crate::base::legacy::Legacy>()?.clone())?
             .with_reasons(content.require::<crate::base::reasons::Reasons>()?.clone())
-            .with_hints(content.require::<crate::hint::Hints>()?.clone())
+            .with_hints(content.require::<crate::base::hint::Hints>()?.clone())
             .with_means(
                 content
                     .require::<crate::base::means_table::MeansTable>()?
                     .clone(),
             )?
-            .with_crafting(content.require::<crate::craft::Crafting>()?.clone())
+            .with_crafting(content.require::<crate::base::craft::Crafting>()?.clone())
             .and_then(|blueprints| {
-                blueprints.with_finds(content.require::<Vec<crate::find::FindDef>>()?.clone())
+                blueprints.with_finds(
+                    content
+                        .require::<Vec<crate::base::find::FindDef>>()?
+                        .clone(),
+                )
             })
             .and_then(Blueprints::checked_lays)
             .and_then(|blueprints| {
@@ -659,18 +672,18 @@ impl Blueprints {
             skills,
             discoveries: Vec::new(),
             sparks: BTreeMap::new(),
-            thoughts: crate::thought::Thoughts::default(),
-            explanations: crate::explain::Explanations::default(),
+            thoughts: crate::base::thought::Thoughts::default(),
+            explanations: crate::base::explain::Explanations::default(),
             tiles: Tiles::default(),
             dungeons: BTreeMap::new(),
             camp: None,
             phases: Vec::new(),
             origins: Vec::new(),
-            legacy: crate::legacy::Legacy::default(),
-            crafting: crate::craft::Crafting::default(),
+            legacy: crate::base::legacy::Legacy::default(),
+            crafting: crate::base::craft::Crafting::default(),
             telling: crate::base::telling::Words::default(),
             reasons: crate::base::reasons::Reasons::default(),
-            hints: crate::hint::Hints::default(),
+            hints: crate::base::hint::Hints::default(),
             rarities: crate::rarity::Rarities::default(),
             vaults: BTreeMap::new(),
             settlement: camp::Settlement::default(),
@@ -687,13 +700,13 @@ impl Blueprints {
     /// play.
     pub fn with_crafting(
         mut self,
-        crafting: crate::craft::Crafting,
+        crafting: crate::base::craft::Crafting,
     ) -> Result<Self, BlueprintError> {
         let bad = |why: String| Err(BlueprintError::BadCraft(why));
         let properties = &crafting.properties;
         let property = |name: &String| properties.iter().any(|known| &known.name == name);
         for give in properties.iter().flat_map(|p| &p.gives) {
-            if let crate::craft::Give::Rider(effect) = give
+            if let crate::base::craft::Give::Rider(effect) = give
                 && self.id(effect).is_none()
             {
                 return bad(format!("a property's rider is unknown {effect:?}"));
@@ -733,12 +746,13 @@ impl Blueprints {
                         .iter()
                         .any(|def| matches!(def, ComponentDef::Material(_)));
                     if material
-                        && crate::craft::fits(
+                        && crate::base::craft::fits(
                             recipe,
                             &recipe.slots[0],
-                            &crate::craft::Fitting::of_blueprint(blueprint),
+                            &crate::base::craft::Fitting::of_blueprint(blueprint),
                         )
-                        && crate::craft::shaped(&self, &blueprint.name, &shaping.into).is_none()
+                        && crate::base::craft::shaped(&self, &blueprint.name, &shaping.into)
+                            .is_none()
                     {
                         return bad(format!(
                             "{:?} has no {:?} to be worked into",
@@ -752,12 +766,12 @@ impl Blueprints {
                     recipe.name, recipe.makes
                 ));
             }
-            if recipe.slots.is_empty() || recipe.slots.len() > crate::craft::MAX_SLOTS {
+            if recipe.slots.is_empty() || recipe.slots.len() > crate::base::craft::MAX_SLOTS {
                 return bad(format!(
                     "recipe {:?} has {} slots, not 1 to {}",
                     recipe.name,
                     recipe.slots.len(),
-                    crate::craft::MAX_SLOTS
+                    crate::base::craft::MAX_SLOTS
                 ));
             }
             if let Some(skill) = recipe.skills.iter().find(|s| self.skills.id(s).is_none()) {
@@ -844,7 +858,7 @@ impl Blueprints {
             .sparks
             .values()
             .flatten()
-            .filter_map(crate::spark::Gift::recipe)
+            .filter_map(spark::Gift::recipe)
             .find(|name| !recipe_known(name))
         {
             return bad(format!("a spark grants unknown recipe {name:?}"));
@@ -935,22 +949,25 @@ impl Blueprints {
         Ok(self)
     }
 
-    pub fn properties(&self) -> &[crate::craft::PropertyDef] {
+    pub fn properties(&self) -> &[crate::base::craft::PropertyDef] {
         &self.crafting.properties
     }
 
-    pub fn stocks(&self) -> &[crate::craft::StockDef] {
+    pub fn stocks(&self) -> &[crate::base::craft::StockDef] {
         &self.crafting.stocks
     }
 
     /// The recipes, in `data/recipes.ron`'s order; a craft names one by index.
-    pub fn recipes(&self) -> &[crate::craft::RecipeDef] {
+    pub fn recipes(&self) -> &[crate::base::craft::RecipeDef] {
         &self.crafting.recipes
     }
 
     /// `crafting`, unchecked: for tests that build recipes inline.
     #[cfg(test)]
-    pub(crate) fn with_crafting_unchecked(mut self, crafting: crate::craft::Crafting) -> Self {
+    pub(crate) fn with_crafting_unchecked(
+        mut self,
+        crafting: crate::base::craft::Crafting,
+    ) -> Self {
         self.crafting = crafting;
         self
     }
@@ -999,8 +1016,11 @@ impl Blueprints {
     }
 
     /// Ruins are built from `AbandonedCamp`, so keeping lives needs it.
-    pub fn with_legacy(mut self, legacy: crate::legacy::Legacy) -> Result<Self, BlueprintError> {
-        crate::legacy::check(&legacy)?;
+    pub fn with_legacy(
+        mut self,
+        legacy: crate::base::legacy::Legacy,
+    ) -> Result<Self, BlueprintError> {
+        crate::base::legacy::check(&legacy)?;
         if legacy.keep > 0 && self.id("AbandonedCamp").is_none() {
             return Err(BlueprintError::BadLegacy(
                 "lives are kept, so there must be an AbandonedCamp blueprint".into(),
@@ -1010,7 +1030,7 @@ impl Blueprints {
         Ok(self)
     }
 
-    pub fn legacy(&self) -> &crate::legacy::Legacy {
+    pub fn legacy(&self) -> &crate::base::legacy::Legacy {
         &self.legacy
     }
 
@@ -1020,7 +1040,7 @@ impl Blueprints {
         self
     }
 
-    pub fn with_hints(mut self, hints: crate::hint::Hints) -> Self {
+    pub fn with_hints(mut self, hints: crate::base::hint::Hints) -> Self {
         self.hints = hints;
         self
     }
@@ -1034,7 +1054,7 @@ impl Blueprints {
         &self.rarities
     }
 
-    pub fn hints(&self) -> &crate::hint::Hints {
+    pub fn hints(&self) -> &crate::base::hint::Hints {
         &self.hints
     }
 
@@ -1142,21 +1162,21 @@ impl Blueprints {
 
     /// These blueprints with `table` as their sparks, and every `Sparks`
     /// part checked, each name resolved as a discovery's would be.
-    pub fn with_sparks(mut self, table: crate::spark::SparkTable) -> Result<Self, BlueprintError> {
+    pub fn with_sparks(mut self, table: spark::SparkTable) -> Result<Self, BlueprintError> {
         for blueprint in &self.resolved {
             for def in &blueprint.components {
                 if let ComponentDef::Sparks(Sparks(entries)) = def {
                     for entry in entries {
-                        crate::spark::resolve(entry, &self)?;
+                        spark::resolve(entry, &self)?;
                     }
                 }
             }
         }
-        self.sparks = crate::spark::resolve_table(table, &self)?;
+        self.sparks = spark::resolve_table(table, &self)?;
         Ok(self)
     }
 
-    pub(crate) fn sparks(&self) -> &BTreeMap<crate::skill::Domain, Vec<crate::spark::Gift>> {
+    pub(crate) fn sparks(&self) -> &BTreeMap<crate::base::skill::Domain, Vec<spark::Gift>> {
         &self.sparks
     }
 
@@ -1164,13 +1184,13 @@ impl Blueprints {
     /// style invention, needs a thought (`thought::resolve`).
     pub fn with_thoughts(
         mut self,
-        def: crate::thought::ThoughtsDef,
+        def: crate::base::thought::ThoughtsDef,
     ) -> Result<Self, BlueprintError> {
-        self.thoughts = crate::thought::resolve(def, &self)?;
+        self.thoughts = crate::base::thought::resolve(def, &self)?;
         Ok(self)
     }
 
-    pub(crate) fn thoughts(&self) -> &crate::thought::Thoughts {
+    pub(crate) fn thoughts(&self) -> &crate::base::thought::Thoughts {
         &self.thoughts
     }
 
@@ -1178,13 +1198,13 @@ impl Blueprints {
     /// and principle needs an explanation (`explain::resolve`).
     pub fn with_explanations(
         mut self,
-        def: crate::explain::ExplanationsDef,
+        def: crate::base::explain::ExplanationsDef,
     ) -> Result<Self, BlueprintError> {
-        self.explanations = crate::explain::resolve(def, &self)?;
+        self.explanations = crate::base::explain::resolve(def, &self)?;
         Ok(self)
     }
 
-    pub fn explanations(&self) -> &crate::explain::Explanations {
+    pub fn explanations(&self) -> &crate::base::explain::Explanations {
         &self.explanations
     }
 
@@ -1215,16 +1235,19 @@ impl Blueprints {
 
     /// Every find-table entry is checked (`find::check`), so set after the rarities, dungeons
     /// and crafting.
-    pub fn with_finds(mut self, finds: Vec<crate::find::FindDef>) -> Result<Self, BlueprintError> {
+    pub fn with_finds(
+        mut self,
+        finds: Vec<crate::base::find::FindDef>,
+    ) -> Result<Self, BlueprintError> {
         for (at, def) in finds.iter().enumerate() {
-            crate::find::check(at, def, &self)?;
+            crate::base::find::check(at, def, &self)?;
         }
         self.finds = finds;
         Ok(self)
     }
 
     /// The find table, in `data/finds.ron`'s order; empty when content has none.
-    pub fn finds(&self) -> &[crate::find::FindDef] {
+    pub fn finds(&self) -> &[crate::base::find::FindDef] {
         &self.finds
     }
 
@@ -1232,16 +1255,16 @@ impl Blueprints {
     /// (`vault::check`), so set after them.
     pub fn with_vaults(
         mut self,
-        vaults: BTreeMap<String, crate::vault::Vault>,
+        vaults: BTreeMap<String, vault::Vault>,
     ) -> Result<Self, BlueprintError> {
         for (key, vault) in &vaults {
-            crate::vault::check(key, vault, &self)?;
+            vault::check(key, vault, &self)?;
         }
         self.vaults = vaults;
         Ok(self)
     }
 
-    pub fn vaults(&self) -> &BTreeMap<String, crate::vault::Vault> {
+    pub fn vaults(&self) -> &BTreeMap<String, vault::Vault> {
         &self.vaults
     }
 
@@ -1292,7 +1315,7 @@ impl Blueprints {
             .sparks
             .values()
             .flatten()
-            .filter_map(crate::spark::Gift::phase)
+            .filter_map(spark::Gift::phase)
             .find(|key| !known(key))
         {
             return bad(format!("a spark needs no phase {key:?}"));
@@ -1307,7 +1330,7 @@ impl Blueprints {
 
     /// These blueprints with `origins`, each checked (`origin::check`).
     pub fn with_origins(mut self, origins: Vec<OriginDef>) -> Result<Self, BlueprintError> {
-        crate::origin::check(&origins, &self)?;
+        crate::base::origin::check(&origins, &self)?;
         self.origins = origins;
         Ok(self)
     }
@@ -1457,7 +1480,7 @@ fn check_eyes(raw: &BTreeMap<String, Blueprint>) -> Result<(), BlueprintError> {
     for (name, blueprint) in raw {
         for component in &blueprint.components {
             if let ComponentDef::Eyes(eyes) = component {
-                let far = crate::fov::FAR;
+                let far = fov::FAR;
                 let ok = (0..=far).contains(&eyes.dark)
                     && 0 <= eyes.clear
                     && eyes.clear <= eyes.far

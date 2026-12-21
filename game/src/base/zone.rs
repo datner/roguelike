@@ -8,7 +8,7 @@ use rand::RngExt;
 use rand_pcg::Pcg64;
 use serde::Deserialize;
 
-use crate::dungeon::Amount;
+use crate::base::dungeon::Amount;
 use crate::input::Dir;
 use crate::map::{Grid, Map, Tile, floor_candidates};
 use crate::rng::stream;
@@ -629,7 +629,7 @@ pub(crate) mod tests {
     #[test]
     fn a_mouth_is_inside_a_chamber_beside_a_tunnel() {
         let map = a_warren_floor();
-        let spots = crate::dungeon::Spot::Mouth.candidates(&map);
+        let spots = crate::base::dungeon::Spot::Mouth.candidates(&map);
         assert!(!spots.is_empty());
         for (x, y) in spots {
             assert_eq!(map.get(x, y), Some(&Tile::Floor));

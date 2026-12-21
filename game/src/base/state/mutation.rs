@@ -2,10 +2,10 @@
 
 use hecs::Entity;
 
+use crate::base::blueprint::BlueprintError;
 use crate::base::spawn::{Held, Source, Spawn};
-use crate::blueprint::BlueprintError;
-use crate::holding;
 use crate::state::GameState;
+use crate::{health, holding, laid, rest};
 
 impl GameState {
     /// Creates what `spawn` describes and registers it and its equipment with
@@ -44,14 +44,14 @@ impl GameState {
         #[cfg(test)]
         builder.add_bundle(spawn.overrides.build());
         let book = self.blueprints.skills();
-        if let Some(hardy) = crate::health::start(&builder, book) {
+        if let Some(hardy) = health::start(&builder, book) {
             builder.add_bundle(hardy);
         }
-        if let Some(budget) = crate::rest::start(&builder, book) {
+        if let Some(budget) = rest::start(&builder, book) {
             builder.add(budget);
         }
-        let lasts_out = crate::laid::start(&mut builder, self.now);
-        if let Some(spark) = crate::skill::start(&builder) {
+        let lasts_out = laid::start(&mut builder, self.now);
+        if let Some(spark) = crate::base::skill_book::start(&builder) {
             builder.add(spark);
         }
         let entity = self.world.spawn(builder.build());
@@ -62,9 +62,9 @@ impl GameState {
                 self.register(item);
             }
         }
-        crate::rest::schedule(self, entity);
+        rest::schedule(self, entity);
         if let Some(end) = lasts_out {
-            crate::time::schedule(self, end, crate::time::Timer::LastOut(entity));
+            crate::base::time::schedule(self, end, crate::base::time::Timer::LastOut(entity));
         }
 
         let world = &mut self.world;

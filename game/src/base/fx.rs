@@ -1,8 +1,8 @@
 //! What a turn showed, as values. The rules that fill a `Fx` stay in `fx`.
 
+use crate::base::entity::SpawnSeq;
+use crate::base::ranged::Trail;
 use crate::cell::Cell;
-use crate::entity::SpawnSeq;
-use crate::ranged::Trail;
 
 /// One thing worth showing, in the order it happened. Positions are world
 /// tiles, read when it happened.

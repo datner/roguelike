@@ -16,9 +16,10 @@ mod view;
 
 use hecs::Entity;
 
-use crate::entity::{Name, Position, Technique};
-use crate::holding;
+use crate::base::components::Name;
+use crate::base::entity::{Position, Technique};
 use crate::state::{GameState, Reads};
+use crate::{explore, holding};
 
 pub use defs::{ComboDef, NeedDef, RiderDef, StyleBonusDef, TechniqueDef};
 pub(crate) use defs::{Missing, Names};
@@ -83,7 +84,7 @@ pub fn step_warning(state: &GameState, dir: crate::input::Dir) -> Option<&'stati
         return Some("A blow is about to land there. Step again to go anyway.");
     }
     // A hazard seen on the tile (caltrops) hurts whoever steps onto it.
-    crate::explore::known_hazards(state)
+    explore::known_hazards(state)
         .contains(&to)
         .then_some("Something sharp lies there. Step again to go anyway.")
 }

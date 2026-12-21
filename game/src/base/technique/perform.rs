@@ -1,9 +1,9 @@
 use hecs::Entity;
 
+use crate::base::entity::Telegraph;
+use crate::base::grammar::Subject;
 use crate::base::resolve::{Mutate, Resolve};
 use crate::command::Command;
-use crate::entity::Telegraph;
-use crate::grammar::Subject;
 use crate::holding;
 use crate::state::{GameState, Reads};
 

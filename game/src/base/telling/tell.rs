@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use super::facts::{Fact, Facts, Key};
 use super::words::{Angle, Form, Fragment, Occasion, Ornament, Place, Role, Words};
-use crate::entity::Pronoun;
+use crate::base::components::Pronoun;
 use crate::rng::stream;
 
 /// No sentence of a telling runs longer (bible, The game's own voice).
@@ -1156,7 +1156,7 @@ pub(super) fn connective(
 }
 
 pub(super) fn capitalise(text: &str) -> String {
-    crate::grammar::capitalize(text)
+    crate::base::grammar::capitalize(text)
 }
 
 /// Joins without a space before a comma or a semicolon.

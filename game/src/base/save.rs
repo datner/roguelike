@@ -12,35 +12,47 @@ use ron::extensions::Extensions;
 use ron::ser::PrettyConfig;
 use serde::{Deserialize, Serialize};
 
-use crate::blueprint::{BlueprintId, Blueprints, OnHitDef, SummonDef};
-use crate::entity::{
-    Ability, Attuned, Bar, Blow, Called, Crumbles, Dash, Deepest, Delivers, Descends, Epitaph,
-    Giver, Hazard, Hold, Keepsake, Lasts, Lays, Ledger, Lesson, Loose, Made, Material, Memoir,
-    Natural, Note, Obscures, OffBalance, Offered, Origin, Performed, Pronoun, Quality, Recipes,
-    Relic, Revealed, Reveals, Salvage, Shatters, Sighted, Stamina, Stashed, Steady, Stock, Studied,
-    Teaches, Technique, TechniqueAi, Verb, Workable, Worth, Yields,
+use crate::base::blueprint::BlueprintId;
+use crate::base::blueprints::{Blueprints, OnHitDef, SummonDef};
+use crate::base::components::{
+    Appearance, BlocksMovement, Dead, FlightLook, Melee, Name, Player, Spell, SpellDamage, Stats,
+    Throwable,
 };
-use crate::entity::{
-    Ammo, Appearance, Area, Armor, Attachments, Binding, Blast, Bleeding, Block, BlocksMovement,
-    BloodCasting, Body, Chain, CooldownCasting, Dead, Deflect, Delay, Discovered, Duration,
-    EffectTarget, Energy, Equippable, EquippedOn, Familiarity, Fizzle, FlightLook, Focus, Footwork,
-    Found, Graze, Health, Heat, HeatCasting, Hostile, Inventory, Item, Launcher, Learner, Light,
-    Mana, ManaCasting, Melee, Morale, Name, OnHit, OnHitEntry, Player, Position, Proficiency,
-    Projectile, Quarry, Quiver, Reaches, Recharging, Regeneration, RestBudget, Scroll, Skills,
-    Spark, Sparks, SpawnSeq, Speed, Spell, SpellAi, SpellDamage, SpellRiders, Spends, Stats,
-    Strikes, Style, Summon, SummonLimit, Summoned, Tempers, Throwable, Timed, Trains, Weapon,
+use crate::base::components::{Natural, Pronoun};
+use crate::base::damage_type::Armor;
+use crate::base::entity::{
+    Ability, Attuned, Blow, Called, Crumbles, Dash, Delivers, Descends, Giver, Hazard, Hold,
+    Keepsake, Lasts, Lays, Lesson, Loose, Made, Material, Memoir, Note, Obscures, OffBalance,
+    Offered, Origin, Performed, Quality, Recipes, Relic, Revealed, Reveals, Salvage, Shatters,
+    Sighted, Stamina, Stashed, Steady, Stock, Studied, Teaches, Technique, TechniqueAi, Verb,
+    Workable, Yields,
 };
-use crate::entity::{
-    BaseHealth, Braced, Desperate, Doused, Dozing, Drawn, Draws, Eyes, Fleeing, Furniture, Glimpse,
-    Hardiness, Held, Holds, Home, KeepsClear, Left, Loosed, Noted, Opportunist, Quiet, Rallies,
-    Ripples, Roams, Route, Skirmish, Skittish, Sleeps, SprintAi, Sprinting, Steadied, Strode,
-    Stumbles, TakesCover, Telegraph, Unwatched, WindUp, Wounds,
+use crate::base::entity::{
+    Ammo, Area, Attachments, Binding, Blast, Bleeding, Block, BloodCasting, Body, Chain,
+    CooldownCasting, Deflect, Delay, Discovered, Duration, EffectTarget, Energy, Equippable,
+    EquippedOn, Familiarity, Fizzle, Focus, Footwork, Found, Graze, Heat, HeatCasting, Hostile,
+    Inventory, Item, Launcher, Learner, Light, Mana, ManaCasting, Morale, OnHit, OnHitEntry,
+    Position, Proficiency, Projectile, Quarry, Quiver, Reaches, Recharging, Regeneration,
+    RestBudget, Scroll, Skills, Spark, Sparks, SpawnSeq, Speed, SpellAi, SpellRiders, Spends,
+    Strikes, Style, Summon, SummonLimit, Summoned, Tempers, Timed, Trains, Weapon,
 };
-use crate::skill::{SkillBook, SkillId};
+use crate::base::entity::{
+    Braced, Desperate, Doused, Dozing, Drawn, Draws, Eyes, Fleeing, Furniture, Glimpse, Hardiness,
+    Held, Holds, Home, KeepsClear, Left, Loosed, Noted, Opportunist, Quiet, Rallies, Ripples,
+    Roams, Route, Skirmish, Skittish, Sleeps, SprintAi, Sprinting, Steadied, Strode, Stumbles,
+    TakesCover, Telegraph, Unwatched, WindUp, Wounds,
+};
+use crate::base::health::BaseHealth;
+use crate::base::health::Health;
+use crate::base::skill::SkillId;
+use crate::base::skill_book::SkillBook;
+use crate::base::style::StyleDef;
+use crate::base::technique::{Missing, Names, TechniqueDef};
+use crate::base::telling::epitaph::Epitaph;
+use crate::base::telling::ledger::{Bar, Deepest, Ledger};
+use crate::base::time::{Tick, Timer, TimerKey, Timers};
+use crate::base::worth::Worth;
 use crate::state::GameState;
-use crate::style::StyleDef;
-use crate::technique::{Missing, Names, TechniqueDef};
-use crate::time::{Tick, Timer, TimerKey, Timers};
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
 pub const SAVE_VERSION: u32 = 117;
@@ -304,7 +316,7 @@ macro_rules! saved_components {
     };
 }
 
-crate::entity::with_components!(saved_components);
+crate::base::entity::with_components!(saved_components);
 
 /// The components that can't be saved as themselves.
 #[derive(Debug, Serialize, Deserialize)]
@@ -445,7 +457,7 @@ pub(crate) fn read_raw(text: &str, blueprints: Blueprints) -> Result<GameState, 
         });
     }
     let save: SaveOwned = ron::from_str(text).map_err(LoadError::Parse)?;
-    if let crate::dive::Place::Floor { dungeon, .. } = &save.state.place
+    if let crate::base::dive::Place::Floor { dungeon, .. } = &save.state.place
         && blueprints.dungeon(dungeon).is_none()
     {
         return Err(LoadError::UnknownDungeon(dungeon.clone()));

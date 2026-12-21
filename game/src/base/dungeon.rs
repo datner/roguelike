@@ -8,7 +8,8 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
-use crate::blueprint::{BlueprintError, BlueprintId, Blueprints, ComponentDef};
+use crate::base::blueprint::{BlueprintError, BlueprintId};
+use crate::base::blueprints::{Blueprints, ComponentDef};
 use rand_pcg::Pcg64;
 
 use crate::map::{Map, Tile};
@@ -134,8 +135,8 @@ impl From<&str> for Lines {
     }
 }
 
-impl From<crate::surface::Walls> for ByDepth<crate::surface::Walls> {
-    fn from(walls: crate::surface::Walls) -> Self {
+impl From<crate::base::surface::Walls> for ByDepth<crate::base::surface::Walls> {
+    fn from(walls: crate::base::surface::Walls) -> Self {
         ByDepth::Every(walls)
     }
 }
@@ -205,7 +206,7 @@ pub struct Dungeon {
     /// How its walls are drawn, by depth (docs/plans/terrain-look.md; the deep Caves' are even,
     /// docs/plans/strata.md).
     #[serde(default)]
-    pub walls: ByDepth<crate::surface::Walls>,
+    pub walls: ByDepth<crate::base::surface::Walls>,
     /// How far apart groups stand: a group's anchor is at least this many
     /// tiles from every creature already on the floor (docs/plans/longer-floors.md).
     /// 0 keeps none.
@@ -1164,7 +1165,7 @@ pub(crate) mod tests {
 
     fn count_named(state: &crate::state::GameState, noun: &str) -> usize {
         state
-            .select::<&crate::entity::Name>()
+            .select::<&crate::base::components::Name>()
             .iter()
             .filter(|name| name.0 == noun)
             .count()
@@ -1353,15 +1354,17 @@ pub(crate) mod tests {
 
     /// The first floor of the caves in `phase`, from camp, by its stairs.
     fn caves_in(phase: &str) -> crate::state::GameState {
-        use crate::entity::Position;
-        let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        use crate::base::entity::Position;
+        let data = crate::base::blueprints::Blueprints::load(&crate::testkit::data()).unwrap();
         let mut state = crate::state::GameState::new(5, data).unwrap();
         state.phase = phase.into();
         let camp = state.blueprints.camp().unwrap();
         let (x, y) = camp.entrances.iter().find(|(_, d)| d == "Caves").unwrap().0;
         let player = state.player;
         *state.parts::<&mut Position>(player).unwrap() = Position { x, y };
-        state.run(crate::command::Command::from(crate::verbs::Descend(player)));
+        state.run(crate::command::Command::from(crate::base::verbs::Descend(
+            player,
+        )));
         state
     }
 
@@ -1382,9 +1385,9 @@ pub(crate) mod tests {
     fn goblin_tiles(state: &crate::state::GameState) -> Vec<(i32, i32)> {
         let mut found: Vec<_> = state
             .select::<(
-                &crate::entity::Name,
-                &crate::entity::Position,
-                &crate::entity::SpawnSeq,
+                &crate::base::components::Name,
+                &crate::base::entity::Position,
+                &crate::base::entity::SpawnSeq,
             )>()
             .iter()
             .filter(|(name, ..)| name.0 == "goblin")
@@ -1544,9 +1547,9 @@ pub(crate) mod tests {
     fn named_at(state: &crate::state::GameState, name: &str) -> Vec<(i32, i32)> {
         let mut found: Vec<_> = state
             .select::<(
-                &crate::entity::Name,
-                &crate::entity::Position,
-                &crate::entity::SpawnSeq,
+                &crate::base::components::Name,
+                &crate::base::entity::Position,
+                &crate::base::entity::SpawnSeq,
             )>()
             .iter()
             .filter(|(n, ..)| n.0 == name)
@@ -1596,9 +1599,9 @@ pub(crate) mod tests {
         let others = |state: &crate::state::GameState| {
             let mut found: Vec<_> = state
                 .select::<(
-                    &crate::entity::Name,
-                    &crate::entity::Position,
-                    &crate::entity::SpawnSeq,
+                    &crate::base::components::Name,
+                    &crate::base::entity::Position,
+                    &crate::base::entity::SpawnSeq,
                 )>()
                 .iter()
                 .filter(|(n, ..)| n.0 != "sconce" && n.0 != "fire")
@@ -1625,13 +1628,15 @@ pub(crate) mod tests {
         let mut state = crate::state::tests::bare_state();
         crate::testkit::thing("fire")
             .look('&', crate::cell::Rgb(255, 120, 40))
-            .with(crate::entity::BlocksMovement)
+            .with(crate::base::components::BlocksMovement)
             .at(2, 1)
             .make(&mut state);
         let before = state.now;
         crate::time::take_turn(&mut state, PlayerAction::Move(Dir::E));
         assert_eq!(state.now, before, "no time spent");
-        let player = state.part::<crate::entity::Position>(state.player).unwrap();
+        let player = state
+            .part::<crate::base::entity::Position>(state.player)
+            .unwrap();
         assert_eq!((player.x, player.y), (1, 1));
     }
 
@@ -1653,22 +1658,26 @@ pub(crate) mod tests {
         state.map.set(12, 2, Tile::StairsDown);
         let fire = crate::testkit::thing("fire")
             .look('&', crate::cell::Rgb(255, 120, 40))
-            .with(crate::entity::BlocksMovement)
+            .with(crate::base::components::BlocksMovement)
             .at(6, 2)
             .make(&mut state);
         crate::fov::update(&mut state);
         let spot = state
-            .part::<crate::entity::Position>(fire)
+            .part::<crate::base::entity::Position>(fire)
             .map(|p| (p.x, p.y))
             .unwrap();
         for _ in 0..200 {
             if !crate::explore::explore_step(&mut state) {
                 break;
             }
-            let player = state.part::<crate::entity::Position>(state.player).unwrap();
+            let player = state
+                .part::<crate::base::entity::Position>(state.player)
+                .unwrap();
             assert_ne!((player.x, player.y), spot, "walked onto the fire");
         }
-        let player = state.part::<crate::entity::Position>(state.player).unwrap();
+        let player = state
+            .part::<crate::base::entity::Position>(state.player)
+            .unwrap();
         assert_eq!((player.x, player.y), (12, 2), "went round to the stairs");
     }
 
@@ -1766,8 +1775,8 @@ pub(crate) mod tests {
     /// or too far apart would lose its creatures with nothing said.
     #[test]
     fn every_group_finds_room_on_every_data_floor() {
-        use crate::entity::Position;
-        let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        use crate::base::entity::Position;
+        let data = crate::base::blueprints::Blueprints::load(&crate::testkit::data()).unwrap();
         let phases: Vec<String> = data.phases().iter().map(|p| p.key.clone()).collect();
         let dungeons: Vec<(String, Dungeon)> = data
             .dungeons()
@@ -1806,7 +1815,7 @@ pub(crate) mod tests {
                         state.map = built.map;
                         state.vaults = built.vaults;
                         state.halls = built.halls;
-                        state.place = crate::dive::Place::Floor {
+                        state.place = crate::base::dive::Place::Floor {
                             dungeon: key.clone(),
                             phase: phase.clone(),
                             dive: 1,
@@ -1862,7 +1871,8 @@ pub(crate) mod tests {
 
     #[test]
     fn an_asleep_group_starts_its_sleepers_dozing_and_an_awake_one_does_not() {
-        use crate::entity::{Dozing, Name};
+        use crate::base::components::Name;
+        use crate::base::entity::Dozing;
         for asleep in [true, false] {
             let pack = Encounter {
                 asleep,
@@ -1899,7 +1909,7 @@ pub(crate) mod tests {
 
     fn made(state: &crate::state::GameState) -> Vec<String> {
         state
-            .select::<&crate::entity::Made>()
+            .select::<&crate::base::entity::Made>()
             .iter()
             .map(|made| made.0.clone())
             .collect()
@@ -1934,8 +1944,9 @@ pub(crate) mod tests {
 
     #[test]
     fn natives_resist_and_deal_their_element() {
-        use crate::entity::{Armor, DamageTypeId, DamageTypes, Natural};
-        let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        use crate::base::components::Natural;
+        use crate::base::damage_type::{Armor, DamageTypeId, DamageTypes};
+        let data = crate::base::blueprints::Blueprints::load(&crate::testkit::data()).unwrap();
         let mut state = crate::state::GameState::new(5, data).unwrap();
         for (native, element) in [
             ("EmberImp", DamageTypeId::FIRE),
@@ -1943,7 +1954,9 @@ pub(crate) mod tests {
             ("StormHawk", DamageTypeId::SHOCK),
             ("BogCrawler", DamageTypeId::ACID),
         ] {
-            let it = state.spawn(crate::spawn::Spawn::blueprint(native)).unwrap();
+            let it = state
+                .spawn(crate::base::spawn::Spawn::blueprint(native))
+                .unwrap();
             assert!(state.part::<Armor>(it).unwrap().of(element) > 0, "{native}");
             assert_eq!(
                 *state.part::<Natural>(it).unwrap(),

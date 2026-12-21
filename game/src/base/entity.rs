@@ -4,10 +4,11 @@
 use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
-use crate::blueprint::BlueprintId;
+use crate::base::blueprint::BlueprintId;
+use crate::base::skill::{Domain, SkillId};
+use crate::base::time::Tick;
 use crate::cell::Rgb;
-use crate::skill::{Domain, SkillId};
-use crate::time::Tick;
+use crate::spark;
 
 /// Every component, once: whether a blueprint can declare it and how a save
 /// keeps it. `blueprint.rs` (`component_defs!`) and `save.rs`
@@ -167,7 +168,7 @@ pub use crate::base::components::{Pronoun, School, Stat};
 /// damage and the spend of any opening (ADR 0036). Effects by blueprint name,
 /// resolved when it is cast; a part of its own so `SpellDamage` stays damage.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SpellRiders(pub Vec<crate::technique::RiderDef>);
+pub struct SpellRiders(pub Vec<crate::base::technique::RiderDef>);
 
 /// The ground a spell covers; see `area::tiles`. Distances are rings, so a
 /// radius-1 burst is the 3×3 block around its centre.
@@ -1202,7 +1203,7 @@ impl Spark {
     pub(crate) fn new() -> Self {
         Self {
             charge: 0,
-            threshold: crate::skill::SPARK_THRESHOLD,
+            threshold: crate::base::skill_book::SPARK_THRESHOLD,
             by_domain: Vec::new(),
             fired: 0,
         }
@@ -1213,7 +1214,7 @@ impl Spark {
 /// fires while facing, wielding, following or casting this
 /// (docs/plans/sparks.md, Decisions).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Sparks(pub Vec<crate::spark::SparkEntry>);
+pub struct Sparks(pub Vec<spark::SparkEntry>);
 
 /// Marks a proficiency (ADR 0018): a passive qualification attached to the
 /// creature that attained it, whose other parts do the work.
@@ -1394,16 +1395,16 @@ pub struct Relic {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Lasts {
     #[serde(default)]
-    pub start: crate::time::Tick,
+    pub start: crate::base::time::Tick,
     pub duration: u64,
 }
 
 impl Lasts {
-    pub fn end(self) -> crate::time::Tick {
+    pub fn end(self) -> crate::base::time::Tick {
         self.start.after(self.duration)
     }
 
-    pub fn is_active(self, now: crate::time::Tick) -> bool {
+    pub fn is_active(self, now: crate::base::time::Tick) -> bool {
         now < self.end()
     }
 }
@@ -1442,7 +1443,7 @@ pub struct Origin(pub String);
 /// saved by name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Style {
-    pub domains: Vec<crate::skill::Domain>,
+    pub domains: Vec<crate::base::skill::Domain>,
     /// Its own skill, trained by uses that follow it.
     pub skill: SkillId,
     /// A use follows the style when it uses all of these.
@@ -1451,7 +1452,7 @@ pub struct Style {
     pub wielding: Vec<SkillId>,
     pub principles: Vec<Principle>,
     /// Techniques it invents at levels of its skill (ADR 0024).
-    pub invents: Vec<(u32, crate::blueprint::BlueprintId)>,
+    pub invents: Vec<(u32, crate::base::blueprint::BlueprintId)>,
     /// Phases it thrives in, by key, each with how much more style XP a use
     /// following it gains on a dive there, in percent (docs/plans/phases.md).
     pub thrives: Vec<(String, u32)>,
@@ -1517,7 +1518,7 @@ pub struct Lesson(pub Vec<(SkillId, u32)>);
 /// kind of thing, like a `Lesson`. Built from `ComponentDef::Teaches` at
 /// load and saved by name, since it holds ids.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Teaches(pub Vec<crate::blueprint::BlueprintId>);
+pub struct Teaches(pub Vec<crate::base::blueprint::BlueprintId>);
 
 /// The kinds of thing (by `Name`) a learner has already studied, sorted.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -1539,7 +1540,7 @@ pub struct Attuned(pub Vec<String>);
 /// holds ids) and saved by name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Technique {
-    pub domain: crate::skill::Domain,
+    pub domain: crate::base::skill::Domain,
     /// How far away, in tiles, its target may stand.
     pub reach: i32,
     /// Ticks before it can be performed again, whatever its holder's speed.
@@ -1606,7 +1607,7 @@ pub enum Rider {
     /// stopping at walls and creatures.
     Shove { tiles: i32 },
     /// Applies a timed effect to the target (`ApplyEffect`).
-    Effect(crate::blueprint::BlueprintId),
+    Effect(crate::base::blueprint::BlueprintId),
 }
 
 /// Effect part: its target is an opening, so any attack at it lands fully

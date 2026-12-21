@@ -4,7 +4,7 @@
 
 use hecs::Entity;
 
-use crate::entity::{Hostile, Summoned};
+use crate::base::entity::{Hostile, Summoned};
 use crate::state::Reads;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

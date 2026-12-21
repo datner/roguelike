@@ -4,8 +4,9 @@
 
 use hecs::{Entity, EntityBuilder, World};
 
-use crate::blueprint::{BlueprintError, BlueprintId, Blueprints};
-use crate::entity::Made;
+use crate::base::blueprint::{BlueprintError, BlueprintId};
+use crate::base::blueprints::Blueprints;
+use crate::base::entity::Made;
 
 impl Blueprints {
     /// Spawns blueprint `id`, and each piece of its equipment as a separate entity put on the

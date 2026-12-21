@@ -6,19 +6,19 @@
 use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
-use crate::action::Action;
+use crate::base::action::Action;
+use crate::base::blueprint::BlueprintId;
+use crate::base::blueprints::Blueprints;
+use crate::base::entity::{Body, Does, EquippedOn, PartKind, Principle, SpawnSeq, Style};
+use crate::base::grammar::{Subject, capitalize};
 use crate::base::resolve::{Mutate, Resolve};
 use crate::base::skill::{Domain, SkillId};
 use crate::base::skill_book::{self as skill, SkillBook};
-use crate::blueprint::BlueprintId;
-use crate::blueprint::Blueprints;
-use crate::entity::{Body, Does, EquippedOn, PartKind, Principle, SpawnSeq, Style};
-use crate::grammar::{Subject, capitalize};
+use crate::base::spawn::Spawn;
+use crate::base::technique::{Missing, Names};
+use crate::base::verbs::FollowStyle;
 use crate::holding;
-use crate::spawn::Spawn;
 use crate::state::{GameState, Reads};
-use crate::technique::{Missing, Names};
-use crate::verbs::FollowStyle;
 
 /// A `Style` as written in RON and saves: skills by name.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -122,7 +122,7 @@ impl StyleDef {
 /// How much more style XP `skill` (a style's own) gains now, in percent: what
 /// the followed style it belongs to thrives on in the dive's phase.
 pub(crate) fn thriving(state: &GameState, creature: Entity, skill: SkillId) -> u32 {
-    let Some(phase) = crate::phase::on_dive(state) else {
+    let Some(phase) = crate::base::phase::on_dive(state) else {
         return 0;
     };
     followed(state.reads(), creature)
@@ -146,7 +146,7 @@ pub(crate) fn invent_resolve(r: &mut Resolve<'_>, learner: Entity) {
                 let style = state.part::<Style>(thing)?;
                 let level = skill::level(skill::xp(state.reads(), learner, style.skill));
                 let name = state
-                    .part::<crate::entity::Name>(thing)
+                    .part::<crate::base::components::Name>(thing)
                     .map_or_else(|| "your style".to_string(), |name| name.0.clone());
                 Some(
                     style
@@ -168,7 +168,7 @@ pub(crate) fn invent_resolve(r: &mut Resolve<'_>, learner: Entity) {
             .collect()
     };
     for (style, id, noun) in inventions {
-        if crate::technique::knows(r.reads(), learner, &noun)
+        if crate::base::technique::knows(r.reads(), learner, &noun)
             || r.spawn(Spawn::id(id).attached_to(learner)).is_err()
         {
             continue;
@@ -195,7 +195,7 @@ pub(crate) fn invent(state: &mut GameState, learner: Entity) {
             let style = state.part::<Style>(thing)?;
             let level = skill::level(skill::xp(state.reads(), learner, style.skill));
             let name = state
-                .part::<crate::entity::Name>(thing)
+                .part::<crate::base::components::Name>(thing)
                 .map_or_else(|| "your style".to_string(), |name| name.0.clone());
             Some(
                 style
@@ -213,7 +213,7 @@ pub(crate) fn invent(state: &mut GameState, learner: Entity) {
             continue;
         };
         let noun = noun.to_string();
-        if crate::technique::knows(state.reads(), learner, &noun)
+        if crate::base::technique::knows(state.reads(), learner, &noun)
             || state.spawn(Spawn::id(id).attached_to(learner)).is_err()
         {
             continue;
@@ -235,7 +235,7 @@ pub(crate) fn invent(state: &mut GameState, learner: Entity) {
 pub(crate) fn near_inventions(
     state: &GameState,
     creature: Entity,
-) -> Vec<(SkillId, u32, crate::blueprint::BlueprintId, String)> {
+) -> Vec<(SkillId, u32, crate::base::blueprint::BlueprintId, String)> {
     const NEAR: u32 = 2;
     let world = state.reads();
     followed(world, creature)
@@ -250,7 +250,7 @@ pub(crate) fn near_inventions(
                 .filter_map(|&(_, id)| {
                     Some((id, state.blueprints.by_id(id).and_then(|bp| bp.noun())?))
                 })
-                .filter(|(_, noun)| !crate::technique::knows(world, creature, noun))
+                .filter(|(_, noun)| !crate::base::technique::knows(world, creature, noun))
                 .map(|(id, noun)| (style.skill, level, id, noun.to_string()))
                 .collect::<Vec<_>>()
         })
@@ -372,7 +372,7 @@ fn offhand_holder(reads: Reads<'_>, wielder: Entity, weapon: Entity) -> Option<E
         .filter(|&(index, part)| part.kind == PartKind::Hand && index != on)
         .map(|(index, _)| index)
         .collect();
-    crate::equipment::equipped(reads, wielder)
+    crate::base::equipment::equipped(reads, wielder)
         .into_iter()
         .filter(|&(_, part)| hands.contains(&part))
         .map(|(item, _)| item)
@@ -497,16 +497,16 @@ pub(crate) fn has_principle(reads: Reads<'_>, creature: Entity, does: Does) -> b
     })
 }
 
-crate::action::rules_with_act!(FollowStyleRules for FollowStyle, |verb, r, _action| {
+crate::base::turn::rules_with_act!(FollowStyleRules for FollowStyle, |verb, r, _action| {
     let attached = follow(r, verb.actor, verb.style);
     if attached && r.state().player == verb.actor {
         let unmet = unmet_followed(r.state(), verb.actor).contains(&verb.style);
-        let followed_hint = crate::hint::fresh(r.state(), crate::hint::Trigger::StyleFollowed);
-        let unmet_hint = crate::hint::fresh(r.state(), crate::hint::Trigger::StyleUnmet);
+        let followed_hint = crate::base::hint::fresh(r.state(), crate::base::hint::Trigger::StyleFollowed);
+        let unmet_hint = crate::base::hint::fresh(r.state(), crate::base::hint::Trigger::StyleUnmet);
         let beside = r.beside();
-        crate::hint::keep(beside.log, beside.kept, followed_hint);
+        crate::base::hint::keep(beside.log, beside.kept, followed_hint);
         if unmet {
-            crate::hint::keep(beside.log, beside.kept, unmet_hint);
+            crate::base::hint::keep(beside.log, beside.kept, unmet_hint);
         }
     }
 });

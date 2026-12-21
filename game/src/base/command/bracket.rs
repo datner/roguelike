@@ -4,12 +4,12 @@
 use hecs::Entity;
 
 use super::{Command, MAX_COMMANDS_PER_STEP};
-use crate::action::{
-    Action, Any, Attempt, Cause, Commit, Done, Exit, MAX_REACTIONS, On, Rules, Verb, Why,
-};
+use crate::assembly;
+use crate::base::action::{Action, Cause, Exit, On, Rules, Verb, Why};
+use crate::base::components::{Appearance, Dead};
 use crate::base::resolve::Resolve;
 use crate::base::time;
-use crate::entity::{Appearance, Dead};
+use crate::base::turn::{Any, Attempt, Commit, Done, MAX_REACTIONS};
 use crate::event::{Ctx, Out, Side, settle};
 use crate::state::{GameState, Reads};
 
@@ -196,7 +196,7 @@ pub(crate) fn bracket_with_resolve<V: Verb, R: Rules<V>>(
     verb: V,
     cause: Option<Cause>,
 ) {
-    crate::assembly::route::bracket_with::<V, R>(&mut *r.state, verb, cause);
+    assembly::route::bracket_with::<V, R>(&mut *r.state, verb, cause);
 }
 
 /// What the log needs to know of `action` (docs/plans/log-colour.md).
@@ -214,7 +214,7 @@ fn log_stamp(state: &GameState, action: &Action) -> crate::state::Stamp {
     // An effect's own action (a bleed's damage, its expiry) is a lasting one.
     let lasting = state
         .world
-        .satisfies::<&crate::entity::EffectTarget>(action.actor);
+        .satisfies::<&crate::base::entity::EffectTarget>(action.actor);
     let ancestors = state.turn.ancestors(action.id);
     let root_verb = state
         .turn
@@ -253,7 +253,7 @@ fn resolve<V: Verb, R: Rules<V>>(
     routing: Routing,
 ) -> Exit<V::Result> {
     let id = action.id;
-    let asked = crate::action::consider::<V, R>(state, action, verb);
+    let asked = crate::base::turn::consider::<V, R>(state, action, verb);
     if let Some(why) = asked.refused {
         return Exit::Refused(why);
     }
@@ -275,7 +275,7 @@ fn resolve<V: Verb, R: Rules<V>>(
         return Exit::Interrupted;
     }
     let asked = if answered {
-        let again = crate::action::consider::<V, R>(state, action, verb);
+        let again = crate::base::turn::consider::<V, R>(state, action, verb);
         if let Some(why) = again.refused {
             return Exit::Refused(why);
         }
@@ -342,7 +342,7 @@ fn attempt<V: Verb>(
 }
 
 /// `attempt` for one event type: `Attempt<V>` or `Attempt<Any>`.
-fn attempt_as<V: crate::action::Reports>(
+fn attempt_as<V: crate::base::turn::Reports>(
     state: &mut GameState,
     action: &Action,
     verb: V,
@@ -370,7 +370,7 @@ fn attempt_as<V: crate::action::Reports>(
         refused: None,
     };
     let mut by = None;
-    for (target, at) in crate::action::sides(Reads::of(&state.world), action) {
+    for (target, at) in crate::base::turn::sides(Reads::of(&state.world), action) {
         let flow =
             state
                 .events
@@ -398,16 +398,16 @@ fn attempt_as<V: crate::action::Reports>(
 /// handlers draw from the combat stream, their consequences go to
 /// `commands` and their reactions to `set_off`.
 fn tell<E: Clone + 'static>(state: &mut GameState, action: &Action, ev: E) {
-    let heard = crate::action::sides(state.reads(), action);
+    let heard = crate::base::turn::sides(state.reads(), action);
     tell_to(state, action, &heard, ev);
 }
 
 /// `tell`, and then at each bystander `Side::Near` that holds a part
 /// answering `E` there (gathered only if some handler of `E` hears it).
 fn tell_near<E: Clone + 'static>(state: &mut GameState, action: &Action, ev: E) {
-    let mut heard = crate::action::sides(state.reads(), action);
+    let mut heard = crate::base::turn::sides(state.reads(), action);
     if state.events.heard_at::<E>(Side::Near) {
-        let near = crate::action::near(state.reads(), action, |entity| {
+        let near = crate::base::turn::near(state.reads(), action, |entity| {
             state.events.hears::<E>(state.reads(), entity, Side::Near)
         });
         heard.extend(near.into_iter().map(|entity| (entity, Side::Near)));

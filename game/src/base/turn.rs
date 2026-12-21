@@ -11,10 +11,10 @@ use std::ops::ControlFlow;
 
 use hecs::Entity;
 
-use crate::blueprint::Blueprints;
-use crate::entity::{Position, SpawnSeq};
+use crate::base::blueprints::Blueprints;
+use crate::base::entity::{Position, SpawnSeq};
+use crate::base::reason::ReasonId;
 use crate::event::{Ctx, Out, Side, settle};
-use crate::reason::ReasonId;
 use crate::state::{GameState, Reads};
 
 /// How many reactions deep from its root an action may be. Past it, it ends
@@ -42,7 +42,7 @@ impl Action {
         let follows = if how.skills.is_empty() {
             Vec::new()
         } else {
-            crate::style::following(reads, blueprints.skills(), actor, &how.skills)
+            crate::base::style::following(reads, blueprints.skills(), actor, &how.skills)
         };
         Self {
             id: ActionId(0),
@@ -231,30 +231,30 @@ macro_rules! rules_with_act {
     ($(#[$attr:meta])* $rules:ident for $verb:ty, |$v:ident, $r:ident, $action:ident| $act:expr) => {
         pub(crate) struct $rules;
 
-        impl $crate::action::Rules<$verb> for $rules {
-            fn on(verb: &$verb, state: &$crate::state::GameState) -> $crate::action::On {
-                $crate::action::Verb::on(verb, state)
+        impl $crate::base::turn::Rules<$verb> for $rules {
+            fn on(verb: &$verb, state: &$crate::state::GameState) -> $crate::base::turn::On {
+                $crate::base::turn::Verb::on(verb, state)
             }
             fn cost(verb: &$verb, state: &$crate::state::GameState) -> Option<i64> {
-                $crate::action::Verb::cost(verb, state)
+                $crate::base::turn::Verb::cost(verb, state)
             }
             fn ask(verb: &$verb, state: &$crate::state::GameState) {
-                $crate::action::Verb::ask(verb, state);
+                $crate::base::turn::Verb::ask(verb, state);
             }
             fn settle(_verb: &$verb, _state: &$crate::state::GameState, _ask: ()) {}
             fn unreachable(
                 _verb: &$verb,
                 _state: &$crate::state::GameState,
-                _action: &$crate::action::Action,
+                _action: &$crate::base::action::Action,
                 _ask: &(),
-            ) -> Option<$crate::reason::ReasonId> {
+            ) -> Option<$crate::base::reason::ReasonId> {
                 None
             }
             fn provokes(
                 _verb: &$verb,
                 _state: &$crate::state::GameState,
                 _ask: &(),
-            ) -> Option<$crate::opportunity::Provoked> {
+            ) -> Option<$crate::base::provoked::Provoked> {
                 None
             }
             $(#[$attr])*
@@ -262,8 +262,8 @@ macro_rules! rules_with_act {
             fn act(
                 $v: $verb,
                 $r: &mut $crate::base::resolve::Resolve<'_>,
-                $action: &$crate::action::Action,
-                _asked: $crate::action::Asked<()>,
+                $action: &$crate::base::action::Action,
+                _asked: $crate::base::turn::Asked<()>,
             ) {
                 $act
             }
@@ -329,7 +329,7 @@ pub(crate) struct Commit<V: Reports> {
     #[expect(dead_code, reason = "the generic names the event; no part reads it")]
     pub verb: V,
     /// What the action provokes (`Verb::provokes`, read once by the bracket).
-    pub provokes: Option<crate::opportunity::Provoked>,
+    pub provokes: Option<crate::base::provoked::Provoked>,
 }
 
 /// The Attempt (ADR 0038): the last chance, fired for real at the actor, then
@@ -341,7 +341,7 @@ pub(crate) struct Attempt<V: Reports> {
     #[expect(dead_code, reason = "the generic names the event; no part reads it")]
     pub verb: V,
     /// What the action provokes (`Verb::provokes`, as the Commit had it).
-    pub provokes: Option<crate::opportunity::Provoked>,
+    pub provokes: Option<crate::base::provoked::Provoked>,
     /// Set by `refuse`; the bracket names who from the trace.
     pub refused: Option<ReasonId>,
 }

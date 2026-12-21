@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 8
+open_slices: 7
 ---
 
 # Plan: game-split
@@ -767,7 +767,16 @@ Writes: `game/src/base/state/` (`world` private, the transitional accessor delet
 
 Done when: `world` is private and the build passes; `scripts/world-uses/` is gone; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 11k. Hoist base's full paths into `use` — open (mechanical)
+### 11k. Hoist base's full paths into `use` — done (mechanical)
+
+Progress (main session, 2026-12-21, at the owner's request): done.
+
+- About 430 shim paths were rewritten to `crate::base::…`, where the item is defined. `crate::save::saved_grid` in `serde(with)` strings is one of them. Brace imports from shims were split by definition, each through the module that re-exports it publicly (`base::camp`, `base::technique`, `base::telling`).
+- The 58 real sites were hoisted with `rust_code_action`, one apply per file and module. Two of them were written by hand: `fov::FAR` in `blueprints.rs` (the assist wasn't offered in a `write!` argument) and `spark`/`vault` in `content.rs`.
+- cargo-modules misses an item import (`use crate::fov::FAR;`) and a function-local `use`. So an edge is written as a module import at the top of the file (`use crate::{fov, spark, vault};`), with the item named `fov::FAR`.
+- `--leaving base` prints 28 rows, and all 28 are in `cut-edges.tsv` as `open: <items>`. The guard `units.sh` gained `base_paths`, with fixtures in `scripts/fixtures/base-paths/{ok,fail}`. No macro body needed an exception, so `scripts/base-paths.tsv` was not created.
+- An inline `#[cfg(test)] mod tests` (in `pub(crate)` form, or mid-file) counts as a test, and so does the single line of any other `#[cfg(test)]` item. Most of the sites the first estimate listed (`fov::update`, `explore_step`, `lore::inspect`, `light::lit_by`, `ai::path_step`, `time::take_turn`, `dive::*`) were tests.
+- `cargo test -p game` passes: 1344 passed, 3 ignored.
 
 Needs: 12
 
@@ -799,9 +808,9 @@ Decided (owner and Opus, 2026-12-21):
 - **`assembly::route`** (`base/command/bracket.rs`, `bracket_with`) is passed in, not named.
 - **Load checks** `vault::check` (`base/blueprints.rs`) and `spark::resolve`/`resolve_table` run in the assembly after load, like `save::read` in 11j.
 
-Still to decide, each read before its decision: `rating::{rating, faced}` (`base/skill_book.rs`), `ai::intents` (`base/hint.rs`), `ai::path_step` (`base/map.rs`), `light::lit_by` (`base/phase.rs`), `lore::inspect` (`base/legacy.rs`, `base/craft.rs`), `vault::{shortest, mark, sign_seen}` (`base/camp/scene.rs`, `base/camp/site.rs`, `base/hint.rs`), `sleep::harmed` (`base/technique/shove.rs`), `rest::budget` (`base/telling/ledger.rs`), `fov::update` and `explore::explore_step` (`base/dungeon.rs`, `base/telling/facts.rs`), and whatever else 11k prints (`dive`, `combat`, `ranged`, `effect`, `view`, `opportunity`, `time::take_turn`, …). Some of these sites may turn out to be tests. A test site moves with its test, not into a decision.
+Still to decide, each read before its decision. These are 11k's measured rows (`scripts/cut-edges.tsv`, `base` lines) that the decisions above leave open: `fov::FAR` (`blueprints`), `ranged::distance` (`camp`), `vault::{mark, shortest}` (`camp`), `view::facts` (`discovery`), `ai::intents`, `combat::outnumbered` and `vault::sign_seen` (`hint`), `view::DeathView` (`resolve`, `state`), `fx::at` and `rating::{rating, faced}` (`skill_book`), `health::start` (`state`, with the spawn bundles), `effect::{apply_effect_resolve, braces, unbalance_resolve}`, `explore::known_hazards` and `sleep::harmed` (`technique`), `combat::outnumbered`, `rest::budget` and `spell::pool` (`telling`). Imports must stay module imports at the top of the file (11k: cargo-modules misses an item import and a local `use`).
 
-Done when: `scripts/modgraph.sh game --leaving base` prints nothing; `cut-edges.tsv` has no `base` line; `scripts/base-paths.tsv` is empty; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+Done when: `scripts/modgraph.sh game --leaving base` prints nothing; `cut-edges.tsv` has no `base` line; `scripts/units.sh` passes; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
 ### 13. Lift `game-core` — open (development)
 

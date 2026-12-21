@@ -3,9 +3,10 @@
 
 use serde::Deserialize;
 
-use crate::blueprint::BlueprintError;
-use crate::entity::Appearance;
+use crate::base::blueprint::BlueprintError;
+use crate::base::components::Appearance;
 use crate::map::{Map, Tile};
+use crate::vault;
 
 /// What a lineage's first dive is fixed to, until its character first comes
 /// home: the phase waited for (a key in `data/phases.ron`) and the dungeon
@@ -93,7 +94,7 @@ pub(super) fn staged(mut scene: Scene, map: &Map) -> Result<Scene, BlueprintErro
             )));
         }
     }
-    let mut path = crate::vault::shortest(map, scene.stands, scene.leaves_to)
+    let mut path = vault::shortest(map, scene.stands, scene.leaves_to)
         .ok_or_else(|| bad("first_arrival has no path from stands to leaves_to".into()))?;
     path.reverse();
     scene.path = path;

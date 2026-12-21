@@ -10,9 +10,9 @@ use serde::{Deserialize, Serialize};
 use super::facts::{CAMP_KNOWS, Facts, of_life};
 use super::tell::{About, Know, Speaker, TICS, Telling, tell};
 use super::words::{Occasion, Words};
-use crate::blueprint::Blueprints;
-use crate::dive::Place;
-use crate::legacy::Record;
+use crate::base::blueprints::Blueprints;
+use crate::base::dive::Place;
+use crate::base::legacy::Record;
 use crate::rng::stream;
 
 /// Saved part on a ruin: who tells of the life it was, and what they tell it from.

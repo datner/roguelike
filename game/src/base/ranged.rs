@@ -3,8 +3,8 @@
 
 use hecs::Entity;
 
+use crate::base::entity::Position;
 use crate::base::state::GameState;
-use crate::entity::Position;
 
 /// Where `entity` stands, as a tile: the read every aim and shove starts from.
 pub(crate) fn position(state: &GameState, entity: Entity) -> Option<(i32, i32)> {
