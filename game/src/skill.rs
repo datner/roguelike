@@ -357,13 +357,7 @@ fn grip(reads: Reads<'_>, core: Core, wielder: Entity, weapon: Entity) -> Vec<Sk
     grip
 }
 
-/// How a missile leaves its shooter.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Launch {
-    Thrown,
-    /// From this launcher.
-    Fired(Entity),
-}
+pub(crate) use crate::base::skill::Launch;
 
 /// The skills a missile `strike` uses: Thrown and what the missile trains,
 /// or Archery and what the launcher trains (a bow, Bow); then one skill per

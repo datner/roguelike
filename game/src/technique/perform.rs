@@ -17,15 +17,7 @@ use super::aim::{fired, footprint, refusal};
 use super::name;
 use super::ready::{Refusal, close_chain_resolve, inspect, ready, stamina, steps_of};
 
-/// `actor` performs `technique`, which it knows, at the tile `at` (ADR 0024):
-/// a verb (ADR 0037). Its blows are `Strike`s caused by it, and a loosed
-/// shot's `Strike` and `Land` are its consequences too.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Perform {
-    pub actor: Entity,
-    pub technique: Entity,
-    pub at: (i32, i32),
-}
+pub(crate) use crate::base::technique::Perform;
 
 impl Verb for Perform {
     const NAME: &'static str = "Perform";

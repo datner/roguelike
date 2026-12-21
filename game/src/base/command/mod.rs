@@ -4,10 +4,10 @@ use hecs::Entity;
 
 use crate::action::Cause;
 use crate::base::damage::Damage;
+use crate::base::ranged;
 use crate::cache;
 use crate::climb;
 use crate::entity::DamageTypes;
-use crate::ranged;
 use crate::spell;
 use crate::strike::Strike;
 use crate::verbs;
@@ -133,7 +133,7 @@ pub(crate) enum Command {
     /// A cast's price, taken (`Cast`'s first consequence).
     Pay(crate::base::spell::Pay, Option<Cause>),
     /// Perform `technique`, which `actor` knows, at the tile `at` (ADR 0024).
-    Perform(crate::technique::Perform, Option<Cause>),
+    Perform(crate::base::technique::Perform, Option<Cause>),
     /// An opportunist's free blow at a mover, its answer to the mover's
     /// Commit (`opportunity.rs`).
     FreeBlow(crate::base::opportunity::FreeBlow, Option<Cause>),

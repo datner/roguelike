@@ -59,6 +59,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/opportunity.rs` (~100) — The free blow's payload and what its verb says about itself. The rules that decide it stay in `opportunity`, which re-exports this.
 - [module] `game/src/base/prio.rs` (~100) — Every event-handler priority in the game. Lower values run first. Keeping them in one place makes the relative ordering reviewable. Priorities must be unique per event type (`EventRegistry::on` panics otherwise); they may repeat across different events.
 - [module] `game/src/base/provoked.rs` (~100) — What an action does that may give a foe its free blow. The rules that answer it stay in `opportunity`, which re-exports this.
+- [module] `game/src/base/ranged.rs` (~100) — The missile verbs' payloads. The flight's rules stay in `ranged`, which re-exports these.
 - [module] `game/src/base/rarity.rs` (~300) — Rarity (docs/plans/vaults.md, Decisions): the odds a rolled thing has, drawn by one roll that anything placed by rarity shares. The rarity is drawn first, so each one's odds are exactly its number; the entry is drawn second, by weight, among that rarity's entries that apply here.
 - [module] `game/src/base/reason.rs` (~100) — A reason's id. The table that names reasons from `data/reasons.ron` stays in `reason`, which re-exports this.
 - [module] `game/src/base/resolve.rs` (~300) — `Resolve`: the mutation capability (docs/plans/game-split.md, Cutting the giant and Part access). An applier (a command's Do) takes `&mut Resolve` and changes the world only through its primitives; a handler keeps `&GameState`, reads, and pushes commands. No command's Do is a method here: an applier that wants damage pushes `Damage`, so its Consider and Attempt run.
@@ -74,6 +75,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/state/read.rs` (~100) — Reading parts (docs/plans/game-split.md, Part access): one entity asked for typed parts.
 - [module] `game/src/base/state/tests.rs` (~1000) — (no module doc).
 - [module] `game/src/base/strike.rs` (~100) — What a strike reports, as a value. The blow's rules stay in `strike`, which re-exports this.
+- [module] `game/src/base/technique.rs` (~100) — The technique payload. The rules that ready and resolve it stay in `technique`, which re-exports this.
 - [module] `game/src/base/time.rs` (~700) — Game time (ADR 0006): the global `Tick` clock, the timer queue, and the energy scheduler that decides who acts next.
 - [module] `game/src/base/worth.rs` (~100) — What a find is worth (docs/plans/prosperity.md): the part that makes a thing a valuable rather than junk. A find has it only if it passes one of the three uses (feed the camp, show it, trade it out); the surface-common has none, and junk is fine.
 - [module] `game/src/base/zone.rs` (~800) — Zones (ADR 0009): fixed-size areas larger than the screen, each seeded from the world seed and its coordinates, and the cellular-automata cave generator that fills them.

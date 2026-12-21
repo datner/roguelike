@@ -3,6 +3,14 @@
 
 use serde::{Deserialize, Serialize};
 
+/// How a missile leaves its shooter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Launch {
+    Thrown,
+    /// From this launcher.
+    Fired(hecs::Entity),
+}
+
 /// A skill's index in the `SkillBook` it was loaded into. Runtime-only, like
 /// `BlueprintId`: anything persisted stores the skill's name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

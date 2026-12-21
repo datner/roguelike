@@ -78,17 +78,6 @@ pub(crate) use ready::{Ready, check_cast, check_target, inspect_cast, name, read
 pub(crate) use resources::{add_heat, recharge, spend_mana};
 pub(crate) use resources::{add_heat_resolve, pool, recharge_resolve, spend_mana_resolve};
 
-/// `actor` casts `spell` at the tile `at` (ADR 0014): a verb (ADR 0037).
-/// Its Consider is where foci change the cast, a discipline claims and prices
-/// it (or refuses it) and armor adds a fizzle chance; its Do pushes `Pay`,
-/// rolls the fizzle, then strikes every creature its footprint catches.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Cast {
-    pub actor: Entity,
-    pub spell: Entity,
-    pub at: (i32, i32),
-}
-
 /// What `Consider<Cast>` asks, in priority order: a worn focus changes
 /// `range`, `power` and `damage` first (`prio::FOCUS`); then the discipline
 /// for the spell's school claims it (`way`), names the `stat` it scales with,
@@ -114,6 +103,17 @@ pub(crate) struct Casting {
 }
 
 pub(crate) use crate::base::spell::{Pay, Price};
+
+/// `actor` casts `spell` at the tile `at` (ADR 0014): a verb (ADR 0037).
+/// Its Consider is where foci change the cast, a discipline claims and prices
+/// it (or refuses it) and armor adds a fizzle chance; its Do pushes `Pay`,
+/// rolls the fizzle, then strikes every creature its footprint catches.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Cast {
+    pub actor: Entity,
+    pub spell: Entity,
+    pub at: (i32, i32),
+}
 
 /// How a cast is paid for, set by the discipline that claims it. Decides
 /// which discipline skill paying trains (ADR 0017).
