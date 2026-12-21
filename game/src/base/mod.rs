@@ -7,6 +7,7 @@ pub mod cell;
 pub mod command;
 pub mod content;
 pub mod cost;
+pub(crate) mod damage;
 pub mod damage_type;
 pub mod event;
 pub mod health;

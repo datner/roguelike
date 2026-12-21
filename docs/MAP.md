@@ -46,6 +46,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/command/tests.rs` (~1100) — (no module doc).
 - [module] `game/src/base/content.rs` (~600) — Content loads in one phase: each kind of content is a [`Table`] its module owns, a [`Loader`] builds the ones asked for (and what they need) once each from one [`Source`], and only the source touches the disk (ADR 0042).
 - [module] `game/src/base/cost.rs` (~100) — Every action's energy cost, in one place so relative costs are reviewable. See ADR 0006 for the energy model.
+- [module] `game/src/base/damage.rs` (~100) — The damage payload: what a `Damage` command carries and what its Consider asks. The rules over it (the `Verb` impl, handlers, armor sums) stay in `damage`, which re-exports these.
 - [module] `game/src/base/damage_type.rs` (~600) — How a blow or a spell harms (ADR 0012, 0037): a damage type is an entry in `data/damage.ron`, so a new one (psychic) is data, not code. Names in data and saves, `DamageTypeId`s at runtime (as skills, ADR 0017).
 - [module] `game/src/base/event.rs` (~600) — Synchronous, typed event dispatch.
 - [module] `game/src/base/health.rs` (~100) — The health types. Their rules (growing with Toughness, taking, healing, recovery) are `crate::health`, the one writer (`scripts/owners.tsv`).

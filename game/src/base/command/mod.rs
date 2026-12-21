@@ -3,9 +3,9 @@
 use hecs::Entity;
 
 use crate::action::Cause;
+use crate::base::damage::Damage;
 use crate::cache;
 use crate::climb;
-use crate::damage::Damage;
 use crate::entity::DamageTypes;
 use crate::ranged;
 use crate::spell;
