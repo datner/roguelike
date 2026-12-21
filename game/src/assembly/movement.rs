@@ -284,13 +284,7 @@ pub(crate) struct Step {
 
 pub(crate) use crate::base::movement::Wait;
 
-/// A step one tile `dir`ward, or a bump at what is there: a door opens, a
-/// creature is attacked, your own summon trades places.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Move {
-    pub actor: Entity,
-    pub dir: Dir,
-}
+pub(crate) use crate::base::movement::Move;
 
 impl Verb for Move {
     const NAME: &'static str = "Move";

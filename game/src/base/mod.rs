@@ -60,6 +60,7 @@ pub(crate) mod telling;
 pub(crate) mod thought;
 pub(crate) mod tiles;
 pub mod time;
+pub(crate) mod verbs;
 pub(crate) mod turn;
 pub mod worth;
 pub mod zone;

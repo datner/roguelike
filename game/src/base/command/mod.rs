@@ -12,8 +12,9 @@ use crate::spell;
 use crate::strike::Strike;
 use crate::verbs;
 
-use crate::assembly::movement::Move;
 use crate::base::attack::Attack;
+use crate::base::health::Die;
+use crate::base::movement::Move;
 use crate::base::movement::Wait;
 
 pub(crate) mod bracket;
@@ -26,8 +27,6 @@ use crate::entity::{Dead, Energy, Found, Health, Position, Strikes, Weapon};
 use crate::input::Dir;
 #[cfg(test)]
 use crate::map::Tile;
-#[cfg(test)]
-use crate::verbs::Die;
 #[cfg(test)]
 use crate::{cost, equipment, fx, holding};
 
@@ -170,7 +169,7 @@ pub(crate) enum Command {
     Attack(Attack, Option<Cause>),
     Strike(Strike, Option<Cause>),
     Damage(Damage, Option<Cause>),
-    Die(verbs::Die, Option<Cause>),
+    Die(Die, Option<Cause>),
     UseUp(verbs::UseUp, Option<Cause>),
     Dismiss(verbs::Dismiss, Option<Cause>),
     ApplyEffect(verbs::ApplyEffect, Option<Cause>),
