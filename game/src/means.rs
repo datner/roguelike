@@ -18,28 +18,7 @@ use crate::state::Reads;
 /// one without the table.
 pub(crate) const OWN: [&str; 3] = ["Melee", "Missile", "Spell"];
 
-/// Index into the means, in file order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct MeansId(u16);
-
-impl MeansId {
-    /// A blow in hand.
-    pub(crate) const MELEE: Self = Self(0);
-    /// A shot or a throw.
-    pub(crate) const MISSILE: Self = Self(1);
-    /// A cast's or a rune's strike.
-    pub(crate) const SPELL: Self = Self(2);
-}
-
-/// What an action is: a small set of means (nothing, for a step or a wait).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct Means(Vec<MeansId>);
-
-impl Means {
-    pub(crate) fn of(id: MeansId) -> Self {
-        Self(vec![id])
-    }
-}
+pub(crate) use crate::base::means::{Means, MeansId};
 
 /// The kind of damage cause a means' strikes leave: what the log and the
 /// ledger call it, and whether a blow-answering part (`OnHit`, the riposte)

@@ -308,7 +308,7 @@ fn commit<V: Verb>(
     state: &mut GameState,
     action: &Action,
     verb: V,
-    provokes: Option<crate::opportunity::Provoked>,
+    provokes: Option<crate::base::provoked::Provoked>,
     routing: Routing,
 ) -> bool {
     let commands = std::mem::take(&mut state.commands);
@@ -335,7 +335,7 @@ fn attempt<V: Verb>(
     state: &mut GameState,
     action: &Action,
     verb: V,
-    provokes: Option<crate::opportunity::Provoked>,
+    provokes: Option<crate::base::provoked::Provoked>,
 ) -> Option<Why> {
     attempt_as(state, action, verb, provokes).or_else(|| attempt_as(state, action, Any, provokes))
 }
@@ -345,7 +345,7 @@ fn attempt_as<V: crate::action::Reports>(
     state: &mut GameState,
     action: &Action,
     verb: V,
-    provokes: Option<crate::opportunity::Provoked>,
+    provokes: Option<crate::base::provoked::Provoked>,
 ) -> Option<Why> {
     let mut out = Out::of(Some(action.id));
     let mut ctx = Ctx {

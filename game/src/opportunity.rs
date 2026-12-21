@@ -23,14 +23,7 @@ use crate::ranged::Fire;
 use crate::state::GameState;
 use crate::strike::{Strike, Struck};
 
-/// What an action does that may give a foe its free blow.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Provoked {
-    /// A step to `to`: only a foe whose reach `to` leaves strikes.
-    Step { to: (i32, i32) },
-    /// A shot, throw or bolt loosed: every foe in reach strikes.
-    Shot,
-}
+pub(crate) use crate::base::provoked::Provoked;
 
 /// A foe that would get its free blow, for the warning and the odds panel.
 #[derive(Debug, Clone, PartialEq, Eq)]

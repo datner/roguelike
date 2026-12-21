@@ -76,9 +76,7 @@ const OWN: [(&str, &str); 24] = [
     (NO_FLOOR_BELOW, "There is nothing below to climb down to."),
 ];
 
-/// Index into the reasons, in file order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct ReasonId(u16);
+pub(crate) use crate::base::reason::ReasonId;
 
 #[derive(Debug, Clone, Deserialize)]
 struct ReasonDef {
