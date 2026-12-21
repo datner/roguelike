@@ -3,6 +3,5 @@ base	command	spell	1	slice 7: moved command names spell; closes in slice 8 when 
 base	time	ai	1	open
 base	time	assembly	2	slice 7: Wait (type, slice 9) and reject_input (function: closes when the player's input leaves time, to be decided in slice 9)
 base	resolve	fx	1	slice 7c: Beside names Fx; closes in slice 11 when fx's types move to base
-base	dungeon	rooms	1	slice 11f: moved into base whole and names rooms; closes when its types move to base (11h to 11j)
 base	save	assembly	1	slice 11g: moved into base whole and names assembly; closes when its types move to base (11h to 11j)
 base	verbs	command	1	slice 11h: moved into base and names command; closes when its types move to base (11i to 11j)
