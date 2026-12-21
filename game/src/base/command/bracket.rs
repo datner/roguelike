@@ -8,10 +8,10 @@ use crate::action::{
     Action, Any, Attempt, Cause, Commit, Done, Exit, MAX_REACTIONS, On, Rules, Verb, Why,
 };
 use crate::base::resolve::Resolve;
+use crate::base::time;
 use crate::entity::{Appearance, Dead};
 use crate::event::{Ctx, Out, Side, settle};
 use crate::state::{GameState, Reads};
-use crate::time;
 
 /// What the assembly gives the drain: plain functions, no trait.
 #[derive(Clone, Copy)]

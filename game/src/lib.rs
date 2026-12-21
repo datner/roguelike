@@ -12,8 +12,7 @@ pub mod health;
 
 use base::rarity;
 pub use base::{
-    cell, content, cost, damage_type, event, holding, input, map, prio, rng, side, time, worth,
-    zone,
+    cell, content, cost, damage_type, event, holding, input, map, prio, rng, side, worth, zone,
 };
 
 pub use cell::{Cell, Rgb};
@@ -86,6 +85,7 @@ pub mod technique;
 pub mod telling;
 pub mod thought;
 pub mod tiles;
+pub mod time;
 pub mod training;
 mod vault;
 pub mod verbs;
