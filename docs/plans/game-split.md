@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 12
+open_slices: 10
 ---
 
 # Plan: game-split
@@ -663,7 +663,7 @@ Progress (main session, 2026-12-21): `SkillId` and `Domain` moved (`base/skill.r
 
 Done when: `scripts/modgraph.sh game --leaving base` prints only edges that name `blueprint`, `entity`, `save` or `action` (11f and 11g close them; 11h to 11j close the rest); `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 11f. Vocabulary into base: blueprint and entity — open (development)
+### 11f. Vocabulary into base: blueprint and entity — done (development)
 
 Needs: 11b
 Task: T122
@@ -677,7 +677,7 @@ Writes: `game/src/base/blueprint.rs`, `game/src/base/entity.rs`, the modules the
 
 Done when: `scripts/modgraph.sh game --leaving base` names no `blueprint` or `entity` edge and `cut-edges.tsv` has no `blueprint` or `entity` row of `base`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 11g. Vocabulary into base: save and action — open (development)
+### 11g. Vocabulary into base: save and action — done (development)
 
 Needs: 11f
 Task: T123
