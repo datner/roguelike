@@ -4,8 +4,7 @@ use crate::base::resolve::{Mutate, Resolve};
 use crate::command::DamageCause;
 use crate::damage::Damage;
 use crate::effect;
-use crate::entity::{DamageTypes, Heat, Mana, Pool, PoolRates, Recharging, Stats, Timed};
-use crate::state::Reads;
+use crate::entity::{DamageTypes, Heat, Mana, Recharging, Timed};
 
 /// Test setup: the verb, through its bracket.
 #[cfg(test)]

@@ -6,8 +6,8 @@ use rand::RngExt;
 use rand_pcg::Pcg64;
 use serde::{Deserialize, Serialize};
 
+use crate::base::dive::{Stamp, floor_seed};
 use crate::blueprint::{BlueprintError, Blueprints};
-use crate::dive::{Stamp, floor_seed};
 use crate::dungeon::Dungeon;
 use crate::map::{Grid, Map, Tile};
 use crate::zone::mix;

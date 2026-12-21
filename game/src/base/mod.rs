@@ -69,6 +69,7 @@ pub(crate) mod thought;
 pub(crate) mod tiles;
 pub mod time;
 pub(crate) mod turn;
+pub mod vault;
 pub(crate) mod verbs;
 pub(crate) mod view;
 pub mod worth;

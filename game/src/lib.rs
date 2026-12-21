@@ -87,7 +87,7 @@ pub mod thought;
 pub mod tiles;
 pub mod time;
 pub mod training;
-mod vault;
+use base::vault;
 pub mod verbs;
 pub mod view;
 

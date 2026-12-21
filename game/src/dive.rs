@@ -1,7 +1,5 @@
 //! Dives (docs/plans/dives.md): going down the stairs to a new floor. A floor exists only while you are on it: going down builds the next one from its own seed and forgets this one, keeping only you, what you hold, your effects and your summons.
 
-use std::collections::BTreeMap;
-
 use hecs::Entity;
 
 use rand_pcg::Pcg64;
@@ -12,9 +10,7 @@ use crate::entity::{Item, Made, Position, Stashed, Summoned};
 use crate::map::{Grid, Map, Tile};
 use crate::rng::Rngs;
 use crate::state::GameState;
-use crate::zone::{
-    ZoneCoord, mix, place_stairs_down, place_stairs_up, region, start_position, zone_seed,
-};
+use crate::zone::{mix, place_stairs_down, place_stairs_up, region, start_position};
 
 pub use crate::base::dive::Place;
 
@@ -74,33 +70,9 @@ pub fn place_view(state: &GameState) -> PlaceView {
     }
 }
 
-/// FNV-1a over a name's bytes: stable across builds and platforms, unlike
-/// `std::hash` (ADR 0009).
-fn name_seed(name: &str) -> u64 {
-    name.bytes().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
-        (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
-    })
-}
+use crate::base::dive::name_seed;
 
-/// A floor's seed: a zone's (ADR 0009) in the world of this dungeon in this
-/// phase, addressed by dive and floor. Every dive rerolls its floors;
-/// leaving `dive` out of the address would keep their layouts.
-pub(crate) fn floor_seed(
-    world_seed: u64,
-    dungeon: &str,
-    phase: &str,
-    dive: u32,
-    floor: u32,
-) -> u64 {
-    let index = |n: u32| i32::try_from(n.saturating_sub(1)).unwrap_or(i32::MAX);
-    zone_seed(
-        mix(mix(world_seed, name_seed(dungeon)), name_seed(phase)),
-        ZoneCoord {
-            x: index(dive),
-            y: index(floor),
-        },
-    )
-}
+pub(crate) use crate::base::dive::floor_seed;
 
 /// A floor, generated but not yet entered.
 pub(crate) struct Floor {
@@ -119,13 +91,7 @@ pub(crate) struct Floor {
     pub halls: Vec<Vec<(i32, i32)>>,
 }
 
-/// What `build` may stamp: the content's vaults and rarities, and whether
-/// the first dive's two are due (`GameState.kept.first_dive_fixed`).
-pub(crate) struct Stamp<'a> {
-    pub vaults: &'a BTreeMap<String, crate::vault::Vault>,
-    pub rarities: &'a crate::rarity::Rarities,
-    pub first: bool,
-}
+pub(crate) use crate::base::dive::Stamp;
 
 /// Generates `floor` of `dive` into `dungeon` (`found`, keyed `dungeon`): its
 /// layout, where you arrive near the centre, the stairs down farthest

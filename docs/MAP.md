@@ -76,7 +76,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/explore.rs` (~100) — What auto-explore does, a player setting saved with the game.
 - [module] `game/src/base/find.rs` (~600) — The find table (docs/plans/finds.md, Decisions): everything that can lie about, one entry each, rolled by rarity through `rarity::roll`. A floor's unnamed scatter asks it "what is found here"; a cache and a guardian's hoard will ask the same question.
 - [module] `game/src/base/fov.rs` (~100) — What perception reads. The rules that compute it stay in `fov`, which re-exports this (ADR 0038).
-- [module] `game/src/base/fx.rs` (~100) — What a turn showed, as values. The rules that fill a `Fx` stay in `fx`.
+- [module] `game/src/base/fx.rs` (~200) — What a turn showed, as values. The rules that fill a `Fx` stay in `fx`.
 - [module] `game/src/base/grammar.rs` (~100) — Log-message grammar: every sentence about an entity goes through a `Subject`. The rest of the grammar stays in `grammar`, which re-exports this.
 - [module] `game/src/base/health.rs` (~100) — The health types. Their rules (growing with Toughness, taking, healing, recovery) are `crate::health`, the one writer (`scripts/owners.tsv`).
 - [module] `game/src/base/hint.rs` (~500) — Hints (docs/plans/first-hour.md): a log line shown once, the first time the thing it explains happens. A hint is data (`data/hints.ron`: a key, a trigger, the text); the triggers are a closed list here, and each is fired from where the game already decides the thing, a verb's Do or a command's applier, never from a handler (they never mutate) or a view. The keys seen are saved with the character and written into their `Record`, so a lineage's next character starts having seen what the last one did.
@@ -134,6 +134,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/time.rs` (~200) — Game time (ADR 0006): the global `Tick` clock and the timer queue.
 - [module] `game/src/base/turn.rs` (~500) — Actions and their bracket (ADR 0037): every action anything takes runs as an **Consider** (`Consider<V>`, a question parts may refuse or rewrite), a **Do** (`Verb::act`, the one mutation) and a **Done** (`Done<V>`, then `Done<Any>`, a notification with the action's `Exit`). The bracket itself is `command::bracket`; this module is what it is made of, and nothing here mutates the world.
 - [module] `game/src/base/turn/tests.rs` (~500) — (no module doc).
+- [module] `game/src/base/vault.rs` (~1100) — Vaults (docs/plans/vaults.md): `data/vaults/<Key>.ron`, one handmade layout each, with the creatures and things it lays. Checked at load with the blueprints, so a bad layout fails there, never on a floor.
 - [module] `game/src/base/verbs.rs` (~600) — The plain verbs: each non-combat action that asks its parts nothing yet (ADR 0037), so each is a struct, its participants, its price and a Do that calls the one function that mutates. `Move` and `Wait` live in `command.rs`; a verb with something to ask or to report gets its own module (`add-command`).
 - [module] `game/src/base/view.rs` (~100) — (no module doc).
 - [module] `game/src/base/worth.rs` (~100) — What a find is worth (docs/plans/prosperity.md): the part that makes a thing a valuable rather than junk. A find has it only if it passes one of the three uses (feed the camp, show it, trade it out); the surface-common has none, and junk is fine.
@@ -150,7 +151,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/craft.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
 - [module] `game/src/damage.rs` (~300) — The `Damage` verb: what a blow, a shot, a spell, an effect or a fall does to a creature's health (ADR 0037). Its Consider is where parts shape the damage (armor), its Do subtracts health through `health::take` (which queues `Die` at 0), and its Done is where parts answer what was dealt (on-hit effects).
 - [module] `game/src/discovery.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
-- [module] `game/src/dive.rs` (~1900) — Dives (docs/plans/dives.md): going down the stairs to a new floor. A floor exists only while you are on it: going down builds the next one from its own seed and forgets this one, keeping only you, what you hold, your effects and your summons.
+- [module] `game/src/dive.rs` (~1800) — Dives (docs/plans/dives.md): going down the stairs to a new floor. A floor exists only while you are on it: going down builds the next one from its own seed and forgets this one, keeping only you, what you hold, your effects and your summons.
 - [module] `game/src/dungeon.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
 - [module] `game/src/effect.rs` (~1400) — Timed effects (ADR 0006): entities attached to a target, carrying `Timed { start, duration }`. Whether an effect is active is always read from those timestamps; timers only perform end-of-effect side effects and periodic ticks, and each one re-checks the timestamps before acting.
 - [module] `game/src/entity.rs` (~100) — Components: plain data stored in the hecs world. Behaviour lives in event handlers (see `event`) and in the command applier, never here.
@@ -214,7 +215,6 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/time/mod.rs` (~200) — The turn loop: who acts next and how a command becomes a turn.
 - [module] `game/src/time/tests.rs` (~400) — (no module doc).
 - [module] `game/src/training.rs` (~200) — Training on purpose (ADR 0017): lessons, a big chunk of XP once per kind of thing. It has no stakes, so it repeats no familiarity, trains no style and inspires nothing. (Practice drills are gone: sparks plan.).
-- [module] `game/src/vault.rs` (~1100) — Vaults (docs/plans/vaults.md): `data/vaults/<Key>.ron`, one handmade layout each, with the creatures and things it lays. Checked at load with the blueprints, so a bad layout fails there, never on a floor.
 - [module] `game/src/verbs.rs` (~100) — The verb payloads: what each action carries (ADR 0037).
 - [module] `game/src/view.rs` (~900) — Read-only views of the player's state for frontends: plain data, no hecs types, so frontends can draw panels without touching the world.
 
