@@ -10,6 +10,7 @@ pub mod cell;
 pub(crate) mod climb;
 pub(crate) mod combat;
 pub mod command;
+pub(crate) mod components;
 pub mod content;
 pub mod cost;
 pub(crate) mod damage;
