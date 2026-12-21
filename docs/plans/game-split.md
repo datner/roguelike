@@ -806,27 +806,89 @@ Decided (owner and Opus, 2026-12-21):
 - **Types move into base:** `vault::{Vault, Placed, Thing, Mark, FIRST_DIVE}`, `spark::{Gift, SparkTable, SparkEntry}`, `technique::RiderDef`. The modules they leave re-export them, so no call site changes.
 - **`GameState::spawn`'s starts** (`base/state/mutation.rs`: `rest::start`, `rest::schedule`, `laid::start`): replaced by item 2 below (functions the assembly passes in).
 - **`assembly::route`** (`base/command/bracket.rs`, `bracket_with`) is passed in, not named.
-- **Load checks** `vault::check` (`base/blueprints.rs`) and `spark::resolve`/`resolve_table` run in the assembly after load, like `save::read` in 11j.
+- **Load checks** `vault::check` (`base/blueprints.rs`; it stays, since `vault` moved into base) and `spark::resolve`/`resolve_table` (they stay in base too: item 5 below) were to run in the assembly after load, like `save::read` in 11j.
 
 Progress (builder, 2026-12-21): `c021cd75`, `abe141d9`, `35961bb8` closed 14 of 28 rows (fov, ranged, view, fx, spell items moved into base; `vault` and dive's `Stamp`/`floor_seed`/`name_seed` into base; `spark` into base whole). `vault` stays: it left no edge. `spark`'s whole-module move is undone below, because it listed a rule edge (`spark→discovery`), which Cutting the giant forbids.
 
-Decided (Opus, 2026-12-21), the last 14 rows. **The rule: a base function that calls a rule outside base is a rule itself, so it leaves base, to its system's module outside base (`game/src/<system>.rs` or `<system>/`) or to the assembly. The callee never comes in, and no whole system module moves into base.** Before each move, `rust_lsp_references` on the leaving function: when every non-test caller is outside base, move it. When a caller is inside base, that caller takes the value as an argument and its own caller (outside base) computes it. If that chain reaches the kernel, block. Leave `base/` re-exports and paths for `front` unchanged (`game::` paths survive through the existing re-exports). One commit per numbered item, and drop its rows from `cut-edges.tsv` in the same commit.
+Decided (Opus, 2026-12-21), the last 14 rows, each checked against its callers (LSP references and three explore runs, 2026-12-21). **The rule: a base function that calls a rule outside base is a rule itself, so it leaves base, to its system's module outside base (`game/src/<system>.rs` or `<system>/`) or to the assembly. The callee never comes in, and no whole system module moves into base.** Before each move, `rust_lsp_references` on the leaving function: when every non-test caller is outside base, move it. When a caller is inside base, that caller takes the value as an argument and its own caller (outside base) computes it. If that chain reaches the kernel, block. Leave `base/` re-exports and paths for `front` unchanged (`game::` paths survive through the existing re-exports). One commit per numbered item, and drop its rows from `cut-edges.tsv` in the same commit.
 
-1. **`command→assembly`** (`bracket_with_resolve`, `base/command/bracket.rs`): the bracket already gets the routing table as a parameter (`bracket::bracket::<V, R>(state, verb, cause, ROUTING)`). The bracket stores it in the `Resolve` it builds, in a private field, and `bracket_with_resolve` passes `r`'s routing to `bracket::bracket`. `assembly::route::bracket_with` stays for callers outside base. No new `pub` item, so `core-api.txt` is unchanged; if it changes, block.
-2. **`state→health`, `state→rest`, `state→laid`** (`GameState::spawn`, `base/state/mutation.rs`): this replaces the "owner bundles" line above, which named no caller. The routing table gains two fields, both functions the assembly fills: `starts: fn(&mut hecs::EntityBuilder, &SkillBook, Tick) -> Option<Tick>`, which adds `health::start`'s `Hardy` and `rest::start`'s budget, runs `laid::start` and returns its end; and `started: fn(&mut GameState, Entity)`, which runs `rest::schedule`. `spawn` calls them in the places the four calls stand today. `GameState` reaches the table through the constructor that already takes the assembly's populate and registration (Cutting the giant). If `GameState` doesn't hold it yet, it gets a private field set there. `skill_book::start` stays in base (it is base's).
-3. **`discovery→view`**: `proficiencies` and `ProficiencyView` leave `base/discovery.rs` for the discovery module outside base. Their tests go with them.
-4. **`hint→ai`, `hint→combat`**: `hint::sight` leaves base for `game/src/hint.rs` (only `assembly/route.rs` calls it). `pending` and `fire_in` become `pub(crate)` in base.
-5. **`spark→discovery`, `skill_book→rating`**: spark's rules leave base again for a top-level `game/src/spark.rs` (`resolve`, `resolve_table`, `bring`, `meets`, `holds`, `strongest`). Its types `Gift`, `SparkTable`, `SparkEntry` stay in base. `skill_book::charge_resolve` and its `odds` join them. `resolve`/`resolve_table` run in the assembly after load, as decided above.
-6. **`technique→effect`, `technique→sleep`**: `ride` and `shove` leave `base/technique/shove.rs` for the technique module outside base (`verbs.rs` calls `ride`). `Ends`, `Landing`, `shove_landing` and `stagger_resolve` stay in base: they read only base, and `ai` and `effect` call them.
-7. **`technique→explore`**: `step_warning` leaves `base/technique/mod.rs` for the technique module outside base. `telegraphed` stays.
-8. **`telling→rest`**: `rest::budget` moves into base beside `RestBudget`: it reads only `Regeneration` and `RestBudget`, a read of the type, not rest's rule. `rest` re-exports it.
-9. **`telling→combat`** (`facts.rs`, the function holding `combat::outnumbered(state, player)`): that function takes `outnumbered: u32` as an argument, and its caller outside base passes `combat::outnumbered(state, player)`. If its caller is in base, apply the rule above.
+0. **Make the guard see everything, and make it green.** Two gaps were found on 2026-12-21. Fix both before item 1.
+   - **`scripts/units.sh` fails on `main` today.** `check.sh boundary` passes, but it doesn't run `units.sh`, so run `units.sh` itself.
+     - The spark and vault commits left shim paths: `base/spark.rs:14-17,248,251` (`crate::blueprint::`, `discovery::`, `entity::`, `skill::`, `fx::`) and `base/vault.rs:10,11,54` (`crate::blueprint::`, `dungeon::`, `find::`). Rewrite each to `crate::base::<m>::`, as 11k did.
+     - `spark.rs:294` (`crate::rating::`) closes in item 5.
+   - **`base_paths` misses `lib.rs`'s inline modules.** `lib.rs` declares `pub mod command { .. }` and `pub mod state { .. }` inline. They re-export base items and assembly items alike (`relocate`, `fightable_at`, `dispatch`, `bracket_with`, `die`, `render_view`, …).
+     - `base_paths` builds its module list from files, so it misses these two. cargo-modules counts `use crate::command::X` as an edge into the same module.
+     - The known non-test base uses of an assembly item through them:
+       - `fightable_at` (`base/technique/mod.rs:80`), closed by item 7.
+       - `relocate` (`base/technique/shove.rs:111`), closed by item 6.
+       - `bracket_with` (`base/command/bracket.rs:199`), closed by item 1.
+       - `dispatch` (`base/command/bracket.rs:467`) is `#[cfg(test)]`, so it is no edge. A test helper that lives in base and is named through the inline module is slice 13's to sort, not this slice's.
+     - **Fix the guard.** Add the inline modules' names to `base_paths`' module list (read the `pub mod NAME {` lines in `lib.rs`), and add one more failing fixture.
+     - **Rewrite base's paths.** Change every non-test `crate::command::` and `crate::state::` path in base whose item lives in base to `crate::base::command::` or `crate::base::state::`. `rust_lsp_definition` says where each item lives.
+       - There are about 15 sites, among them `spark.rs:18,244`, `find.rs:15`, `bracket.rs:14,203,227`, `origin.rs:10`, `verbs.rs:11`, `hint.rs:12,146,147`, `state/read.rs:27`, `state/mod.rs:12`, `state/mutation.rs:7`, `event.rs:16,25`, `style.rs:21,182,227` and `side.rs:8`.
+       - The paths left after this must be the assembly items listed above. Each goes in `cut-edges.tsv` under its own row (`technique command 1`, …), and its item closes it.
+     - Without this fix, slice 13's `crate::base::` to `crate::` rewrite would leave these paths broken in `game-core`.
+1. **`command→assembly`** (`bracket_with_resolve`, `base/command/bracket.rs:194`). Its callers are all outside base: `strike.rs:384`, `opportunity.rs:344`, `spell/effect.rs:162,182`.
+   - **`Routing` moves onto `GameState`.** `Routing` (`bracket.rs:17`, `Copy`, today holding `route` and `gathered`) becomes a `#[serde(skip)]` field of `GameState`, named `routing`.
+   - **Set it where `events` is set.**
+     - `GameState::empty` gains a `routing: Routing` parameter. Its one caller, `assembly/new.rs:194`, passes `ROUTING`.
+     - `game/src/save.rs` `read` sets `state.routing = assembly::ROUTING` beside `events`.
+     - `Routing` gets `Default` as an inert table (no-op functions), only so `read_raw`'s deserialize compiles. `read` overwrites it at once.
+   - **`bracket_with_resolve`** becomes `let routing = r.state.routing; bracket::bracket::<V, R>(&mut *r.state, verb, cause, routing)`. The `assembly` import goes from `bracket.rs`.
+   - **What stays.** `Resolve` is unchanged. `bracket::bracket` may keep its `routing` parameter or read `state.routing`: take whichever leaves fewer lines.
+   - **`core-api.txt`.** If it lists the `empty` line, update it. A constructor parameter named here is not a widening.
+2. **`state→health`, `state→rest`, `state→laid`** (`GameState::spawn`, `base/state/mutation.rs:47-65`). This replaces the "owner bundles" line above, which named no caller.
+   - **Two new `Routing` fields**, filled in `assembly/route.rs`'s `ROUTING`:
+     - `starts: fn(&mut hecs::EntityBuilder, &SkillBook, Tick) -> Option<Tick>`: an assembly function that adds `health::start`'s `Hardy` and `rest::start`'s budget to the builder itself, then returns `laid::start`'s end. `Hardy` stays in `health.rs`, because base never names it.
+     - `started: fn(&mut GameState, Entity)`: `rest::schedule`.
+   - **In `spawn`**, call `(self.routing.starts)(&mut builder, book, self.now)` where the three starts stand, and `(self.routing.started)(self, entity)` where `rest::schedule` stands, in the same order. `skill_book::start` stays in base.
+   - **Why the inert table never runs.** Every state is built through `with_map` (tests' `bare_state*` included) or `save::read`, so `spawn` never sees the no-op table. A test that does run on it fails loudly (no regeneration); the fix is to build that state through `with_map`.
+3. **`discovery→view`**. `proficiencies` and `ProficiencyView` have no non-test caller.
+   - They move from `base/discovery.rs` to `game/src/discovery.rs`. That file is a shim today: keep its `pub use crate::base::discovery::*;` and add them below it.
+   - `lib.rs:141`'s re-export keeps resolving.
+   - Their tests (`base/discovery.rs:509-518`) go with them. `base/hint.rs:402` is test code and keeps its path.
+4. **`hint→ai`, `hint→combat`**. `hint::sight` (`base/hint.rs:159`) has one caller, `assembly/route.rs:289`.
+   - It moves to `game/src/hint.rs`. That file is a shim today: keep the glob re-export and add `sight` below it.
+   - `pending`, `fire_in`, `vault::sign_seen` and `technique::telegraphed` are `pub(crate)` already.
+   - Trim base `hint.rs`'s `use crate::{ai, combat, vault}` to what stays.
+5. **`spark→discovery`, `skill_book→rating`**. This revises the earlier load-check line for spark.
+   - **`resolve` and `resolve_table` stay in base.** They call only base's discovery: the row came from the `crate::discovery` shim path, which item 0 rewrites. They are called from `Blueprints::with_sparks` inside `from_content`. `Blueprints::load` has no assembly hook (bench, front and testkit call it), so moving them would reroute every loader.
+   - **`bring`, `meets`, `holds` and `strongest` move to a new `game/src/spark.rs`.** `bring`'s one caller is `assembly/route.rs:273`, and `strongest` is what calls `rating`.
+     - `lib.rs:77`'s `use base::spark;` becomes `pub(crate) mod spark;`. The new file starts with `pub(crate) use crate::base::spark::*;`.
+     - `Gift`'s fields and `Given` become `pub(crate)`, because `bring` reads them.
+     - The tests that call `strongest` or `holds` (`base/spark.rs:350-421`) move with them.
+   - **`skill_book::charge_resolve` stays in base.** It is reached through `train_resolve`, which has six callers, three of them in base.
+     - `Routing` gains `odds: fn(&GameState, Entity) -> u32`. That function is today's `odds`, which does the `rating::rating`/`rating::faced` arithmetic; it moves to `game/src/spark.rs`.
+     - `charge_resolve` calls `(r.state().routing.odds)(r.state(), learner)`. The test-only `charge` (`skill_book.rs:709`) and its tests do the same.
+     - The six callers keep their signatures.
+6. **`technique→effect`, `technique→sleep`**, and `technique→command` through `relocate`.
+   - **`ride` and `shove` move to a new `game/src/technique/shove.rs`.** `ride`'s one caller is `verbs.rs:64`, and only `ride` calls `shove`. `game/src/technique/` has no `shove` module yet.
+   - **Edits in `base/technique/mod.rs`:**
+     - Drop the `ride` re-export at line 46.
+     - Add `pub(crate) use perform::stagger_resolve;`, because `perform` is private.
+     - The test helper `shove_now` (lines 44-45) moves with `shove`.
+   - **Check** that `verbs::Sink` and `verbs::Fall` are reachable (`pub(crate)`) from outside base.
+   - **What stays in base:** `Ends`, `Landing` and `shove_landing`, because `ai/mod.rs:749` calls `shove_landing`.
+7. **`technique→explore`**, and `technique→command` through `fightable_at`.
+   - `step_warning` is `pub` and has no caller in base. `front/src/session/play.rs:23` uses it through `lib.rs:179`.
+   - It moves to `game/src/technique/mod.rs` or `view.rs`. `lib.rs:179`'s `pub use technique::{.., step_warning, ..}` keeps resolving.
+   - Its tests (`base/technique/tests.rs:188-213`) move to the top-level technique tests.
+8. **`telling→rest`**. `rest::budget` reads only `Regeneration` and `RestBudget` (`base/entity.rs:1060,1076`), which is a read of the type, not rest's rule.
+   - It moves to a new `base/rest.rs`, added in `base/mod.rs`.
+   - `game/src/rest.rs` adds `pub use crate::base::rest::budget;`. So `game::rest::budget` (`front/src/text.rs:225`), `assembly/death.rs:54` and `rest.rs`'s own tests are untouched.
+   - `base/telling/ledger.rs:19,248` imports `crate::base::rest` instead.
+9. **`telling→combat`** (`base/telling/facts.rs:585`, in `of_death` at `facts.rs:538`). `of_death`'s one non-test caller is `assembly/death.rs:64`.
+   - `of_death` gains an `outnumbered: u32` parameter, and `death.rs:64` passes `crate::combat::outnumbered(state, state.player)`.
+   - It must be the player's count, not `DeathView.outnumbered` (`death.rs:52`, computed for the dying entity), so the fact keeps its meaning.
+   - Drop `use crate::combat` from `facts.rs:11`. The test-side caller at `facts.rs:1131` passes its own count.
+
+**Meeting something not named here.** If an item meets a caller or a path not named above, don't stop at the first one. Apply the rule: the value comes in from a caller outside base, or through a `Routing` field. Block only when neither works.
 
 The list that was open before these decisions (kept for the record): each was read before its decision. These are 11k's measured rows (`scripts/cut-edges.tsv`, `base` lines) that the decisions above leave open: `fov::FAR` (`blueprints`), `ranged::distance` (`camp`), `vault::{mark, shortest}` (`camp`), `view::facts` (`discovery`), `ai::intents`, `combat::outnumbered` and `vault::sign_seen` (`hint`), `view::DeathView` (`resolve`, `state`), `fx::at` and `rating::{rating, faced}` (`skill_book`), `health::start` (`state`, with the spawn bundles), `effect::{apply_effect_resolve, braces, unbalance_resolve}`, `explore::known_hazards` and `sleep::harmed` (`technique`), `combat::outnumbered`, `rest::budget` and `spell::pool` (`telling`). Imports must stay module imports at the top of the file (11k: cargo-modules misses an item import and a local `use`).
 
 Tier after these decisions: development.
 
-Done when: `scripts/modgraph.sh game --leaving base` prints nothing; `cut-edges.tsv` has no `base` line; `scripts/units.sh` passes; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+Done when: `scripts/units.sh` passes, its `base_paths` reading `lib.rs`'s inline modules (item 0); `scripts/modgraph.sh game --leaving base` prints nothing; `cut-edges.tsv` has no `base` line; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
 ### 13. Lift `game-core` — open (development)
 
