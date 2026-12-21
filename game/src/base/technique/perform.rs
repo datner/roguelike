@@ -17,7 +17,14 @@ use super::aim::{fired, footprint, refusal};
 use super::name;
 use super::ready::{Refusal, close_chain_resolve, inspect, ready, stamina, steps_of};
 
-pub(crate) use crate::base::technique::Perform;
+/// `actor` performs `technique`, which it knows, at the tile `at` (ADR 0024):
+/// a verb (ADR 0037).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Perform {
+    pub actor: Entity,
+    pub technique: Entity,
+    pub at: (i32, i32),
+}
 
 impl Verb for Perform {
     const NAME: &'static str = "Perform";
