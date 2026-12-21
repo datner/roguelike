@@ -20,8 +20,9 @@ use crate::state::{GameState, Kept, Memory, MessageLog, Reads};
 use crate::time::{Tick, Timer};
 
 /// The primitives of the mutation capability, one trait for what holds it: `Resolve` (an
-/// applier's), `Building` (a world under construction) and, transitionally, `GameState` itself,
-/// which slice 12 deletes so a caller still passing one is a compile error (a missed conversion).
+/// applier's), `Building` (a world under construction) and `GameState` itself, which code that
+/// already holds the whole state (generation, load, tests) uses: no `Resolve` holder can reach a
+/// `GameState`.
 /// An owner verb serving both appliers and building (`health::refresh`) takes `&mut impl Mutate`;
 /// one that pushes commands takes `&mut Resolve`. Static dispatch only.
 #[expect(

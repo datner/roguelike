@@ -208,7 +208,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/technique/view.rs` (~100) — The technique list's rows, read through `inspect` as the command is.
 - [module] `game/src/telling/mod.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
 - [module] `game/src/testing.rs` (~700) — Helpers for other crates' tests, behind the `testing` feature that only their dev-dependencies turn on: a frontend's flow test sets up what play would take many turns to reach. Never in play.
-- [module] `game/src/testkit.rs` (~1500) — Test-only additions to `spawn::Spawn`. Tests describe an ad-hoc entity by what it is (`.item()`, `.armor(2)`, `.equipped_on(owner, 2)`), so a change to how a component or a holding is stored is made here once, not in every test.
+- [module] `game/src/testkit.rs` (~1400) — Test-only additions to `spawn::Spawn`. Tests describe an ad-hoc entity by what it is (`.item()`, `.armor(2)`, `.equipped_on(owner, 2)`), so a change to how a component or a holding is stored is made here once, not in every test.
 - [module] `game/src/thought.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
 - [module] `game/src/tiles.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
 - [module] `game/src/time/mod.rs` (~200) — The turn loop: who acts next and how a command becomes a turn.
