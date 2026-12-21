@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 6
+open_slices: 8
 ---
 
 # Plan: game-split
@@ -767,10 +767,47 @@ Writes: `game/src/base/state/` (`world` private, the transitional accessor delet
 
 Done when: `world` is private and the build passes; `scripts/world-uses/` is gone; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 13. Lift `game-core` — open (development)
+### 11k. Hoist base's full paths into `use` — open (mechanical)
 
 Needs: 12
+
+Why (T95 stopped, 2026-12-21): 11j's "`--leaving base` prints nothing" was true only of `use` lines. `scripts/modgraph.sh` runs cargo-modules with `--no-fns --no-types`, so a full path in a body (`crate::rest::start(..)`) is no edge to it. Base's non-test code holds about 524 such paths. About 360 of them name an item that lives in base through a top-level shim (`crate::entity::Position`, `crate::skill::level`): those are no real edge. About 164 name roughly 75 items defined outside base (`rest`, `laid`, `vault`, `spark`, `rating`, `light`, `sleep`, `ai`, `assembly`, `dive`, `combat`, `ranged`, `explore`, `fov`, `effect`, `view`, …). This slice only makes the edges visible. It decides nothing.
+
+Scout: `rg -n 'crate::[a-z_]+::' game/src/base -g '!**/tests.rs' -g '!**/tests/**'` (the sites; an inline `#[cfg(test)] mod tests` block is a test too), `rust_lsp_definition` on each item (where it really lives), `scripts/modgraph.sh game --leaving base`, `scripts/units.sh` (the `ratchet` function and its fixtures in `scripts/fixtures/cut-edges/`)
+
+Writes: `game/src/base/` (imports only), `scripts/cut-edges.tsv`, `scripts/units.sh`, `scripts/fixtures/`
+
+- **First, prove the ratchet sees functions.** Hoist `game/src/base/state/mutation.rs` alone (it calls `crate::rest::start`, `crate::rest::schedule`, `crate::laid::start`, `crate::health::start`), then run `scripts/modgraph.sh game --leaving base`. It must print a `state rest` and a `state laid` row (`health` lives in base, so no row). If a `use` of a function prints nothing, stop and block: the ratchet can't carry this plan, and the fix is in `modgraph.sh`, not here.
+- **The hoist.** Each non-test `crate::<module>::…` path in `game/src/base` becomes a `use` at the top of its file, and the body names the item bare. An item defined in base (check with `rust_lsp_definition`, not the path) is imported from where it lives (`use crate::base::entity::Position;`), never through the shim. An item defined outside base is imported as `use crate::rest::start;`. If the bare name clashes with a local name, import the module instead (`use crate::rest;` and keep `rest::start(..)`). Never rename with `as`. The `rust_code_action` tool's "Replace qualified path with use" assist does one site per apply. Line numbers move after each one, so find the next site again with `rg` each time. Change no code and move no item.
+- **Macro bodies.** A path inside a `macro_rules!` body can't be hoisted, because it resolves at the call site. If it names a base item, write it as `crate::base::…`. If it names an item outside base, leave it and list it in the check's exceptions (below).
+- **The rows.** Run `scripts/modgraph.sh game --leaving base` and write every row it prints into `scripts/cut-edges.tsv` as `open`, with a `why` that names the items behind it (`rest::start, rest::schedule`). The file grows in this slice only. If `units.sh` refuses a growing file, lift that refusal for the `base` set in this commit and say so in the hand-back.
+- **The check.** In `units.sh`, add "no `crate::<module>::` path in `game/src/base` outside tests, where `<module>` is any top-level module but `base`". Tests are `tests.rs`, `tests/`, and everything from a `#[cfg(test)]` line followed by `mod tests` to the end of the file. Exceptions (macro bodies only) go in `scripts/base-paths.tsv` (`file path why`), which only shrinks, like `cut-edges.tsv`. Add one fixture that must fail, following `scripts/fixtures/cut-edges/`.
+
+Done when: the first step's rows printed; the new check passes and its failing fixture fails; `scripts/modgraph.sh game --leaving base` prints exactly the `base` rows of `cut-edges.tsv`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+
+### 11l. Close the rows 11k opened — open (design)
+
+Needs: 11k
+
+The tier is for the decisions; once they are written, re-tier it to development. Opus writes one decision per row from 11k's measured rows, not from a grep, before this is dispatched. A development builder then builds them in order and commits after each row. The plan's rules still hold. Vocabulary moves into base (the 11b rule). A rule stays out of base and base receives it. A load check that reads another system runs in the assembly after load.
+
+Decided (owner and Opus, 2026-12-21):
+
+- **Types move into base:** `vault::{Vault, Placed, Thing, Mark, FIRST_DIVE}`, `spark::{Gift, SparkTable, SparkEntry}`, `technique::RiderDef`. The modules they leave re-export them, so no call site changes.
+- **`GameState::spawn`'s starts** (`base/state/mutation.rs`: `rest::start`, `rest::schedule`, `laid::start`) become owner bundles, so base calls no rule to build a thing.
+- **`assembly::route`** (`base/command/bracket.rs`, `bracket_with`) is passed in, not named.
+- **Load checks** `vault::check` (`base/blueprints.rs`) and `spark::resolve`/`resolve_table` run in the assembly after load, like `save::read` in 11j.
+
+Still to decide, each read before its decision: `rating::{rating, faced}` (`base/skill_book.rs`), `ai::intents` (`base/hint.rs`), `ai::path_step` (`base/map.rs`), `light::lit_by` (`base/phase.rs`), `lore::inspect` (`base/legacy.rs`, `base/craft.rs`), `vault::{shortest, mark, sign_seen}` (`base/camp/scene.rs`, `base/camp/site.rs`, `base/hint.rs`), `sleep::harmed` (`base/technique/shove.rs`), `rest::budget` (`base/telling/ledger.rs`), `fov::update` and `explore::explore_step` (`base/dungeon.rs`, `base/telling/facts.rs`), and whatever else 11k prints (`dive`, `combat`, `ranged`, `effect`, `view`, `opportunity`, `time::take_turn`, …). Some of these sites may turn out to be tests. A test site moves with its test, not into a decision.
+
+Done when: `scripts/modgraph.sh game --leaving base` prints nothing; `cut-edges.tsv` has no `base` line; `scripts/base-paths.tsv` is empty; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+
+### 13. Lift `game-core` — open (development)
+
+Needs: 11l
 Task: T95
+
+Blocked (2026-12-21): the first attempt found base not self-contained (11k's Why) and `game-core` at about 42k lines against the 30k cap, about 18k of it tests. Its WIP was dropped. Redo it from 11l's base. It stays a path rewrite. After the test move, measure `game-core` against the 30k cap again and ask the owner before setting its budget.
 
 Scout: `scripts/units.sh`, `rg -n '^\[workspace|^members' -A12 Cargo.toml`, `rg -n 'testing' game/Cargo.toml`
 
