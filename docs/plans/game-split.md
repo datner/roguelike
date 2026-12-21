@@ -756,6 +756,8 @@ Done when: `scripts/modgraph.sh game --leaving base` prints nothing and `cut-edg
 Needs: 11j
 Task: T94
 
+Progress (in hand, blocked on the bookkeeping handlers): `world` is `pub(in crate::base)` (20618805): `time` and its tests moved to `select`/`part`/`give`/`take`/`entity`, `scripts/world-uses/` is deleted, and `units.sh` checks one rule, "no `.world` outside `base/`". `AdvanceClock` is now the drain's own arm in `base/command/bracket.rs`, beside `Reap`, because the clock (and the reaping list) are the kernel's fields (ADR 0006, 0048); the bookkeeping resolver's arm is a no-op (0e3fd2c1). Testkit's two `state_mut` uses are `r.give` and `r.beside().rngs`. Left: the bookkeeping handlers still holding `&mut GameState` (`spark::bring`, `ai::remember`/`break_off`/`stand`/`rally`/`steady`, `fov::update`, `lore::sight`, `bottom::meet`, `sleep::note`, `hint::sight`, `find_items`, `telling::ledger::keep`), the nested bracket in `bracket_with_resolve`, and `ViaVerb` with the rule methods left on `Verb`.
+
 Scout: `ls scripts/world-uses/`, `scripts/item.sh GameState`, `game/src/base/resolve.rs`
 
 Writes: `game/src/base/state/` (`world` private, the transitional accessor deleted), `game/src/base/resolve.rs`, `game/src/assembly/route.rs` (every arm passes `&mut Resolve`), `scripts/units.sh` (the ratchet becomes "no `.world` outside `base/`"), `scripts/world-uses/` (deleted), `scripts/core-api.txt`
