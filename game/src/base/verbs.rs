@@ -5,35 +5,10 @@
 
 use hecs::Entity;
 
-use crate::action::{On, Verb, rules_with_act};
+use crate::action::{On, Verb};
 use crate::cost;
 use crate::effect::DurationChange;
 use crate::state::GameState;
-
-/// verb and `$s` the state in every expression, which are its own.
-macro_rules! plain {
-    // A verb with its own `$rules` type here: the Do runs on it through `rules_with_act!`.
-    (
-        $name:ident, $rules:ident, $label:literal, |$v:ident, $s:ident| {
-            actor: $actor:expr,
-            on: $on:expr,
-            who: $who:expr,
-            cost: $cost:expr,
-            act: $act:expr $(,)?
-        }
-    ) => {
-        plain_rules!($name, $label, |$v, s| {
-            actor: $actor,
-            on: $on,
-            who: $who,
-            cost: $cost,
-        });
-        rules_with_act!(
-            $rules for $name, |$v, $s, _action| {
-            $act
-        });
-    };
-}
 
 /// The same for a verb whose Do lives on its `<Verb>Rules` (`rules_with_act!`): no `act` here.
 macro_rules! plain_rules {
