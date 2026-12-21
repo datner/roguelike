@@ -498,7 +498,6 @@ plain_rules!(ModifyDuration, "ModifyDuration", |v, s| {
 });
 
 #[cfg(test)]
-
 mod tests {
     use super::*;
     use crate::base::state::tests::bare_state;

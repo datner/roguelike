@@ -11,8 +11,8 @@ use serde::de::DeserializeOwned;
 
 use crate::base::blueprint::BlueprintError;
 use crate::base::blueprints::ron_options;
+use crate::base::{spark, vault};
 use crate::damage_type::DamageTypeTable;
-use crate::{spark, vault};
 
 /// Where content comes from. Paths are relative to the content root and
 /// `/`-separated (`"entities"`, `"telling/angles.ron"`).

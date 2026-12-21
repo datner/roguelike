@@ -7,6 +7,7 @@ use crate::base::resolve::{Mutate, Resolve};
 use crate::fov;
 use crate::state::GameState;
 use crate::time;
+use crate::{health, laid, rest};
 
 use super::movement::find_items;
 use crate::base::command::bracket::{self, Routing, bookkeeping};
@@ -15,7 +16,31 @@ use crate::command::Command;
 pub(crate) const ROUTING: Routing = Routing {
     route,
     gathered: ammo::gather,
+    starts,
+    started,
+    odds: crate::spark::odds,
 };
+
+/// The bundles a spawned thing's parts' owners build, and the tick the last
+/// one ends at.
+fn starts(
+    builder: &mut hecs::EntityBuilder,
+    book: &crate::SkillBook,
+    now: time::Tick,
+) -> Option<time::Tick> {
+    if let Some(hardy) = health::start(builder, book) {
+        builder.add_bundle(hardy);
+    }
+    if let Some(budget) = rest::start(builder, book) {
+        builder.add(budget);
+    }
+    laid::start(builder, now)
+}
+
+/// What runs once the entity has an id.
+fn started(state: &mut GameState, entity: hecs::Entity) {
+    rest::schedule(state, entity);
+}
 
 /// `bracket` under `R`, the verb's own rules type, for a Do run inside another's.
 pub(crate) fn bracket_with<V: Verb, R: Rules<V>>(

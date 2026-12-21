@@ -74,7 +74,7 @@ pub mod rooms;
 pub mod save;
 pub mod skill;
 pub mod sleep;
-use base::spark;
+pub(crate) mod spark;
 pub mod spawn;
 pub mod spell;
 pub mod sprint;

@@ -105,7 +105,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/side.rs` (~100) — Who fights whom (ADR 0015). Until there are factions there are two sides: hostile creatures and the player's. A summon is on its owner's side, so a goblin shaman's summons are hostile and the player's fight for them.
 - [module] `game/src/base/skill.rs` (~100) — The skill vocabulary the closed lists name: a skill's id and its domain. The book that hands the ids out and every rule over them stay in `skill`, which re-exports these.
 - [module] `game/src/base/skill_book.rs` (~1500) — Skills (ADR 0017): how well a creature does what it does, grown by doing it. Skills are flat, overlapping tags listed in `data/skills.ron`; one action uses several at once, and its level is their weighted average. Only XP is stored; levels are derived, so the curve can change freely.
-- [module] `game/src/base/spark.rs` (~400) — What a spark brings (docs/plans/sparks.md, Decisions): a spark entry is a grant and its requirements, listed per domain in `data/sparks.ron` and on the `Sparks` part of creatures, items, styles and spells. A grant goes through discovery's granting, so a technique or style arrives exactly as a discovered one does.
+- [module] `game/src/base/spark.rs` (~300) — What a spark brings (docs/plans/sparks.md, Decisions): a spark entry is a grant and its requirements, listed per domain in `data/sparks.ron` and on the `Sparks` part of creatures, items, styles and spells. A grant goes through discovery's granting, so a technique or style arrives exactly as a discovered one does.
 - [module] `game/src/base/spawn.rs` (~100) — `Spawn`: what to create and where it goes (ADR 0008). The rules that register and place it stay in `spawn`, which re-exports these.
 - [module] `game/src/base/spawning.rs` (~100) — Spawning a blueprint's own parts and what it holds, into a bare `World`. They sit in `base` so their holding calls do (no function outside `base` takes `&mut World` for holding); the type stays in `blueprint` until 11b (`scripts/cut-edges.tsv`).
 - [module] `game/src/base/spell.rs` (~100) — What a cast costs and the price-taking payload, as values. The rules that price a cast and take it stay in `spell`, which re-exports these.
@@ -187,6 +187,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/save.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
 - [module] `game/src/skill.rs` (~100) — Skills (ADR 0017): how well a creature does what it does, grown by doing it.
 - [module] `game/src/sleep.rs` (~600) — Sleepers (docs/plans/encounters.md): a `Dozing` creature does nothing until something wakes it. Three things do: it perceives an enemy within its `Sleeps.hears` (doubled for a sprinter: running past is loud), a blow, a shove, damage or an effect resolves on it, or a creature of its side raises the alarm. Nothing here reads `Encounter`: whether a creature starts asleep is the encounter's business, what sleep does is this module's.
+- [module] `game/src/spark.rs` (~100) — What a spark brings, as rules over base's vocabulary. The vocabulary and the table resolution stay in `base::spark`.
 - [module] `game/src/spawn.rs` (~100) — `Spawn`: what to create and where it goes, handed to `GameState::spawn`, the only way entities are made (ADR 0008). Placement and holding are described here once instead of patched on after each spawn.
 - [module] `game/src/spell/complex_tests.rs` (~300) — (no module doc).
 - [module] `game/src/spell/effect.rs` (~400) — (no module doc).
@@ -206,6 +207,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/technique/mod.rs` (~100) — Techniques' rules (ADR 0024): readying, aiming and performing one against the fight's rules (`combat`, `ranged`, `spell`). The data, and the reads that need only it, are in `base::technique`, re-exported here so every caller names `crate::technique::…` (docs/plans/game-split.md, 11j).
 - [module] `game/src/technique/perform.rs` (~400) — `Perform`'s verb and its Do: paying, dashing, striking and winding up, against `combat`'s blow and `ranged`'s launch.
 - [module] `game/src/technique/ready.rs` (~200) — A technique as it would go now: the blow, the shot and every need checked against the fight's rules (`combat`, `ranged`).
+- [module] `game/src/technique/shove.rs` (~100) — A shove and the ride that carries it: the rules the landing forecast in `base::technique` leaves out.
 - [module] `game/src/technique/tests.rs` (~2200) — (no module doc).
 - [module] `game/src/technique/view.rs` (~100) — The technique list's rows, read through `inspect` as the command is.
 - [module] `game/src/telling/mod.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).

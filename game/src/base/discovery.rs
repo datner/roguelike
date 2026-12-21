@@ -13,7 +13,7 @@ use crate::base::resolve::{Mutate, Resolve};
 use crate::base::skill_book::{self as skill, SkillId};
 use crate::base::spawn::Spawn;
 use crate::base::state::{GameState, LineKind};
-use crate::{holding, view};
+use crate::holding;
 
 /// What a discovery needs, as written in RON.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -435,40 +435,6 @@ pub fn ideas(state: &GameState) -> Vec<IdeaView> {
         .collect()
 }
 
-/// One proficiency the player has, for the Styles tab.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProficiencyView {
-    pub name: String,
-    /// What it does; `None` for content with no explanations.
-    pub explains: Option<String>,
-    /// What it does in numbers, read from its parts, one per line.
-    pub facts: Vec<String>,
-}
-
-/// The proficiencies the player has.
-pub fn proficiencies(state: &GameState) -> Vec<ProficiencyView> {
-    holding::attached(state.reads(), state.player)
-        .into_iter()
-        .filter(|&thing| {
-            state
-                .reads()
-                .entity(thing)
-                .is_some_and(|view| view.satisfies::<&Proficiency>())
-        })
-        .map(|thing| {
-            let name = Subject::of(state.reads(), thing)
-                .noun()
-                .trim_start_matches("the ")
-                .to_string();
-            ProficiencyView {
-                explains: state.blueprints.explanation_of(&name).map(str::to_string),
-                facts: view::facts(state, thing),
-                name,
-            }
-        })
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -507,16 +473,19 @@ mod tests {
     fn reaching_the_requirements_inspires_once_and_attaches_the_proficiency() {
         let mut state = learner(&[("Dodge", 4), ("Poise", 1)]);
         train_once(&mut state);
-        assert!(proficiencies(&state).is_empty());
+        assert!(crate::discovery::proficiencies(&state).is_empty());
 
         let mut state = learner(&[("Dodge", 4), ("Poise", 2)]);
         train_once(&mut state);
         assert_eq!(last_log(&state), "Inspiration. You discover Footwork.");
         let names = |state: &GameState| -> Vec<String> {
-            proficiencies(state).into_iter().map(|p| p.name).collect()
+            crate::discovery::proficiencies(state)
+                .into_iter()
+                .map(|p| p.name)
+                .collect()
         };
         assert_eq!(names(&state), ["footwork"]);
-        let held = proficiencies(&state);
+        let held = crate::discovery::proficiencies(&state);
         assert_eq!(held[0].facts.len(), 1);
         assert!(
             held[0].facts[0].starts_with("perfect dodge chance +"),

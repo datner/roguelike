@@ -9,6 +9,7 @@ pub fn read(
 ) -> Result<crate::state::GameState, crate::base::save::LoadError> {
     let mut state = crate::base::save::read_raw(text, blueprints)?;
     state.events = crate::assembly::event_registry();
+    state.routing = crate::assembly::route::ROUTING;
     Ok(state)
 }
 

@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 7
+open_slices: 6
 ---
 
 # Plan: game-split
@@ -795,7 +795,7 @@ Writes: `game/src/base/` (imports only), `scripts/cut-edges.tsv`, `scripts/units
 
 Done when: the new check passes and its failing fixture fails; `scripts/modgraph.sh game --leaving base` prints exactly the `base` rows of `cut-edges.tsv`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 11l. Close the rows 11k opened — open (design)
+### 11l. Close the rows 11k opened — done (development)
 
 Needs: 11k
 

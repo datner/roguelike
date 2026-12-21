@@ -4,7 +4,6 @@
 use hecs::Entity;
 
 use super::{Command, MAX_COMMANDS_PER_STEP};
-use crate::assembly;
 use crate::base::action::{Action, Cause, Exit, On, Rules, Verb, Why};
 use crate::base::components::{Appearance, Dead};
 use crate::base::resolve::Resolve;
@@ -18,6 +17,31 @@ use crate::event::{Ctx, Out, Side, settle};
 pub(crate) struct Routing {
     pub route: fn(&mut GameState, Command),
     pub gathered: fn(&mut GameState, Entity),
+    /// The bundles a spawned thing's parts' owners build, added to its
+    /// builder; returns the tick the last one ends at.
+    pub starts: fn(
+        &mut hecs::EntityBuilder,
+        &crate::base::skill_book::SkillBook,
+        crate::base::time::Tick,
+    ) -> Option<crate::base::time::Tick>,
+    /// What runs once the entity has an id (a timer to schedule).
+    pub started: fn(&mut GameState, Entity),
+    /// The odds of the moment for a spark, as the assembly reads them.
+    pub odds: fn(&GameState, Entity) -> u32,
+}
+
+impl Default for Routing {
+    /// The inert table, for a state deserialized before its assembly sets the
+    /// real one (`save::read` overwrites it at once).
+    fn default() -> Self {
+        Self {
+            route: |_, _| {},
+            gathered: |_, _| {},
+            starts: |_, _, _| None,
+            started: |_, _| {},
+            odds: |_, _| 0,
+        }
+    }
 }
 
 /// Runs a bookkeeping command (no verb, no bracket), skipping a stale actor, on the `Resolve`
@@ -196,7 +220,8 @@ pub(crate) fn bracket_with_resolve<V: Verb, R: Rules<V>>(
     verb: V,
     cause: Option<Cause>,
 ) {
-    assembly::route::bracket_with::<V, R>(&mut *r.state, verb, cause);
+    let routing = r.state.routing;
+    bracket::<V, R>(&mut *r.state, verb, cause, routing);
 }
 
 /// What the log needs to know of `action` (docs/plans/log-colour.md).

@@ -6,9 +6,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::base::blueprint::BlueprintId;
 use crate::base::skill::{Domain, SkillId};
+use crate::base::spark;
 use crate::base::time::Tick;
 use crate::cell::Rgb;
-use crate::spark;
 
 /// Every component, once: whether a blueprint can declare it and how a save
 /// keeps it. `blueprint.rs` (`component_defs!`) and `save.rs`

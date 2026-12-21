@@ -20,9 +20,10 @@ use crate::base::equipment::equipped;
 use crate::base::fx;
 use crate::base::grammar::{Subject, capitalize};
 use crate::base::resolve::{Mutate, Resolve};
-use crate::base::state::{GameState, Reads};
+#[cfg(any(test, feature = "testing"))]
+use crate::base::state::GameState;
+use crate::base::state::Reads;
 use crate::damage_type::DamageTypeTable;
-use crate::rating;
 
 pub use crate::base::skill::{Domain, SkillId};
 
@@ -242,8 +243,8 @@ pub(crate) const SPARK_THRESHOLD: u32 = 60;
 const SPARK_BAND: std::ops::RangeInclusive<u32> = SPARK_THRESHOLD * 4 / 5..=SPARK_THRESHOLD * 6 / 5;
 /// The odds (basis points) a use charges by: a quarter of its own rating at
 /// the least, four times it at the most (docs/plans/sparks.md, Decisions).
-const SPARK_ODDS_FLOOR: u32 = 2_500;
-const SPARK_ODDS_CAP: u32 = 40_000;
+pub(crate) const SPARK_ODDS_FLOOR: u32 = 2_500;
+pub(crate) const SPARK_ODDS_CAP: u32 = 40_000;
 /// A use's XP divided by this is what it attunes to the dive's phase.
 const ATTUNE_SHARE: u32 = 4;
 /// How fast repetition decays XP: the `n`th use against the same kind of
@@ -512,7 +513,7 @@ pub(crate) fn train_resolve(
     gain_prepared(r, learner, &gains, &defs, player);
     // Only uses with stakes reach here, so only they charge a spark or
     // invent or inspire.
-    charge_resolve(r, learner, &gains, odds(r.state(), learner));
+    charge_resolve(r, learner, &gains);
     crate::base::style::invent_resolve(r, learner);
     crate::base::discovery::inspire_resolve(r, learner);
 }
@@ -707,7 +708,7 @@ fn charge(state: &mut GameState, learner: Entity, gains: &[(SkillId, u32)]) {
     // By domain, since a spark is for the domain that charged it, not the
     // skill that happened to tip it over.
     let adds: Vec<(Domain, u32)> = {
-        let odds = odds(state, learner);
+        let odds = (state.routing.odds)(state, learner);
         let book = state.blueprints.skills();
         gains
             .iter()
@@ -744,8 +745,9 @@ fn charge(state: &mut GameState, learner: Entity, gains: &[(SkillId, u32)]) {
     }
 }
 
-fn charge_resolve(r: &mut Resolve<'_>, learner: Entity, gains: &[(SkillId, u32)], odds: u32) {
+fn charge_resolve(r: &mut Resolve<'_>, learner: Entity, gains: &[(SkillId, u32)]) {
     use rand::RngExt;
+    let odds = (r.state().routing.odds)(r.state(), learner);
     let Some(mut spark) = r
         .reads()
         .part::<Spark>(learner)
@@ -786,15 +788,6 @@ fn charge_resolve(r: &mut Resolve<'_>, learner: Entity, gains: &[(SkillId, u32)]
     }
 }
 
-/// The odds of the moment in basis points: every awake hostile `learner`'s
-/// world shows, summed, against its own rating, clamped to the meter's band
-/// (docs/plans/sparks.md, Decisions).
-fn odds(state: &GameState, learner: Entity) -> u32 {
-    let own = rating::rating(state, learner).max(1);
-    let faced = rating::faced(state, learner);
-    (faced * 10_000 / own).clamp(SPARK_ODDS_FLOOR, SPARK_ODDS_CAP)
-}
-
 /// The domain a spark is for: the largest share of `by_domain`, ties by
 /// `Domain` order. `None` when nothing charged (an exhausted meter still
 /// fires; slice 4 decides what a spark of nothing brings).
@@ -817,6 +810,10 @@ fn next_threshold(state: &mut GameState) -> u32 {
 /// gained. The bare gain: no repetition, no styles, no inspiration. Lessons
 /// and lessons use it directly; `train` adds those for uses with stakes.
 #[cfg(any(test, feature = "testing"))]
+#[allow(
+    dead_code,
+    reason = "test support other crates call through the testing feature"
+)]
 pub(crate) fn gain(state: &mut GameState, learner: Entity, gains: &[(SkillId, u32)]) {
     gain_on(state, learner, gains, state.player);
 }

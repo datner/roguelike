@@ -199,6 +199,7 @@ impl GameState {
             place,
             first_phase,
             event_registry(),
+            crate::assembly::route::ROUTING,
         );
         state.log.push(format!("Seed: {seed}"));
         state.player = state.spawn_player(origin, player_at)?;

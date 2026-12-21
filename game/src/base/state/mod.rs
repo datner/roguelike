@@ -6,6 +6,7 @@ use hecs::{Entity, World};
 
 use crate::base::blueprints::Blueprints;
 use crate::base::command::Command;
+use crate::base::command::bracket::Routing;
 use crate::base::entity::{Energy, SpawnSeq, Speed};
 use crate::base::explore::ExploreItems;
 use crate::base::time::{Tick, Timers};
@@ -137,6 +138,10 @@ pub struct GameState {
     pub(crate) reaping: Vec<Entity>,
     #[serde(skip)]
     pub(crate) events: EventRegistry,
+    /// The assembly's dispatch table, set where `events` is: in `with_map` and
+    /// `save::read`, never saved.
+    #[serde(skip)]
+    pub(crate) routing: Routing,
     #[serde(skip)]
     pub blueprints: Blueprints,
     #[serde(skip, default = "dangling")]
@@ -252,6 +257,10 @@ impl GameState {
 
     /// A state with nothing in it yet: the given map, streams, content and
     /// place, every other field as a fresh game has it.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the constructor of the whole state; each is a field or the assembly's table"
+    )]
     pub(crate) fn empty(
         seed: u64,
         map: Map,
@@ -260,6 +269,7 @@ impl GameState {
         place: crate::base::dive::Place,
         first_phase: String,
         events: EventRegistry,
+        routing: Routing,
     ) -> Self {
         Self {
             world: World::new(),
@@ -272,6 +282,7 @@ impl GameState {
             turn: crate::base::turn::Turn::default(),
             reaping: Vec::new(),
             events,
+            routing,
             blueprints,
             player: Entity::DANGLING,
             seed,

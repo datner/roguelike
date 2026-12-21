@@ -5,7 +5,7 @@ use hecs::Entity;
 use crate::base::blueprint::BlueprintError;
 use crate::base::spawn::{Held, Source, Spawn};
 use crate::base::state::GameState;
-use crate::{health, holding, laid, rest};
+use crate::holding;
 
 impl GameState {
     /// Creates what `spawn` describes and registers it and its equipment with
@@ -44,13 +44,7 @@ impl GameState {
         #[cfg(test)]
         builder.add_bundle(spawn.overrides.build());
         let book = self.blueprints.skills();
-        if let Some(hardy) = health::start(&builder, book) {
-            builder.add_bundle(hardy);
-        }
-        if let Some(budget) = rest::start(&builder, book) {
-            builder.add(budget);
-        }
-        let lasts_out = laid::start(&mut builder, self.now);
+        let lasts_out = (self.routing.starts)(&mut builder, book, self.now);
         if let Some(spark) = crate::base::skill_book::start(&builder) {
             builder.add(spark);
         }
@@ -62,7 +56,7 @@ impl GameState {
                 self.register(item);
             }
         }
-        rest::schedule(self, entity);
+        (self.routing.started)(self, entity);
         if let Some(end) = lasts_out {
             crate::base::time::schedule(self, end, crate::base::time::Timer::LastOut(entity));
         }

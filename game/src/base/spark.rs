@@ -6,17 +6,12 @@
 
 use std::collections::BTreeMap;
 
-use hecs::Entity;
 use serde::{Deserialize, Serialize};
-
-use crate::base::resolve::Resolve;
 
 use crate::base::blueprint::BlueprintError;
 use crate::base::blueprints::Blueprints;
 use crate::base::discovery::{self, DiscoveryDef, Grant, Granted, Requirement};
-use crate::base::entity::{Dozing, Hostile, Position, Sparks};
 use crate::base::skill::{Domain, SkillId};
-use crate::base::state::GameState;
 
 /// What a spark gives, as written in RON: discovery's grants, plus a lump of
 /// xp, kept apart from `Grant` so discoveries' RON stays as it is.
@@ -53,13 +48,13 @@ pub type SparkTable = BTreeMap<Domain, Vec<SparkEntry>>;
 /// A spark entry after load: every name resolved.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Gift {
-    requires: Vec<(SkillId, u32)>,
-    phase: Option<String>,
-    given: Given,
+    pub(crate) requires: Vec<(SkillId, u32)>,
+    pub(crate) phase: Option<String>,
+    pub(crate) given: Given,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Given {
+pub(crate) enum Given {
     /// Discovery's grant, under the name its log line says.
     Granted(String, Granted),
     Xp(Vec<(SkillId, u32)>),
@@ -192,120 +187,13 @@ pub(crate) fn resolve_table(
     Ok(resolved)
 }
 
-/// Applies `Command::Spark`: the first candidate whose requirements hold and
-/// whose grant `learner` lacks is given. Candidates, in order: the `Sparks`
-/// of the strongest-rated creature faced, then of whatever `learner` has
-/// attached (its wielded item, followed style, spells), then `domain`'s
-/// table. An exhausted list gives the table's first unconditional `Xp`.
-pub(crate) fn bring(r: &mut Resolve<'_>, learner: Entity, domain: Domain) {
-    let mut entries: Vec<SparkEntry> = Vec::new();
-    let mut sources: Vec<Entity> = strongest(r.state(), learner).into_iter().collect();
-    sources.extend(crate::holding::attached(r.state().reads(), learner));
-    for source in sources {
-        if let Some(sparks) = r.state().part::<Sparks>(source) {
-            entries.extend(sparks.0.iter().cloned());
-        }
-    }
-    let table = r
-        .state()
-        .blueprints
-        .sparks()
-        .get(&domain)
-        .cloned()
-        .unwrap_or_default();
-    // Parts were checked at load; one that fails here is skipped.
-    let candidates: Vec<Gift> = entries
-        .iter()
-        .filter_map(|entry| resolve(entry, &r.state().blueprints).ok())
-        .chain(table.iter().cloned())
-        .collect();
-    let pick = candidates
-        .into_iter()
-        .find(|gift| meets(r.state(), learner, gift) && !holds(r.state(), learner, gift))
-        .or_else(|| {
-            table
-                .iter()
-                .find(|gift| matches!(gift.given, Given::Xp(_)) && gift.requires.is_empty())
-                .cloned()
-        });
-    let Some(gift) = pick else {
-        return;
-    };
-    let what = match &gift.given {
-        Given::Xp(xp) => xp
-            .iter()
-            .filter_map(|(skill, _)| r.state().blueprints.skills().get(*skill))
-            .map(|def| def.name.to_lowercase())
-            .collect::<Vec<_>>()
-            .join(" and "),
-        Given::Granted(said, _) => said.clone(),
-    };
-    r.beside().log.push_kind(
-        format!("Something comes clear: {what}."),
-        crate::base::state::LineKind::Growth,
-    );
-    let player = r.state().player;
-    if learner == player {
-        crate::base::fx::at(r, learner, |at| crate::base::fx::Fx::Spark { at });
-    }
-    match gift.given {
-        Given::Xp(xp) => crate::skill::gain_on(r, learner, &xp, player),
-        Given::Granted(name, granted) => {
-            discovery::bestow(r, learner, &name, granted);
-        }
-    }
-}
-
-fn meets(state: &GameState, learner: Entity, gift: &Gift) -> bool {
-    gift.requires
-        .iter()
-        .all(|&req| discovery::met(state, learner, req))
-        && gift
-            .phase
-            .as_ref()
-            .is_none_or(|key| discovery::in_phase(state, key))
-}
-
-fn holds(state: &GameState, learner: Entity, gift: &Gift) -> bool {
-    match &gift.given {
-        Given::Granted(_, granted) => discovery::holds(state, learner, granted),
-        Given::Xp(_) => false,
-    }
-}
-
-/// The strongest-rated awake hostile `learner`'s world shows (as
-/// `rating::faced` counts them); ties go to the earliest spawned.
-fn strongest(state: &GameState, learner: Entity) -> Option<Entity> {
-    // `select` yields in `SpawnSeq` order, so the index is the spawn order.
-    let seen: Vec<(Entity, usize)> = state
-        .select::<(Entity, &Position)>()
-        .with::<&Hostile>()
-        .without::<&Dozing>()
-        .iter()
-        .filter(|&(creature, pos)| {
-            creature != learner && state.memory.visible.get(pos.x, pos.y) == Some(&true)
-        })
-        .map(|(creature, _)| creature)
-        .enumerate()
-        .map(|(seq, creature)| (creature, seq))
-        .collect();
-    seen.into_iter()
-        .map(|(creature, seq)| {
-            (
-                crate::rating::rating(state, creature),
-                std::cmp::Reverse(seq),
-                creature,
-            )
-        })
-        .max_by_key(|&(rating, seq, _)| (rating, seq))
-        .map(|(_, _, creature)| creature)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::base::state::GameState;
     use crate::base::state::tests::bare_state_with;
     use crate::entity::{Learner, Skills, Spark};
+    use hecs::Entity;
 
     fn learner() -> GameState {
         let blueprints = crate::testkit::blueprints();
@@ -348,12 +236,12 @@ mod tests {
         spawn(&mut state, "Rat", (3, 1));
         let goblin = spawn(&mut state, "Goblin", (2, 1));
         let player = state.player;
-        assert_eq!(strongest(&state, player), Some(goblin));
+        assert_eq!(crate::spark::strongest(&state, player), Some(goblin));
         let gift = first_of(&state, "Goblin");
-        assert!(!holds(&state, player, &gift));
+        assert!(!crate::spark::holds(&state, player, &gift));
         bring(&mut state, player, Domain::Magic);
         assert!(
-            holds(&state, player, &gift),
+            crate::spark::holds(&state, player, &gift),
             "the goblin's, not magic's table"
         );
     }
@@ -383,7 +271,7 @@ mod tests {
         // meets only the first, unconditional technique.
         let first = state.blueprints.sparks()[&Domain::Martial][0].clone();
         bring(&mut state, player, Domain::Martial);
-        assert!(holds(&state, player, &first));
+        assert!(crate::spark::holds(&state, player, &first));
         let held = crate::holding::attached(state.reads(), player).len();
         let before = skills(&state);
         bring(&mut state, player, Domain::Martial);
@@ -419,7 +307,10 @@ mod tests {
         assert_eq!(fired, Some(Domain::Martial));
         let first = state.blueprints.sparks()[&Domain::Martial][0].clone();
         bring(&mut state, player, Domain::Martial);
-        assert!(holds(&state, player, &first), "martial's first entry");
+        assert!(
+            crate::spark::holds(&state, player, &first),
+            "martial's first entry"
+        );
     }
 
     /// The tests drive the real command, as play does.

@@ -17,7 +17,7 @@ use crate::base::fov;
 use crate::base::origin::OriginDef;
 use crate::base::phase::Phase;
 use crate::base::tiles::Tiles;
-use crate::{spark, vault};
+use crate::base::{spark, vault};
 use std::collections::BTreeMap;
 use std::mem::discriminant;
 use std::path::Path;
@@ -1499,7 +1499,6 @@ fn check_eyes(raw: &BTreeMap<String, Blueprint>) -> Result<(), BlueprintError> {
 /// On-hit effects are applied with `ApplyEffect`, which needs a `Duration`
 /// (possibly inherited, hence checked on `flat`). Reported against the
 /// blueprint that wrote the entry, like `check_references`.
-
 fn check_effect_durations(
     raw: &BTreeMap<String, Blueprint>,
     flat: &BTreeMap<String, Blueprint>,
