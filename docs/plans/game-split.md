@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 7
+open_slices: 6
 ---
 
 # Plan: game-split
@@ -751,12 +751,12 @@ Writes: `game/src/base/`, the modules the types leave (re-exports), `scripts/cut
 
 Done when: `scripts/modgraph.sh game --leaving base` prints nothing and `cut-edges.tsv` has no `base` line; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 12. Contract: `world` private to `base/` — open (development)
+### 12. Contract: `world` private to `base/` — done (development)
 
 Needs: 11j
 Task: T94
 
-Progress (12, ViaVerb left): `world` is `pub(in crate::base)` (20618805): `time` and its tests moved to `select`/`part`/`give`/`take`/`entity`, `scripts/world-uses/` is deleted, and `units.sh` checks one rule, "no `.world` outside `base/`". `AdvanceClock` is now the drain's own arm in `base/command/bracket.rs`, beside `Reap`, because the clock (and the reaping list) are the kernel's fields (ADR 0006, 0048); the bookkeeping resolver's arm is a no-op (0e3fd2c1). Testkit's two `state_mut` uses are `r.give` and `r.beside().rngs`. Since: every bookkeeping arm works on `Resolve` (`fov`, `bottom`, `sleep`, `hint` and `lore` split into a read and a write where generation still calls them), the nested bracket holds `Resolve`'s state inside `base`, `Resolve::state_mut` and `Building::state_mut` are deleted, and `scripts/state-mut.tsv`, its ratchet and the clippy entry are gone (7054c970). `Mutate for GameState` stays as the generation/load/test path: no `Resolve` holder can reach a `GameState`, and generation paths outside `base/` cannot build a `Resolve` or `Building`. Left: `ViaVerb` and the rule methods still on `Verb`.
+Progress (12, done): `world` is `pub(in crate::base)` (20618805): `time` and its tests moved to `select`/`part`/`give`/`take`/`entity`, `scripts/world-uses/` is deleted, and `units.sh` checks one rule, "no `.world` outside `base/`". `AdvanceClock` is now the drain's own arm in `base/command/bracket.rs`, beside `Reap`, because the clock (and the reaping list) are the kernel's fields (ADR 0006, 0048); the bookkeeping resolver's arm is a no-op (0e3fd2c1). Testkit's two `state_mut` uses are `r.give` and `r.beside().rngs`. Since: every bookkeeping arm works on `Resolve` (`fov`, `bottom`, `sleep`, `hint` and `lore` split into a read and a write where generation still calls them), the nested bracket holds `Resolve`'s state inside `base`, `Resolve::state_mut` and `Building::state_mut` are deleted, and `scripts/state-mut.tsv`, its ratchet and the clippy entry are gone (7054c970). `Mutate for GameState` stays as the generation/load/test path: no `Resolve` holder can reach a `GameState`, and generation paths outside `base/` cannot build a `Resolve` or `Building`. Done: `ViaVerb` and the rule methods on `Verb` are gone (43954f1b). `Rules` carries their defaults, every override moved into its `<Verb>Rules`, `rules_with_act!` no longer delegates `how`, and `Action::of_verb`/`preview` are generic over `R` with every call site naming it. The balance report moved six fletcher rows; the owner read them as noise.
 
 Scout: `ls scripts/world-uses/`, `scripts/item.sh GameState`, `game/src/base/resolve.rs`
 
