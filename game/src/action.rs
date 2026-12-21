@@ -15,9 +15,7 @@ use crate::base::resolve::Resolve;
 use crate::blueprint::Blueprints;
 use crate::entity::{Position, SpawnSeq};
 use crate::event::{Ctx, Out, Side, settle};
-use crate::means::Means;
 use crate::reason::ReasonId;
-use crate::skill::SkillId;
 use crate::state::{GameState, Reads};
 
 /// How many reactions deep from its root an action may be. Past it, it ends
@@ -25,42 +23,9 @@ use crate::state::{GameState, Reads};
 /// dodge would otherwise riposte each other until the command cap.
 pub(crate) const MAX_REACTIONS: usize = 3;
 
-/// A kind of action: its verb's `Verb::NAME`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct VerbId(pub &'static str);
-
-pub(crate) use crate::base::action::{ActionId, Asked, Cause, Changed, Exit, On, Reach, Why};
-
-/// What a verb says about how it acts, beyond its actor and what it acts on.
-#[derive(Debug, Clone, Default)]
-pub(crate) struct How {
-    pub means: Means,
-    pub reach: Reach,
-    /// The skills it uses (`skill::melee`, `skill::cast`).
-    pub skills: Vec<SkillId>,
-    /// The weapon, technique, spell or missile.
-    pub with: Option<Entity>,
-}
-
-/// One action: what anything does, a creature, an item, an effect or a
-/// hazard (ADR 0037). Kept in `GameState.turn`; handlers read it as
-/// `ctx.during`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Action {
-    pub id: ActionId,
-    pub verb: VerbId,
-    pub actor: Entity,
-    pub on: On,
-    pub means: Means,
-    pub reach: Reach,
-    pub skills: Vec<SkillId>,
-    /// The followed styles' skills, from `style::following`: computed once,
-    /// so a principle asks the action, not the hand.
-    pub follows: Vec<SkillId>,
-    pub with: Option<Entity>,
-    /// The action whose Do or handler pushed this one; `None` for a root.
-    pub cause: Option<ActionId>,
-}
+pub(crate) use crate::base::action::{
+    Action, ActionId, Asked, Cause, Changed, Exit, How, On, Reach, Rules, Verb, VerbId, Why,
+};
 
 impl Action {
     /// Builds an action, the same way for an applier, a handler building a
@@ -258,83 +223,6 @@ impl Turn {
     fn entry(&self, id: ActionId) -> Option<&Entry> {
         self.entries.get(id.0 as usize)
     }
-}
-
-/// A kind of action (ADR 0037). A command that is a verb runs through
-/// `command::bracket`; its Do is `act`, and nothing else about it is special.
-pub(crate) trait Verb: Copy + Debug + 'static {
-    /// Its `VerbId`.
-    const NAME: &'static str;
-    /// What the Consider asks parts about (a strike's odds, a step's
-    /// destination); `()` if nothing.
-    type Ask: Clone + PartialEq + Debug + 'static;
-    /// What the Do reports, carried on `Exit::Did` and kept in the turn.
-    type Result: Copy + Debug + 'static;
-
-    fn actor(&self) -> Entity;
-
-    fn on(&self, state: &GameState) -> On;
-
-    /// The entities whose death or despawning interrupts it.
-    fn participants(&self) -> [Option<Entity>; 2] {
-        [Some(self.actor()), None]
-    }
-
-    /// Its means, reach, skills and what it is done with.
-    fn how(&self, _state: &GameState) -> How {
-        How::default()
-    }
-
-    /// The energy it costs its actor; `None` for a consequence, paid for by
-    /// what caused it. Charged only when the actor is its root's.
-    fn cost(&self, state: &GameState) -> Option<i64>;
-
-    /// The answer before any part has its say.
-    fn ask(&self, state: &GameState) -> Self::Ask;
-
-    /// The verb's own rules, after every part (ADR 0036's sure opening).
-    fn settle(&self, _state: &GameState, ask: Self::Ask) -> Self::Ask {
-        ask
-    }
-
-    /// The verb's own refusal, if no part refused it: what its reach cannot
-    /// cross (a contact strike at a creature beyond its weapon), or what no
-    /// part answered (a cast no discipline claimed, read from `ask` before
-    /// `settle`). It reads the world only, so it is no draw and no log.
-    fn unreachable(
-        &self,
-        _state: &GameState,
-        _action: &Action,
-        _ask: &Self::Ask,
-    ) -> Option<ReasonId> {
-        None
-    }
-
-    /// What it does that may give a foe a free blow (docs/plans/opportunity.md):
-    /// a step, or a shot or bolt loosed. Read once by the bracket from the
-    /// settled answer, and carried on `Commit<Any>`, so a part at `Side::Near`
-    /// that answers every provoking verb registers once (ADR 0038). `None`,
-    /// the default, for everything that never provokes.
-    fn provokes(
-        &self,
-        _state: &GameState,
-        _ask: &Self::Ask,
-    ) -> Option<crate::opportunity::Provoked> {
-        None
-    }
-}
-
-/// A verb's rules apart from its data (game-split, Cutting the giant): what the bracket asks to
-/// Consider, charge and Do it, on a unit type the routing names. `act` gets `Resolve`.
-pub(crate) trait Rules<V: Verb> {
-    fn on(verb: &V, state: &GameState) -> On;
-    fn how(verb: &V, state: &GameState) -> How;
-    fn cost(verb: &V, state: &GameState) -> Option<i64>;
-    fn ask(verb: &V, state: &GameState) -> V::Ask;
-    fn settle(verb: &V, state: &GameState, ask: V::Ask) -> V::Ask;
-    fn unreachable(verb: &V, state: &GameState, action: &Action, ask: &V::Ask) -> Option<ReasonId>;
-    fn provokes(verb: &V, state: &GameState, ask: &V::Ask) -> Option<crate::opportunity::Provoked>;
-    fn act(verb: V, r: &mut Resolve<'_>, action: &Action, asked: Asked<V::Ask>) -> V::Result;
 }
 
 /// A `<Verb>Rules` type whose Consider, price and answers are the verb's own (`Verb`'s
