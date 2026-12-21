@@ -1,22 +1,35 @@
 # set	from	to	count	why: edges leaving a core set (scripts/modgraph.sh game --leaving SET); the file only shrinks (units.sh)
-base	action	blueprint	1	slice 11b: Action::of names Blueprints and style::following; closes in 11f when blueprint moves to base
 base	cell	tiles	1	open
 base	command	action	2	slice 7: moved command names action; closes in slice 11 when action's types move to base
 base	command	assembly	2	slice 7: Attack, Move and Wait sit in assembly until slices 8 and 9 move them to base
 base	command	spell	1	slice 7: moved command names spell; closes in slice 8 when spell's types move to base
 base	command	strike	1	slice 7: moved command names strike; closes in slice 8 when strike's types move to base
 base	command	verbs	1	slice 7: moved command names verbs; closes in slice 10 when verbs's types move to base
-base	content	blueprint	1	open
+base	blueprints	camp	1	slice 11f: Blueprints names Settlement, Camp; closes when its types move to base (11h to 11j)
+base	blueprints	craft	1	slice 11f: Blueprints names Crafting, PropertyDef, StockDef, RecipeDef; closes when its types move to base (11h to 11j)
+base	blueprints	discovery	1	slice 11f: Blueprints names Discovery, DiscoveryDef; closes when its types move to base (11h to 11j)
+base	blueprints	dungeon	1	slice 11f: Blueprints names Dungeon; closes when its types move to base (11h to 11j)
+base	blueprints	equipment	1	slice 11f: Blueprints names equipped; closes when its types move to base (11h to 11j)
+base	blueprints	explain	1	slice 11f: Blueprints names Explanations, ExplanationsDef; closes when its types move to base (11h to 11j)
+base	blueprints	find	1	slice 11f: Blueprints names FindDef; closes when its types move to base (11h to 11j)
+base	blueprints	hint	1	slice 11f: Blueprints names Hints; closes when its types move to base (11h to 11j)
+base	blueprints	legacy	1	slice 11f: Blueprints names Legacy; closes when its types move to base (11h to 11j)
+base	blueprints	means	1	slice 11f: Blueprints names MeansTable; closes when its types move to base (11h to 11j)
+base	blueprints	origin	1	slice 11f: Blueprints names OriginDef; closes when its types move to base (11h to 11j)
+base	blueprints	phase	1	slice 11f: Blueprints names Phase; closes when its types move to base (11h to 11j)
+base	blueprints	reason	1	slice 11f: Blueprints names Reasons; closes when its types move to base (11h to 11j)
+base	blueprints	skill	1	slice 11f: Blueprints names SkillBook; closes when its types move to base (11h to 11j)
+base	blueprints	style	1	slice 11f: Blueprints names StyleDef; closes when its types move to base (11h to 11j)
+base	blueprints	technique	1	slice 11f: Blueprints names TechniqueDef; closes when its types move to base (11h to 11j)
+base	blueprints	telling	1	slice 11f: Blueprints names Words; closes when its types move to base (11h to 11j)
+base	blueprints	thought	1	slice 11f: Blueprints names Thoughts, ThoughtsDef; closes when its types move to base (11h to 11j)
+base	blueprints	tiles	1	slice 11f: Blueprints names Tiles; closes when its types move to base (11h to 11j)
 base	entity	telling	2	slice 11f: entity moved into base whole and re-exports telling's language parts (Bar, Deepest, Epitaph, Ledger); closes when telling's types move to base (11h to 11j)
 base	event	action	1	open
-base	event	blueprint	1	open
 base	event	fov	1	open
 base	input	view	1	open
 base	resolve	spawn	1	slice 5: Resolve::spawn; closes when spawn's Spawn moves to base
-base	scratch	blueprint	1	slice 7b: Scratch::spawn takes &Blueprints; closes in slice 11b when blueprint moves to base
-base	spawning	blueprint	1	slice 7b: Blueprints::builder, spawn_id and spawn_held are an inherent impl on a type that stays in blueprint; closes in slice 11b when blueprint moves to base
 base	state	action	2	slice 7: moved state names action; closes in slice 11 when action's types move to base
-base	state	blueprint	2	slice 7: moved state names blueprint; closes in slice 11 when blueprint's types move to base
 base	state	camp	1	slice 7: moved state names camp; closes in slice 10 when camp's types move to base
 base	state	dive	1	slice 7: moved state names dive; closes in slice 9 when dive's types move to base
 base	state	dungeon	1	slice 7: moved state names dungeon; closes in slice 9 when dungeon's types move to base

@@ -42,6 +42,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/action.rs` (~200) — The action vocabulary core names: what a verb acts on, how it finds it, and who refused it. The action record and the rules over these stay in `action`, which re-exports them.
 - [module] `game/src/base/attack.rs` (~100) — The bump payload. The rules that run its blows stay in `assembly::attack`, which re-exports this.
 - [module] `game/src/base/blueprint.rs` (~100) — The blueprint vocabulary core names: an id into the loaded set. The loader and the tables stay in `blueprint`, which re-exports this.
+- [module] `game/src/base/blueprints.rs` (~2400) — Data-driven entity definitions, loaded from `data/entities/*.ron`. A blueprint's name is its file stem. Inheritance is resolved once at load time, so spawning never walks the parent chain.
 - [module] `game/src/base/cache.rs` (~100) — The cache verbs' payloads. The rules that offer and take finds stay in `cache`, which re-exports these.
 - [module] `game/src/base/cell.rs` (~100) — The rendering seam's output (ADR 0001): one glyph and its colours per screen cell.
 - [module] `game/src/base/climb.rs` (~100) — The climb payload. The rules that refuse and resolve the climb stay in `climb`, which re-exports this.
@@ -86,7 +87,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/time.rs` (~700) — Game time (ADR 0006): the global `Tick` clock, the timer queue, and the energy scheduler that decides who acts next.
 - [module] `game/src/base/worth.rs` (~100) — What a find is worth (docs/plans/prosperity.md): the part that makes a thing a valuable rather than junk. A find has it only if it passes one of the three uses (feed the camp, show it, trade it out); the surface-common has none, and junk is fine.
 - [module] `game/src/base/zone.rs` (~800) — Zones (ADR 0009): fixed-size areas larger than the screen, each seeded from the world seed and its coordinates, and the cellular-automata cave generator that fills them.
-- [module] `game/src/blueprint.rs` (~2400) — Data-driven entity definitions, loaded from `data/entities/*.ron`. A blueprint's name is its file stem. Inheritance is resolved once at load time, so spawning never walks the parent chain.
+- [module] `game/src/blueprint.rs` (~100) — Blueprints: the RON content, resolved into the set every table hangs on.
 - [module] `game/src/bottom.rs` (~100) — Bottoms (docs/plans/bottoms.md): the guardians a lineage meets on a dungeon's bottom floors. A guardian met is kept by the lineage, as a hint seen is, so the next life knows it.
 - [module] `game/src/cache.rs` (~300) — The cache (docs/plans/finds.md): a vault that offers three finds and lets the player keep one. Each is an item with `Offered(group)`; picking one up (`command::pick_up`) pushes `Forfeit`, which loses the others of its group that still lie on the floor.
 - [module] `game/src/camera.rs` (~100) — Which part of the zone a viewport shows (ADR 0009). The only place that converts between screen tiles and world tiles.
