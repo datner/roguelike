@@ -9,7 +9,6 @@ use crate::base::damage::Damage;
 use crate::base::ranged;
 use crate::base::verbs;
 use crate::entity::DamageTypes;
-use crate::spell;
 use crate::strike::Strike;
 
 use crate::base::attack::Attack;
@@ -127,7 +126,7 @@ pub(crate) enum Command {
     Nock(verbs::Nock, Option<Cause>),
     Quiver(verbs::Quiver, Option<Cause>),
     /// Cast `spell`, which `actor` knows, at the tile `at` (ADR 0014).
-    Cast(spell::Cast, Option<Cause>),
+    Cast(crate::base::spell::Cast, Option<Cause>),
     /// A cast's price, taken (`Cast`'s first consequence).
     Pay(crate::base::spell::Pay, Option<Cause>),
     /// Perform `technique`, which `actor` knows, at the tile `at` (ADR 0024).

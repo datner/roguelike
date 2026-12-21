@@ -498,6 +498,7 @@ pub fn character_sheet(state: &GameState) -> CharacterSheet {
             .map(|heat| heat.decay_ticks),
         stats: state.part::<Stats>(player).map(|stats| *stats),
         armor,
+
         armor_marks: {
             let table = state.blueprints.damage_types();
             table
@@ -565,14 +566,6 @@ pub(crate) fn castable(state: &GameState) -> Vec<Entity> {
             .is_some_and(|view| view.satisfies::<(&Spell, &Scroll)>())
     }));
     castable
-}
-
-/// One price a cast takes, as the discipline that takes it describes it:
-/// "2 mana", "6 turn recharge".
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CostLine {
-    pub resource: String,
-    pub amount: u64,
 }
 
 /// What casting a spell now would take, or why it can't be cast. Built from
@@ -712,6 +705,8 @@ pub(crate) fn total_armor(reads: Reads<'_>, entity: Entity) -> Armor {
         .into_iter()
         .fold(armor_of(entity), |sum, (item, _)| sum.plus(armor_of(item)))
 }
+
+pub use crate::base::spell::CostLine;
 
 #[cfg(test)]
 mod tests {

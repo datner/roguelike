@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 8
+open_slices: 7
 ---
 
 # Plan: game-split
@@ -720,7 +720,7 @@ Writes: `game/src/base/` (one file per moved type), the modules they leave (re-e
 
 Done when: `scripts/modgraph.sh game --leaving base` names no `state` edge and no `resolve dive` or `resolve spawn`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 11j. Vocabulary into base: the small leftovers — open (development)
+### 11j. Vocabulary into base: the small leftovers — done (development)
 
 Needs: 11i
 Task: T126
@@ -729,7 +729,7 @@ Scout: `scripts/modgraph.sh game --leaving base` (what is left), `scripts/cut-ed
 
 Progress (owner and Opus, 2026-12-21): `style combat` and `style view` closed (`docs/briefs/game-split-11j-style.md`, Decided). What is in hand is one base read, `equipment::wielded`, which `combat::blow_strike` and `style::bump` share; `riposte`, `shield_blow`, `holds`, `register`, `styles` and `StyleView` moved to `game/src/style.rs` with the tests. `skill_book combat` stays open: it names `Odds`, still in `combat`.
 
-Progress (11j hand-back): `skill_book combat`, `strike combat`, `equipment ammo`, `dungeon rooms`, `resolve fx`, `verbs command`, `time ai`, `time assembly` and `save assembly` are closed. `command spell` stays open and is measured in `scripts/cut-edges.tsv`: moving `Cast`'s data to `base::spell` was tried, but `impl Verb for Cast` in `spell/mod.rs` sets `type Ask = Casting`, which names `Way`, `Price` and `School`, so `base::spell` still names `spell`. Per the fallback above, the row was left and written back rather than blocked on.
+Progress (11j done): every `base` row is closed; `scripts/modgraph.sh game --leaving base` prints nothing and `scripts/cut-edges.tsv` has no `base` line. `Cast`, `Casting`, `Way` and `CostLine` moved to `base::spell` per the corrected instruction, and `base/command/mod.rs` names `crate::base::spell::Cast` directly.
 
 Progress (owner and Opus, 2026-12-21): the five `technique` rows closed (`docs/briefs/game-split-11j-technique.md`). `reason` and `skill` were paths only (`base::reasons`, `base::skill_book`). `ranged::position` and `spell::occupied` moved into `base::ranged` and `base::spell`, so `shove` and `ride` stay in base under `verbs`' Ride. The rules moved to `game/src/technique/` with the tests: `aim`, `inspect`/`ready`/`unmet`, `techniques`, and `Perform`'s `Verb` impl with its Do (`perform`, `wind`, `land`). The `Perform` struct stays in base for `Command::Perform`, and its impl at the top level opened no edge. `game/src/technique/mod.rs` re-exports `base::technique`, so no call site changed.
 

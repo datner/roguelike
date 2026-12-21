@@ -1,2 +1,1 @@
 # set	from	to	count	why: edges leaving a core set (scripts/modgraph.sh game --leaving SET); the file only shrinks (units.sh)
-base	command	spell	1	11j: moving Cast's data to base was tried, but impl Verb for Cast (spell/mod.rs) has type Ask = Casting, which names Way, Price and School; base::spell -> spell stays, so the row is held by base/command/mod.rs's use crate::spell
