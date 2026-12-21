@@ -1,11 +1,11 @@
 use hecs::Entity;
 
+use crate::base::ranged;
+use crate::base::spell;
 use crate::command::Command;
 use crate::entity::Rider;
 use crate::grammar::Subject;
 use crate::map::Tile;
-use crate::ranged;
-use crate::spell;
 use crate::state::GameState;
 
 use super::perform::stagger_resolve;

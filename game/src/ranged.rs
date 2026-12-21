@@ -341,10 +341,7 @@ pub(crate) fn check_range(
     Ok(())
 }
 
-pub(crate) fn position(state: &GameState, entity: Entity) -> Option<(i32, i32)> {
-    let at = state.part::<Position>(entity)?;
-    Some((at.x, at.y))
-}
+pub(crate) use crate::base::ranged::position;
 
 /// Why `Throw` is refused, if it is.
 pub(crate) fn check_throw(

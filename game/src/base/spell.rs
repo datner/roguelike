@@ -4,7 +4,20 @@
 use hecs::Entity;
 
 use crate::base::action::{On, Verb};
-use crate::base::state::GameState;
+use crate::base::state::{GameState, Reads};
+use crate::entity::{BlocksMovement, Dead, Health, Position};
+
+/// Whether a living creature or a blocker stands on `tile`: what a shape's
+/// tiles and a shove's landing both stop at, so it is base's one read.
+pub(crate) fn occupied(reads: Reads<'_>, tile: (i32, i32)) -> bool {
+    reads
+        .select::<(&Position, Option<&Health>, Option<&BlocksMovement>)>()
+        .without::<&Dead>()
+        .iter()
+        .any(|(pos, health, blocks)| {
+            (pos.x, pos.y) == tile && (health.is_some() || blocks.is_some())
+        })
+}
 
 /// What a cast costs, set in its Consider by the discipline that claimed it,
 /// and taken by `Pay`'s Do.

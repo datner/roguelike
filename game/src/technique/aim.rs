@@ -1,14 +1,15 @@
 use hecs::Entity;
 
+use crate::base::reasons as reason;
 use crate::entity::{Area, Position, Shape};
 use crate::map::Tile;
 use crate::ranged;
-use crate::reason;
 use crate::side;
 use crate::spell;
 use crate::state::{GameState, Reads};
 
-use super::ready::{Ready, Refusal, ready};
+use super::ready::ready;
+use super::{Ready, Refusal};
 
 /// Where a technique aimed at a tile goes: whom it strikes and where its
 /// performer ends up.

@@ -3,8 +3,11 @@
 //! aiming) but not its payment: a technique costs a turn, a recharge and
 //! stamina, and its blow is an ordinary blow (`combat::blow`), so it lands,
 //! grazes and trains like a bump.
+//!
+//! Here are the data and the reads that need only it; readying, aiming and
+//! performing against the fight's rules are in the top-level `technique`,
+//! which re-exports this (docs/plans/game-split.md, 11j).
 
-mod aim;
 mod defs;
 mod perform;
 mod ready;
@@ -20,33 +23,18 @@ use crate::state::{GameState, Reads};
 pub use defs::{ComboDef, NeedDef, RiderDef, StyleBonusDef, TechniqueDef};
 pub(crate) use defs::{Missing, Names};
 
-#[expect(
-    unused_imports,
-    reason = "kept at its old path; no caller outside technique"
-)]
-pub(crate) use aim::Footprint;
-pub(crate) use aim::{creature_at, fired, footprint, loosed, marked, refusal, shaped};
-#[cfg(test)]
-pub(crate) use perform::land;
 #[cfg(test)]
 pub(crate) use perform::stagger;
-pub(crate) use perform::{
-    Perform, PerformRules, land_resolve, stagger_resolve, telegraphed, winding_up,
-};
-#[cfg_attr(
-    not(test),
-    expect(
-        unused_imports,
-        reason = "kept at its old path; no caller outside technique"
-    )
-)]
-pub(crate) use ready::inspect;
-pub(crate) use ready::{Ready, end_chain, ready, stamina};
+pub(crate) use perform::{Perform, stagger_resolve, telegraphed, winding_up};
 #[expect(
     unused_imports,
     reason = "kept at its old path; no caller outside technique"
 )]
-pub(crate) use ready::{Refusal, need_words};
+pub(crate) use ready::need_words;
+pub(crate) use ready::{
+    Ready, Refusal, bonus_applies, close_chain_resolve, continues, end_chain, following, scaled,
+    stamina, steps_of,
+};
 #[expect(
     unused_imports,
     reason = "kept at its old path; no caller outside technique"
@@ -55,23 +43,7 @@ pub(crate) use shove::Landing;
 #[cfg(test)]
 pub(crate) use shove::shove_now;
 pub(crate) use shove::{Ends, ride, shove_landing};
-pub use view::{StyleChange, TechniqueView, techniques};
-
-#[cfg(test)]
-use crate::{
-    combat::{self, BlowMods},
-    command::Command,
-    cost::TICKS_PER_TURN,
-    entity::{
-        Area, Blow, Combo, Dash, Need, Performed, Pool, Recharging, Rider, Shape, Stamina,
-        StyleBonus,
-    },
-    map::Tile,
-    ranged,
-    skill::{self, Domain, SkillId},
-    spell,
-    view::ItemRef,
-};
+pub use view::{StyleChange, TechniqueView};
 
 /// The techniques `creature` knows, in the order it learned them.
 pub(crate) fn known(reads: Reads<'_>, creature: Entity) -> Vec<Entity> {
@@ -115,6 +87,3 @@ pub fn step_warning(state: &GameState, dir: crate::input::Dir) -> Option<&'stati
         .contains(&to)
         .then_some("Something sharp lies there. Step again to go anyway.")
 }
-
-#[cfg(test)]
-mod tests;

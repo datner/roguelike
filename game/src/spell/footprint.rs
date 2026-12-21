@@ -3,7 +3,7 @@ use rand::RngExt;
 use rand_pcg::Pcg64;
 
 use crate::area;
-use crate::entity::{Area, BlocksMovement, Chain, Dead, Health, Hits, Position, Shape, SpawnSeq};
+use crate::entity::{Area, Chain, Dead, Health, Hits, Position, Shape, SpawnSeq};
 use crate::map::Tile;
 use crate::ranged::{self, flight};
 use crate::side;
@@ -192,15 +192,7 @@ fn placement(state: &GameState, at: (i32, i32), count: u32, rng: &mut Pcg64) -> 
     free
 }
 
-pub(crate) fn occupied(reads: Reads<'_>, tile: (i32, i32)) -> bool {
-    reads
-        .select::<(&Position, Option<&Health>, Option<&BlocksMovement>)>()
-        .without::<&Dead>()
-        .iter()
-        .any(|(pos, health, blocks)| {
-            (pos.x, pos.y) == tile && (health.is_some() || blocks.is_some())
-        })
-}
+pub(crate) use crate::base::spell::occupied;
 
 /// The ground an area covers and who it affects there.
 pub(crate) struct Cover {

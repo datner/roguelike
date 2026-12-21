@@ -3,6 +3,15 @@
 
 use hecs::Entity;
 
+use crate::base::state::GameState;
+use crate::entity::Position;
+
+/// Where `entity` stands, as a tile: the read every aim and shove starts from.
+pub(crate) fn position(state: &GameState, entity: Entity) -> Option<(i32, i32)> {
+    let at = state.part::<Position>(entity)?;
+    Some((at.x, at.y))
+}
+
 /// `actor` hurls `item`, carried or equipped, at the tile `at`: it flies to
 /// the first creature or wall on the line (ADR 0013) and comes to rest there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

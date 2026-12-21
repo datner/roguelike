@@ -114,14 +114,12 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/strike.rs` (~100) — What a strike carries and reports, as a value. The blow's rules stay in `strike`, which re-exports this.
 - [module] `game/src/base/style.rs` (~600) — Styles (ADR 0019): practices a creature discovers and follows. A style grows by uses that follow it; its principles switch on at levels of its skill, so a fresh style changes nothing. Known styles are carried and inert; the followed one is attached.
 - [module] `game/src/base/surface.rs` (~100) — (no module doc).
-- [module] `game/src/base/technique/aim.rs` (~300) — (no module doc).
 - [module] `game/src/base/technique/defs.rs` (~300) — (no module doc).
 - [module] `game/src/base/technique/mod.rs` (~100) — Techniques (ADR 0024): special actions done with the body and what it wields, such as a lunge. They share the spell's effect half (shapes, aiming) but not its payment: a technique costs a turn, a recharge and stamina, and its blow is an ordinary blow (`combat::blow`), so it lands, grazes and trains like a bump.
-- [module] `game/src/base/technique/perform.rs` (~500) — (no module doc).
-- [module] `game/src/base/technique/ready.rs` (~400) — (no module doc).
+- [module] `game/src/base/technique/perform.rs` (~100) — (no module doc).
+- [module] `game/src/base/technique/ready.rs` (~200) — (no module doc).
 - [module] `game/src/base/technique/shove.rs` (~100) — (no module doc).
-- [module] `game/src/base/technique/tests.rs` (~2200) — (no module doc).
-- [module] `game/src/base/technique/view.rs` (~100) — (no module doc).
+- [module] `game/src/base/technique/view.rs` (~100) — The technique list's row, as a value; `technique::techniques` fills it.
 - [module] `game/src/base/telling/epitaph.rs` (~200) — A ruin's epitaph (docs/plans/telling.md): what someone at camp says of a life whose ruin stands there. The teller is rolled once, when the ruin is built, from the world seed, the life's seed and the gap; the ruin keeps the facts, the teller and the seed, and the words are realised again each time it is looked at.
 - [module] `game/src/base/telling/facts.rs` (~1600) — Facts (docs/plans/telling.md, Decisions, A fact is typed and weighed; The facts of a death): what happened, gathered by code from the simulation and the ledger, each with a weight saying how much it mattered. Told text may state these and nothing else.
 - [module] `game/src/base/telling/ledger.rs` (~600) — The ledger (docs/plans/telling.md, Decisions, The ledger): the player's memory of the current fight, so a death can be told from the last minute and not only the last blow. It reads the values the log's why-lines print, draws no randomness and changes no rule: nothing but `telling::facts` reads it.
@@ -201,7 +199,12 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/strike/tests.rs` (~200) — (no module doc).
 - [module] `game/src/style.rs` (~900) — Styles' rules (ADR 0019): the reactions a followed style sets off in a fight, the holding of a line, and the skills panel's view. The data, and the checks that read only it and what is in hand, are in `base::style`.
 - [module] `game/src/surface.rs` (~300) — The still look of floor, wall and chasm (docs/plans/terrain-look.md): which glyph and how bright a tile draws, as a function of the map and the tile's position. A hash of the position and a salt gives the variety, so the same floor always looks the same and no stream is drawn from.
-- [module] `game/src/technique/mod.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
+- [module] `game/src/technique/aim.rs` (~300) — (no module doc).
+- [module] `game/src/technique/mod.rs` (~100) — Techniques' rules (ADR 0024): readying, aiming and performing one against the fight's rules (`combat`, `ranged`, `spell`). The data, and the reads that need only it, are in `base::technique`, re-exported here so every caller names `crate::technique::…` (docs/plans/game-split.md, 11j).
+- [module] `game/src/technique/perform.rs` (~400) — `Perform`'s verb and its Do: paying, dashing, striking and winding up, against `combat`'s blow and `ranged`'s launch.
+- [module] `game/src/technique/ready.rs` (~200) — A technique as it would go now: the blow, the shot and every need checked against the fight's rules (`combat`, `ranged`).
+- [module] `game/src/technique/tests.rs` (~2200) — (no module doc).
+- [module] `game/src/technique/view.rs` (~100) — The technique list's rows, read through `inspect` as the command is.
 - [module] `game/src/telling/mod.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
 - [module] `game/src/testing.rs` (~700) — Helpers for other crates' tests, behind the `testing` feature that only their dev-dependencies turn on: a frontend's flow test sets up what play would take many turns to reach. Never in play.
 - [module] `game/src/testkit.rs` (~1500) — Test-only additions to `spawn::Spawn`. Tests describe an ad-hoc entity by what it is (`.item()`, `.armor(2)`, `.equipped_on(owner, 2)`), so a change to how a component or a holding is stored is made here once, not in every test.

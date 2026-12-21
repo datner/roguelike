@@ -1,7 +1,12 @@
+use hecs::Entity;
+
 use super::*;
 use crate::damage::Damage;
 use crate::entity::{DamageTypeId, DamageTypes, Health, Learner, Stat, Weapon};
+use crate::entity::{Name, Position, Technique};
+use crate::holding;
 use crate::input::{Dir, PlayerAction};
+use crate::state::GameState;
 use crate::state::tests::bare_state;
 use crate::testkit::{last_log, see_everything, sure_hits, thing};
 use crate::time::take_turn;
