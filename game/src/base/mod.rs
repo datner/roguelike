@@ -2,6 +2,7 @@
 //! Each is re-exported at the crate root under its old path, so no call site names `base`.
 //! Edges leaving the set are listed in `scripts/cut-edges.tsv`, which only shrinks.
 
+pub(crate) mod action;
 pub mod cell;
 pub mod command;
 pub mod content;
