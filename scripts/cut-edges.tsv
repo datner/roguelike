@@ -11,8 +11,6 @@ base	dungeon	rooms	1	slice 11f: moved into base whole and names rooms; closes wh
 base	dungeon	surface	1	slice 11f: moved into base whole and names surface; closes when its types move to base (11h to 11j)
 base	equipment	ammo	1	slice 11f: moved into base whole and names ammo; closes when its types move to base (11h to 11j)
 base	find	craft	1	slice 11f: moved into base whole and names craft; closes when its types move to base (11h to 11j)
-base	style	combat	1	slice 11f: moved into base whole and names combat; closes when its types move to base (11h to 11j)
-base	style	view	1	slice 11f: moved into base whole and names view; closes when its types move to base (11h to 11j)
 base	skill_book	combat	1	slice 11f: moved into base whole and names combat; closes when its types move to base (11h to 11j)
 base	camp	surface	1	slice 11f: moved into base whole and names surface; closes when its types move to base (11h to 11j)
 base	technique	combat	2	slice 11f: moved into base whole and names combat; closes when its types move to base (11h to 11j)

@@ -727,6 +727,8 @@ Task: T126
 
 Scout: `scripts/modgraph.sh game --leaving base` (what is left), `scripts/cut-edges.tsv` (the rows marked `open`)
 
+Progress (owner and Opus, 2026-12-21): `style combat` and `style view` closed (`docs/briefs/game-split-11j-style.md`, Decided). What is in hand is one base read, `equipment::wielded`, which `combat::blow_strike` and `style::bump` share; `riposte`, `shield_blow`, `holds`, `register`, `styles` and `StyleView` moved to `game/src/style.rs` with the tests. `skill_book combat` stays open: it names `Odds`, still in `combat`.
+
 Writes: `game/src/base/`, the modules the types leave (re-exports), `scripts/cut-edges.tsv`
 
 - Close the rows marked `open`: `cell tiles`, `input view`, `time ai`, `zone dungeon`, `event fov`, `side entity`, `time entity`, plus `resolve fx` (`Fx`) and `resolve skill` / `state skill` (`SkillBook`, by the 11b rule). Each is one type or function; a pair named `open` with no `why` gets its `why` read from the code before it moves.

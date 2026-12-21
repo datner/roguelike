@@ -6,8 +6,12 @@ use hecs::Entity;
 
 use crate::action::rules_with_act;
 use crate::ammo;
+use crate::base::combat::Dice;
+use crate::base::damage_type::{DamageTypeId, DamageTypes};
 use crate::base::resolve::{Mutate, Resolve};
-use crate::entity::{Body, BodyPart, Equippable, EquippedOn, PartKind};
+use crate::entity::{
+    Body, BodyPart, Equippable, EquippedOn, Melee, Natural, PartKind, Stat, Weapon,
+};
 use crate::grammar::{Subject, capitalize};
 use crate::holding;
 use crate::state::{GameState, Reads};
@@ -19,6 +23,37 @@ pub(crate) fn free_part(body: &[BodyPart], occupied: &[u32], kind: PartKind) -> 
         .zip(body)
         .find(|&(index, part)| part.kind == kind && !occupied.contains(&index))
         .map(|(index, _)| index)
+}
+
+/// What `wielder` strikes with in hand, as dice before stats and skills, with
+/// the stat it adds: the equipped `Weapon` on the lowest-numbered body part,
+/// else natural `Melee` (Strength, blunt unless `Natural` says otherwise);
+/// `None` with neither. `unarmed` skips what is wielded. The one answer to
+/// "what is in hand": the blow (`combat::blow_strike`) and the style check
+/// (`style::following`) both read it, so they never disagree. The named seam
+/// the holding-reads plan replaces (`docs/roadmap.md`, Next).
+pub(crate) fn wielded(reads: Reads<'_>, wielder: Entity, unarmed: bool) -> Option<(Dice, Stat)> {
+    let mut worn = equipped(reads, wielder);
+    worn.sort_by_key(|&(_, part)| part);
+    let weapon = worn.into_iter().filter(|_| !unarmed).find_map(|(item, _)| {
+        let weapon = *reads.part::<Weapon>(item)?;
+        Some((
+            Dice::new((weapon.min, weapon.max), 0, weapon.types, Some(item)),
+            weapon.stat,
+        ))
+    });
+    weapon.or_else(|| {
+        let melee = *reads.part::<Melee>(wielder)?;
+        let types = reads
+            .part::<Natural>(wielder)
+            .map_or(DamageTypes::single(DamageTypeId::BLUNT), |natural| {
+                natural.0
+            });
+        Some((
+            Dice::new((melee.min, melee.max), 0, types, None),
+            Stat::Strength,
+        ))
+    })
 }
 
 /// `owner`'s equipped items with the part each occupies, in `Attachments` order.

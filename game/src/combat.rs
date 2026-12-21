@@ -13,9 +13,11 @@ use crate::command::DamageCause;
 use crate::damage::Damage;
 use crate::effect::BASIS_POINTS;
 use crate::entity::{
-    Armor, Block, Braced, DamageTypeId, DamageTypes, Deflect, Footwork, Graze, Health, Launcher,
-    Melee, Natural, OnHit, Projectile, Spends, Stat, Stats, Throwable, Weapon,
+    Armor, Block, Braced, DamageTypes, Deflect, Footwork, Graze, Health, Launcher, OnHit,
+    Projectile, Spends, Stat, Stats, Throwable, Weapon,
 };
+#[cfg(test)]
+use crate::entity::{DamageTypeId, Melee};
 use crate::equipment::equipped;
 use crate::event::{Ctx, EventRegistry, Side};
 use crate::fx::{self, Fx};
@@ -165,30 +167,6 @@ fn armor_reduces_damage(
 pub(crate) use crate::base::combat::{Dice, Outcome};
 
 impl Dice {
-    /// The dice of one blow or missile, before skills: every field a strike's
-    /// own (level, accuracy, draw state) starts at nothing.
-    pub(crate) fn new(
-        (min, max): (i32, i32),
-        bonus: i32,
-        types: DamageTypes,
-        weapon: Option<Entity>,
-    ) -> Self {
-        Self {
-            min,
-            max,
-            bonus,
-            types,
-            weapon,
-            level: 0,
-            accuracy: 0,
-            steady: None,
-            point_blank: false,
-            snap: false,
-            aimed: false,
-            spends: 0,
-        }
-    }
-
     /// Lowest and highest damage before armor; never negative.
     pub fn range(self) -> (i32, i32) {
         let max = self.max.max(self.min);
@@ -225,37 +203,14 @@ pub(crate) fn blow_strike(
     attacker: Entity,
     mods: &BlowMods,
 ) -> Option<(Dice, Vec<SkillId>)> {
-    let mut worn = equipped(reads, attacker);
-    worn.sort_by_key(|&(_, part)| part);
-    let wielded = worn
-        .into_iter()
-        .filter(|_| !mods.unarmed)
-        .find_map(|(item, _)| {
-            let weapon = *reads.part::<Weapon>(item)?;
-            Some((
-                weapon.min,
-                weapon.max,
-                weapon.stat,
-                weapon.types,
-                Some(item),
-            ))
-        });
-    let natural = || {
-        let melee = *reads.part::<Melee>(attacker)?;
-        let types = reads
-            .part::<Natural>(attacker)
-            .map_or(DamageTypes::single(DamageTypeId::BLUNT), |natural| {
-                natural.0
-            });
-        Some((melee.min, melee.max, Stat::Strength, types, None))
-    };
-    let (min, max, stat, types, weapon) = wielded.or_else(natural)?;
+    let (dice, stat) = crate::base::equipment::wielded(reads, attacker, mods.unarmed)?;
     let bonus = reads
         .part::<Stats>(attacker)
         .map_or(0, |stats| stats.modifier(stat));
     let strike = Dice {
+        bonus,
         spends: mods.spends,
-        ..Dice::new((min, max), bonus, types, weapon)
+        ..dice
     };
     let used = match mods.uses.as_deref() {
         Some(uses) => uses.to_vec(),

@@ -32,6 +32,32 @@ pub(crate) struct Dice {
     pub spends: u32,
 }
 
+impl Dice {
+    /// The dice of one blow or missile, before skills: every field a strike's
+    /// own (level, accuracy, draw state) starts at nothing.
+    pub(crate) fn new(
+        (min, max): (i32, i32),
+        bonus: i32,
+        types: DamageTypes,
+        weapon: Option<Entity>,
+    ) -> Self {
+        Self {
+            min,
+            max,
+            bonus,
+            types,
+            weapon,
+            level: 0,
+            accuracy: 0,
+            steady: None,
+            point_blank: false,
+            snap: false,
+            aimed: false,
+            spends: 0,
+        }
+    }
+}
+
 /// How a blow resolved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Outcome {

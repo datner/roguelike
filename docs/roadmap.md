@@ -571,6 +571,11 @@ The owner's calls. Each has a recommendation, taken as the plan until changed.
 
 `game-split` (`docs/plans/game-split.md`, 2026-12-19: a one-line `game` change costs about 59 s of rustc front end over one unit): slice 1 `development`, a measurement of the module graph that edits no `game` code, any time; the cut slices are written by Opus from its report and run only when no other slice touches `game`.
 
+After game-split's lift (slice 13), two design plans to write with the owner (2026-12-21: "I *despise* how equipment and sight are accessed and checked"), under one ADR: a relation or perception is read through named questions its owner answers, never through raw storage each caller re-filters.
+
+- `holding-reads`: equipment and styles. Today "what is in hand" is `equipped()` sorted by body-part index and searched for a `Weapon` (`combat::blow_strike`); the shield, the grip and the off hand are each another scan of the same list; `equipped` has about 53 references in 22 files. Styles reuse item holding (followed = attached with a `Style` part, known = attached or carried), so every read filters by part. Game-split 11j adds `equipment::wielded` as the first named seam.
+- `sight-reads`: perception. The kernel hands out `visible`, `los` and `lit` grids (`fov::Sight`) and callers build predicates: two `in_view`s with different meanings (`ai::sight`, `technique::aim`), about ten inline `visible[at]` checks, the tall-grass rule re-added by hand at about eight sites (and missed in `telling/ledger::foes_in_view`), the player special-cased inside `perceives` and `in_line`, two circles (`fov::within`, `area::within`), and per-source FOV recomputed on the render path (`light.rs`). ADR 0015 (no view per actor) and ADR 0041 (the player seeing X differs from X seeing the player) stay or are superseded explicitly.
+
 Edition 0.0's plan queue is built up to `sound`; the playtest plans (`play-fixes`, `hostiles`, `ranged`, `growth-felt`, `salvage`) are built too. What remains is the owner's next play and the gate; the goblins' arrival traces are built with `telling`.
 
 `log-colour` (Feel, 0.1's "the log groups and colours what matters", pulled forward on the owner's ask): line classes, bands, the causal rail, wrapped lines; slices 1–3 `development`, in order. Built.

@@ -111,7 +111,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/state/read.rs` (~100) — Reading parts (docs/plans/game-split.md, Part access): one entity asked for typed parts.
 - [module] `game/src/base/state/tests.rs` (~1000) — (no module doc).
 - [module] `game/src/base/strike.rs` (~100) — What a strike carries and reports, as a value. The blow's rules stay in `strike`, which re-exports this.
-- [module] `game/src/base/style.rs` (~1500) — Styles (ADR 0019): practices a creature discovers and follows. A style grows by uses that follow it; its principles switch on at levels of its skill, so a fresh style changes nothing. Known styles are carried and inert; the followed one is attached.
+- [module] `game/src/base/style.rs` (~600) — Styles (ADR 0019): practices a creature discovers and follows. A style grows by uses that follow it; its principles switch on at levels of its skill, so a fresh style changes nothing. Known styles are carried and inert; the followed one is attached.
 - [module] `game/src/base/technique/aim.rs` (~300) — (no module doc).
 - [module] `game/src/base/technique/defs.rs` (~300) — (no module doc).
 - [module] `game/src/base/technique/mod.rs` (~100) — Techniques (ADR 0024): special actions done with the body and what it wields, such as a lunge. They share the spell's effect half (shapes, aiming) but not its payment: a technique costs a turn, a recharge and stamina, and its blow is an ordinary blow (`combat::blow`), so it lands, grazes and trains like a bump.
@@ -142,7 +142,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/camera.rs` (~100) — Which part of the zone a viewport shows (ADR 0009). The only place that converts between screen tiles and world tiles.
 - [module] `game/src/camp/mod.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
 - [module] `game/src/climb.rs` (~300) — The knotted rope (docs/plans/finds.md): an item with `Descends`, used beside a chasm, is used up and its user climbs down to the next floor, arriving where the stairs down arrive (`dive::descend`).
-- [module] `game/src/combat.rs` (~1000) — Combat handlers, odds and rolls: what `Strike` (`strike.rs`) asks and rolls, shared by the Do and the side-effect-free preview (`odds`).
+- [module] `game/src/combat.rs` (~900) — Combat handlers, odds and rolls: what `Strike` (`strike.rs`) asks and rolls, shared by the Do and the side-effect-free preview (`odds`).
 - [module] `game/src/combat/odds_tests.rs` (~700) — (no module doc).
 - [module] `game/src/combat/tests.rs` (~500) — (no module doc).
 - [module] `game/src/craft.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
@@ -196,7 +196,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/sprint.rs` (~200) — Sprinting (docs/plans/fights.md): a toggle that makes a step cost half the energy and a point of stamina, and rules out attacking. Fleeing a foe as fast as you never works under the energy model; sprinting makes it a choice that runs out. A creature with `SprintAi` sprints while it chases from afar (the spirit wolf's charge).
 - [module] `game/src/strike.rs` (~400) — The `Strike` verb: one attack at one creature (ADR 0037). Its Consider is where parts shape the odds (`combat::Odds`), its Do rolls how it lands and the crit, pays the opening and pushes `Damage`, and its Done is where parts answer how it landed (a riposte on a perfect dodge). A bump, and a technique's blow, run one each through `combat::blow`.
 - [module] `game/src/strike/tests.rs` (~200) — (no module doc).
-- [module] `game/src/style.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
+- [module] `game/src/style.rs` (~900) — Styles' rules (ADR 0019): the reactions a followed style sets off in a fight, the holding of a line, and the skills panel's view. The data, and the checks that read only it and what is in hand, are in `base::style`.
 - [module] `game/src/surface.rs` (~300) — The still look of floor, wall and chasm (docs/plans/terrain-look.md): which glyph and how bright a tile draws, as a function of the map and the tile's position. A hash of the position and a salt gives the variety, so the same floor always looks the same and no stream is drawn from.
 - [module] `game/src/technique/mod.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
 - [module] `game/src/telling/mod.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
