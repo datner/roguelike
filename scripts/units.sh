@@ -293,7 +293,8 @@ done < <(jq -r '.packages[] | .name as $n | .dependencies[] | select(.path != nu
 if [[ $tsv == scripts/units.tsv ]]; then
   out=$(ratchet scripts/cut-edges.tsv) || { echo "$out"; fail=1; }
   out=$(owners scripts/owners.tsv game/src) || { echo "$out"; fail=1; }
-  out=$(world_uses scripts/world-uses) || { echo "$out"; fail=1; }
+  out=$(world_counts game/src)
+  if [[ -n $out ]]; then echo "world is named outside base/:"; echo "$out"; fail=1; fi
   out=$(state_mut_uses scripts/state-mut.tsv) || { echo "$out"; fail=1; }
   out=$(core_api scripts/core-api.txt 2>&1) || { echo "$out"; fail=1; }
 fi

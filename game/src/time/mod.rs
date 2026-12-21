@@ -101,8 +101,7 @@ pub(crate) fn step(state: &mut GameState) -> Step {
 /// never scheduled.
 fn next_ready(state: &GameState) -> Option<Entity> {
     state
-        .world
-        .query::<(Entity, &Energy, &SpawnSeq)>()
+        .select::<(Entity, &Energy, &SpawnSeq)>()
         .without::<&Dead>()
         .iter()
         .filter(|(_, energy, _)| energy.0 >= 0)
@@ -159,8 +158,7 @@ pub(crate) fn next_command(state: &mut GameState, actor: Entity) -> Command {
 fn ticks_until_next(state: &GameState) -> Option<u64> {
     let timer = state.timers.next_due().map(|at| at.since(state.now));
     let actor = state
-        .world
-        .query::<(&Speed, &Energy)>()
+        .select::<(&Speed, &Energy)>()
         .without::<&Dead>()
         .iter()
         .filter(|(speed, _)| speed.0 > 0)

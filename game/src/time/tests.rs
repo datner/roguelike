@@ -16,7 +16,7 @@ use crate::verbs::Die;
 /// A state whose player is not scheduled, so `step` never stops for input.
 fn unscheduled_player() -> GameState {
     let mut state = bare_state();
-    state.world.remove_one::<Energy>(state.player).unwrap();
+    state.take::<Energy>(state.player).unwrap();
     state
 }
 
@@ -131,7 +131,7 @@ fn the_scheduler_stops_when_the_player_is_ready() {
     take_turn(&mut state, PlayerAction::Wait);
     assert_eq!(state.now, Tick(100));
     assert_eq!(state.now.turn(), 1);
-    assert_eq!(state.world.get::<&Energy>(state.player).unwrap().0, 0);
+    assert_eq!(state.part::<Energy>(state.player).unwrap().0, 0);
 }
 
 #[test]
@@ -142,9 +142,9 @@ fn a_bump_attack_costs_one_standard_action() {
         actor: state.player,
         dir: Dir::E,
     }));
-    assert!(state.world.contains(dummy));
+    assert!(state.entity(dummy).is_some());
     assert_eq!(
-        state.world.get::<&Energy>(state.player).unwrap().0,
+        state.part::<Energy>(state.player).unwrap().0,
         -cost::STANDARD
     );
 }
@@ -163,8 +163,8 @@ fn a_dead_player_is_kept_but_never_scheduled() {
     state.run(Die { entity: player }.into());
 
     assert!(state.game_over);
-    assert!(state.world.satisfies::<&Dead>(player));
-    assert_eq!(state.world.get::<&Energy>(player).unwrap().0, 0);
+    assert!(state.entity(player).unwrap().satisfies::<&Dead>());
+    assert_eq!(state.part::<Energy>(player).unwrap().0, 0);
     assert_eq!(next_ready(&state), None);
     assert_eq!(ticks_until_next(&state), None);
     assert_eq!(step(&mut state), Step::GameOver);
@@ -178,8 +178,7 @@ type ActorState = (Entity, Option<Energy>, Option<Position>, Option<Health>);
 /// Every entity's scheduler-visible state, for before/after comparisons.
 fn snapshot(state: &GameState) -> Vec<ActorState> {
     state
-        .world
-        .query::<(Entity, Option<&Energy>, Option<&Position>, Option<&Health>)>()
+        .select::<(Entity, Option<&Energy>, Option<&Position>, Option<&Health>)>()
         .iter()
         .map(|(e, energy, pos, health)| (e, energy.copied(), pos.copied(), health.copied()))
         .collect()
@@ -225,16 +224,13 @@ fn a_crowd_acting_between_player_turns_does_not_share_one_budget() {
     const HOSTILES: u64 = 300;
     let mut state = bare_state();
     let player = state.player;
-    state
-        .world
-        .insert_one(
-            player,
-            Health {
-                current: 1000,
-                max: 1000,
-            },
-        )
-        .unwrap();
+    state.give(
+        player,
+        Health {
+            current: 1000,
+            max: 1000,
+        },
+    );
     sure_hits(&mut state, player);
     // Move, Attack, Damage and one pad per hostile's action.
     pad_hits(&mut state, 1);
@@ -251,7 +247,7 @@ fn a_crowd_acting_between_player_turns_does_not_share_one_budget() {
     take_turn(&mut state, PlayerAction::Wait);
 
     assert!(!logged_an_error(&state));
-    assert_eq!(state.world.get::<&Health>(player).unwrap().current, 700);
+    assert_eq!(state.part::<Health>(player).unwrap().current, 700);
     assert_eq!(step(&mut state), Step::PlayerReady);
 }
 
@@ -274,16 +270,13 @@ fn a_self_feeding_loop_within_one_step_still_hits_the_cap() {
             );
             ControlFlow::Continue(ev)
         });
-    state
-        .world
-        .insert_one(
-            player,
-            Health {
-                current: i32::MAX,
-                max: i32::MAX,
-            },
-        )
-        .unwrap();
+    state.give(
+        player,
+        Health {
+            current: i32::MAX,
+            max: i32::MAX,
+        },
+    );
     let hostile = blank()
         .at(2, 1)
         .hostile()

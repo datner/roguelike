@@ -112,7 +112,7 @@ pub(crate) struct Kept {
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct GameState {
     #[serde(skip)]
-    pub(crate) world: World,
+    pub(in crate::base) world: World,
     #[serde(with = "crate::save::saved_grid")]
     pub map: Map,
     pub log: MessageLog,
