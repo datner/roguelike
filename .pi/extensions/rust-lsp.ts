@@ -1,5 +1,6 @@
 /**
- * Rust LSP extension: read-only rust-analyzer queries as Pi tools.
+ * Rust LSP extension: rust-analyzer queries as Pi tools, plus one writer, `rust_code_action`,
+ * which lists and applies rust-analyzer's assists (the editor's lightbulb).
  *
  * One rust-analyzer process per workspace root, started on the first tool call and
  * stopped on session_shutdown. Positions are 1-based (as in editors and compiler
@@ -12,6 +13,9 @@
  * cargo check a save triggers. Agents otherwise met a typo only at `cargo test`.
  * The same server answers both, so the check is shared, not a second `cargo check`
  * fighting rust-analyzer's for the target-dir lock.
+ *
+ * `rust_code_action` is named outside `rust_lsp_*` on purpose: read-only agents (scout)
+ * take `rust_lsp_*` by glob, and this one writes files.
  */
 
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
@@ -101,8 +105,24 @@ class RustAnalyzer {
           workspaceFolders: [{ uri: rootUri, name: path.basename(root) }],
           capabilities: {
             general: { positionEncodings: ["utf-16"] },
-            workspace: { configuration: true, workspaceFolders: true, applyEdit: false },
+            // Edits come back in the resolved action and this extension applies them;
+            // the server never pushes one (applyEdit false).
+            workspace: {
+              configuration: true,
+              workspaceFolders: true,
+              applyEdit: false,
+              workspaceEdit: { documentChanges: true },
+            },
             textDocument: {
+              codeAction: {
+                codeActionLiteralSupport: {
+                  codeActionKind: {
+                    valueSet: ["", "quickfix", "refactor", "refactor.extract", "refactor.inline", "refactor.rewrite", "source", "source.organizeImports"],
+                  },
+                },
+                dataSupport: true,
+                resolveSupport: { properties: ["edit"] },
+              },
               definition: { linkSupport: true },
               references: {},
               hover: { contentFormat: ["markdown", "plaintext"] },
@@ -401,7 +421,10 @@ class RustAnalyzer {
       // Null means "use defaults": this extension is read-only and sets no server config.
       "workspace/configuration": () => (params?.items ?? []).map(() => null),
       "workspace/workspaceFolders": () => [{ uri: rootUri, name: path.basename(this.root) }],
-      "workspace/applyEdit": () => ({ applied: false, failureReason: "rust-lsp is read-only" }),
+      "workspace/applyEdit": () => ({
+        applied: false,
+        failureReason: "rust-lsp applies edits only from a resolved code action",
+      }),
       "window/workDoneProgress/create": () => null,
       "client/registerCapability": () => null,
       "client/unregisterCapability": () => null,
@@ -470,6 +493,56 @@ const DiagnosticItem = Type.Object({
   message: Type.String(),
 });
 const diagnosticsSchema = Type.Object({ count: Type.Integer(), diagnostics: Type.Array(DiagnosticItem) });
+const codeActionSchema = Type.Object({
+  actions: Type.Array(Type.Object({ title: Type.String(), kind: Type.Optional(Type.String()) }), {
+    description: "The actions offered at the position.",
+  }),
+  applied: Type.Optional(Type.String({ description: "Title of the action applied, when one was." })),
+  files: Type.Array(Type.Object({ path: Type.String(), edits: Type.Integer() }), {
+    description: "Files the applied action changed, with how many text edits each.",
+  }),
+});
+
+type TextEdit = { range: Range; newText: string };
+type WorkspaceEdit = {
+  changes?: Record<string, TextEdit[]>;
+  documentChanges?: ({ textDocument: { uri: string }; edits: TextEdit[] } | { kind: string })[];
+};
+type CodeAction = {
+  title: string;
+  kind?: string;
+  edit?: WorkspaceEdit;
+  data?: unknown;
+  command?: { command: string };
+  disabled?: { reason: string };
+};
+
+function overlaps(a: Range, b: Range): boolean {
+  const before = (x: Position, y: Position) => x.line < y.line || (x.line === y.line && x.character < y.character);
+  return !before(a.end, b.start) && !before(b.end, a.start);
+}
+
+/**
+ * Applies LSP text edits to a document's text. Positions are UTF-16, as JS strings are,
+ * so a character offset is a string index. Edits at the same position keep their order.
+ */
+function applyTextEdits(text: string, edits: TextEdit[]): string {
+  const starts = [0];
+  for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 10) starts.push(i + 1);
+  const offset = (p: Position) =>
+    Math.min((starts[p.line] ?? text.length) + p.character, text.length);
+  const spans = edits
+    .map((edit, index) => ({ from: offset(edit.range.start), to: offset(edit.range.end), text: edit.newText, index }))
+    .sort((a, b) => b.from - a.from || b.index - a.index);
+  let out = text;
+  let limit = Number.POSITIVE_INFINITY;
+  for (const span of spans) {
+    if (span.to > limit) throw new Error("the action's edits overlap");
+    out = out.slice(0, span.from) + span.text + out.slice(span.to);
+    limit = span.from;
+  }
+  return out;
+}
 
 type Answer<D> = { text: string; data: D };
 const hitsAnswer = (text: string, hits: Hit[]): Answer<Static<typeof hitsSchema>> => ({
@@ -898,6 +971,99 @@ export default function rustLspExtension(pi: ExtensionAPI) {
         if (client.alive && signal?.aborted !== true) return formatDiagnostics(client.pushed(uri), client.root);
         throw error;
       }
+    },
+  });
+
+  defineTool({
+    name: "rust_code_action",
+    description:
+      "List or apply rust-analyzer's code actions (assists and quick fixes) at a Rust source position or selection. " +
+      "Without title: lists the actions offered there. With title: applies that action's edits to disk " +
+      "(exact title, or a substring matching one action). Positions are 1-based; character is a UTF-16 column. " +
+      "Line numbers shift after an apply: find the next site again before the next call. " +
+      "No cargo check runs after an apply; check once after a batch.",
+    promptSnippet: "List or apply rust-analyzer assists (e.g. replace a qualified path with a use)",
+    promptGuidelines: [
+      "Use rust_code_action for a refactor rust-analyzer offers as an assist (import a path, inline, extract, fill match arms) instead of hand edits; list first, then apply by title.",
+    ],
+    parameters: Type.Object({
+      ...positionSchema.properties,
+      endLine: Type.Optional(Type.Integer({ minimum: 1, description: "1-based end line of a selection." })),
+      endCharacter: Type.Optional(Type.Integer({ minimum: 1, description: "1-based end column of a selection." })),
+      title: Type.Optional(Type.String({ description: "The action to apply; omit to list." })),
+    }),
+    outputSchema: codeActionSchema,
+    async run(client, params, signal) {
+      const uri = await openFile(client, params.file);
+      const start = toPosition(params);
+      const end =
+        params.endLine === undefined
+          ? start
+          : toPosition({ line: params.endLine, character: params.endCharacter ?? params.character });
+      const range = { start, end };
+      // Quick fixes are offered only for the diagnostics the request names.
+      const diagnostics = (client.pushed(uri) as Diagnostic[]).filter((d) => overlaps(d.range, range));
+      const raw = (await client.request(
+        "textDocument/codeAction",
+        { textDocument: { uri }, range, context: { diagnostics, triggerKind: 1 } },
+        { signal },
+      )) as (CodeAction | { title: string; command: string })[] | null;
+      // A bare Command (command is a string) has no edit to apply.
+      const offered = (raw ?? []).filter((a): a is CodeAction => typeof a.command !== "string" && !("disabled" in a && a.disabled));
+      const actions = offered.map((a) => ({ title: a.title, ...(a.kind ? { kind: a.kind } : {}) }));
+      const listing = actions.map((a) => `${a.title}${a.kind ? `  [${a.kind}]` : ""}`).join("\n");
+
+      if (params.title === undefined) {
+        return {
+          text: actions.length === 0 ? "No code actions here." : listing,
+          data: { actions, files: [] },
+        };
+      }
+
+      const wanted = params.title;
+      const exact = offered.filter((a) => a.title === wanted);
+      const matches = exact.length > 0 ? exact : offered.filter((a) => a.title.includes(wanted));
+      if (matches.length === 0) {
+        throw new Error(`no action matches "${wanted}" here; offered:\n${listing || "(none)"}`);
+      }
+      if (new Set(matches.map((a) => a.title)).size > 1) {
+        throw new Error(`"${wanted}" matches several actions:\n${matches.map((a) => a.title).join("\n")}`);
+      }
+      let action = matches[0] as CodeAction;
+      if (!action.edit && action.data !== undefined) {
+        action = (await client.request("codeAction/resolve", action, { signal })) as CodeAction;
+      }
+      if (!action.edit) {
+        throw new Error(`"${action.title}" resolves to a command, not an edit; rust_code_action applies only edits`);
+      }
+
+      const perFile = new Map<string, TextEdit[]>();
+      for (const [fileUri, edits] of Object.entries(action.edit.changes ?? {})) {
+        perFile.set(fileUri, [...(perFile.get(fileUri) ?? []), ...edits]);
+      }
+      for (const change of action.edit.documentChanges ?? []) {
+        if ("kind" in change) {
+          throw new Error(`"${action.title}" creates, renames or deletes a file (${change.kind}); not supported`);
+        }
+        perFile.set(change.textDocument.uri, [...(perFile.get(change.textDocument.uri) ?? []), ...change.edits]);
+      }
+
+      // Read every target first, so a bad path fails before any file is written.
+      const targets: { file: string; text: string; edits: TextEdit[] }[] = [];
+      for (const [fileUri, edits] of perFile) {
+        const file = await resolveRustFile(client.root, fileURLToPath(fileUri));
+        targets.push({ file, text: applyTextEdits(await readFile(file, "utf8"), edits), edits });
+      }
+      const files: { path: string; edits: number }[] = [];
+      for (const target of targets) {
+        await writeFile(target.file, target.text, "utf8");
+        await client.sync(target.file);
+        files.push({ path: path.relative(client.root, target.file), edits: target.edits.length });
+      }
+      return {
+        text: `Applied "${action.title}":\n${files.map((f) => `${f.path} (${f.edits} edit${f.edits === 1 ? "" : "s"})`).join("\n")}`,
+        data: { actions, applied: action.title, files },
+      };
     },
   });
 
