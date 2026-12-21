@@ -47,6 +47,7 @@ pub mod rng;
 pub(crate) mod scratch;
 pub mod side;
 pub mod skill;
+pub(crate) mod skill_book;
 mod spawning;
 pub(crate) mod spell;
 pub mod state;
