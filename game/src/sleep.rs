@@ -209,6 +209,7 @@ fn keep(m: &mut impl Mutate, fresh: Vec<Entity>) {
     }
 }
 
+#[cfg(test)]
 pub(crate) fn note(state: &mut GameState) {
     let fresh = look(state);
     let any = !fresh.is_empty();

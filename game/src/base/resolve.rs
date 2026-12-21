@@ -226,10 +226,6 @@ impl<'a> Building<'a> {
         Self { state }
     }
 
-    pub(crate) fn state_mut(&mut self) -> &mut GameState {
-        self.state
-    }
-
     /// The fields a generator writes besides parts (`Beside`).
     pub(crate) fn beside(&mut self) -> Beside<'_> {
         self.state.beside()
@@ -241,19 +237,14 @@ mutate_via_state!(Building);
 /// `pub(crate)` while `Spawn` is; the lift (slice 13) makes it `pub` with its constructor still
 /// private to core.
 pub(crate) struct Resolve<'a> {
-    state: &'a mut GameState,
+    /// The state itself: only `base` code may hold it (`bracket_with_resolve`).
+    pub(in crate::base) state: &'a mut GameState,
 }
 
 impl<'a> Resolve<'a> {
     /// Visible only inside `base`: the bracket's Do, the bookkeeping resolver and `health`.
     pub(in crate::base) fn new(state: &'a mut GameState) -> Self {
         Self { state }
-    }
-
-    /// Kernel access and the isolated temporary exceptions (floor entry and
-    /// the drain's bookkeeping resolver); appliers use the primitives below.
-    pub(crate) fn state_mut(&mut self) -> &mut GameState {
-        self.state
     }
 
     /// The world as it stands, for the applier's reads.

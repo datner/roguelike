@@ -192,7 +192,7 @@ pub(crate) fn inspire(state: &mut GameState, learner: Entity) {
         // Held already (a technique from a manual, a style from an origin)
         // still counts as made.
         if !holds(state, learner, &granted) {
-            bestow(state, learner, &name, granted);
+            bestow(&mut Resolve::new(state), learner, &name, granted);
         }
         discovered.push(name);
     }
@@ -300,17 +300,18 @@ pub(crate) fn bestow_resolve(r: &mut Resolve<'_>, learner: Entity, name: &str, g
 /// Gives `learner` what `granted` names, under `name` in the log: a recipe
 /// known, a style carried, a proficiency or technique attached. The one
 /// granting discoveries and sparks share.
-pub(crate) fn bestow(state: &mut GameState, learner: Entity, name: &str, granted: Granted) {
+pub(crate) fn bestow(r: &mut Resolve<'_>, learner: Entity, name: &str, granted: Granted) {
+    let player = r.state().player;
     let (grants, carried) = match granted {
         Granted::Blueprint { id, carried } => (id, carried),
         Granted::Recipe(recipe) => {
-            crate::craft::learn(state, learner, &recipe);
-            let message = Subject::of(state.reads(), learner).sentence("discover", name);
-            state
+            crate::craft::learn(r, learner, &recipe);
+            let message = Subject::of(r.state().reads(), learner).sentence("discover", name);
+            r.beside()
                 .log
                 .push_kind(format!("Inspiration. {message}"), LineKind::Growth);
-            if learner == state.player {
-                crate::hint::fire(state, crate::hint::Trigger::Discovery);
+            if learner == player {
+                crate::hint::fire_in(r, crate::hint::Trigger::Discovery);
             }
             return;
         }
@@ -321,21 +322,21 @@ pub(crate) fn bestow(state: &mut GameState, learner: Entity, name: &str, granted
     } else {
         spawn.attached_to(learner)
     };
-    let Ok(made) = state.spawn(spawn) else {
+    let Ok(made) = r.spawn(spawn) else {
         return;
     };
-    let message = Subject::of(state.reads(), learner).sentence("discover", name);
-    state
+    let message = Subject::of(r.state().reads(), learner).sentence("discover", name);
+    r.beside()
         .log
         .push_kind(format!("Inspiration. {message}"), LineKind::Growth);
-    if learner == state.player {
-        crate::hint::fire(state, crate::hint::Trigger::Discovery);
-        if state
+    if learner == player {
+        crate::hint::fire_in(r, crate::hint::Trigger::Discovery);
+        if r.state()
             .reads()
             .entity(made)
             .is_some_and(|view| view.satisfies::<&crate::entity::Proficiency>())
         {
-            crate::hint::fire(state, crate::hint::Trigger::Proficiency);
+            crate::hint::fire_in(r, crate::hint::Trigger::Proficiency);
         }
     }
 }

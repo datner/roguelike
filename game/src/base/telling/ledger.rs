@@ -6,6 +6,8 @@
 use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
+use crate::base::resolve::Resolve;
+
 use crate::base::resolve::Mutate;
 use crate::combat::Outcome;
 use crate::command::DamageCause;
@@ -465,29 +467,21 @@ pub(crate) fn damage_resolve(
 /// `Command::KeepLedger` applier, once a player turn after its action and before the
 /// world answers: the step just taken, who is in view, when a fight begins and ends, and
 /// the wear tally.
-pub(crate) fn keep(state: &mut GameState) {
-    let player = state.player;
-    let Some(here) = at(state, player) else {
+pub(crate) fn keep(r: &mut Resolve<'_>) {
+    let player = r.state().player;
+    let Some(here) = at(r.state(), player) else {
         return;
     };
-    let Some(health) = health(state, player) else {
+    let Some(health) = health(r.state(), player) else {
         return;
     };
-    let foes = foes_in_view(state);
-    let turn = state.now.turn();
-    let start = (!foes.is_empty()).then(|| begin(state, &foes)).flatten();
+    let foes = foes_in_view(r.state());
+    let turn = r.state().now.turn();
+    let start = (!foes.is_empty())
+        .then(|| begin(r.state(), &foes))
+        .flatten();
     let low = health.current * 3 < health.max;
-    // Whether a free step from where the player stood would have ended further from
-    // every foe in view.
-    let way_out = |from: (i32, i32)| {
-        neighbours(from).into_iter().any(|to| {
-            open(state, to)
-                && foes
-                    .iter()
-                    .all(|&(_, foe)| distance(to, foe) > distance(from, foe))
-        })
-    };
-    let Some(previous) = state.part::<Ledger>(player).map(|ledger| ledger.at) else {
+    let Some(previous) = r.state().part::<Ledger>(player).map(|ledger| ledger.at) else {
         return;
     };
     let stepped = previous.filter(|&from| from != here);
@@ -495,8 +489,17 @@ pub(crate) fn keep(state: &mut GameState) {
         foes.iter()
             .all(|&(_, foe)| distance(here, foe) > distance(from, foe))
     });
-    let could_flee = previous.is_some_and(way_out);
-    let Some(ledger) = ledger_mut(state) else {
+    // Whether a free step from where the player stood would have ended further from
+    // every foe in view.
+    let could_flee = previous.is_some_and(|from| {
+        neighbours(from).into_iter().any(|to| {
+            open(r.state(), to)
+                && foes
+                    .iter()
+                    .all(|&(_, foe)| distance(to, foe) > distance(from, foe))
+        })
+    });
+    let Some(ledger) = r.parts::<&mut Ledger>(player) else {
         return;
     };
     ledger.at = Some(here);

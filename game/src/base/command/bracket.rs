@@ -191,17 +191,12 @@ pub(crate) fn bracket<V: Verb, R: Rules<V>>(
 
 /// `bracket_with` for a Do that already holds the mutation capability. The
 /// kernel crosses into whole-state resolution here; appliers never do.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "11e: nested brackets are kernel resolution, not an applier escape hatch"
-)]
 pub(crate) fn bracket_with_resolve<V: Verb, R: Rules<V>>(
     r: &mut Resolve<'_>,
     verb: V,
     cause: Option<Cause>,
 ) {
-    let state = r.state_mut();
-    crate::assembly::route::bracket_with::<V, R>(state, verb, cause);
+    crate::assembly::route::bracket_with::<V, R>(&mut *r.state, verb, cause);
 }
 
 /// What the log needs to know of `action` (docs/plans/log-colour.md).

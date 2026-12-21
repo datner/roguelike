@@ -49,6 +49,7 @@ pub(crate) fn keep(kept: &mut crate::state::Kept, met: Vec<String>) {
 
 /// `look` then `keep`, for a caller that holds the whole state (generation,
 /// tests). Inside the bracket, call the two halves from `Resolve`.
+#[cfg(test)]
 pub(crate) fn meet(state: &mut GameState) {
     let met = look(state);
     keep(&mut state.kept, met);

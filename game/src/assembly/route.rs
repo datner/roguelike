@@ -212,10 +212,6 @@ fn route(state: &mut GameState, command: Command) {
 }
 
 /// What a bookkeeping command does; `state_mut` is the accessor slice 12 deletes.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "11e: the drain's bookkeeping resolver is the permitted assembly exception"
-)]
 fn apply_bookkeeping(r: &mut Resolve<'_>, command: Command) {
     match command {
         // Bracketed, by `apply_commands`.
@@ -274,7 +270,7 @@ fn apply_bookkeeping(r: &mut Resolve<'_>, command: Command) {
         #[cfg(test)]
         Command::Eat(..) | Command::Resist(..) => {}
         // Slice 4 of docs/plans/sparks.md says what a spark brings.
-        Command::Spark { learner, domain } => crate::spark::bring(r.state_mut(), learner, domain),
+        Command::Spark { learner, domain } => crate::spark::bring(r, learner, domain),
         Command::Notice { actor, at } => crate::ai::remember(r, actor, at),
         Command::Break(actor) => crate::ai::break_off(r, actor),
         Command::Stand(actor) => crate::ai::stand(r, actor),
@@ -294,7 +290,7 @@ fn apply_bookkeeping(r: &mut Resolve<'_>, command: Command) {
             crate::lore::sight(r);
         }
         Command::FindItems(finder) => find_items(r, finder),
-        Command::KeepLedger(_) => crate::telling::ledger::keep(r.state_mut()),
+        Command::KeepLedger(_) => crate::telling::ledger::keep(r),
     }
 }
 

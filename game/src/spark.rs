@@ -9,6 +9,8 @@ use std::collections::BTreeMap;
 use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
+use crate::base::resolve::Resolve;
+
 use crate::blueprint::{BlueprintError, Blueprints};
 use crate::discovery::{self, DiscoveryDef, Grant, Granted, Requirement};
 use crate::entity::{Dozing, Hostile, Position, Sparks};
@@ -194,16 +196,17 @@ pub(crate) fn resolve_table(
 /// of the strongest-rated creature faced, then of whatever `learner` has
 /// attached (its wielded item, followed style, spells), then `domain`'s
 /// table. An exhausted list gives the table's first unconditional `Xp`.
-pub(crate) fn bring(state: &mut GameState, learner: Entity, domain: Domain) {
+pub(crate) fn bring(r: &mut Resolve<'_>, learner: Entity, domain: Domain) {
     let mut entries: Vec<SparkEntry> = Vec::new();
-    let mut sources: Vec<Entity> = strongest(state, learner).into_iter().collect();
-    sources.extend(crate::holding::attached(state.reads(), learner));
+    let mut sources: Vec<Entity> = strongest(r.state(), learner).into_iter().collect();
+    sources.extend(crate::holding::attached(r.state().reads(), learner));
     for source in sources {
-        if let Some(sparks) = state.part::<Sparks>(source) {
+        if let Some(sparks) = r.state().part::<Sparks>(source) {
             entries.extend(sparks.0.iter().cloned());
         }
     }
-    let table = state
+    let table = r
+        .state()
         .blueprints
         .sparks()
         .get(&domain)
@@ -212,12 +215,12 @@ pub(crate) fn bring(state: &mut GameState, learner: Entity, domain: Domain) {
     // Parts were checked at load; one that fails here is skipped.
     let candidates: Vec<Gift> = entries
         .iter()
-        .filter_map(|entry| resolve(entry, &state.blueprints).ok())
+        .filter_map(|entry| resolve(entry, &r.state().blueprints).ok())
         .chain(table.iter().cloned())
         .collect();
     let pick = candidates
         .into_iter()
-        .find(|gift| meets(state, learner, gift) && !holds(state, learner, gift))
+        .find(|gift| meets(r.state(), learner, gift) && !holds(r.state(), learner, gift))
         .or_else(|| {
             table
                 .iter()
@@ -230,23 +233,24 @@ pub(crate) fn bring(state: &mut GameState, learner: Entity, domain: Domain) {
     let what = match &gift.given {
         Given::Xp(xp) => xp
             .iter()
-            .filter_map(|(skill, _)| state.blueprints.skills().get(*skill))
+            .filter_map(|(skill, _)| r.state().blueprints.skills().get(*skill))
             .map(|def| def.name.to_lowercase())
             .collect::<Vec<_>>()
             .join(" and "),
         Given::Granted(said, _) => said.clone(),
     };
-    state.log.push_kind(
+    r.beside().log.push_kind(
         format!("Something comes clear: {what}."),
         crate::state::LineKind::Growth,
     );
-    if learner == state.player {
-        crate::fx::at(state, learner, |at| crate::fx::Fx::Spark { at });
+    let player = r.state().player;
+    if learner == player {
+        crate::fx::at(r, learner, |at| crate::fx::Fx::Spark { at });
     }
     match gift.given {
-        Given::Xp(xp) => crate::skill::gain(state, learner, &xp),
+        Given::Xp(xp) => crate::skill::gain_on(r, learner, &xp, player),
         Given::Granted(name, granted) => {
-            discovery::bestow(state, learner, &name, granted);
+            discovery::bestow(r, learner, &name, granted);
         }
     }
 }
@@ -415,5 +419,10 @@ mod tests {
         let first = state.blueprints.sparks()[&Domain::Martial][0].clone();
         bring(&mut state, player, Domain::Martial);
         assert!(holds(&state, player, &first), "martial's first entry");
+    }
+
+    /// The tests drive the real command, as play does.
+    fn bring(state: &mut GameState, learner: Entity, domain: Domain) {
+        state.run(crate::command::Command::Spark { learner, domain });
     }
 }
