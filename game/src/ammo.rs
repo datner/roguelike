@@ -214,14 +214,6 @@ pub(crate) fn gather(state: &mut GameState, actor: Entity) {
     }
 }
 
-/// A launcher leaving `actor`'s hands gives its nocked arrow back to the pack.
-pub(crate) fn return_nocked(m: &mut impl Mutate, actor: Entity, launcher: Entity) {
-    for arrow in holding::carried(m.reads(), launcher) {
-        m.unstow(launcher, arrow);
-        m.stow(actor, arrow);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

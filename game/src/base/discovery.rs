@@ -6,11 +6,11 @@ use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
 use crate::base::resolve::{Mutate, Resolve};
+use crate::base::skill_book::{self as skill, SkillId};
 use crate::blueprint::{BlueprintError, BlueprintId, Blueprints, ComponentDef};
 use crate::entity::{Discovered, Proficiency, Revealed};
 use crate::grammar::Subject;
 use crate::holding;
-use crate::skill::{self, SkillId};
 use crate::spawn::Spawn;
 use crate::state::{GameState, LineKind};
 

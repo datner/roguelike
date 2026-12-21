@@ -7,8 +7,8 @@ use rand::RngExt;
 use rand_pcg::Pcg64;
 use serde::{Deserialize, Serialize};
 
+use crate::base::craft;
 use crate::blueprint::{BlueprintError, BlueprintId, Blueprints, ComponentDef};
-use crate::craft;
 use crate::entity::{Position, Quality};
 use crate::spawn::Spawn;
 use crate::state::GameState;
@@ -196,7 +196,11 @@ pub(crate) fn make(
             .copied()
             .filter(|&id| {
                 state.blueprints.by_id(id).is_some_and(|found| {
-                    crate::craft::fits(&recipe, slot, &crate::craft::Fitting::of_blueprint(found))
+                    crate::base::craft::fits(
+                        &recipe,
+                        slot,
+                        &crate::base::craft::Fitting::of_blueprint(found),
+                    )
                 })
             })
             .collect();
@@ -453,7 +457,7 @@ mod tests {
         assert_eq!(listed, items);
     }
 
-    use crate::craft::{Crafting, Give, PropertyDef, RecipeDef, Slot};
+    use crate::base::craft::{Crafting, Give, PropertyDef, RecipeDef, Slot};
     use crate::dungeon::Scatter;
     use crate::entity::{Focus, Material, Name, School};
     use crate::state::tests::bare_state_seeded;

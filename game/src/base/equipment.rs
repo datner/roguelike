@@ -5,7 +5,6 @@
 use hecs::Entity;
 
 use crate::action::rules_with_act;
-use crate::ammo;
 use crate::base::combat::Dice;
 use crate::base::damage_type::{DamageTypeId, DamageTypes};
 use crate::base::resolve::{Mutate, Resolve};
@@ -176,7 +175,7 @@ pub(crate) fn take_off(m: &mut impl Mutate, actor: Entity, item: Entity) -> Resu
     check_off(m.reads(), actor, item)?;
     m.take_off(actor, item);
     m.stow(actor, item);
-    ammo::return_nocked(m, actor, item);
+    return_nocked(m, actor, item);
     Ok(())
 }
 
@@ -218,6 +217,14 @@ rules_with_act!(UnequipRules for Unequip, |v, r, _action| {
     }
     warn_unmet(r, v.actor, &before);
 });
+
+/// A launcher leaving `actor`'s hands gives its nocked arrow back to the pack.
+pub(crate) fn return_nocked(m: &mut impl Mutate, actor: Entity, launcher: Entity) {
+    for arrow in holding::carried(m.reads(), launcher) {
+        m.unstow(launcher, arrow);
+        m.stow(actor, arrow);
+    }
+}
 
 #[cfg(test)]
 mod tests {

@@ -7,10 +7,10 @@ use crate::base::cache;
 use crate::base::climb;
 use crate::base::damage::Damage;
 use crate::base::ranged;
+use crate::base::verbs;
 use crate::entity::DamageTypes;
 use crate::spell;
 use crate::strike::Strike;
-use crate::verbs;
 
 use crate::base::attack::Attack;
 use crate::base::health::Die;
