@@ -12,7 +12,7 @@
 # Part access (docs/plans/game-split.md) adds four more over game/src:
 #   - owners: scripts/owners.tsv (part, module, why) names each part's one writer; `&mut Part`
 #     (or `&'a mut Part`) outside the module's files and outside tests fails;
-#   - world uses: scripts/world-uses/<group>.tsv (file, count) ratchet `.world` uses outside
+#   - world uses: scripts/world-uses/<group>.tsv (file, count) ratchet `.world` field reads outside
 #     game/src/base/ down: an unlisted file with uses, a count above the listed one and a count
 #     below it (the file was not lowered; a file with none left is deleted) each fail;
 #   - state_mut: scripts/state-mut.tsv (file, count) ratchets `state_mut()` uses outside
@@ -69,11 +69,26 @@ owners() {
   ' "$tsv" "${files[@]}"
 }
 
-# world_counts SRC: `file count` of `.world` uses outside SRC/base/, one line per file that has any.
+# world_counts SRC: `file count` of `.world` field reads outside SRC/base/, one line per file
+# that has any. A `.world(` call is not counted: the ECS world is read as a field
+# (`state.world.part(..)`), while `.world(` is a method that merely shares the name
+# (`Palette::world`, the colour grade render draws world cells with).
 world_counts() {
   local src=$1
-  grep -rHo --include='*.rs' '\.world\b' "$src" 2>/dev/null |
-    awk -F: -v base="$src/base/" 'index($1, base) != 1 { count[$1]++ } END { for (f in count) print f, count[f] }' |
+  grep -rH --include='*.rs' '\.world' "$src" 2>/dev/null |
+    awk -v base="$src/base/" '
+      {
+        file = $0
+        sub(/:.*/, "", file)
+        if (index(file, base) == 1) next
+        line = $0
+        sub(/^[^:]*:[0-9]*:/, "", line)
+        while (match(line, /\.world/)) {
+          if (substr(line, RSTART + 6, 1) !~ /[[:alnum:]_(]/) count[file]++
+          line = substr(line, RSTART + 6)
+        }
+      }
+      END { for (f in count) print f, count[f] }' |
     sort || true
 }
 
