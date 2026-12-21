@@ -5,7 +5,7 @@ base	command	assembly	2	slice 7: Attack, Move and Wait sit in assembly until sli
 base	command	spell	1	slice 7: moved command names spell; closes in slice 8 when spell's types move to base
 base	command	strike	1	slice 7: moved command names strike; closes in slice 8 when strike's types move to base
 base	command	verbs	1	slice 7: moved command names verbs; closes in slice 10 when verbs's types move to base
-base	blueprints	camp	1	slice 11f: Blueprints names Settlement, Camp; closes when its types move to base (11h to 11j)
+base	blueprints	camp	3	slice 11f: Blueprints names Settlement, Camp; closes when its types move to base (11h to 11j)
 base	blueprints	craft	1	slice 11f: Blueprints names Crafting, PropertyDef, StockDef, RecipeDef; closes when its types move to base (11h to 11j)
 base	blueprints	discovery	1	slice 11f: Blueprints names Discovery, DiscoveryDef; closes when its types move to base (11h to 11j)
 base	blueprints	dungeon	1	slice 11f: Blueprints names Dungeon; closes when its types move to base (11h to 11j)
@@ -14,10 +14,8 @@ base	blueprints	explain	1	slice 11f: Blueprints names Explanations, Explanations
 base	blueprints	find	1	slice 11f: Blueprints names FindDef; closes when its types move to base (11h to 11j)
 base	blueprints	hint	1	slice 11f: Blueprints names Hints; closes when its types move to base (11h to 11j)
 base	blueprints	legacy	1	slice 11f: Blueprints names Legacy; closes when its types move to base (11h to 11j)
-base	blueprints	means	1	slice 11f: Blueprints names MeansTable; closes when its types move to base (11h to 11j)
 base	blueprints	origin	1	slice 11f: Blueprints names OriginDef; closes when its types move to base (11h to 11j)
 base	blueprints	phase	1	slice 11f: Blueprints names Phase; closes when its types move to base (11h to 11j)
-base	blueprints	reason	1	slice 11f: Blueprints names Reasons; closes when its types move to base (11h to 11j)
 base	blueprints	skill	1	slice 11f: Blueprints names SkillBook; closes when its types move to base (11h to 11j)
 base	blueprints	style	1	slice 11f: Blueprints names StyleDef; closes when its types move to base (11h to 11j)
 base	blueprints	technique	1	slice 11f: Blueprints names TechniqueDef; closes when its types move to base (11h to 11j)

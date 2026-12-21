@@ -235,6 +235,8 @@ impl Loader {
     /// Every table the game has, in the order content was once read, all
     /// wanted.
     pub fn all() -> Self {
+        use crate::base::means_table::MeansTable;
+        use crate::base::reasons::Reasons;
         use crate::blueprint::RawEntities;
         use crate::camp::{CampFile, Settlement};
         use crate::craft::Crafting;
@@ -244,11 +246,9 @@ impl Loader {
         use crate::find::FindDef;
         use crate::hint::Hints;
         use crate::legacy::Legacy;
-        use crate::means::MeansTable;
         use crate::origin::OriginDef;
         use crate::phase::Phase;
         use crate::rarity::Rarities;
-        use crate::reason::Reasons;
         use crate::skill::SkillBook;
         use crate::spark::SparkTable;
         use crate::telling::Words;

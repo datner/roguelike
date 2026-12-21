@@ -258,7 +258,7 @@ pub struct Blueprints {
     /// without any, which then tells nothing.
     telling: crate::telling::Words,
     /// Why an action may be refused (`data/reasons.ron`, ADR 0037).
-    reasons: crate::reason::Reasons,
+    reasons: crate::base::reasons::Reasons,
     /// What to tell a newcomer the first time a thing happens (`data/hints.ron`).
     hints: crate::hint::Hints,
     /// The rarities a rolled thing's odds come from (`data/rarity.ron`, docs/plans/vaults.md).
@@ -268,7 +268,7 @@ pub struct Blueprints {
     /// Everything that can lie about (`data/finds.ron`, docs/plans/finds.md).
     finds: Vec<crate::find::FindDef>,
     /// What an action can be (`data/means.ron`, ADR 0037).
-    means: crate::means::MeansTable,
+    means: crate::base::means_table::MeansTable,
     /// What damages can be (`data/damage.ron`, ADR 0037).
     damage_types: crate::damage_type::DamageTypeTable,
 }
@@ -444,9 +444,13 @@ impl Blueprints {
                     .clone(),
             )?
             .with_legacy(content.require::<crate::legacy::Legacy>()?.clone())?
-            .with_reasons(content.require::<crate::reason::Reasons>()?.clone())
+            .with_reasons(content.require::<crate::base::reasons::Reasons>()?.clone())
             .with_hints(content.require::<crate::hint::Hints>()?.clone())
-            .with_means(content.require::<crate::means::MeansTable>()?.clone())?
+            .with_means(
+                content
+                    .require::<crate::base::means_table::MeansTable>()?
+                    .clone(),
+            )?
             .with_crafting(content.require::<crate::craft::Crafting>()?.clone())
             .and_then(|blueprints| {
                 blueprints.with_finds(content.require::<Vec<crate::find::FindDef>>()?.clone())
@@ -662,13 +666,13 @@ impl Blueprints {
             legacy: crate::legacy::Legacy::default(),
             crafting: crate::craft::Crafting::default(),
             telling: crate::telling::Words::default(),
-            reasons: crate::reason::Reasons::default(),
+            reasons: crate::base::reasons::Reasons::default(),
             hints: crate::hint::Hints::default(),
             rarities: crate::rarity::Rarities::default(),
             vaults: BTreeMap::new(),
             settlement: camp::Settlement::default(),
             finds: Vec::new(),
-            means: crate::means::MeansTable::default(),
+            means: crate::base::means_table::MeansTable::default(),
             damage_types: crate::damage_type::DamageTypeTable::default(),
         })
     }
@@ -1008,7 +1012,7 @@ impl Blueprints {
     }
 
     /// Takes the reasons a refusal can give (checked by `reason::read`).
-    pub(crate) fn with_reasons(mut self, reasons: crate::reason::Reasons) -> Self {
+    pub(crate) fn with_reasons(mut self, reasons: crate::base::reasons::Reasons) -> Self {
         self.reasons = reasons;
         self
     }
@@ -1031,7 +1035,7 @@ impl Blueprints {
         &self.hints
     }
 
-    pub(crate) fn reasons(&self) -> &crate::reason::Reasons {
+    pub(crate) fn reasons(&self) -> &crate::base::reasons::Reasons {
         &self.reasons
     }
 
@@ -1055,7 +1059,7 @@ impl Blueprints {
     /// so none fails during play.
     pub(crate) fn with_means(
         mut self,
-        means: crate::means::MeansTable,
+        means: crate::base::means_table::MeansTable,
     ) -> Result<Self, BlueprintError> {
         for blueprint in &self.resolved {
             for def in &blueprint.components {
@@ -1075,11 +1079,11 @@ impl Blueprints {
 
     /// Replaces the means, unchecked: for tests of one content adds.
     #[cfg(test)]
-    pub(crate) fn set_means(&mut self, means: crate::means::MeansTable) {
+    pub(crate) fn set_means(&mut self, means: crate::base::means_table::MeansTable) {
         self.means = means;
     }
 
-    pub(crate) fn means(&self) -> &crate::means::MeansTable {
+    pub(crate) fn means(&self) -> &crate::base::means_table::MeansTable {
         &self.means
     }
 
@@ -1806,7 +1810,7 @@ mod tests {
                 ),
             )]))
             .unwrap()
-            .with_means(crate::means::MeansTable::default())
+            .with_means(crate::base::means_table::MeansTable::default())
         };
         assert!(named("Spell").is_ok());
         assert!(matches!(named("Psionic"), Err(BlueprintError::BadMeans(_))));
