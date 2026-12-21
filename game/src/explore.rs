@@ -2,7 +2,6 @@
 //! unexplored ground, then the stairs down, judged only from what the player knows.
 
 use hecs::Entity;
-use serde::{Deserialize, Serialize};
 
 use crate::entity::{BlocksMovement, Dead, Dozing, Found, Item, Left, Noted, Position};
 use crate::grammar::Subject;
@@ -12,17 +11,7 @@ use crate::side;
 use crate::state::GameState;
 use crate::time::take_turn;
 
-/// What auto-explore does when a step finds floor items.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ExploreItems {
-    /// Note them and keep going.
-    #[default]
-    Find,
-    /// Stop on them, so the player decides.
-    Stop,
-    /// Pick them up (a turn) and keep going.
-    PickUp,
-}
+pub use crate::base::explore::ExploreItems;
 
 impl ExploreItems {
     fn next(self) -> Self {

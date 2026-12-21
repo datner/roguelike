@@ -4,11 +4,11 @@ use std::collections::VecDeque;
 
 use hecs::{Entity, World};
 
+use crate::base::explore::ExploreItems;
 use crate::blueprint::Blueprints;
 use crate::command::Command;
 use crate::entity::{Energy, SpawnSeq, Speed};
 use crate::event::EventRegistry;
-use crate::explore::ExploreItems;
 use crate::holding;
 use crate::map::{Grid, Map};
 use crate::rng::Rngs;
@@ -172,7 +172,7 @@ pub struct GameState {
     /// them too. Reset with each new floor.
     pub explore_slivers: bool,
     /// Which floor of which dive the player is on, or camp (`dive`).
-    pub place: crate::dive::Place,
+    pub place: crate::base::dive::Place,
     /// Dives started, so each gets its own floors.
     pub dives: u32,
     /// The phase the next dive will be in, chosen at camp (`phase`).
@@ -213,8 +213,8 @@ fn dangling() -> Entity {
 
 impl GameState {
     /// The player's view, for perception (ADR 0038).
-    pub(crate) fn sight(&self) -> crate::fov::Sight<'_> {
-        crate::fov::Sight {
+    pub(crate) fn sight(&self) -> crate::base::fov::Sight<'_> {
+        crate::base::fov::Sight {
             reads: self.reads(),
             map: &self.map,
             visible: &self.memory.visible,
@@ -240,7 +240,7 @@ impl GameState {
     /// measures the fight, not the dark. Sight and light ask this, not where
     /// the player is, so they need not know the places a dive goes.
     pub(crate) fn daylit(&self) -> bool {
-        self.lit_everywhere || self.place == crate::dive::Place::Camp
+        self.lit_everywhere || self.place == crate::base::dive::Place::Camp
     }
 
     /// Lifts the camp's first-dive fix: for the bench and tests that start a game and then
@@ -256,7 +256,7 @@ impl GameState {
         map: Map,
         rngs: Rngs,
         blueprints: Blueprints,
-        place: crate::dive::Place,
+        place: crate::base::dive::Place,
         first_phase: String,
         events: EventRegistry,
     ) -> Self {

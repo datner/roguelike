@@ -2,51 +2,28 @@
 base	command	spell	1	slice 7: moved command names spell; closes in slice 8 when spell's types move to base
 base	command	strike	1	slice 7: moved command names strike; closes in slice 8 when strike's types move to base
 base	command	verbs	1	slice 7: moved command names verbs; closes in slice 10 when verbs's types move to base
-base	event	fov	1	open
 base	input	view	1	open
-base	resolve	spawn	1	slice 5: Resolve::spawn; closes when spawn's Spawn moves to base
-base	state	dive	1	slice 7: moved state names dive; closes in slice 9 when dive's types move to base
-base	state	explore	1	slice 7: moved state names explore; closes in slice 9 when explore's types move to base
-base	state	fov	1	slice 7: moved state names fov; closes in slice 9 when fov's types move to base
-base	state	grammar	1	slice 7: moved state names grammar; closes in slice 10 when grammar's types move to base
-base	state	spawn	2	slice 7: moved state names spawn; closes in slice 9 when spawn's types move to base
 base	time	ai	1	open
 base	time	assembly	2	slice 7: Wait (type, slice 9) and reject_input (function: closes when the player's input leaves time, to be decided in slice 9)
-base	resolve	dive	1	slice 7c: Beside names dive::Place; closes in slice 9 when dive's types move to base
 base	resolve	fx	1	slice 7c: Beside names Fx; closes in slice 11 when fx's types move to base
-base	craft	grammar	1	slice 11f: moved into base whole and names grammar; closes when its types move to base (11h to 11j)
-base	craft	spawn	1	slice 11f: moved into base whole and names spawn; closes when its types move to base (11h to 11j)
 base	craft	view	1	slice 11f: moved into base whole and names view; closes when its types move to base (11h to 11j)
-base	discovery	grammar	1	slice 11f: moved into base whole and names grammar; closes when its types move to base (11h to 11j)
 base	discovery	skill	1	slice 11f: moved into base whole and names skill; closes when its types move to base (11h to 11j)
-base	discovery	spawn	1	slice 11f: moved into base whole and names spawn; closes when its types move to base (11h to 11j)
 base	dungeon	rooms	1	slice 11f: moved into base whole and names rooms; closes when its types move to base (11h to 11j)
 base	dungeon	surface	1	slice 11f: moved into base whole and names surface; closes when its types move to base (11h to 11j)
 base	equipment	ammo	1	slice 11f: moved into base whole and names ammo; closes when its types move to base (11h to 11j)
-base	equipment	grammar	1	slice 11f: moved into base whole and names grammar; closes when its types move to base (11h to 11j)
 base	find	craft	1	slice 11f: moved into base whole and names craft; closes when its types move to base (11h to 11j)
-base	find	spawn	1	slice 11f: moved into base whole and names spawn; closes when its types move to base (11h to 11j)
-base	legacy	dive	1	slice 11f: moved into base whole and names dive; closes when its types move to base (11h to 11j)
-base	legacy	spawn	1	slice 11f: moved into base whole and names spawn; closes when its types move to base (11h to 11j)
-base	origin	spawn	1	slice 11f: moved into base whole and names spawn; closes when its types move to base (11h to 11j)
-base	phase	dive	1	slice 11f: moved into base whole and names dive; closes when its types move to base (11h to 11j)
 base	style	combat	1	slice 11f: moved into base whole and names combat; closes when its types move to base (11h to 11j)
-base	style	grammar	1	slice 11f: moved into base whole and names grammar; closes when its types move to base (11h to 11j)
 base	style	skill	1	slice 11f: moved into base whole and names skill; closes when its types move to base (11h to 11j)
-base	style	spawn	1	slice 11f: moved into base whole and names spawn; closes when its types move to base (11h to 11j)
 base	style	strike	1	slice 11f: moved into base whole and names strike; closes when its types move to base (11h to 11j)
 base	style	view	1	slice 11f: moved into base whole and names view; closes when its types move to base (11h to 11j)
 base	skill_book	combat	1	slice 11f: moved into base whole and names combat; closes when its types move to base (11h to 11j)
-base	skill_book	grammar	1	slice 11f: moved into base whole and names grammar; closes when its types move to base (11h to 11j)
 base	camp	surface	1	slice 11f: moved into base whole and names surface; closes when its types move to base (11h to 11j)
 base	technique	combat	2	slice 11f: moved into base whole and names combat; closes when its types move to base (11h to 11j)
-base	technique	grammar	2	slice 11f: moved into base whole and names grammar; closes when its types move to base (11h to 11j)
 base	technique	ranged	4	slice 11f: moved into base whole and names ranged; closes when its types move to base (11h to 11j)
 base	technique	reason	3	slice 11f: moved into base whole and names reason; closes when its types move to base (11h to 11j)
 base	technique	skill	1	slice 11f: moved into base whole and names skill; closes when its types move to base (11h to 11j)
 base	technique	spell	2	slice 11f: moved into base whole and names spell; closes when its types move to base (11h to 11j)
 base	technique	view	1	slice 11f: moved into base whole and names view; closes when its types move to base (11h to 11j)
-base	telling	dive	1	slice 11f: moved into base whole and names dive; closes when its types move to base (11h to 11j)
 base	save	assembly	1	slice 11g: moved into base whole and names assembly; closes when its types move to base (11h to 11j)
 base	movement	assembly	1	slice 11h: moved into base and names assembly; closes when its types move to base (11i to 11j)
 base	verbs	command	1	slice 11h: moved into base and names command; closes when its types move to base (11i to 11j)

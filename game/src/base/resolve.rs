@@ -9,13 +9,13 @@
 use hecs::{Component, DynamicBundle, Entity, Query};
 
 use crate::action::ActionId;
+use crate::base::spawn::Spawn;
 use crate::blueprint::BlueprintError;
 use crate::command::Command;
 use crate::fx::Fx;
 use crate::map::Map;
 use crate::rng::Rngs;
 use crate::skill::SkillBook;
-use crate::spawn::Spawn;
 use crate::state::{GameState, Kept, Memory, MessageLog, Reads};
 use crate::time::{Tick, Timer};
 

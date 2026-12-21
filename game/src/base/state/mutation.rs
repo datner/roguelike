@@ -2,9 +2,9 @@
 
 use hecs::Entity;
 
+use crate::base::spawn::{Held, Source, Spawn};
 use crate::blueprint::BlueprintError;
 use crate::holding;
-use crate::spawn::{Held, Source, Spawn};
 use crate::state::GameState;
 
 impl GameState {
@@ -157,8 +157,8 @@ impl GameState {
 
 #[cfg(test)]
 mod tests {
+    use crate::base::spawn::Spawn;
     use crate::save::parts_of;
-    use crate::spawn::Spawn;
     use crate::state::GameState;
 
     /// What `GameState::spawn` gives a creature, a laid thing and a player: the bundles their

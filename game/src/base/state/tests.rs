@@ -1,5 +1,6 @@
 use crate::assembly::render::wash;
 use crate::assembly::render::{INTENT_BG, TELEGRAPH_BG, render_ground, render_view};
+use crate::base::spawn::Spawn;
 use crate::blueprint::{Blueprint, ComponentDef, SummonDef};
 use crate::cell::{Cell, Rgb};
 use crate::combat::roll_melee;
@@ -12,7 +13,6 @@ use crate::entity::{
 use crate::input::{Dir, PlayerAction};
 use crate::map::Tile;
 use crate::map::tests::room;
-use crate::spawn::Spawn;
 use crate::testkit::{last_log, thing};
 use rand::Rng;
 use std::collections::BTreeMap;
@@ -491,7 +491,7 @@ fn a_floor_logs_the_place_and_its_traces_in_one_line_the_same_each_time() {
             .at(1)
             .unwrap()
             .to_string();
-        state.place = crate::dive::Place::Floor {
+        state.place = crate::base::dive::Place::Floor {
             dungeon,
             phase: state.phase.clone(),
             dive: 1,

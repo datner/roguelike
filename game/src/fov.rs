@@ -34,20 +34,7 @@ pub(crate) fn within(from: Position, to: Position, radius: i32) -> bool {
     dx * dx + dy * dy <= radius * radius
 }
 
-/// What perception reads: the world, the map and the player's view. Built by
-/// `GameState::sight` or `Ctx::sight`, so a handler perceives with a `Ctx`
-/// alone (ADR 0038).
-#[derive(Clone, Copy)]
-pub(crate) struct Sight<'a> {
-    pub reads: Reads<'a>,
-    pub map: &'a Map,
-    pub visible: &'a Grid<bool>,
-    /// In line of the player (`Memory::los`).
-    pub los: &'a Grid<bool>,
-    /// Lit (`Memory::lit`).
-    pub lit: &'a Grid<bool>,
-    pub player: Entity,
-}
+pub(crate) use crate::base::fov::Sight;
 
 /// The brightest light `holder` has equipped, if any.
 pub(crate) fn held_light(reads: Reads<'_>, holder: Entity) -> Option<Light> {

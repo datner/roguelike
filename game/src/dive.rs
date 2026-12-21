@@ -3,7 +3,6 @@
 use std::collections::BTreeMap;
 
 use hecs::Entity;
-use serde::{Deserialize, Serialize};
 
 use rand_pcg::Pcg64;
 
@@ -17,21 +16,7 @@ use crate::zone::{
     ZoneCoord, mix, place_stairs_down, place_stairs_up, region, start_position, zone_seed,
 };
 
-/// Where the player is.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Place {
-    /// Between dives (`camp`).
-    Camp,
-    /// `floor` of the `dive`th dive, both counted from 1, in the dungeon
-    /// `data/dungeons/<dungeon>.ron` describes, during `phase` (fixed for
-    /// the whole dive).
-    Floor {
-        dungeon: String,
-        phase: String,
-        dive: u32,
-        floor: u32,
-    },
-}
+pub use crate::base::dive::Place;
 
 /// Where the player is, named for reading.
 #[derive(Debug, Clone, PartialEq, Eq)]
