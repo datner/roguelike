@@ -14,12 +14,7 @@ use crate::opportunity::Provoked;
 use crate::reason::{NO_CHASM, NO_FLOOR_BELOW, ReasonId};
 use crate::state::GameState;
 
-/// `actor` climbs down a chasm beside them on `item`, a rope they carry.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct ClimbDown {
-    pub actor: Entity,
-    pub item: Entity,
-}
+pub(crate) use crate::base::climb::ClimbDown;
 
 /// Why `actor` cannot climb down here: no chasm beside them, or no floor below
 /// (the bottom of a dungeon, or camp). One check, shared by the refused input

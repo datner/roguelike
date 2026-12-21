@@ -282,6 +282,8 @@ pub(crate) struct Step {
     pub stumble_bp: Option<u32>,
 }
 
+pub(crate) use crate::base::movement::Wait;
+
 /// A step one tile `dir`ward, or a bump at what is there: a door opens, a
 /// creature is attacked, your own summon trades places.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -394,12 +396,6 @@ impl Rules<Move> for MoveRules {
             try_move_resolve(r, verb.actor, to, asked.ask.stumble_bp);
         }
     }
-}
-
-/// Doing nothing for a standard action.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Wait {
-    pub actor: Entity,
 }
 
 impl Verb for Wait {

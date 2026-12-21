@@ -4,18 +4,17 @@ use hecs::Entity;
 
 use crate::action::Cause;
 use crate::base::cache;
+use crate::base::climb;
 use crate::base::damage::Damage;
 use crate::base::ranged;
-use crate::climb;
 use crate::entity::DamageTypes;
 use crate::spell;
 use crate::strike::Strike;
 use crate::verbs;
 
-// The verb payloads below that live in the assembly's routing files until their group slice
-// moves them to `base` (docs/plans/game-split.md, slices 8 to 11).
-use crate::assembly::attack::Attack;
-use crate::assembly::movement::{Move, Wait};
+use crate::assembly::movement::Move;
+use crate::base::attack::Attack;
+use crate::base::movement::Wait;
 
 pub(crate) mod bracket;
 #[cfg(test)]

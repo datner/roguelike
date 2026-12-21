@@ -40,8 +40,10 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/balance.rs` (~1400) — Balance bench (docs/plans/balance.md): a build set before training dolls for a window of ticks, through the real systems (`GameState`, commands, events), so what it reports is the game's, not a model's. The `bench` program drives it; nothing in play calls it.
 - [module] `game/src/balance/floors.rs` (~1700) — The floor bot (docs/plans/floor-bot.md): a build played through real dungeon floors, from camp down the stairs, exploring and fighting what it meets with its policy until it dies or reaches the depth asked for. It is the naive player of the GDD's Fights: it never retreats or rests on purpose, so what it reports is what bumping gets you.
 - [module] `game/src/base/action.rs` (~200) — The action vocabulary core names: what a verb acts on, how it finds it, and who refused it. The action record and the rules over these stay in `action`, which re-exports them.
+- [module] `game/src/base/attack.rs` (~100) — The bump payload. The rules that run its blows stay in `assembly::attack`, which re-exports this.
 - [module] `game/src/base/cache.rs` (~100) — The cache verbs' payloads. The rules that offer and take finds stay in `cache`, which re-exports these.
 - [module] `game/src/base/cell.rs` (~100) — The rendering seam's output (ADR 0001): one glyph and its colours per screen cell.
+- [module] `game/src/base/climb.rs` (~100) — The climb payload. The rules that refuse and resolve the climb stay in `climb`, which re-exports this.
 - [module] `game/src/base/combat.rs` (~100) — How a blow resolved, as a value. The odds and the blow's rules stay in `combat`, which re-exports this.
 - [module] `game/src/base/command/bracket.rs` (~500) — The bracket (ADR 0037) and the drain. The match from `Command` to its verb's rules is the assembly's and arrives as a `Routing` (game-split, Cutting the giant).
 - [module] `game/src/base/command/mod.rs` (~300) — `Command` and `apply_commands`: the only place the world is mutated during play (ADR 0002).
@@ -57,6 +59,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/map.rs` (~300) — Tiles, the generic `Grid<T>` (out-of-bounds reads are `None`), and spawn placement.
 - [module] `game/src/base/means.rs` (~100) — What an action is, as a value: a small set of `MeansId`s. The table that names them from `data/means.ron` and every rule over them stay in `means`, which re-exports these.
 - [module] `game/src/base/mod.rs` (~100) — The core set: the small modules every other module stands on (docs/plans/game-split.md). Each is re-exported at the crate root under its old path, so no call site names `base`. Edges leaving the set are listed in `scripts/cut-edges.tsv`, which only shrinks.
+- [module] `game/src/base/movement.rs` (~100) — The step and wait payloads. The rules that move and resolve them stay in `assembly::movement`, which re-exports these.
 - [module] `game/src/base/opportunity.rs` (~100) — The free blow's payload and what its verb says about itself. The rules that decide it stay in `opportunity`, which re-exports this.
 - [module] `game/src/base/prio.rs` (~100) — Every event-handler priority in the game. Lower values run first. Keeping them in one place makes the relative ordering reviewable. Priorities must be unique per event type (`EventRegistry::on` panics otherwise); they may repeat across different events.
 - [module] `game/src/base/provoked.rs` (~100) — What an action does that may give a foe its free blow. The rules that answer it stay in `opportunity`, which re-exports this.

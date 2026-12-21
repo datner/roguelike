@@ -3,8 +3,10 @@
 //! Edges leaving the set are listed in `scripts/cut-edges.tsv`, which only shrinks.
 
 pub(crate) mod action;
+pub(crate) mod attack;
 pub(crate) mod cache;
 pub mod cell;
+pub(crate) mod climb;
 pub(crate) mod combat;
 pub mod command;
 pub mod content;
@@ -17,6 +19,7 @@ pub mod holding;
 pub mod input;
 pub mod map;
 pub(crate) mod means;
+pub(crate) mod movement;
 pub(crate) mod opportunity;
 pub mod prio;
 pub(crate) mod provoked;

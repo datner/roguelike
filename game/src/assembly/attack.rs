@@ -12,14 +12,7 @@ use crate::verbs::Ride;
 
 use crate::command::Command;
 
-/// A bump at `target`: the weapon's blow at it, then its shape's (a shove, a
-/// sweep, a thrust). Its Do runs each blow as a `Strike` it causes
-/// (`combat::blow`). It costs nothing itself: the `Move` that bumped has paid.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Attack {
-    pub attacker: Entity,
-    pub target: Entity,
-}
+pub(crate) use crate::base::attack::Attack;
 
 impl Verb for Attack {
     const NAME: &'static str = "Attack";
