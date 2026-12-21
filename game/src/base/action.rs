@@ -48,6 +48,28 @@ pub(crate) enum Reach {
     Own,
 }
 
+/// An action's place in `GameState.turn`. Only meaningful within the turn
+/// that minted it: never stored on anything that outlives it, never saved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct ActionId(pub(crate) u32);
+
+/// What pushed an action, and how (ADR 0037, Pushing says what it is).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Cause {
+    /// Part of what is resolving: a Do's push, or a handler's `out.push`.
+    Consequence(ActionId),
+    /// Set off once the cause has resolved whole: `out.react` (a riposte).
+    Reaction(ActionId),
+}
+
+impl Cause {
+    pub(crate) fn id(self) -> ActionId {
+        match self {
+            Cause::Consequence(id) | Cause::Reaction(id) => id,
+        }
+    }
+}
+
 /// Who refused an action, and why.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Why {
@@ -55,4 +77,50 @@ pub(crate) struct Why {
     /// refusals.
     pub by: Entity,
     pub reason: ReasonId,
+}
+
+/// How an action ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Exit<R> {
+    /// Its Do ran, and reported this.
+    Did(R),
+    Refused(Why),
+    /// A participant was dead or gone before the Do: it never ran.
+    Interrupted,
+}
+
+impl<R> Exit<R> {
+    pub(crate) fn map<S>(self, f: impl FnOnce(R) -> S) -> Exit<S> {
+        match self {
+            Exit::Did(result) => Exit::Did(f(result)),
+            Exit::Refused(why) => Exit::Refused(why),
+            Exit::Interrupted => Exit::Interrupted,
+        }
+    }
+
+    /// How it ended, without what it reported.
+    pub(crate) fn erased(&self) -> Exit<()> {
+        match self {
+            Exit::Did(_) => Exit::Did(()),
+            Exit::Refused(why) => Exit::Refused(*why),
+            Exit::Interrupted => Exit::Interrupted,
+        }
+    }
+}
+
+/// One part's change to a Consider's answer: the reasons a why-line names.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Changed<A> {
+    pub by: Entity,
+    pub before: A,
+    pub after: A,
+}
+
+/// What the Consider yields: the settled answer, who refused it, and which
+/// part changed what. The Do and a preview get it the same way.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Asked<A> {
+    pub ask: A,
+    pub refused: Option<Why>,
+    pub trace: Vec<Changed<A>>,
 }

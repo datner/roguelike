@@ -25,16 +25,11 @@ use crate::state::{GameState, Reads};
 /// dodge would otherwise riposte each other until the command cap.
 pub(crate) const MAX_REACTIONS: usize = 3;
 
-/// An action's place in `GameState.turn`. Only meaningful within the turn
-/// that minted it: never stored on anything that outlives it, never saved.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct ActionId(u32);
-
 /// A kind of action: its verb's `Verb::NAME`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct VerbId(pub &'static str);
 
-pub(crate) use crate::base::action::{On, Reach, Why};
+pub(crate) use crate::base::action::{ActionId, Asked, Cause, Changed, Exit, On, Reach, Why};
 
 /// What a verb says about how it acts, beyond its actor and what it acts on.
 #[derive(Debug, Clone, Default)]
@@ -117,35 +112,6 @@ impl Action {
     }
 }
 
-/// How an action ended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Exit<R> {
-    /// Its Do ran, and reported this.
-    Did(R),
-    Refused(Why),
-    /// A participant was dead or gone before the Do: it never ran.
-    Interrupted,
-}
-
-impl<R> Exit<R> {
-    pub(crate) fn map<S>(self, f: impl FnOnce(R) -> S) -> Exit<S> {
-        match self {
-            Exit::Did(result) => Exit::Did(f(result)),
-            Exit::Refused(why) => Exit::Refused(why),
-            Exit::Interrupted => Exit::Interrupted,
-        }
-    }
-
-    /// How it ended, without what it reported.
-    pub(crate) fn erased(&self) -> Exit<()> {
-        match self {
-            Exit::Did(_) => Exit::Did(()),
-            Exit::Refused(why) => Exit::Refused(*why),
-            Exit::Interrupted => Exit::Interrupted,
-        }
-    }
-}
-
 /// The actions one turn causes, in the order they were minted: each one's
 /// cause, exit and result. Cleared when both queues drain; never saved. A
 /// cause that must outlive the turn (who poisoned you) is data on what lasts.
@@ -163,23 +129,6 @@ struct Entry {
     reacts: bool,
     /// `None` until its Done; the result is its verb's `Result`.
     exit: Option<Exit<Box<dyn Erased>>>,
-}
-
-/// What pushed an action, and how (ADR 0037, Pushing says what it is).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Cause {
-    /// Part of what is resolving: a Do's push, or a handler's `out.push`.
-    Consequence(ActionId),
-    /// Set off once the cause has resolved whole: `out.react` (a riposte).
-    Reaction(ActionId),
-}
-
-impl Cause {
-    pub(crate) fn id(self) -> ActionId {
-        match self {
-            Cause::Consequence(id) | Cause::Reaction(id) => id,
-        }
-    }
 }
 
 impl Turn {
@@ -594,23 +543,6 @@ pub(crate) fn near(
         .map(|(_, entity)| entity)
         .filter(|&entity| listens(entity))
         .collect()
-}
-
-/// What the Consider yields: the settled answer, who refused it, and which
-/// part changed what. The Do and a preview get it the same way.
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Asked<A> {
-    pub ask: A,
-    pub refused: Option<Why>,
-    pub trace: Vec<Changed<A>>,
-}
-
-/// One part's change to a Consider's answer: the reasons a why-line names.
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Changed<A> {
-    pub by: Entity,
-    pub before: A,
-    pub after: A,
 }
 
 /// Asks `verb`'s Consider for `action`: a question on cloned streams,
