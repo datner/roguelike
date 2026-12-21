@@ -8,8 +8,8 @@ use rand_pcg::Pcg64;
 
 use super::wear;
 use super::{Camp, CampLayout, CellSet, LotId};
+use crate::base::ranged;
 use crate::map::Tile;
-use crate::ranged;
 
 /// A piece under this many cells goes back to the land.
 pub const SMALLEST: usize = 12;

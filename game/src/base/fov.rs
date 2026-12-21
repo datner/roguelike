@@ -6,6 +6,10 @@ use hecs::Entity;
 use crate::base::map::{Grid, Map};
 use crate::base::state::Reads;
 
+/// How far the line of sight is followed from the player: no creature's eyes
+/// reach farther (`Eyes.far`, checked at load). [Claude] draft.
+pub const FAR: i32 = 20;
+
 /// What perception reads: the world, the map and the player's view. Built by
 /// `GameState::sight` or `Ctx::sight`, so a handler perceives with a `Ctx`
 /// alone (ADR 0038).

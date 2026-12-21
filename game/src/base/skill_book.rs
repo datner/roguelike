@@ -17,11 +17,12 @@ use crate::base::entity::{
     Summon, Trains, Weapon,
 };
 use crate::base::equipment::equipped;
+use crate::base::fx;
 use crate::base::grammar::{Subject, capitalize};
 use crate::base::resolve::{Mutate, Resolve};
 use crate::damage_type::DamageTypeTable;
+use crate::rating;
 use crate::state::{GameState, Reads};
-use crate::{fx, rating};
 
 pub use crate::base::skill::{Domain, SkillId};
 

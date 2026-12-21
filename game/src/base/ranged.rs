@@ -56,3 +56,8 @@ pub struct Trail {
     /// What its flight carries besides the glyph (its `FlightLook`).
     pub look: FlightLook,
 }
+
+/// Chebyshev distance: the steps of eight-way movement between two tiles.
+pub fn distance(from: (i32, i32), to: (i32, i32)) -> i32 {
+    (to.0 - from.0).abs().max((to.1 - from.1).abs())
+}

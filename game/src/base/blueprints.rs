@@ -13,10 +13,11 @@
 
 use crate::base::camp::{self, Camp};
 use crate::base::dungeon::{self, Dungeon};
+use crate::base::fov;
 use crate::base::origin::OriginDef;
 use crate::base::phase::Phase;
 use crate::base::tiles::Tiles;
-use crate::{fov, spark, vault};
+use crate::{spark, vault};
 use std::collections::BTreeMap;
 use std::mem::discriminant;
 use std::path::Path;

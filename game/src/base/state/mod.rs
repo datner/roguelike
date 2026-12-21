@@ -8,11 +8,12 @@ use crate::base::blueprints::Blueprints;
 use crate::base::entity::{Energy, SpawnSeq, Speed};
 use crate::base::explore::ExploreItems;
 use crate::base::time::{Tick, Timers};
+use crate::base::view;
 use crate::command::Command;
 use crate::event::EventRegistry;
 use crate::map::{Grid, Map};
 use crate::rng::Rngs;
-use crate::{holding, vault, view};
+use crate::{holding, vault};
 
 mod log;
 mod mutation;

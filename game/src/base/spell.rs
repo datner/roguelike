@@ -1,11 +1,11 @@
 //! What a cast costs and the price-taking payload, as values. The rules that
 //! price a cast and take it stay in `spell`, which re-exports these.
 
-use crate::base::entity::{School, Stat};
+use crate::base::entity::{Mana, Pool, PoolRates, School, Stat};
 use hecs::Entity;
 
 use crate::base::action::{On, Verb};
-use crate::base::components::{BlocksMovement, Dead};
+use crate::base::components::{BlocksMovement, Dead, Stats};
 use crate::base::entity::Position;
 use crate::base::health::Health;
 use crate::base::state::{GameState, Reads};
@@ -120,4 +120,12 @@ pub(crate) enum Way {
 pub struct CostLine {
     pub resource: String,
     pub amount: u64,
+}
+
+/// `caster`'s mana pool and its size and pace for their stats.
+pub(crate) fn pool(reads: Reads<'_>, caster: Entity) -> Option<(Pool, PoolRates)> {
+    let mana = reads.part::<Mana>(caster)?.0.clone();
+    let stats = reads.part::<Stats>(caster).map(|stats| *stats);
+    let rates = mana.rates(stats);
+    Some((mana, rates))
 }

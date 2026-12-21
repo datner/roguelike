@@ -83,10 +83,4 @@ fn heat_damage(caster: Entity, total: u32) -> crate::command::Command {
     .into()
 }
 
-/// `caster`'s mana pool and its size and pace for their stats.
-pub(crate) fn pool(reads: Reads<'_>, caster: Entity) -> Option<(Pool, PoolRates)> {
-    let mana = reads.part::<Mana>(caster)?.0.clone();
-    let stats = reads.part::<Stats>(caster).map(|stats| *stats);
-    let rates = mana.rates(stats);
-    Some((mana, rates))
-}
+pub(crate) use crate::base::spell::pool;

@@ -10,8 +10,9 @@ use super::layout::CellSet;
 use super::scene::{FirstDive, Scene, staged};
 use crate::base::blueprint::BlueprintError;
 use crate::base::blueprints::Blueprints;
+use crate::base::ranged;
 use crate::map::{Grid, Map, Tile};
-use crate::{ranged, vault};
+use crate::vault;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -667,7 +668,7 @@ pub(crate) mod tests {
         assert_eq!(scene.path.first(), Some(&scene.stands));
         assert_eq!(scene.path.last(), Some(&scene.leaves_to));
         for step in scene.path.windows(2) {
-            assert_eq!(crate::ranged::distance(step[0], step[1]), 1, "{step:?}");
+            assert_eq!(ranged::distance(step[0], step[1]), 1, "{step:?}");
             assert!(Tile::is_open(camp.map.get(step[1].0, step[1].1)));
         }
     }

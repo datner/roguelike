@@ -1,7 +1,10 @@
 //! What a turn showed, as values. The rules that fill a `Fx` stay in `fx`.
 
-use crate::base::entity::SpawnSeq;
+use hecs::Entity;
+
+use crate::base::entity::{Position, SpawnSeq};
 use crate::base::ranged::Trail;
+use crate::base::resolve::{Mutate, Resolve};
 use crate::cell::Cell;
 
 /// One thing worth showing, in the order it happened. Positions are world
@@ -142,4 +145,25 @@ pub enum Outcome {
     Deflect,
     /// Armor took all of it.
     Absorbed,
+}
+
+/// Records an effect at `entity`'s tile, if the player sees it: the
+/// effects show no more than the log and the map do.
+pub(crate) fn at(on: &mut impl Mutate, entity: Entity, fx: impl FnOnce((i32, i32)) -> Fx) {
+    let Some(at) = on
+        .reads()
+        .part::<Position>(entity)
+        .map(|position| (position.x, position.y))
+    else {
+        return;
+    };
+    let beside = on.beside();
+    if beside.memory.visible.get(at.0, at.1) == Some(&true) {
+        beside.fx.push(fx(at));
+    }
+}
+
+/// Records an effect through an applier's mutation capability.
+pub(crate) fn at_resolve(r: &mut Resolve<'_>, entity: Entity, fx: impl FnOnce((i32, i32)) -> Fx) {
+    at(r, entity, fx)
 }

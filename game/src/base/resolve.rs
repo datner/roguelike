@@ -14,11 +14,12 @@ use crate::base::fx::Fx;
 use crate::base::skill_book::SkillBook;
 use crate::base::spawn::Spawn;
 use crate::base::time::{Tick, Timer};
+use crate::base::view;
 use crate::command::Command;
 use crate::map::Map;
 use crate::rng::Rngs;
 use crate::state::{GameState, Kept, Memory, MessageLog, Reads};
-use crate::{vault, view};
+use crate::vault;
 
 /// The primitives of the mutation capability, one trait for what holds it: `Resolve` (an
 /// applier's), `Building` (a world under construction) and `GameState` itself, which code that

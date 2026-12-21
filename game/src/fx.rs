@@ -31,30 +31,7 @@ pub fn take_fx(state: &mut GameState) -> Vec<Fx> {
     std::mem::take(&mut state.fx)
 }
 
-/// Records an effect at `entity`'s tile, if the player sees it: the
-/// effects show no more than the log and the map do.
-pub(crate) fn at(on: &mut impl Mutate, entity: Entity, fx: impl FnOnce((i32, i32)) -> Fx) {
-    let Some(at) = on
-        .reads()
-        .part::<Position>(entity)
-        .map(|position| (position.x, position.y))
-    else {
-        return;
-    };
-    let beside = on.beside();
-    if beside.memory.visible.get(at.0, at.1) == Some(&true) {
-        beside.fx.push(fx(at));
-    }
-}
-
-/// Records an effect through an applier's mutation capability.
-pub(crate) fn at_resolve(
-    r: &mut crate::base::resolve::Resolve<'_>,
-    entity: Entity,
-    fx: impl FnOnce((i32, i32)) -> Fx,
-) {
-    at(r, entity, fx)
-}
+pub(crate) use crate::base::fx::{at, at_resolve};
 
 /// Whether the player sees `tile`.
 fn seen(state: &GameState, tile: (i32, i32)) -> bool {

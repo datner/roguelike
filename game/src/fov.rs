@@ -18,7 +18,7 @@ pub const RADIUS: i32 = 8;
 
 /// How far the line of sight is followed from the player: no creature's eyes
 /// reach farther (`Eyes.far`, checked at load). [Claude] draft.
-pub const FAR: i32 = 20;
+pub use crate::base::fov::FAR;
 
 /// `who`'s eyes, or the plain creature's for one built without them.
 pub(crate) fn eyes(reads: Reads<'_>, who: Entity) -> Eyes {

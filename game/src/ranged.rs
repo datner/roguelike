@@ -69,9 +69,7 @@ pub(crate) fn in_cover(state: &GameState, from: (i32, i32), at: (i32, i32)) -> b
 
 /// Tiles between two points as a flying thing counts them: diagonals cost
 /// one, like a step.
-pub fn distance(from: (i32, i32), to: (i32, i32)) -> i32 {
-    (to.0 - from.0).abs().max((to.1 - from.1).abs())
-}
+pub use crate::base::ranged::distance;
 
 /// Where a missile aimed at a tile goes.
 #[derive(Debug, Clone, PartialEq, Eq)]
