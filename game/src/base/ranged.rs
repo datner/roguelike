@@ -42,3 +42,17 @@ pub(crate) struct Land {
     /// Chance, out of 10 000, that it is lost when it struck a creature.
     pub break_bp: Option<u32>,
 }
+
+use crate::FlightLook;
+use crate::Rgb;
+
+/// A missile's flight, left for the frontend to animate: how it looks and the
+/// tiles it crossed. The world has already moved on by the time it is read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Trail {
+    pub glyph: char,
+    pub fg: Rgb,
+    pub path: Vec<(i32, i32)>,
+    /// What its flight carries besides the glyph (its `FlightLook`).
+    pub look: FlightLook,
+}

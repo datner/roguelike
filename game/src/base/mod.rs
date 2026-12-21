@@ -29,6 +29,7 @@ pub(crate) mod explain;
 pub(crate) mod explore;
 pub(crate) mod find;
 pub(crate) mod fov;
+pub(crate) mod fx;
 pub(crate) mod grammar;
 pub mod health;
 pub(crate) mod hint;

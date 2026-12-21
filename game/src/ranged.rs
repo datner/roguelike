@@ -125,16 +125,7 @@ pub(crate) fn flight(
     }
 }
 
-/// A missile's flight, left for the frontend to animate: how it looks and the
-/// tiles it crossed. The world has already moved on by the time it is read.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Trail {
-    pub glyph: char,
-    pub fg: Rgb,
-    pub path: Vec<(i32, i32)>,
-    /// What its flight carries besides the glyph (its `FlightLook`).
-    pub look: FlightLook,
-}
+pub use crate::base::ranged::Trail;
 
 /// A missile ready to leave the shooter: what flies, how it hurts and how
 /// far it goes. Built the same way for the command and for the aiming
@@ -998,6 +989,7 @@ mod tests {
         );
         assert_eq!(preview.ground.area, tiles);
         let before = [first, second, far].map(|goblin| health(&state, goblin));
+
         throw_at(&mut state, flask, (4, 1));
         let hurt = [first, second, far].map(|goblin| health(&state, goblin) < before[0]);
         assert_eq!(hurt, [true, true, false]);
