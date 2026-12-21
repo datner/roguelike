@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 9
+open_slices: 8
 ---
 
 # Plan: game-split
@@ -705,7 +705,7 @@ Writes: `game/src/base/` (one file per moved type), `cache`, `climb`, `verbs`, `
 
 Done when: `scripts/modgraph.sh game --leaving base` names no `cache`, `climb`, `verbs` or `assembly` edge from `command`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 11i. Vocabulary into base: what state holds — open (development)
+### 11i. Vocabulary into base: what state holds — done (development)
 
 Needs: 11h
 Task: T125
