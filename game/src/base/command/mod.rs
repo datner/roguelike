@@ -136,7 +136,7 @@ pub(crate) enum Command {
     Perform(crate::technique::Perform, Option<Cause>),
     /// An opportunist's free blow at a mover, its answer to the mover's
     /// Commit (`opportunity.rs`).
-    FreeBlow(crate::opportunity::FreeBlow, Option<Cause>),
+    FreeBlow(crate::base::opportunity::FreeBlow, Option<Cause>),
     /// Test verbs (`testkit`, the proof that a new verb is contained): a
     /// creature eats; a creature resists another.
     #[cfg(test)]

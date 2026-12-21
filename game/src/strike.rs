@@ -185,12 +185,7 @@ fn clear_between(state: &GameState, from: Position, to: Position) -> bool {
     })
 }
 
-/// What a strike's Do reports: how it landed, and whether a hit was critical.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Struck {
-    pub outcome: Outcome,
-    pub crit: bool,
-}
+pub(crate) use crate::base::strike::Struck;
 
 impl Verb for Strike {
     const NAME: &'static str = "Strike";

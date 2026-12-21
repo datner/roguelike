@@ -505,20 +505,7 @@ impl Odds {
     }
 }
 
-/// How a blow resolved.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Outcome {
-    Hit,
-    /// Half damage, and only on-hit effects meant for grazes.
-    Graze,
-    /// A graze turned aside by this worn item: nothing gets through.
-    Deflected(Entity),
-    /// A hit turned aside whole by this worn shield: no damage, no graze.
-    Blocked(Entity),
-    Miss,
-    /// No graze is even rolled.
-    PerfectDodge,
-}
+pub(crate) use crate::base::combat::Outcome;
 
 /// The odds of `dice` against `defender`: `Consider<Strike>` asked
 /// (`action::preview`), so the parts have their say and nothing changes.

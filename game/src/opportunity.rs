@@ -283,44 +283,7 @@ pub(crate) fn register(registry: &mut EventRegistry) {
     });
 }
 
-/// An opportunist's free blow at `mover`, for what it `provoked`: a reaction
-/// to the mover's Commit, so it counts toward `MAX_REACTIONS`, costs the
-/// opportunist no time and ends no chain of a form. Its Do logs the line and
-/// brackets its `Blow` nested: a point-blank `Fire` (`Does::PointBlank`), else
-/// one melee `Strike` with the opportunist's own weapon (and a `Reach::Shaped`
-/// one at each second victim its shape strikes, as a bump's), which, if it lands,
-/// its style may answer: `Does::Pins` holds the mover (`Held`), `Does::Opens`
-/// leaves it open. It reports how a strike landed (`None` for a shot).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct FreeBlow {
-    pub opportunist: Entity,
-    pub mover: Entity,
-    pub provoked: Provoked,
-}
-
-impl Verb for FreeBlow {
-    const NAME: &'static str = "FreeBlow";
-    type Ask = ();
-    type Result = Option<Struck>;
-
-    fn actor(&self) -> Entity {
-        self.opportunist
-    }
-
-    fn on(&self, _state: &GameState) -> On {
-        On::Creature(self.mover)
-    }
-
-    fn participants(&self) -> [Option<Entity>; 2] {
-        [Some(self.opportunist), Some(self.mover)]
-    }
-
-    fn cost(&self, _state: &GameState) -> Option<i64> {
-        None
-    }
-
-    fn ask(&self, _state: &GameState) -> Self::Ask {}
-}
+pub(crate) use crate::base::opportunity::FreeBlow;
 
 /// `FreeBlow`'s rules: the Consider is the verb's own, the Do is here.
 pub(crate) struct FreeBlowRules;

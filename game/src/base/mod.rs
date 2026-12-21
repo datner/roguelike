@@ -4,6 +4,7 @@
 
 pub(crate) mod action;
 pub mod cell;
+pub(crate) mod combat;
 pub mod command;
 pub mod content;
 pub mod cost;
@@ -15,6 +16,7 @@ pub mod holding;
 pub mod input;
 pub mod map;
 pub(crate) mod means;
+pub(crate) mod opportunity;
 pub mod prio;
 pub(crate) mod provoked;
 pub mod rarity;
@@ -26,6 +28,7 @@ pub mod side;
 pub mod skill;
 mod spawning;
 pub mod state;
+pub(crate) mod strike;
 pub mod time;
 pub mod worth;
 pub mod zone;
