@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 10
+open_slices: 9
 ---
 
 # Plan: game-split
@@ -690,7 +690,7 @@ Writes: `game/src/base/save.rs`, `game/src/base/action.rs`, the modules they lea
 
 Done when: `scripts/modgraph.sh game --leaving base` prints only edges that 11h to 11j close; `scripts/world-uses/` holds no line; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 11h. Vocabulary into base: cache, climb, verbs and the assembly's verbs — open (development)
+### 11h. Vocabulary into base: cache, climb, verbs and the assembly's verbs — done (development)
 
 Needs: 11g
 Task: T124
