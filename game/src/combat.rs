@@ -164,7 +164,7 @@ fn armor_reduces_damage(
     ControlFlow::Continue(ev)
 }
 
-pub(crate) use crate::base::combat::{Dice, Outcome};
+pub(crate) use crate::base::combat::{BlowMods, CERTAIN, Dice, Odds, Outcome};
 
 impl Dice {
     /// Lowest and highest damage before armor; never negative.
@@ -219,24 +219,6 @@ pub(crate) fn blow_strike(
     let mut strike = skilled(reads, skills, attacker, strike, &used);
     strike.accuracy += mods.accuracy;
     Some((strike, used))
-}
-
-/// How a technique shifts a blow (ADR 0024). The default is a plain bump.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct BlowMods {
-    pub accuracy: i32,
-    /// Percent added to the damage rolled; negative takes it away.
-    pub damage_pct: i32,
-    /// The skills the blow uses, for its level and its training, instead of
-    /// the weapon's: a blow that is not plain weapon work.
-    pub uses: Option<Vec<SkillId>>,
-    /// Percent more the attacker learns from it.
-    pub xp_pct: u32,
-    /// Struck with the body, whatever is wielded (`Blow::unarmed`).
-    pub unarmed: bool,
-    /// Percent more damage when the target is an opening, if more than the
-    /// opening's own (`Spends`, ADR 0036).
-    pub spends: u32,
 }
 
 impl BlowMods {
@@ -366,8 +348,6 @@ pub(crate) fn roll_strike(rng: &mut Pcg64, strike: Dice) -> Hit {
     }
 }
 
-/// A certain chance, in basis points.
-pub(crate) const CERTAIN: u32 = 10_000;
 /// Hit chance between equals, and per point of accuracy over defence.
 const EVEN_HIT_BP: i32 = 7_500;
 const HIT_BP_PER_POINT: i32 = 400;
@@ -389,51 +369,6 @@ const MAX_HIT_BP: i32 = 9_500;
 pub(crate) const DEFAULT_GRAZE_BP: u32 = 3_000;
 /// Perfect-dodge and deflect chance per level of Poise and Deflection.
 const BP_PER_DEFENCE_LEVEL: u32 = 100;
-
-/// The chances of each way a blow can land, in basis points (ADR 0017): what
-/// `Consider<Strike>` asks. Parts at the attacker (`Side::Actor`), then the
-/// defender (`Side::On`), adjust them (an ability that makes every dodge
-/// perfect sets `perfect_bp` to `CERTAIN`); the strike's Do rolls them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Odds {
-    pub hit_bp: u32,
-    /// Asked only after a miss: dodged so cleanly that no graze is rolled.
-    pub perfect_bp: u32,
-    /// Asked only after a miss that wasn't a perfect dodge.
-    pub graze_bp: u32,
-    /// Asked only of a graze, and only with a `deflector`.
-    pub deflect_bp: u32,
-    /// The defender's worn item that would turn a graze aside.
-    pub deflector: Option<Entity>,
-    /// Asked only of a hit, and only with a `blocker`.
-    pub block_bp: u32,
-    /// The defender's worn shield that would turn a hit aside.
-    pub blocker: Option<Entity>,
-    /// Asked only of a hit: the chance it is a critical one. No draw at 0,
-    /// which every blow has until content gives one (ADR 0037).
-    pub crit_bp: u32,
-    /// Percent more damage a critical hit deals.
-    pub crit_pct: u32,
-}
-
-impl Odds {
-    /// The chance, out of `CERTAIN`, that the blow ends as a graze: it
-    /// misses, isn't dodged perfectly, grazes, and isn't deflected.
-    pub(crate) fn graze_overall_bp(&self) -> u32 {
-        let not = |bp: u32| u64::from(CERTAIN - bp.min(CERTAIN));
-        let deflect = if self.deflector.is_some() {
-            self.deflect_bp
-        } else {
-            0
-        };
-        let chance = not(self.hit_bp)
-            * not(self.perfect_bp)
-            * u64::from(self.graze_bp.min(CERTAIN))
-            * not(deflect)
-            / u64::from(CERTAIN).pow(3);
-        u32::try_from(chance).unwrap_or(CERTAIN)
-    }
-}
 
 /// The odds of `dice` against `defender`: `Consider<Strike>` asked
 /// (`action::preview`), so the parts have their say and nothing changes.

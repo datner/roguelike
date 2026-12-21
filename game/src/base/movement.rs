@@ -18,3 +18,9 @@ pub(crate) struct Move {
     pub actor: Entity,
     pub dir: Dir,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Step {
+    pub to: Option<(i32, i32)>,
+    pub stumble_bp: Option<u32>,
+}

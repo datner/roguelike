@@ -276,13 +276,7 @@ fn set_tile(
 /// What a step asks its parts: where it goes (they may send it elsewhere;
 /// `None` for an actor with no tile) and the chance it stumbles, in basis
 /// points (`None`: it cannot).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Step {
-    pub to: Option<(i32, i32)>,
-    pub stumble_bp: Option<u32>,
-}
-
-pub(crate) use crate::base::movement::Wait;
+pub(crate) use crate::base::movement::{Step, Wait};
 
 pub(crate) use crate::base::movement::Move;
 

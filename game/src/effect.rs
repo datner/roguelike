@@ -24,16 +24,7 @@ use crate::verbs::{ApplyEffect, BleedTick, ExpireEffect, ModifyDuration};
 /// 10 000 basis points = 100%.
 pub const BASIS_POINTS: u64 = 10_000;
 
-/// A change to an effect's duration. Integer math, rounding down.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DurationChange {
-    /// Scale the whole duration, measured from the start.
-    ScaleTotal(u32),
-    /// Scale only what is left at the current tick.
-    ScaleRemaining(u32),
-    /// Lengthen (or, negative, shorten) by a number of ticks; floors at 0.
-    AddTicks(i64),
-}
+pub use crate::base::effect::DurationChange;
 
 impl DurationChange {
     /// The new total duration of `timed` when this change is applied at `now`.

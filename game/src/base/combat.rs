@@ -1,9 +1,10 @@
-//! How a blow resolved, as a value. The odds and the blow's rules stay in `combat`,
+//! How a blow resolved, as a value. The blow's rules stay in `combat`,
 //! which re-exports this.
 
 use hecs::Entity;
 
 use crate::base::damage_type::DamageTypes;
+use crate::base::skill::SkillId;
 
 /// How `attacker` hits in melee: the dice and the stat bonus added to them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,4 +72,70 @@ pub(crate) enum Outcome {
     Miss,
     /// No graze is even rolled.
     PerfectDodge,
+}
+
+/// A certain chance, in basis points.
+pub(crate) const CERTAIN: u32 = 10_000;
+
+/// The chances of each way a blow can land, in basis points (ADR 0017): what
+/// `Consider<Strike>` asks. Parts at the attacker (`Side::Actor`), then the
+/// defender (`Side::On`), adjust them (an ability that makes every dodge
+/// perfect sets `perfect_bp` to `CERTAIN`); the strike's Do rolls them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Odds {
+    pub hit_bp: u32,
+    /// Asked only after a miss: dodged so cleanly that no graze is rolled.
+    pub perfect_bp: u32,
+    /// Asked only after a miss that wasn't a perfect dodge.
+    pub graze_bp: u32,
+    /// Asked only of a graze, and only with a `deflector`.
+    pub deflect_bp: u32,
+    /// The defender's worn item that would turn a graze aside.
+    pub deflector: Option<Entity>,
+    /// Asked only of a hit, and only with a `blocker`.
+    pub block_bp: u32,
+    /// The defender's worn shield that would turn a hit aside.
+    pub blocker: Option<Entity>,
+    /// Asked only of a hit: the chance it is a critical one. No draw at 0,
+    /// which every blow has until content gives one (ADR 0037).
+    pub crit_bp: u32,
+    /// Percent more damage a critical hit deals.
+    pub crit_pct: u32,
+}
+
+impl Odds {
+    /// The chance, out of `CERTAIN`, that the blow ends as a graze: it
+    /// misses, isn't dodged perfectly, grazes, and isn't deflected.
+    pub(crate) fn graze_overall_bp(&self) -> u32 {
+        let not = |bp: u32| u64::from(CERTAIN - bp.min(CERTAIN));
+        let deflect = if self.deflector.is_some() {
+            self.deflect_bp
+        } else {
+            0
+        };
+        let chance = not(self.hit_bp)
+            * not(self.perfect_bp)
+            * u64::from(self.graze_bp.min(CERTAIN))
+            * not(deflect)
+            / u64::from(CERTAIN).pow(3);
+        u32::try_from(chance).unwrap_or(CERTAIN)
+    }
+}
+
+/// How a technique shifts a blow (ADR 0024). The default is a plain bump.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct BlowMods {
+    pub accuracy: i32,
+    /// Percent added to the damage rolled; negative takes it away.
+    pub damage_pct: i32,
+    /// The skills the blow uses, for its level and its training, instead of
+    /// the weapon's: a blow that is not plain weapon work.
+    pub uses: Option<Vec<SkillId>>,
+    /// Percent more the attacker learns from it.
+    pub xp_pct: u32,
+    /// Struck with the body, whatever is wielded (`Blow::unarmed`).
+    pub unarmed: bool,
+    /// Percent more damage when the target is an opening, if more than the
+    /// opening's own (`Spends`, ADR 0036).
+    pub spends: u32,
 }

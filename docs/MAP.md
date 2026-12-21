@@ -55,7 +55,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/camp/wear.rs` (~300) — The wear field (docs/specs/camp-generation.md, Paths: a wear field): the ground people have trodden. Every homecoming cycle each standing door walks to the inn and to its nearest entrance by the cheapest way, where worn ground is cheaper, so new paths join old ones; every cell walked gains wear, and every cell loses a little each cycle and more across a gap, so unused paths grass over. Lanes are never drawn: they show only where a walk wears them.
 - [module] `game/src/base/cell.rs` (~100) — The rendering seam's output (ADR 0001): one glyph and its colours per screen cell.
 - [module] `game/src/base/climb.rs` (~100) — The climb payload. The rules that refuse and resolve the climb stay in `climb`, which re-exports this.
-- [module] `game/src/base/combat.rs` (~100) — How a blow resolved, as a value. The odds and the blow's rules stay in `combat`, which re-exports this.
+- [module] `game/src/base/combat.rs` (~100) — How a blow resolved, as a value. The blow's rules stay in `combat`, which re-exports this.
 - [module] `game/src/base/command/bracket.rs` (~500) — The bracket (ADR 0037) and the drain. The match from `Command` to its verb's rules is the assembly's and arrives as a `Routing` (game-split, Cutting the giant).
 - [module] `game/src/base/command/mod.rs` (~300) — `Command` and `apply_commands`: the only place the world is mutated during play (ADR 0002).
 - [module] `game/src/base/command/tests.rs` (~1100) — (no module doc).
@@ -68,6 +68,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/discovery.rs` (~700) — Discovery (ADR 0018): combinations of skills that, once reached, inspire the learner with something new. Listed in `data/discoveries.ron`; checked only after a use with stakes, so a lesson never inspires.
 - [module] `game/src/base/dive.rs` (~100) — Where the player is: the place a dive put them.
 - [module] `game/src/base/dungeon.rs` (~1800) — Dungeons (docs/plans/dives.md): `data/dungeons/<Name>.ron`, one per themed dungeon: what it is called, what you hear arriving, how its floors are generated and what lives on them. Loaded and checked with the blueprints, so a missing name fails at load, never on a floor.
+- [module] `game/src/base/effect.rs` (~100) — Changes to an effect's duration, as a value. Applying one stays in `effect`.
 - [module] `game/src/base/entity.rs` (~1700) — Components: plain data stored in the hecs world. Behaviour lives in event handlers (see `event`) and in the command applier, never here.
 - [module] `game/src/base/equipment.rs` (~400) — Equipping items on body parts (Qud-style anatomy). An equipped item is in its owner's `Attachments` with `EquippedOn(part)`, so its parts take part in the owner's events; a carried one is in `Inventory` and inert.
 - [module] `game/src/base/event.rs` (~600) — Synchronous, typed event dispatch.
@@ -112,6 +113,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/state/tests.rs` (~1000) — (no module doc).
 - [module] `game/src/base/strike.rs` (~100) — What a strike carries and reports, as a value. The blow's rules stay in `strike`, which re-exports this.
 - [module] `game/src/base/style.rs` (~600) — Styles (ADR 0019): practices a creature discovers and follows. A style grows by uses that follow it; its principles switch on at levels of its skill, so a fresh style changes nothing. Known styles are carried and inert; the followed one is attached.
+- [module] `game/src/base/surface.rs` (~100) — (no module doc).
 - [module] `game/src/base/technique/aim.rs` (~300) — (no module doc).
 - [module] `game/src/base/technique/defs.rs` (~300) — (no module doc).
 - [module] `game/src/base/technique/mod.rs` (~100) — Techniques (ADR 0024): special actions done with the body and what it wields, such as a lunge. They share the spell's effect half (shapes, aiming) but not its payment: a technique costs a turn, a recharge and stamina, and its blow is an ordinary blow (`combat::blow`), so it lands, grazes and trains like a bump.
@@ -134,6 +136,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/turn.rs` (~500) — Actions and their bracket (ADR 0037): every action anything takes runs as an **Consider** (`Consider<V>`, a question parts may refuse or rewrite), a **Do** (`Verb::act`, the one mutation) and a **Done** (`Done<V>`, then `Done<Any>`, a notification with the action's `Exit`). The bracket itself is `command::bracket`; this module is what it is made of, and nothing here mutates the world.
 - [module] `game/src/base/turn/tests.rs` (~500) — (no module doc).
 - [module] `game/src/base/verbs.rs` (~600) — The plain verbs: each non-combat action that asks its parts nothing yet (ADR 0037), so each is a struct, its participants, its price and a Do that calls the one function that mutates. `Move` and `Wait` live in `command.rs`; a verb with something to ask or to report gets its own module (`add-command`).
+- [module] `game/src/base/view.rs` (~100) — (no module doc).
 - [module] `game/src/base/worth.rs` (~100) — What a find is worth (docs/plans/prosperity.md): the part that makes a thing a valuable rather than junk. A find has it only if it passes one of the three uses (feed the camp, show it, trade it out); the surface-common has none, and junk is fine.
 - [module] `game/src/base/zone.rs` (~800) — Zones (ADR 0009): fixed-size areas larger than the screen, each seeded from the world seed and its coordinates, and the cellular-automata cave generator that fills them.
 - [module] `game/src/blueprint.rs` (~100) — Blueprints: the RON content, resolved into the set every table hangs on.
