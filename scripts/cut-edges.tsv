@@ -8,15 +8,12 @@ base	command	spell	1	slice 7: moved command names spell; closes in slice 8 when 
 base	command	strike	1	slice 7: moved command names strike; closes in slice 8 when strike's types move to base
 base	command	verbs	1	slice 7: moved command names verbs; closes in slice 10 when verbs's types move to base
 base	content	blueprint	1	open
-base	damage_type	blueprint	1	open
 base	event	action	1	open
 base	event	blueprint	1	open
 base	event	entity	1	open
 base	event	fov	1	open
 base	holding	entity	1	slice 7b: holding moved into base whole; closes in slice 11 when entity's types move to base
 base	input	view	1	open
-base	rarity	blueprint	1	open
-base	resolve	blueprint	1	slice 5: Resolve::spawn's BlueprintError; closes when blueprint moves to base (slice 11)
 base	resolve	spawn	1	slice 5: Resolve::spawn; closes when spawn's Spawn moves to base
 base	scratch	blueprint	1	slice 7b: Scratch::spawn takes &Blueprints; closes in slice 11b when blueprint moves to base
 base	side	entity	1	open

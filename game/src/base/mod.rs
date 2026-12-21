@@ -4,6 +4,7 @@
 
 pub(crate) mod action;
 pub(crate) mod attack;
+pub(crate) mod blueprint;
 pub(crate) mod cache;
 pub mod cell;
 pub(crate) mod climb;
@@ -13,6 +14,7 @@ pub mod content;
 pub mod cost;
 pub(crate) mod damage;
 pub mod damage_type;
+pub mod entity;
 pub mod event;
 pub mod health;
 pub mod holding;
