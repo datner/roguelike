@@ -1,9 +1,7 @@
 # set	from	to	count	why: edges leaving a core set (scripts/modgraph.sh game --leaving SET); the file only shrinks (units.sh)
-base	blueprints	spark	1	open: spark::Gift, spark::SparkTable, spark::resolve, spark::resolve_table
 base	command	assembly	1	open: assembly::route
-base	content	spark	1	open: spark::SparkTable
+base	spark	discovery	1	11l: spark's grants resolve through discovery (resolve, bestow, met, in_phase, holds); closes when discovery lifts to its crate
 base	discovery	view	1	open: view::facts
-base	entity	spark	1	open: spark::SparkEntry
 base	hint	ai	1	open: ai::intents
 base	hint	combat	1	open: combat::outnumbered
 base	skill_book	rating	1	open: rating::faced, rating::rating

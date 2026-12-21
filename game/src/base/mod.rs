@@ -56,6 +56,7 @@ pub(crate) mod scratch;
 pub mod side;
 pub mod skill;
 pub(crate) mod skill_book;
+pub mod spark;
 pub(crate) mod spawn;
 mod spawning;
 pub(crate) mod spell;
