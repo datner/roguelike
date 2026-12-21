@@ -7,6 +7,7 @@ use hecs::Entity;
 
 use std::ops::ControlFlow;
 
+use crate::base::resolve::Mutate;
 use crate::cell::Rgb;
 use crate::combat::CERTAIN;
 use crate::entity::{
@@ -449,7 +450,7 @@ crate::action::rules_with_act!(
         reason = "test-only setup remains on GameState until slice 14"
     )]
     EatRules for Eat, |v, r, _action| {
-    r.state_mut().give(v.food, Eaten)
+    r.give(v.food, Eaten)
 });
 
 impl From<Eat> for crate::command::Command {
@@ -546,7 +547,7 @@ impl crate::action::Rules<Resist> for ResistRules {
         asked: Asked<Pass>,
     ) -> bool {
         use rand::RngExt;
-        r.state_mut()
+        r.beside()
             .rngs
             .combat
             .random_range(0..crate::effect::BASIS_POINTS)

@@ -125,7 +125,13 @@ fn drain_impl(state: &mut GameState, routing: Routing, due_timers: bool) {
             return;
         }
         applied += 1;
-        (routing.route)(state, command);
+        // The clock is the kernel's own field (ADR 0006): the drain moves it here,
+        // never through a `Resolve`.
+        if let Command::AdvanceClock { ticks } = command {
+            time::advance_clock(state, ticks);
+        } else {
+            (routing.route)(state, command);
+        }
     }
 }
 
