@@ -7,8 +7,10 @@ mod morale;
 mod path;
 mod sight;
 
+use crate::base::resolve::{Mutate, Resolve};
 pub use intent::{Intent, IntentKind, Sighted, intents};
 pub(crate) use intent::{intent, sighted};
+
 pub(crate) use morale::{break_off, chased, morale, rally, stand, steady};
 use morale::{fleeing, rally_target, threat_of};
 use path::reach;
@@ -502,17 +504,17 @@ pub(crate) fn route(state: &GameState, actor: Entity) -> Option<Command> {
 }
 
 /// `Command::Notice` applier.
-pub(crate) fn remember(state: &mut GameState, actor: Entity, at: Option<(i32, i32)>) {
+pub(crate) fn remember(r: &mut Resolve<'_>, actor: Entity, at: Option<(i32, i32)>) {
     match at {
         Some(at) => {
-            let first = state.part::<Quarry>(actor).is_none();
-            state.give(actor, Quarry { at });
+            let first = r.state().part::<Quarry>(actor).is_none();
+            r.give(actor, Quarry { at });
             if first {
-                crate::sleep::alarm(state, actor);
+                crate::sleep::alarm(r, actor);
             }
         }
         None => {
-            state.forget::<Quarry>(actor);
+            r.forget::<Quarry>(actor);
         }
     }
 }

@@ -3,7 +3,7 @@
 
 use crate::action::{Cause, Rules, Verb};
 use crate::ammo;
-use crate::base::resolve::Resolve;
+use crate::base::resolve::{Mutate, Resolve};
 use crate::fov;
 use crate::state::GameState;
 use crate::time;
@@ -217,7 +217,6 @@ fn route(state: &mut GameState, command: Command) {
     reason = "11e: the drain's bookkeeping resolver is the permitted assembly exception"
 )]
 fn apply_bookkeeping(r: &mut Resolve<'_>, command: Command) {
-    let state = r.state_mut();
     match command {
         // Bracketed, by `apply_commands`.
         Command::Move(..)
@@ -275,25 +274,27 @@ fn apply_bookkeeping(r: &mut Resolve<'_>, command: Command) {
         #[cfg(test)]
         Command::Eat(..) | Command::Resist(..) => {}
         // Slice 4 of docs/plans/sparks.md says what a spark brings.
-        Command::Spark { learner, domain } => crate::spark::bring(state, learner, domain),
-        Command::Notice { actor, at } => crate::ai::remember(state, actor, at),
-        Command::Break(actor) => crate::ai::break_off(state, actor),
-        Command::Stand(actor) => crate::ai::stand(state, actor),
-        Command::Rally(actor) => crate::ai::rally(state, actor),
+        Command::Spark { learner, domain } => crate::spark::bring(r.state_mut(), learner, domain),
+        Command::Notice { actor, at } => crate::ai::remember(r, actor, at),
+        Command::Break(actor) => crate::ai::break_off(r, actor),
+        Command::Stand(actor) => crate::ai::stand(r, actor),
+        Command::Rally(actor) => crate::ai::rally(r, actor),
         Command::Chased(actor) => crate::ai::chased(r, actor),
-        Command::Steady(actor) => crate::ai::steady(state, actor),
+        Command::Steady(actor) => crate::ai::steady(r, actor),
         Command::SetRoute { actor, to } => {
-            state.give(actor, crate::entity::Route { to });
+            r.give(actor, crate::entity::Route { to });
         }
         Command::UpdateFov => {
-            fov::update(state);
+            let view = fov::look(r.state());
+            fov::keep(r.beside().memory, view);
+            let state = r.state_mut();
             crate::lore::sight(state);
             crate::bottom::meet(state);
             crate::sleep::note(state);
             crate::hint::sight(state);
         }
-        Command::FindItems(finder) => find_items(state, finder),
-        Command::KeepLedger(_) => crate::telling::ledger::keep(state),
+        Command::FindItems(finder) => find_items(r.state_mut(), finder),
+        Command::KeepLedger(_) => crate::telling::ledger::keep(r.state_mut()),
     }
 }
 

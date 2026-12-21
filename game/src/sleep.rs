@@ -122,32 +122,36 @@ pub(crate) fn wake(r: &mut Resolve<'_>, actor: Entity, harmed: bool) {
 
 /// `caller` has just noticed a quarry for the first time: every sleeper on
 /// its side within `ALARM_RADIUS` wakes.
-pub(crate) fn alarm(state: &mut GameState, caller: Entity) {
-    let reads = state.reads();
-    let Some(at) = reads.part::<Position>(caller).map(|p| *p) else {
-        return;
+pub(crate) fn alarm(r: &mut Resolve<'_>, caller: Entity) {
+    let (mut sleepers, shout) = {
+        let reads = r.state().reads();
+        let Some(at) = reads.part::<Position>(caller).map(|p| *p) else {
+            return;
+        };
+        let side = side::side(reads, caller);
+        let sleepers: Vec<(SpawnSeq, Entity)> = reads
+            .select::<(Entity, &Position, &SpawnSeq)>()
+            .with::<&Dozing>()
+            .without::<&Dead>()
+            .iter()
+            .filter(|&(other, pos, _)| {
+                chebyshev(at, *pos) <= ALARM_RADIUS && side::side(reads, other) == side
+            })
+            .map(|(other, _, seq)| (*seq, other))
+            .collect();
+        let shout = (!sleepers.is_empty() && ai::in_view(&r.state().sight(), caller))
+            .then(|| Subject::of(r.state().reads(), caller).sentence("shout", ""));
+        (sleepers, shout)
     };
-    let side = side::side(reads, caller);
-    let mut sleepers: Vec<(SpawnSeq, Entity)> = reads
-        .select::<(Entity, &Position, &SpawnSeq)>()
-        .with::<&Dozing>()
-        .without::<&Dead>()
-        .iter()
-        .filter(|&(other, pos, _)| {
-            chebyshev(at, *pos) <= ALARM_RADIUS && side::side(reads, other) == side
-        })
-        .map(|(other, _, seq)| (*seq, other))
-        .collect();
     if sleepers.is_empty() {
         return;
     }
     sleepers.sort_unstable();
-    if ai::in_view(&state.sight(), caller) {
-        let shouter = Subject::of(state.reads(), caller);
-        state.log.push(shouter.sentence("shout", ""));
+    if let Some(line) = shout {
+        r.beside().log.push(line);
     }
     for (_, sleeper) in sleepers {
-        state.commands.push_back(
+        r.push(
             Wake {
                 actor: sleeper,
                 harmed: false,

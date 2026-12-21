@@ -75,18 +75,33 @@ pub(crate) fn sight_radius(state: &GameState) -> i32 {
 /// `visible`: in line and within the player's dark sight, or lit and within
 /// their `far` (ADR 0041). Adds `visible` to `seen` and re-remembers the items
 /// on every visible tile. A player without a position sees nothing.
-pub(crate) fn update(state: &mut GameState) {
+/// What one sight of the player's view found, before it is kept (fov::keep).
+pub(crate) struct View {
+    los: Grid<bool>,
+    lit: Grid<bool>,
+    visible: Grid<bool>,
+    seen: Vec<(i32, i32)>,
+    remembered: Vec<(i32, i32, Appearance)>,
+}
+
+/// Recomputes the player's line (`los`), the lit tiles (`lit`) and from them
+/// `visible`: in line and within the player's dark sight, or lit and within
+/// their `far` (ADR 0041). A player without a position sees nothing.
+pub(crate) fn look(state: &GameState) -> View {
     let (width, height) = (state.map.width, state.map.height);
     let origin = state.part::<Position>(state.player).map(|p| *p);
     let Some(origin) = origin else {
-        state.memory.visible = Grid::new(width, height, false);
-        state.memory.los = Grid::new(width, height, false);
-        state.memory.lit = Grid::new(width, height, false);
-        return;
+        return View {
+            los: Grid::new(width, height, false),
+            lit: Grid::new(width, height, false),
+            visible: Grid::new(width, height, false),
+            seen: Vec::new(),
+            remembered: Vec::new(),
+        };
     };
     // A laid thing that obscures (smoke) blocks the line as a wall does and
     // is itself in line; every creature's sight reads this same line.
-    state.memory.los = scan(
+    let los = scan(
         &state.map,
         crate::laid::obscured(state).as_ref(),
         (origin.x, origin.y),
@@ -103,26 +118,24 @@ pub(crate) fn update(state: &mut GameState) {
             lit.set(x, y, true);
         }
     }
-    state.memory.lit = lit;
     let eyes = eyes(state.reads(), state.player);
     let mut visible = Grid::new(width, height, false);
     for y in 0..height {
         for x in 0..width {
             let at = Position { x, y };
-            let seen = state.memory.los.get(x, y) == Some(&true)
+            let seen = los.get(x, y) == Some(&true)
                 && (within(origin, at, eyes.dark)
-                    || state.memory.lit.get(x, y) == Some(&true) && within(origin, at, eyes.far));
+                    || lit.get(x, y) == Some(&true) && within(origin, at, eyes.far));
             if seen {
                 visible.set(x, y, true);
             }
         }
     }
-    state.memory.visible = visible;
-    for y in 0..state.map.height {
-        for x in 0..state.map.width {
-            if state.memory.visible.get(x, y) == Some(&true) {
-                state.memory.seen.set(x, y, true);
-                state.memory.remembered_items.set(x, y, None);
+    let mut seen = Vec::new();
+    for y in 0..height {
+        for x in 0..width {
+            if visible.get(x, y) == Some(&true) {
+                seen.push((x, y));
             }
         }
     }
@@ -130,13 +143,43 @@ pub(crate) fn update(state: &mut GameState) {
     let mut in_view: Vec<(SpawnSeq, Position, Appearance)> = state
         .select::<(&Position, &Appearance, &SpawnSeq, &Item)>()
         .iter()
-        .filter(|(pos, ..)| state.memory.visible.get(pos.x, pos.y) == Some(&true))
+        .filter(|(pos, ..)| visible.get(pos.x, pos.y) == Some(&true))
         .map(|(pos, look, seq, _)| (*seq, *pos, look.clone()))
         .collect();
     in_view.sort_by_key(|(seq, ..)| *seq);
-    for (_, pos, look) in in_view {
-        state.memory.remembered_items.set(pos.x, pos.y, Some(look));
+    let remembered = in_view
+        .into_iter()
+        .map(|(_, pos, look)| (pos.x, pos.y, look))
+        .collect();
+    View {
+        los,
+        lit,
+        visible,
+        seen,
+        remembered,
     }
+}
+
+/// Keeps what `look` found: adds `visible` to `seen` and re-remembers the
+/// items on every visible tile.
+pub(crate) fn keep(memory: &mut crate::state::Memory, view: View) {
+    memory.los = view.los;
+    memory.lit = view.lit;
+    memory.visible = view.visible;
+    for (x, y) in view.seen {
+        memory.seen.set(x, y, true);
+        memory.remembered_items.set(x, y, None);
+    }
+    for (x, y, look) in view.remembered {
+        memory.remembered_items.set(x, y, Some(look));
+    }
+}
+
+/// `look` then `keep`, for a caller that holds the whole state (generation,
+/// load, tests). Inside the bracket, call the two halves from `Resolve`.
+pub(crate) fn update(state: &mut GameState) {
+    let view = look(state);
+    keep(&mut state.memory, view);
 }
 
 /// Which tiles of `map` are visible from `origin` within `radius`. Anything

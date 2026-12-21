@@ -126,40 +126,37 @@ pub(crate) fn morale(state: &GameState, actor: Entity) -> Option<Command> {
 }
 
 /// `Command::Break` applier: `actor` runs.
-pub(crate) fn break_off(state: &mut GameState, actor: Entity) {
-    let toward = state
-        .part::<Position>(actor)
-        .map(|p| *p)
-        .and_then(|me| rally_target(state, actor, me));
-    state.give(
-        actor,
-        Fleeing {
-            chased: state.now,
-            toward,
-        },
-    );
-    if in_view(&state.sight(), actor) {
-        let line = Subject::of(state.reads(), actor).sentence("run", "");
-        state.log.push(line);
+pub(crate) fn break_off(r: &mut Resolve<'_>, actor: Entity) {
+    let me = r.state().part::<Position>(actor).map(|p| *p);
+    let toward = me.and_then(|me| rally_target(r.state(), actor, me));
+    let chased = r.state().now;
+    r.give(actor, Fleeing { chased, toward });
+    if in_view(&r.state().sight(), actor) {
+        let line = Subject::of(r.state().reads(), actor).sentence("run", "");
+        r.beside().log.push(line);
     }
 }
 
 /// `Command::Stand` applier: `actor` has nowhere left to run and turns on the
 /// enemy at its elbow. Its flight ends; it has steadied, and fights desperately
 /// for a while (`LastStand`, once, however often it stands).
-pub(crate) fn stand(state: &mut GameState, actor: Entity) {
-    if state.take::<Fleeing>(actor).is_none() {
+pub(crate) fn stand(r: &mut Resolve<'_>, actor: Entity) {
+    if r.take::<Fleeing>(actor).is_none() {
         return;
     }
-    state.give(actor, Steadied);
-    let now = state.now;
-    let standing = state
+    r.give(actor, Steadied);
+    let now = r.state().now;
+    let standing = r
+        .state()
         .select::<(&EffectTarget, &Timed)>()
         .with::<&Desperate>()
         .iter()
         .any(|(target, timed)| target.0 == actor && timed.is_active(now));
-    if !standing && let Some(blueprint) = state.blueprints.id("LastStand") {
-        state.commands.push_back(
+    let blueprint = (!standing)
+        .then(|| r.state().blueprints.id("LastStand"))
+        .flatten();
+    if let Some(blueprint) = blueprint {
+        r.push(
             ApplyEffect {
                 target: actor,
                 blueprint,
@@ -168,39 +165,40 @@ pub(crate) fn stand(state: &mut GameState, actor: Entity) {
             .into(),
         );
     }
-    let me = state.part::<Position>(actor).map(|p| *p);
-    let foe = me.and_then(|me| nearest_enemy(state, actor, me));
+    let me = r.state().part::<Position>(actor).map(|p| *p);
+    let foe = me.and_then(|me| nearest_enemy(r.state(), actor, me));
     if let Some((foe, _)) = foe
-        && in_view(&state.sight(), actor)
+        && in_view(&r.state().sight(), actor)
     {
-        let whom = Subject::of(state.reads(), foe);
+        let whom = Subject::of(r.state().reads(), foe);
         let line =
-            Subject::of(state.reads(), actor).sentence("turn", &format!("on {}", whom.noun()));
-        state.log.push(line);
+            Subject::of(r.state().reads(), actor).sentence("turn", &format!("on {}", whom.noun()));
+        r.beside().log.push(line);
     }
 }
 
 /// `Command::Rally` applier: `actor` has reached the kin it ran for. It
 /// raises the alarm (dozers within `ALARM_RADIUS` wake), hands its quarry to
 /// every awake ally within that radius that has none, and steadies.
-pub(crate) fn rally(state: &mut GameState, actor: Entity) {
-    if state.take::<Fleeing>(actor).is_none() {
+pub(crate) fn rally(r: &mut Resolve<'_>, actor: Entity) {
+    if r.take::<Fleeing>(actor).is_none() {
         return;
     }
-    state.give(actor, Steadied);
-    let Some(me) = state.part::<Position>(actor).map(|p| *p) else {
+    r.give(actor, Steadied);
+    let Some(me) = r.state().part::<Position>(actor).map(|p| *p) else {
         return;
     };
-    let quarry = nearest_enemy(state, actor, me)
+    let quarry = nearest_enemy(r.state(), actor, me)
         .map(|(_, enemy)| (enemy.x, enemy.y))
-        .or_else(|| state.part::<Quarry>(actor).map(|q| q.at));
-    crate::sleep::alarm(state, actor);
+        .or_else(|| r.state().part::<Quarry>(actor).map(|q| q.at));
+    crate::sleep::alarm(r, actor);
     let Some(at) = quarry else {
         return;
     };
 
-    let side = side::side(state.reads(), actor);
-    let mut allies: Vec<(SpawnSeq, Entity)> = state
+    let side = side::side(r.state().reads(), actor);
+    let mut allies: Vec<(SpawnSeq, Entity)> = r
+        .state()
         .select::<(Entity, &Position, &SpawnSeq)>()
         .with::<&Health>()
         .without::<&Dead>()
@@ -210,13 +208,13 @@ pub(crate) fn rally(state: &mut GameState, actor: Entity) {
         .filter(|&(other, pos, _)| {
             other != actor
                 && chebyshev(me, *pos) <= crate::sleep::ALARM_RADIUS
-                && side::side(state.reads(), other) == side
+                && side::side(r.state().reads(), other) == side
         })
         .map(|(other, _, seq)| (*seq, other))
         .collect();
     allies.sort_unstable();
     for (_, ally) in allies {
-        state.commands.push_back(Command::Notice {
+        r.push(Command::Notice {
             actor: ally,
             at: Some(at),
         });
@@ -232,13 +230,13 @@ pub(crate) fn chased(r: &mut Resolve<'_>, actor: Entity) {
 }
 
 /// `Command::Steady` applier: `actor` has calmed and goes back to its quarry.
-pub(crate) fn steady(state: &mut GameState, actor: Entity) {
-    if state.take::<Fleeing>(actor).is_none() {
+pub(crate) fn steady(r: &mut Resolve<'_>, actor: Entity) {
+    if r.take::<Fleeing>(actor).is_none() {
         return;
     }
-    state.give(actor, Steadied);
-    if in_view(&state.sight(), actor) {
-        let line = Subject::of(state.reads(), actor).sentence("steady", "");
-        state.log.push(line);
+    r.give(actor, Steadied);
+    if in_view(&r.state().sight(), actor) {
+        let line = Subject::of(r.state().reads(), actor).sentence("steady", "");
+        r.beside().log.push(line);
     }
 }
