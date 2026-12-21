@@ -155,8 +155,8 @@ pub use crate::base::components::{
     Stats, Throwable,
 };
 
+pub use crate::base::telling::{Bar, Deepest, Epitaph, Ledger};
 pub use crate::damage_type::{Armor, DamageTypeId, DamageTypes};
-pub use crate::telling::{Bar, Deepest, Epitaph, Ledger};
 pub use crate::worth::Worth;
 
 pub use crate::base::health::{BaseHealth, Health};

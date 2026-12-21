@@ -11,8 +11,8 @@
 //! is checked and turned into a `BlueprintId` at load, so a typo fails
 //! loading instead of surfacing mid-game.
 
-use crate::camp::{self, Camp};
-use crate::dungeon::{self, Dungeon};
+use crate::base::camp::{self, Camp};
+use crate::base::dungeon::{self, Dungeon};
 use crate::origin::OriginDef;
 use crate::phase::Phase;
 use crate::tiles::Tiles;
@@ -24,7 +24,8 @@ use hecs::EntityBuilder;
 use ron::extensions::Extensions;
 use serde::{Deserialize, Serialize};
 
-use crate::discovery::{self, Discovery, DiscoveryDef};
+use crate::base::discovery::{self, Discovery, DiscoveryDef};
+use crate::base::technique::{Missing, Names, RiderDef, TechniqueDef};
 use crate::entity::{
     Ability, Braced, Called, Crumbles, Delivers, Descends, Desperate, Draws, Eyes, Furniture,
     Glimpse, Hardiness, Hazard, Held, Hold, Holds, KeepsClear, Keepsake, Lasts, Lays, Material,
@@ -45,7 +46,6 @@ use crate::entity::{
 use crate::equipment::free_part;
 use crate::skill::{SkillBook, xp_for};
 use crate::style::StyleDef;
-use crate::technique::{Missing, Names, RiderDef, TechniqueDef};
 
 pub use crate::base::blueprint::{BlueprintError, BlueprintId};
 
@@ -256,7 +256,7 @@ pub struct Blueprints {
     crafting: crate::craft::Crafting,
     /// What told text is built from (`data/telling/`, docs/plans/telling.md); empty for content
     /// without any, which then tells nothing.
-    telling: crate::telling::Words,
+    telling: crate::base::telling::Words,
     /// Why an action may be refused (`data/reasons.ron`, ADR 0037).
     reasons: crate::base::reasons::Reasons,
     /// What to tell a newcomer the first time a thing happens (`data/hints.ron`).
@@ -457,10 +457,13 @@ impl Blueprints {
             })
             .and_then(Blueprints::checked_lays)
             .and_then(|blueprints| {
-                blueprints.with_telling(content.require::<crate::telling::Words>()?.clone())
+                blueprints.with_telling(content.require::<crate::base::telling::Words>()?.clone())
             })
             .and_then(|blueprints| {
-                let camp = camp::load(content.require::<crate::camp::CampFile>()?, &blueprints)?;
+                let camp = camp::load(
+                    content.require::<crate::base::camp::CampFile>()?,
+                    &blueprints,
+                )?;
                 Ok(blueprints.with_camp(camp))
             })
             .and_then(|blueprints| {
@@ -665,7 +668,7 @@ impl Blueprints {
             origins: Vec::new(),
             legacy: crate::legacy::Legacy::default(),
             crafting: crate::craft::Crafting::default(),
-            telling: crate::telling::Words::default(),
+            telling: crate::base::telling::Words::default(),
             reasons: crate::base::reasons::Reasons::default(),
             hints: crate::hint::Hints::default(),
             rarities: crate::rarity::Rarities::default(),
@@ -847,7 +850,7 @@ impl Blueprints {
             return bad(format!("a spark grants unknown recipe {name:?}"));
         }
         for discovery in &self.discoveries {
-            if let crate::discovery::Granted::Recipe(name) = &discovery.grants
+            if let crate::base::discovery::Granted::Recipe(name) = &discovery.grants
                 && !recipe_known(name)
             {
                 return bad(format!(
@@ -1104,7 +1107,10 @@ impl Blueprints {
 
     /// Takes telling's words, checking the traces against the blueprints: a family's file is
     /// a blueprint's, and `_.ron` names no creature that lives in a dungeon.
-    fn with_telling(mut self, telling: crate::telling::Words) -> Result<Self, BlueprintError> {
+    fn with_telling(
+        mut self,
+        telling: crate::base::telling::Words,
+    ) -> Result<Self, BlueprintError> {
         telling
             .traces
             .check_names(&self)
@@ -1119,7 +1125,7 @@ impl Blueprints {
     }
 
     /// The words told text is built from.
-    pub fn telling(&self) -> &crate::telling::Words {
+    pub fn telling(&self) -> &crate::base::telling::Words {
         &self.telling
     }
 

@@ -3,9 +3,6 @@ base	command	assembly	2	slice 7: Attack, Move and Wait sit in assembly until sli
 base	command	spell	1	slice 7: moved command names spell; closes in slice 8 when spell's types move to base
 base	command	strike	1	slice 7: moved command names strike; closes in slice 8 when strike's types move to base
 base	command	verbs	1	slice 7: moved command names verbs; closes in slice 10 when verbs's types move to base
-base	blueprints	camp	3	slice 11f: Blueprints names Settlement, Camp; closes when its types move to base (11h to 11j)
-base	blueprints	discovery	1	slice 11f: Blueprints names Discovery, DiscoveryDef; closes when its types move to base (11h to 11j)
-base	blueprints	dungeon	1	slice 11f: Blueprints names Dungeon; closes when its types move to base (11h to 11j)
 base	event	fov	1	open
 base	input	view	1	open
 base	resolve	spawn	1	slice 5: Resolve::spawn; closes when spawn's Spawn moves to base
