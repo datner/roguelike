@@ -3,6 +3,7 @@
 //! Edges leaving the set are listed in `scripts/cut-edges.tsv`, which only shrinks.
 
 pub(crate) mod action;
+pub(crate) mod cache;
 pub mod cell;
 pub(crate) mod combat;
 pub mod command;

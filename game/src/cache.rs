@@ -12,12 +12,7 @@ use crate::fx::Fx;
 use crate::reason::ReasonId;
 use crate::state::GameState;
 
-/// `actor` took `item`, one of a cache's offered finds: the rest of its group are lost.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Forfeit {
-    pub actor: Entity,
-    pub item: Entity,
-}
+pub(crate) use crate::base::cache::Forfeit;
 
 impl From<Forfeit> for crate::command::Command {
     fn from(verb: Forfeit) -> Self {
