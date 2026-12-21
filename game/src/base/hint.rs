@@ -7,6 +7,7 @@
 
 use serde::Deserialize;
 
+use crate::base::resolve::Resolve;
 use crate::blueprint::BlueprintError;
 use crate::state::{GameState, LineKind};
 
@@ -119,6 +120,13 @@ pub(crate) fn fire(state: &mut GameState, trigger: Trigger) {
     keep(&mut state.log, &mut state.kept, fresh);
 }
 
+/// `fire` for a caller holding the mutation capability: the same two steps, narrow.
+pub(crate) fn fire_in(r: &mut Resolve<'_>, trigger: Trigger) {
+    let fresh = fresh(r.state(), trigger);
+    let beside = r.beside();
+    keep(beside.log, beside.kept, fresh);
+}
+
 /// The (key, text) of each hint of `trigger` not yet seen, in blueprint order.
 pub(crate) fn fresh(state: &GameState, trigger: Trigger) -> Vec<(String, String)> {
     state
@@ -147,21 +155,25 @@ pub(crate) fn keep(
 /// After the player's view is refreshed (`Command::UpdateFov`): what the first sight of a
 /// hostile, a wind-up's ground or being outnumbered explains. Each check runs only while its
 /// hint is unseen.
-pub(crate) fn sight(state: &mut GameState) {
-    if pending(state, Trigger::HostileSeen) && !crate::ai::intents(state).is_empty() {
-        fire(state, Trigger::HostileSeen);
+pub(crate) fn sight(r: &mut Resolve<'_>) {
+    if pending(r.state(), Trigger::HostileSeen) && !crate::ai::intents(r.state()).is_empty() {
+        fire_in(r, Trigger::HostileSeen);
     }
-    if pending(state, Trigger::Telegraph) && !crate::technique::telegraphed(state).is_empty() {
-        fire(state, Trigger::Telegraph);
-    }
-    if pending(state, Trigger::Outnumbered) && crate::combat::outnumbered(state, state.player) > 0 {
-        fire(state, Trigger::Outnumbered);
-    }
-    if pending(state, Trigger::FirstSign)
-        && let Some(at) = crate::vault::sign_seen(state)
+    if pending(r.state(), Trigger::Telegraph)
+        && !crate::technique::telegraphed(r.state()).is_empty()
     {
-        fire(state, Trigger::FirstSign);
-        state.fx.push(crate::fx::Fx::Sign { at });
+        fire_in(r, Trigger::Telegraph);
+    }
+    if pending(r.state(), Trigger::Outnumbered)
+        && crate::combat::outnumbered(r.state(), r.state().player) > 0
+    {
+        fire_in(r, Trigger::Outnumbered);
+    }
+    if pending(r.state(), Trigger::FirstSign)
+        && let Some(at) = crate::vault::sign_seen(r.state())
+    {
+        fire_in(r, Trigger::FirstSign);
+        r.beside().fx.push(crate::fx::Fx::Sign { at });
     }
 }
 

@@ -8,18 +8,20 @@ use crate::state::GameState;
 /// After the player's view is refreshed: on a bottom floor, every living guardian of the phase
 /// in view is met. Sight only, as `lore::sight` is. The lineage keeps the blueprint name
 /// (`Made`), never the display name.
-pub(crate) fn meet(state: &mut GameState) {
-    let Place::Floor { dungeon, floor, .. } = &state.place else {
-        return;
+/// The guardians of the phase in view on a bottom floor, by blueprint name.
+pub(crate) fn look(state: &GameState) -> Vec<String> {
+    let (dungeon, floor) = match &state.place {
+        Place::Floor { dungeon, floor, .. } => (dungeon.clone(), *floor),
+        _ => return Vec::new(),
     };
     let Some(phase) = crate::phase::current(state).map(|phase| phase.key.clone()) else {
-        return;
+        return Vec::new();
     };
-    let Some(dungeon) = state.blueprints.dungeon(dungeon) else {
-        return;
+    let Some(dungeon) = state.blueprints.dungeon(&dungeon) else {
+        return Vec::new();
     };
-    if !dungeon.is_bottom(*floor) {
-        return;
+    if !dungeon.is_bottom(floor) {
+        return Vec::new();
     }
     let guardians: Vec<String> = dungeon
         .bottom_guardians(&phase)
@@ -27,7 +29,7 @@ pub(crate) fn meet(state: &mut GameState) {
         .map(str::to_string)
         .collect();
     let player = state.player;
-    let met: Vec<String> = state
+    state
         .select::<(hecs::Entity, &Position, &Made)>()
         .without::<&Dead>()
         .iter()
@@ -37,8 +39,19 @@ pub(crate) fn meet(state: &mut GameState) {
                 && guardians.contains(&made.0)
         })
         .map(|(_, _, made)| made.0.clone())
-        .collect();
-    state.kept.met_guardians.extend(met);
+        .collect()
+}
+
+/// Keeps the guardians `look` met: the lineage remembers them forever.
+pub(crate) fn keep(kept: &mut crate::state::Kept, met: Vec<String>) {
+    kept.met_guardians.extend(met);
+}
+
+/// `look` then `keep`, for a caller that holds the whole state (generation,
+/// tests). Inside the bracket, call the two halves from `Resolve`.
+pub(crate) fn meet(state: &mut GameState) {
+    let met = look(state);
+    keep(&mut state.kept, met);
 }
 
 #[cfg(test)]

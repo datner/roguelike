@@ -287,13 +287,13 @@ fn apply_bookkeeping(r: &mut Resolve<'_>, command: Command) {
         Command::UpdateFov => {
             let view = fov::look(r.state());
             fov::keep(r.beside().memory, view);
-            let state = r.state_mut();
-            crate::lore::sight(state);
-            crate::bottom::meet(state);
-            crate::sleep::note(state);
-            crate::hint::sight(state);
+            let met = crate::bottom::look(r.state());
+            crate::bottom::keep(r.beside().kept, met);
+            crate::sleep::note_in(r);
+            crate::hint::sight(r);
+            crate::lore::sight(r);
         }
-        Command::FindItems(finder) => find_items(r.state_mut(), finder),
+        Command::FindItems(finder) => find_items(r, finder),
         Command::KeepLedger(_) => crate::telling::ledger::keep(r.state_mut()),
     }
 }

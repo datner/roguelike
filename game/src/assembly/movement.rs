@@ -494,20 +494,20 @@ fn stumbles_resolve(r: &mut Resolve<'_>, chance_bp: Option<u32>) -> bool {
 }
 
 /// Announces each floor item under `finder` the first time they stand on it.
-pub(super) fn find_items(state: &mut GameState, finder: Entity) {
-    let new: Vec<Entity> = floor_items_under(state, finder)
+pub(super) fn find_items(r: &mut Resolve<'_>, finder: Entity) {
+    let new: Vec<Entity> = floor_items_under(r.state(), finder)
         .into_iter()
         .filter(|&item| {
-            !state
+            !r.state()
                 .entity(item)
                 .is_some_and(|view| view.satisfies::<&Found>())
         })
         .collect();
     for item in new {
-        let what = Subject::of(state.reads(), item);
-        let message = Subject::of(state.reads(), finder).sentence("find", what.noun());
-        state.log.push(message);
-        state.give(item, Found);
+        let what = Subject::of(r.state().reads(), item);
+        let message = Subject::of(r.state().reads(), finder).sentence("find", what.noun());
+        r.beside().log.push(message);
+        r.give(item, Found);
     }
 }
 

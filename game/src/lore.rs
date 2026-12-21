@@ -5,7 +5,7 @@
 
 use hecs::Entity;
 
-use crate::base::resolve::Mutate;
+use crate::base::resolve::{Mutate, Resolve};
 use crate::entity::{
     Attuned, Bleeding, DamageTypes, Dead, Health, Item, Learner, Name, Note, Position,
     Regeneration, Sighted, SpawnSeq, Spell, SpellDamage, Timed,
@@ -25,27 +25,36 @@ const ARMOR_FROM: u32 = 3;
 /// After the player's view is refreshed: every kind of creature in view
 /// for the first time teaches Beast lore. Novelty, not stakes: it never
 /// inspires a discovery.
-pub(crate) fn sight(state: &mut GameState) {
-    let player = state.player;
-    let Some(core) = state.blueprints.skills().core() else {
+pub(crate) fn sight(r: &mut Resolve<'_>) {
+    let player = r.state().player;
+    let Some(beast_lore) = r
+        .state()
+        .blueprints
+        .skills()
+        .core()
+        .map(|core| core.beast_lore)
+    else {
         return;
     };
-    if !state
+    if !r
+        .state()
         .entity(player)
         .is_some_and(|view| view.has::<Learner>())
     {
         return;
     }
-    let mut sighted = state
+    let mut sighted = r
+        .state()
         .part::<Sighted>(player)
         .map(|s| (*s).clone())
         .unwrap_or_default();
-    let mut new: Vec<String> = state
+    let mut new: Vec<String> = r
+        .state()
         .select::<(hecs::Entity, &Position, &Name, &Health)>()
         .without::<&Dead>()
         .iter()
         .filter(|&(entity, pos, ..)| {
-            entity != player && state.memory.visible.get(pos.x, pos.y) == Some(&true)
+            entity != player && r.state().memory.visible.get(pos.x, pos.y) == Some(&true)
         })
         .map(|(_, _, name, _)| name.0.clone())
         .filter(|name| !sighted.0.contains(name))
@@ -58,8 +67,8 @@ pub(crate) fn sight(state: &mut GameState) {
     let xp = FIRST_SIGHT_XP * u32::try_from(new.len()).unwrap_or(u32::MAX);
     sighted.0.extend(new);
     sighted.0.sort();
-    state.give(player, sighted);
-    skill::gain(state, player, &[(core.beast_lore, xp)]);
+    r.give(player, sighted);
+    skill::gain_on(r, player, &[(beast_lore, xp)], player);
 }
 
 /// XP the first cast of each spell teaches Arcana.

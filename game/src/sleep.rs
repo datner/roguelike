@@ -193,20 +193,37 @@ pub(crate) fn seen_sleepers(state: &GameState, remembered: bool) -> Vec<(Entity,
 /// Says "The goblin is asleep." the first time each sleeper is in view, once
 /// ever (`Noted`), so exploring can stop on it and the player knows why it
 /// walks round.
-pub(crate) fn note(state: &mut GameState) {
-    let fresh: Vec<Entity> = seen_sleepers(state, false)
+fn look(state: &GameState) -> Vec<Entity> {
+    seen_sleepers(state, false)
         .into_iter()
         .map(|(entity, ..)| entity)
         .filter(|&entity| !state.entity(entity).is_some_and(|view| view.has::<Noted>()))
-        .collect();
-    let any = !fresh.is_empty();
+        .collect()
+}
+
+fn keep(m: &mut impl Mutate, fresh: Vec<Entity>) {
     for entity in fresh {
-        state.give(entity, Noted);
-        let line = Subject::of(state.reads(), entity).sentence("be", "asleep");
-        state.log.push(line);
+        m.give(entity, Noted);
+        let line = Subject::of(m.reads(), entity).sentence("be", "asleep");
+        m.beside().log.push(line);
     }
+}
+
+pub(crate) fn note(state: &mut GameState) {
+    let fresh = look(state);
+    let any = !fresh.is_empty();
+    keep(state, fresh);
     if any {
         crate::hint::fire(state, crate::hint::Trigger::SleeperSeen);
+    }
+}
+
+pub(crate) fn note_in(r: &mut Resolve<'_>) {
+    let fresh = look(r.state());
+    let any = !fresh.is_empty();
+    keep(r, fresh);
+    if any {
+        crate::hint::fire_in(r, crate::hint::Trigger::SleeperSeen);
     }
 }
 
