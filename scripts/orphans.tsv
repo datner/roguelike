@@ -14,7 +14,7 @@ game/src/base/command/tests.rs 39 13f
 game/src/base/craft.rs 96 13f
 game/src/base/damage_type.rs 2 13f
 game/src/base/discovery.rs 13 13f
-game/src/base/dungeon.rs 15 13f
+game/src/base/dungeon.rs 14 13f
 game/src/base/equipment.rs 8 13f
 game/src/base/explain.rs 6 13f
 game/src/base/find.rs 7 13f

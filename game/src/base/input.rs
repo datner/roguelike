@@ -5,6 +5,9 @@ use hecs::Entity;
 use crate::base::entity::SpawnSeq;
 use crate::base::state::Reads;
 
+/// The most slots a recipe has, so a craft's choices fit in a `Command`.
+pub const MAX_SLOTS: usize = 3;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Dir {
     N,

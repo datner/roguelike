@@ -19,7 +19,6 @@ use crate::base::time::{Tick, Timer};
 use crate::base::view;
 use crate::map::Map;
 use crate::rng::Rngs;
-use crate::vault;
 
 /// The primitives of the mutation capability, one trait for what holds it: `Resolve` (an
 /// applier's), `Building` (a world under construction) and `GameState` itself, which code that
@@ -78,7 +77,7 @@ pub(crate) struct Beside<'a> {
     pub dives: &'a mut u32,
     pub phase: &'a mut String,
     pub kept: &'a mut Kept,
-    pub vaults: &'a mut Vec<vault::Placed>,
+    pub vaults: &'a mut Vec<crate::base::floor::Placed>,
     pub halls: &'a mut Vec<Vec<(i32, i32)>>,
     pub explore_slivers: &'a mut bool,
     pub last_hurt: &'a mut Option<(String, i32, bool, bool)>,

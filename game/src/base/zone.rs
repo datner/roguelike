@@ -8,7 +8,7 @@ use rand::RngExt;
 use rand_pcg::Pcg64;
 use serde::Deserialize;
 
-use crate::base::dungeon::Amount;
+use crate::base::curve::Amount;
 use crate::input::Dir;
 use crate::map::{Grid, Map, Tile, floor_candidates};
 use crate::rng::stream;

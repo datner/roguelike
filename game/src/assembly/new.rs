@@ -148,7 +148,7 @@ impl GameState {
             &phase,
             1,
             1,
-            Some(&crate::dive::Stamp {
+            Some(&crate::base::vault::Stamp {
                 vaults: blueprints.vaults(),
                 rarities: blueprints.rarities(),
                 first: false,

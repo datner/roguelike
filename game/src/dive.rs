@@ -91,7 +91,7 @@ pub(crate) struct Floor {
     pub halls: Vec<Vec<(i32, i32)>>,
 }
 
-pub(crate) use crate::base::dive::Stamp;
+use crate::base::vault::Stamp;
 
 /// Generates `floor` of `dive` into `dungeon` (`found`, keyed `dungeon`): its
 /// layout, where you arrive near the centre, the stairs down farthest

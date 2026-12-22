@@ -4,12 +4,13 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use rand::RngExt;
 use rand_pcg::Pcg64;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 use crate::base::blueprint::BlueprintError;
 use crate::base::blueprints::Blueprints;
-use crate::base::dive::{Stamp, floor_seed};
+use crate::base::dive::floor_seed;
 use crate::base::dungeon::Dungeon;
+use crate::base::rarity::Rarities;
 use crate::map::{Grid, Map, Tile};
 use crate::zone::mix;
 
@@ -43,29 +44,14 @@ pub struct Vault {
     pub site: Site,
 }
 
-/// A creature or thing a layout character lays.
-/// Exactly one of `blueprint` (it as it is) or `find` (rolled from the find table when the floor
-/// is populated, on the spawn stream); `offered` marks one of a cache's finds.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Thing {
-    #[serde(default)]
-    pub blueprint: Option<String>,
-    #[serde(default)]
-    pub find: Option<crate::base::find::FindRoll>,
-    #[serde(default)]
-    pub offered: bool,
-    #[serde(default)]
-    pub asleep: bool,
-}
+pub use crate::base::floor::{Placed, Thing};
 
-/// A vault as stamped on this floor (saved in `GameState.vaults`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Placed {
-    pub key: String,
-    /// Every tile the layout laid, kept tiles excluded.
-    pub footprint: Vec<(i32, i32)>,
-    pub things: Vec<((i32, i32), Thing)>,
+/// What `build` may stamp: the content's vaults and rarities, and whether
+/// the first dive's two are due (`GameState.kept.first_dive_fixed`).
+pub(crate) struct Stamp<'a> {
+    pub vaults: &'a BTreeMap<String, Vault>,
+    pub rarities: &'a Rarities,
+    pub first: bool,
 }
 
 /// Where a vault sits: off in a corner of the floor, or on the way to the stairs.

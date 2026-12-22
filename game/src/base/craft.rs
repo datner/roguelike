@@ -25,8 +25,7 @@ use crate::base::verbs::{Craft, Salvage as SalvageVerb};
 use crate::base::view::ItemRef;
 use crate::holding;
 
-/// The most slots a recipe has, so a craft's choices fit in a `Command`.
-pub const MAX_SLOTS: usize = 3;
+pub use crate::base::input::MAX_SLOTS;
 
 /// One property a material can have.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]

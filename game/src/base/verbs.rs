@@ -174,7 +174,7 @@ plain_rules!(Study, "Study", |v, s| {
 pub(crate) struct Craft {
     pub actor: Entity,
     pub recipe: u32,
-    pub inputs: [Option<Entity>; crate::base::craft::MAX_SLOTS],
+    pub inputs: [Option<Entity>; crate::base::input::MAX_SLOTS],
 }
 plain_rules!(Craft, "Craft", |v, s| {
     actor: v.actor,

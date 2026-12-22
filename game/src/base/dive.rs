@@ -1,11 +1,7 @@
 //! Where the player is: the place a dive put them.
 
-use std::collections::BTreeMap;
-
 use serde::{Deserialize, Serialize};
 
-use crate::base::rarity::Rarities;
-use crate::base::vault::Vault;
 use crate::base::zone::{ZoneCoord, mix, zone_seed};
 
 /// Where the player is.
@@ -50,12 +46,4 @@ pub(crate) fn floor_seed(
             y: index(floor),
         },
     )
-}
-
-/// What `build` may stamp: the content's vaults and rarities, and whether
-/// the first dive's two are due (`GameState.kept.first_dive_fixed`).
-pub(crate) struct Stamp<'a> {
-    pub vaults: &'a BTreeMap<String, Vault>,
-    pub rarities: &'a Rarities,
-    pub first: bool,
 }

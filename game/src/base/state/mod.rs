@@ -12,9 +12,9 @@ use crate::base::explore::ExploreItems;
 use crate::base::time::{Tick, Timers};
 use crate::base::view;
 use crate::event::EventRegistry;
+use crate::holding;
 use crate::map::{Grid, Map};
 use crate::rng::Rngs;
-use crate::{holding, vault};
 
 mod log;
 mod mutation;
@@ -196,7 +196,7 @@ pub struct GameState {
     pub(crate) lit_everywhere: bool,
     /// The vaults stamped on this floor (`vault.rs`): their things are placed, and their
     /// footprints kept clear of encounters. Saved.
-    pub(crate) vaults: Vec<vault::Placed>,
+    pub(crate) vaults: Vec<crate::base::floor::Placed>,
     /// The halls dug on this floor (`figure::Laid`), each its disc: where a
     /// `Spot::Hall` group stands. Saved, as `vaults` are; empty in an old save.
     #[serde(default)]

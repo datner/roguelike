@@ -3,7 +3,7 @@ title: core-free
 permalink: roguelike/plans/core-free
 type: plan
 status: open
-open_slices: 7
+open_slices: 6
 ---
 
 # Plan: core-free
@@ -69,7 +69,7 @@ Writes: `scripts/systems.py`, `scripts/check.sh`, `.pi/extensions/project-check.
 
 Done when: both runs exit as stated, `scripts/check.sh --changed` is green and runs `core`, the slice is marked done and committed.
 
-### 2. Small misfiled items move down — open (mechanical)
+### 2. Small misfiled items move down — done (mechanical)
 
 Needs: 1
 Task: T138

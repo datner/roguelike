@@ -5,7 +5,7 @@
 use hecs::Entity;
 use rand::RngExt;
 use rand_pcg::Pcg64;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 use crate::base::blueprint::{BlueprintError, BlueprintId};
 use crate::base::blueprints::{Blueprints, ComponentDef};
@@ -44,16 +44,9 @@ pub struct FindDef {
     pub tags: Vec<String>,
 }
 
-/// What a cache asks of the roll.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct FindRoll {
-    /// A rarity: nothing commoner is rolled.
-    #[serde(default)]
-    pub least: Option<String>,
-    #[serde(default)]
-    pub tags: Vec<String>,
-}
+#[allow(unused_imports)]
+// re-exported through crate::find, whose glob rustc does not count as a use
+pub use crate::base::floor::FindRoll;
 
 /// Where a find is rolled.
 #[derive(Debug, Clone, PartialEq, Eq)]
