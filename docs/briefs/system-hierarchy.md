@@ -175,7 +175,7 @@ Each system's tier below comes from what it is in the game: what it needs to exi
    The three cycles are broken (untangle) and the core's edges are closed (core-free); apply the same resolutions to what remains in the auxiliary systems.
 3. Option A's cost: systems stop taking `&GameState` and read through views, and the closed lists move to `game`. What does that do to `Reads`, `Resolve` and `Building` (ADR 0047)?
 4. Decided in `docs/plans/core-lift.md` (2026-12-22), from a fresh probe at `aab4c641`: the probe, the visibility rule (protected fields excepted), the `testing` feature with a core `fixture.rs`, `Kit` in `game`, starts as free functions in `game::start`, and the lift before the system crates.
-5. The `game-core` budget: `core-lift` proposes 25k for `game-core` and 70k for `game`. The owner decides before slice 7.
+5. The `game-core` budget: the owner approved `core-lift`'s 25k for `game-core` and 70k for `game` (2026-12-22); slice 7 writes them to `units.tsv`.
 
 ## Relations
 

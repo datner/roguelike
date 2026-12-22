@@ -62,8 +62,8 @@ Read first: `docs/briefs/system-hierarchy.md` (Compile probe, Open for the desig
 
 **Budget** (brief, items 4 and 5)
 
-- [decision] **Proposed for the owner, not applied by a builder:** in `scripts/units.tsv`, a new row `game-core 0 25000 - the kernel, closed lists and core vocabulary (docs/plans/core-lift.md)`, and `game` lowered from 110000 to 70000.
-- [why] After the move, `game-core` is 21,775 lines with its tests and `game` is 62,898. The probe doesn't yet count what slice 4 moves out, so 25k leaves room. The brief says the owner set 110k for the whole and will clamp once the crate exists. Slice 6 applies the owner's numbers and waits on them.
+- [decision] **Approved by the owner (2026-12-22); slice 7 applies it:** in `scripts/units.tsv`, a new row `game-core 0 25000 - the kernel, closed lists and core vocabulary (docs/plans/core-lift.md)`, and `game` lowered from 110000 to 70000.
+- [why] After the move, `game-core` is 21,775 lines with its tests and `game` is 62,898. The probe doesn't yet count what slice 4 moves out, so 25k leaves room. The brief says the owner set 110k for the whole and will clamp once the crate exists. The rows change at the lift, not before: `game` holds about 84k lines until then, so a 70k row would fail `check.sh units`.
 
 **Out of the old ratchets**
 
@@ -173,13 +173,11 @@ Done when: the probe's core tests run is 0 and its game tests run has no `path` 
 Needs: 2, 3, 4, 5, 6
 Task: T151
 
-Wait also for the owner's budget answer (Decisions, Budget): the main session doesn't dispatch this slice before it comes.
-
 Scout: `scripts/probe.sh core` (every run at 0), `rg -n 'cut-edges|world-uses|state-mut|orphans' scripts/units.sh scripts/check.sh`, `scripts/systems.py`'s docstring (paths it reads)
 
 Writes: `game-core/` (`Cargo.toml`, `clippy.toml`, `src/lib.rs`, `src/base/` by `git mv`), `Cargo.toml`, `game/Cargo.toml`, `game/src/base/mod.rs`, `game/src/base/technique/mod.rs`, `game/src/base/telling/mod.rs`, `scripts/core.txt` (paths now under `game-core/src/`), `scripts/systems.py`, `scripts/units.tsv`, `scripts/units.sh`, `scripts/check.sh`, the retired ratchet files and fixtures, `game/CLAUDE.md`, `game-core/CLAUDE.md` (new), `docs/decisions/0046-game-crates-and-layers.md`, `docs/MAP.md`, `docs/plans/core-lift.md`
 
-- Do for real what the probe does. Apply the owner's budget rows. Retire the text ratchets (Decisions). Point `systems.py --core` at the new paths, so `check.sh core` still runs.
+- Do for real what the probe does. Apply the approved budget rows (Decisions, Budget). Retire the text ratchets (Decisions). Point `systems.py --core` at the new paths, so `check.sh core` still runs.
 - Amend ADR 0046 with the visibility rule, the `testing` feature and the shape of `base` as a module.
 - Time a one-line edit in a system module and in `game-core` with kache off (`cargo test -p game --no-run`, two runs each), and record it in `## Measured`.
 
