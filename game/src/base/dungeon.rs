@@ -527,8 +527,20 @@ pub(crate) fn gather(
     found
 }
 
+/// The dungeons as a content table (a local type, so `Table` is not orphaned).
+#[derive(Debug, Clone)]
+pub struct Dungeons(pub BTreeMap<String, Dungeon>);
+
+impl std::ops::Deref for Dungeons {
+    type Target = BTreeMap<String, Dungeon>;
+
+    fn deref(&self) -> &BTreeMap<String, Dungeon> {
+        &self.0
+    }
+}
+
 /// Every `dungeons/*.ron`, by file stem.
-impl crate::content::Table for BTreeMap<String, Dungeon> {
+impl crate::content::Table for Dungeons {
     const NAME: &'static str = "dungeons";
 
     fn needs() -> Vec<std::any::TypeId> {
@@ -538,7 +550,7 @@ impl crate::content::Table for BTreeMap<String, Dungeon> {
         src: &dyn crate::content::Source,
         _: &crate::content::Content,
     ) -> Result<Self, BlueprintError> {
-        crate::content::folder(src, "dungeons")
+        crate::content::folder(src, "dungeons").map(Self)
     }
 }
 
@@ -546,8 +558,8 @@ impl crate::content::Table for BTreeMap<String, Dungeon> {
 fn table(blueprints: &Blueprints) -> &BTreeMap<String, Dungeon> {
     static NONE: BTreeMap<String, Dungeon> = BTreeMap::new();
     blueprints
-        .table::<BTreeMap<String, Dungeon>>()
-        .unwrap_or(&NONE)
+        .table::<Dungeons>()
+        .map_or(&NONE, |dungeons| &dungeons.0)
 }
 
 /// The dungeon `key`, if content has it.
@@ -573,7 +585,7 @@ pub(crate) fn install(
     blueprints: &mut Blueprints,
     content: &crate::base::content::Content,
 ) -> Result<(), BlueprintError> {
-    let dungeons = content.require::<BTreeMap<String, Dungeon>>()?.clone();
+    let dungeons = content.require::<Dungeons>()?.0.clone();
     *blueprints = with_dungeons(std::mem::take(blueprints), dungeons)?;
     Ok(())
 }
@@ -586,7 +598,7 @@ pub fn with_dungeons(
     for (key, dungeon) in &dungeons {
         check(key, dungeon, &blueprints)?;
     }
-    blueprints.insert_table(dungeons);
+    blueprints.insert_table(Dungeons(dungeons));
     Ok(blueprints)
 }
 

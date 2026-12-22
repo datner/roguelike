@@ -28,9 +28,21 @@ pub struct OriginDef {
     pub follow: Option<String>,
 }
 
+/// The origins as a content table (a local type, so `Table` is not orphaned).
+#[derive(Debug, Clone)]
+pub struct Origins(pub Vec<OriginDef>);
+
+impl std::ops::Deref for Origins {
+    type Target = Vec<OriginDef>;
+
+    fn deref(&self) -> &Vec<OriginDef> {
+        &self.0
+    }
+}
+
 /// `origins.ron`: at least one origin, keys unique. Checked against the
 /// blueprints by `check`.
-impl crate::content::Table for Vec<OriginDef> {
+impl crate::content::Table for Origins {
     const NAME: &'static str = "origins";
 
     fn needs() -> Vec<std::any::TypeId> {
@@ -41,7 +53,7 @@ impl crate::content::Table for Vec<OriginDef> {
         src: &dyn crate::content::Source,
         _: &crate::content::Content,
     ) -> Result<Self, BlueprintError> {
-        crate::content::required(src, "origins.ron")
+        crate::content::required(src, "origins.ron").map(Self)
     }
 }
 
@@ -49,8 +61,8 @@ impl crate::content::Table for Vec<OriginDef> {
 /// content without.
 pub fn defs(blueprints: &Blueprints) -> &[OriginDef] {
     blueprints
-        .table::<Vec<OriginDef>>()
-        .map_or(&[], Vec::as_slice)
+        .table::<Origins>()
+        .map_or(&[], |origins| origins.as_slice())
 }
 
 /// The origin `key`, if content has it.
@@ -63,7 +75,7 @@ pub(crate) fn install(
     blueprints: &mut Blueprints,
     content: &crate::base::content::Content,
 ) -> Result<(), BlueprintError> {
-    let origins = content.require::<Vec<OriginDef>>()?.clone();
+    let origins = content.require::<Origins>()?.0.clone();
     *blueprints = with_origins(std::mem::take(blueprints), origins)?;
     Ok(())
 }
@@ -74,7 +86,7 @@ pub fn with_origins(
     origins: Vec<OriginDef>,
 ) -> Result<Blueprints, BlueprintError> {
     check(&origins, &blueprints)?;
-    blueprints.insert_table(origins);
+    blueprints.insert_table(Origins(origins));
     Ok(blueprints)
 }
 

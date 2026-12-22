@@ -3,7 +3,7 @@ permalink: roguelike/plans/core-lift
 title: core-lift
 type: plan
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: core-lift
@@ -109,7 +109,7 @@ Writes: `game/src/base/blueprints.rs`, `game/src/base/style_def.rs`, `game/src/b
 
 Done when: the probe's core lib run is 0 (the slice-1 script, or `cargo check -p game` here if slice 1 hasn't landed); `cargo test -p game` passes with the count unchanged; `scripts/check.sh --changed` is green; committed.
 
-### 3. Content tables as newtypes — open (development)
+### 3. Content tables as newtypes — done (development)
 
 Needs: none
 Task: T147

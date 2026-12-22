@@ -129,9 +129,7 @@ impl crate::content::Table for CampFile {
     const NAME: &'static str = "camp";
 
     fn needs() -> Vec<std::any::TypeId> {
-        vec![std::any::TypeId::of::<
-            BTreeMap<String, crate::base::dungeon::Dungeon>,
-        >()]
+        vec![std::any::TypeId::of::<crate::base::dungeon::Dungeons>()]
     }
 
     fn build(

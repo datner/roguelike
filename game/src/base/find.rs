@@ -56,8 +56,20 @@ pub struct Here {
     pub phase: String,
 }
 
+/// The find table as a content table (a local type, so `Table` is not orphaned).
+#[derive(Debug, Clone)]
+pub struct Finds(pub Vec<FindDef>);
+
+impl std::ops::Deref for Finds {
+    type Target = Vec<FindDef>;
+
+    fn deref(&self) -> &Vec<FindDef> {
+        &self.0
+    }
+}
+
 /// `finds.ron` when it exists, else an empty table (content then scatters uniformly).
-impl crate::content::Table for Vec<FindDef> {
+impl crate::content::Table for Finds {
     const NAME: &'static str = "finds";
 
     fn needs() -> Vec<std::any::TypeId> {
@@ -68,15 +80,17 @@ impl crate::content::Table for Vec<FindDef> {
         src: &dyn crate::content::Source,
         _: &crate::content::Content,
     ) -> Result<Self, BlueprintError> {
-        Ok(crate::content::optional(src, "finds.ron")?.unwrap_or_default())
+        Ok(Self(
+            crate::content::optional(src, "finds.ron")?.unwrap_or_default(),
+        ))
     }
 }
 
 /// The find table, in `data/finds.ron`'s order; empty when content has none.
 pub fn finds(blueprints: &Blueprints) -> &[FindDef] {
     blueprints
-        .table::<Vec<FindDef>>()
-        .map_or(&[], Vec::as_slice)
+        .table::<Finds>()
+        .map_or(&[], |finds| finds.as_slice())
 }
 
 /// The assembly's load step for finds: each checked (so after the rarities,
@@ -85,7 +99,7 @@ pub(crate) fn install(
     blueprints: &mut Blueprints,
     content: &crate::base::content::Content,
 ) -> Result<(), BlueprintError> {
-    let table = content.require::<Vec<FindDef>>()?.clone();
+    let table = content.require::<Finds>()?.0.clone();
     *blueprints = with_finds(std::mem::take(blueprints), table)?;
     Ok(())
 }
@@ -98,7 +112,7 @@ pub fn with_finds(
     for (at, def) in table.iter().enumerate() {
         check(at, def, &blueprints)?;
     }
-    blueprints.insert_table(table);
+    blueprints.insert_table(Finds(table));
     Ok(blueprints)
 }
 

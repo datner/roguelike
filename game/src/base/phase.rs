@@ -53,7 +53,9 @@ pub struct Phase {
 /// The phases the world turns through, in order (`data/phases.ron`); empty
 /// for content without.
 pub fn list(blueprints: &Blueprints) -> &[Phase] {
-    blueprints.table::<Vec<Phase>>().map_or(&[], Vec::as_slice)
+    blueprints
+        .table::<Phases>()
+        .map_or(&[], |phases| phases.as_slice())
 }
 
 /// The assembly's load step for phases: checked, then kept. Before the
@@ -62,7 +64,7 @@ pub(crate) fn install(
     blueprints: &mut Blueprints,
     content: &crate::base::content::Content,
 ) -> Result<(), BlueprintError> {
-    let phases = content.require::<Vec<Phase>>()?.clone();
+    let phases = content.require::<Phases>()?.0.clone();
     *blueprints = with_phases(std::mem::take(blueprints), phases)?;
     Ok(())
 }
@@ -94,7 +96,7 @@ pub fn with_phases(
             }
         }
     }
-    blueprints.insert_table(phases);
+    blueprints.insert_table(Phases(phases));
     Ok(blueprints)
 }
 
@@ -363,8 +365,20 @@ pub(crate) fn grown(value: i64, pct: u32) -> i64 {
     value + value * i64::from(pct) / 100
 }
 
+/// The phases as a content table (a local type, so `Table` is not orphaned).
+#[derive(Debug, Clone)]
+pub struct Phases(pub Vec<Phase>);
+
+impl std::ops::Deref for Phases {
+    type Target = Vec<Phase>;
+
+    fn deref(&self) -> &Vec<Phase> {
+        &self.0
+    }
+}
+
 /// `phases.ron`; at least one phase, keys unique.
-impl crate::content::Table for Vec<Phase> {
+impl crate::content::Table for Phases {
     const NAME: &'static str = "phases";
 
     fn needs() -> Vec<std::any::TypeId> {
@@ -382,7 +396,7 @@ impl crate::content::Table for Vec<Phase> {
             ));
         }
         check(&phases)?;
-        Ok(phases)
+        Ok(Self(phases))
     }
 }
 
@@ -619,7 +633,7 @@ pub(crate) mod tests {
     /// The data's phases, read under the game's own damage types (their
     /// elements are names).
     fn shipped(data: &std::path::Path) -> Vec<Phase> {
-        crate::content::table::<Vec<Phase>>(data).unwrap()
+        crate::content::table::<Phases>(data).unwrap().0
     }
 
     #[test]

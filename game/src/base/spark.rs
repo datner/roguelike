@@ -24,7 +24,16 @@ fn discovery_grant(grant: &SparkGrant) -> Option<Grant> {
 }
 
 /// `data/sparks.ron`: each domain's entries, in the order they are tried.
-pub type SparkTable = BTreeMap<Domain, Vec<SparkEntry>>;
+#[derive(Debug, Clone)]
+pub struct SparkTable(pub BTreeMap<Domain, Vec<SparkEntry>>);
+
+impl std::ops::Deref for SparkTable {
+    type Target = BTreeMap<Domain, Vec<SparkEntry>>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
 
 /// A spark entry after load: every name resolved.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,7 +77,7 @@ impl crate::content::Table for SparkTable {
         src: &dyn crate::content::Source,
         _: &crate::content::Content,
     ) -> Result<Self, BlueprintError> {
-        crate::content::required(src, "sparks.ron")
+        crate::content::required(src, "sparks.ron").map(Self)
     }
 }
 
@@ -186,7 +195,7 @@ pub(crate) fn resolve_table(
     blueprints: &Blueprints,
 ) -> Result<BTreeMap<Domain, Vec<Gift>>, BlueprintError> {
     let mut resolved = BTreeMap::new();
-    for (domain, entries) in table {
+    for (domain, entries) in table.0 {
         let gifts = entries
             .iter()
             .map(|entry| resolve(entry, blueprints))

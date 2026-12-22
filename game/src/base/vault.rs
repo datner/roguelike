@@ -101,8 +101,8 @@ pub(crate) fn mark(ch: char) -> Mark {
 pub fn vaults(blueprints: &Blueprints) -> &BTreeMap<String, Vault> {
     static NONE: BTreeMap<String, Vault> = BTreeMap::new();
     blueprints
-        .table::<BTreeMap<String, Vault>>()
-        .unwrap_or(&NONE)
+        .table::<Vaults>()
+        .map_or(&NONE, |vaults| &vaults.0)
 }
 
 /// The assembly's load step for vaults: checked against the blueprints,
@@ -111,7 +111,7 @@ pub(crate) fn install(
     blueprints: &mut Blueprints,
     content: &crate::base::content::Content,
 ) -> Result<(), BlueprintError> {
-    let table = content.require::<BTreeMap<String, Vault>>()?.clone();
+    let table = content.require::<Vaults>()?.0.clone();
     *blueprints = with_vaults(std::mem::take(blueprints), table)?;
     Ok(())
 }
@@ -124,7 +124,7 @@ pub fn with_vaults(
     for (key, vault) in &table {
         check(key, vault, &blueprints)?;
     }
-    blueprints.insert_table(table);
+    blueprints.insert_table(Vaults(table));
     Ok(blueprints)
 }
 
@@ -223,8 +223,20 @@ pub(crate) fn check(
     Ok(())
 }
 
+/// The vaults as a content table (a local type, so `Table` is not orphaned).
+#[derive(Debug, Clone)]
+pub struct Vaults(pub BTreeMap<String, Vault>);
+
+impl std::ops::Deref for Vaults {
+    type Target = BTreeMap<String, Vault>;
+
+    fn deref(&self) -> &BTreeMap<String, Vault> {
+        &self.0
+    }
+}
+
 /// `vaults/*.ron` when the folder exists, else none.
-impl crate::content::Table for BTreeMap<String, Vault> {
+impl crate::content::Table for Vaults {
     const NAME: &'static str = "vaults";
 
     fn needs() -> Vec<std::any::TypeId> {
@@ -235,7 +247,7 @@ impl crate::content::Table for BTreeMap<String, Vault> {
         src: &dyn crate::content::Source,
         _: &crate::content::Content,
     ) -> Result<Self, BlueprintError> {
-        crate::content::folder(src, "vaults")
+        crate::content::folder(src, "vaults").map(Self)
     }
 }
 
@@ -884,7 +896,7 @@ mod tests {
 
     #[test]
     fn no_vault_directory_means_none() {
-        let none = <BTreeMap<String, Vault> as crate::content::Table>::build(
+        let none = <Vaults as crate::content::Table>::build(
             &crate::content::Files::default(),
             &crate::content::Content::default(),
         );
@@ -894,11 +906,10 @@ mod tests {
     #[test]
     fn every_shipped_vault_finds_a_site() {
         let data = crate::testkit::data();
-        let vaults = crate::content::table::<BTreeMap<String, Vault>>(&data).unwrap();
-        let dungeons =
-            crate::content::table::<BTreeMap<String, crate::dungeon::Dungeon>>(&data).unwrap();
+        let vaults = crate::content::table::<Vaults>(&data).unwrap();
+        let dungeons = crate::content::table::<crate::dungeon::Dungeons>(&data).unwrap();
         let rarities = crate::rarity::Rarities::default();
-        for (key, vault) in &vaults {
+        for (key, vault) in &vaults.0 {
             if FIRST_DIVE.contains(&key.as_str()) {
                 continue;
             }
@@ -935,11 +946,10 @@ mod tests {
     #[test]
     fn every_rolled_vault_fits_somewhere() {
         let data = crate::testkit::data();
-        let vaults = crate::content::table::<BTreeMap<String, Vault>>(&data).unwrap();
-        let dungeons =
-            crate::content::table::<BTreeMap<String, crate::dungeon::Dungeon>>(&data).unwrap();
+        let vaults = crate::content::table::<Vaults>(&data).unwrap();
+        let dungeons = crate::content::table::<crate::dungeon::Dungeons>(&data).unwrap();
         let rarities = crate::rarity::Rarities::default();
-        for (key, vault) in &vaults {
+        for (key, vault) in &vaults.0 {
             if FIRST_DIVE.contains(&key.as_str()) {
                 continue;
             }

@@ -3,7 +3,6 @@
 //! tables and leaves the rest here (ADR 0042, superseding note;
 //! docs/plans/core-free.md, Decisions).
 
-use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::base::blueprint::BlueprintError;
@@ -31,14 +30,10 @@ pub fn loader() -> Loader {
     use crate::base::camp::{CampFile, Settlement};
     use crate::base::craft::Crafting;
     use crate::base::discovery::DiscoveryDefs;
-    use crate::base::dungeon::Dungeon;
     use crate::base::explain::ExplanationsDef;
-    use crate::base::find::FindDef;
     use crate::base::hint::Hints;
     use crate::base::legacy::Legacy;
     use crate::base::means_table::MeansTable;
-    use crate::base::origin::OriginDef;
-    use crate::base::phase::Phase;
     use crate::base::rarity::Rarities;
     use crate::base::reasons::Reasons;
     use crate::base::skill_book::SkillBook;
@@ -56,17 +51,17 @@ pub fn loader() -> Loader {
         .register::<ThoughtsDef>()
         .register::<ExplanationsDef>()
         .register::<Tiles>()
-        .register::<Vec<OriginDef>>()
-        .register::<Vec<Phase>>()
-        .register::<BTreeMap<String, Dungeon>>()
+        .register::<origin::Origins>()
+        .register::<phase::Phases>()
+        .register::<dungeon::Dungeons>()
         .register::<Rarities>()
-        .register::<BTreeMap<String, vault::Vault>>()
+        .register::<vault::Vaults>()
         .register::<Legacy>()
         .register::<Reasons>()
         .register::<Hints>()
         .register::<MeansTable>()
         .register::<Crafting>()
-        .register::<Vec<FindDef>>()
+        .register::<find::Finds>()
         .register::<CampFile>()
         .register::<Settlement>();
     loader
@@ -79,17 +74,17 @@ pub fn loader() -> Loader {
         .want::<ThoughtsDef>()
         .want::<ExplanationsDef>()
         .want::<Tiles>()
-        .want::<Vec<OriginDef>>()
-        .want::<Vec<Phase>>()
-        .want::<BTreeMap<String, Dungeon>>()
+        .want::<origin::Origins>()
+        .want::<phase::Phases>()
+        .want::<dungeon::Dungeons>()
         .want::<Rarities>()
-        .want::<BTreeMap<String, vault::Vault>>()
+        .want::<vault::Vaults>()
         .want::<Legacy>()
         .want::<Reasons>()
         .want::<Hints>()
         .want::<MeansTable>()
         .want::<Crafting>()
-        .want::<Vec<FindDef>>()
+        .want::<find::Finds>()
         .want::<CampFile>()
         .want::<Settlement>();
     loader
