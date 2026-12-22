@@ -18,6 +18,7 @@ Usage (from the repo root; system python, no packages):
   scripts/systems.py --system S   also list every type S names and every user of S's types
   scripts/systems.py --split-kernel  each kernel file is a system of its own (k:state,
                                   k:command, ...), none on top: what the kernel needs
+  scripts/systems.py --types      only a TSV: each base type, its home, its file, who names it
 """
 
 import collections
@@ -43,6 +44,7 @@ TOP_TYPES = {
 DEF = re.compile(r"^\s*pub(?:\([^)]*\))?\s+(?:struct|enum|trait|type)\s+([A-Z][A-Za-z0-9]*)", re.M)
 SITES = collections.defaultdict(set)  # (user system, type) -> path:line of each use
 SCIP = "target/systems.scip"
+FILE = {}  # base type -> its file under game/src
 
 
 def index():
@@ -214,6 +216,7 @@ def load():
                 if t.count("\n", 0, m.start(1)) in files[p][2]:
                     continue
                 h = owners.get(name, s)
+                FILE[name] = os.path.relpath(p, SRC)
                 if name in home and home[name] != h:
                     dup.add(name)
                 home[name] = h
@@ -288,6 +291,10 @@ def main():
             if home[n] != s:
                 users[n].add(s)
                 fanout[s].add(home[n])
+    if "--types" in sys.argv:
+        for n in sorted(home, key=lambda n: (home[n], n)):
+            print(f"{n}\t{home[n]}\t{FILE.get(n, '')}\t{','.join(sorted(users[n]))}")
+        return
     systems = sorted(set(home.values()) | set(uses))
     fanin = {h: {u for u in systems if h in fanout[u]} for h in systems}
     ntypes = collections.Counter(home.values())

@@ -110,6 +110,52 @@ What the bracket requires (`action`, `turn`) is only leaves: `Means`, `ReasonId`
 
 Caveat: default mode counts only types defined in `base/`; `--all` counts every symbol and has not been run per kernel file.
 
+## Tiers by what each system is, against what it names
+
+`scripts/systems.py --all` (every symbol: functions, consts, variants, not only base's types) is what a crate cut sees. It finds 201 system edges the type count missed, and one cycle of 45 systems. The type count's L0–L6 hold for types only: the systems still call each other's functions both ways. `--types` prints the per-type table behind this section.
+
+Each system's tier below comes from what it is in the game: what it needs to exist, and what needs it to exist. Each edge that points the other way is listed with the resolution it gets.
+
+- **Kernel:** state, queue and bracket, clock, rngs, map, entity storage, spawning, content loading, holding (with `equipped`, `wielded`), `Position`, where the player is (`dive::Place`), geometry (`ranged::{distance, position, line}`, the shadowcast `fov::compute`), and the turn's outputs: `fx`, `grammar::Subject`, `hint::Trigger`, `reason`/`reasons`, `means`, `skill::SkillId`. The bracket needs only `Means`, `ReasonId`, `SkillId` and `Position`, all leaves, so it is kernel.
+- **Core, body:** skill growth (`skill_book`), damage types and armor, health, damage, effects as timed state.
+- **Core, space:** tiles, walls, the dungeon's description (`Dungeon`: floors by depth, materials, walls, read by 10 systems, none for generation), the world's phase (`Phase`, `current`), light, then sight on top of light (ADR 0041), flight (a projectile's path and `Trail`), `area` with its footprints.
+- **Core, words:** grammar and the ledger's facts.
+- **Primary:** what a creature can do, and what changes how it does it: blow, strike and combat (one system in two files today), ranged and ammo, opportunity, technique, spell, style.
+- **Auxiliary:** whatever decides, reacts or keeps: ai, sleep, sprint, lore, discovery, spark, training, thought, craft, camp, legacy, telling, origin, fix, bottom, dive, vault, find, figure, rooms, rest, explore, hint's conditions. The frontend's readers (`view`, `aim`, `resolve`, `explain`) sit with the assembly.
+
+**Skill.** Skill growth is core: body, damage and every action grow it, and it names no spell and no sight. It names four things above it, none of them needed:
+
+- `blow::{Dice, Odds}`, through `skill_book::{melee, missile, cast, after_blow_resolve}`. These are strike's rules (how a blow grows skill) filed in skill_book; they move up to strike.
+- `style::{following, thriving}` and `phase::attuning` scale growth: a question growth asks and style and phase answer (a Consider), not calls.
+- `style::invent_resolve` and `discovery::inspire_resolve` react to growth: an event.
+
+**Edges against the tiers, by resolution** (game-split's Boundaries order):
+
+1. **Misfiled; moves to its tier:**
+   - geometry in ranged (`distance`, `position`, `line`; named by ai, ammo, area, camp, combat, fx, lore, technique) goes to the kernel;
+   - `ranged`'s `Trail` and `Flight` path (spell 15 uses, technique 12) go to flight;
+   - `spell::footprint::Cover` and `base::spell::occupied` (technique, strike) go to area;
+   - `view::total_armor` (lore, spell, aim) goes to body;
+   - `ai::Fleeing` (opportunity, sleep) goes to body;
+   - perception helpers outside sight (`ai::sight::in_view`, `explore::visible_hostile`, `sleep::seen_sleepers`, `laid::obscured`) go to sight;
+   - `surface::Walls` (dungeon) goes to space;
+   - `light`'s use of `camera` is drawing and goes to the assembly;
+   - phase's dive rules (`on_dive`, its reads of `Dungeon` and `Place`) go up to auxiliary while `Phase` stays in space;
+   - `CampLayout` (named by state, legacy, dive) has no settled home.
+2. **Reaction to an action; becomes an event or handler the assembly routes:**
+   - `telling::ledger::{blow, damage, arrive}_resolve` from strike, damage and dive;
+   - `sleep::harmed` from effect, strike and technique;
+   - `lore::first_cast_resolve` from spell;
+   - `discovery::inspire_resolve` from craft and skill_book;
+   - `style::invent_resolve` from skill_book and `style::unmet_followed` from equipment;
+   - `rest::arrive` and `fov::update` from dive;
+   - a shattering flask (`spell::shatter_resolve`, `blast_of` from ranged) pushes a command;
+   - an effect's end (`spell::detonate_resolve`, `technique::{stagger, land}_resolve` from effect) is a handler of the effect's owner.
+3. **A question with several answers; becomes a Consider:** growth's modifiers (above), and `phase::leaned` from damage.
+4. **The turn loop calls systems; becomes hooks the assembly passes in:** `time` calls `ai::{decide, morale, notice, route}`, `sleep::stir`, `sprint::decide`, `effect::end_brace`, `technique::end_chain`, `fx::tell_heard` and `resolve::command`, as `ROUTING` already does for commands.
+
+**Left open:** auxiliary systems reach each other: camp ↔ legacy (`Legacy::keep`, `CampLayout`), discovery ↔ thought, discovery to craft, technique and style, vault to find, find to craft, legacy and lore to telling. Camp, legacy and telling are one design (the lineage), so "never touches a sibling" may be the wrong goal for them; the next plans (camp-growth, prosperity, lineage-first) are exactly that group.
+
 ## Conclusions
 
 - "game-core rarely changes" is the wrong goal. Body and space vocabulary change often while the game is designed, and rebuilding everything then is correct, because everything is built from them.
