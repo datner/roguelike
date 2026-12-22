@@ -456,11 +456,6 @@ pub(crate) fn read_raw(text: &str, blueprints: Blueprints) -> Result<GameState, 
         });
     }
     let save: SaveOwned = ron::from_str(text).map_err(LoadError::Parse)?;
-    if let crate::base::dive::Place::Floor { dungeon, .. } = &save.state.place
-        && crate::base::dungeon::dungeon(&blueprints, dungeon).is_none()
-    {
-        return Err(LoadError::UnknownDungeon(dungeon.clone()));
-    }
 
     let mut world = World::new();
     #[expect(

@@ -2,8 +2,8 @@
 title: core-free
 permalink: roguelike/plans/core-free
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: core-free
@@ -170,7 +170,7 @@ Writes: `game/src/base/blueprints.rs`, `game/src/assembly/content.rs`, `game/src
 
 Done when: `scripts/systems.py --core` lists no use from `base/blueprints.rs`, `base/content.rs` or `base/origin.rs`, every test loading `data/` passes, the check is green, the slice is marked done and committed.
 
-### 8. Core free — open (mechanical)
+### 8. Core free — done (mechanical)
 
 Needs: 2, 3, 4, 5, 6, 7
 Task: T144

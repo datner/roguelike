@@ -317,7 +317,7 @@ run boundary boundary
 run units    bash -c 'scripts/units.sh --test && scripts/units.sh'
 # Any cycle among systems fails (docs/plans/untangle.md): the layers hold.
 run cycles   scripts/systems.py --cycles 0
-run core     scripts/systems.py --core-max 158
+run core     scripts/systems.py --core-max 0
 # docs/plans/README.md: every game-system plan says what it reads and what reads it.
 run connections bash -c 'scripts/connections.sh --test && scripts/connections.sh'
 # docs/plans/README.md (Format): plans stay readable a part at a time.

@@ -10,6 +10,8 @@ A work brief, not a plan and not a rule. It hands a measurement and an open desi
 
 ## Where it stands
 
+The core is free (2026-12-22): `scripts/core.txt`'s 70 files (19135 lines) name nothing outside the set; `scripts/systems.py --core-max 0` exits 0.
+
 Repo `roguelike`, branch `main`, at `236cafa3` (2026-12-22). `game-split` stopped at 13e (blocked: `Building` lacks what populate needs). The owner wants it redesigned rather than salvaged: every lettered sub-slice existed because a design blocker was missed, and the plan was revised twice. The split still pays in design, because it keeps exposing tangled logic, coupled systems and ownership problems. The open question is whether it can pay in build time.
 
 Tools from this session:
