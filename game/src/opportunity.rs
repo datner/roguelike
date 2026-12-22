@@ -401,7 +401,7 @@ mod tests {
     use crate::entity::Health;
     use crate::fx::Fx;
     use crate::input::Dir;
-    use crate::state::tests::bare_state;
+    use crate::testkit::bare_state;
     use crate::testkit::{see_everything, sure_hits, thing};
 
     /// The player at (5, 5) with a goblin that strikes at each of `foes`.
@@ -667,7 +667,7 @@ mod tests {
     /// `OffBalance`, the skills and the player's bow and arrows.
     fn content_standoff() -> (GameState, Entity) {
         let blueprints = crate::assembly::content::load(&crate::testkit::data()).unwrap();
-        let mut state = crate::state::tests::bare_state_with(blueprints);
+        let mut state = crate::testkit::bare_state_with(blueprints);
         let player = state.player;
         state.give(player, Position { x: 5, y: 5 });
         sure_hits(&mut state, player);

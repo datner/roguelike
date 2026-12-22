@@ -537,7 +537,7 @@ fn realise(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::base::state::tests::test_blueprints;
+    use crate::testkit::test_blueprints;
     use crate::telling::facts::{Family, arrival, of_arrival};
     use crate::telling::samples;
 

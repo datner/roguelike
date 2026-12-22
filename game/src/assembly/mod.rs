@@ -7,3 +7,5 @@ pub(crate) mod movement;
 pub(crate) mod render;
 pub(crate) mod route;
 pub(crate) mod screen;
+#[cfg(test)]
+pub(crate) mod tests;

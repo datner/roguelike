@@ -1,11 +1,23 @@
-use super::*;
+use crate::base::command::DamageCause;
+use crate::base::command::bracket;
+use crate::base::command::*;
+use crate::base::entity::{DamageTypes, Dead, Energy, Found, Position, Strikes, Weapon};
+use crate::base::health::{Die, Health};
 use crate::base::state::GameState;
-use crate::base::state::tests::bare_state;
 use crate::command::{Attack, apply_commands};
+use crate::command::{Command, Move};
+use crate::damage::Damage;
 use crate::entity::{DamageTypeId, Melee};
 use crate::fx::Fx;
+use crate::input::Dir;
+use crate::map::Tile;
 use crate::spawn::Spawn;
+use crate::strike::Strike;
+use crate::testkit::bare_state;
 use crate::testkit::{last_log, sure_hits, thing};
+use crate::{cost, holding};
+use crate::{equipment, fx};
+use hecs::Entity;
 
 /// For damage tests that don't care where the hit came from; an effect
 /// cause never triggers on-hit effects.
@@ -195,7 +207,7 @@ fn a_pursuer_through_a_closed_door_arrives_half_a_turn_after_one_through_a_doorw
 
 fn stumbler(chance_bp: u32, fleeing: bool) -> (GameState, Entity) {
     let data = crate::testkit::blueprints();
-    let mut state = crate::base::state::tests::bare_state_with(data);
+    let mut state = crate::testkit::bare_state_with(data);
     let goblin = thing("goblin")
         .health(5)
         .hostile()
@@ -687,7 +699,7 @@ fn a_blow_queued_after_a_death_finds_it_dead() {
         .into(),
     );
     // The corpse is still in the world while the queue drains.
-    super::bracket::drain(&mut state, crate::assembly::route::ROUTING);
+    bracket::drain(&mut state, crate::assembly::route::ROUTING);
     assert!(state.world.satisfies::<&Dead>(goblin));
     assert_eq!(state.world.get::<&Health>(goblin).unwrap().current, 5);
     assert_eq!(last_log(&state), "The goblin dies.");

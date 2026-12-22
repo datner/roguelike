@@ -5,6 +5,9 @@
 
 use hecs::Entity;
 
+mod bare;
+pub(crate) use bare::{bare_state, bare_state_seeded, bare_state_with, test_blueprints};
+
 use std::ops::ControlFlow;
 
 use crate::base::resolve::Mutate;
@@ -506,8 +509,8 @@ mod tests {
     use crate::reason::Reasons;
     use crate::skill::{Domain, SkillId};
     use crate::spell::Cast;
-    use crate::state::tests::{bare_state, bare_state_with};
     use crate::strike::Struck;
+    use crate::testkit::{bare_state, bare_state_with};
     use crate::time::{Tick, step};
     use crate::verbs::{ApplyEffect, BleedTick, ModifyDuration};
 

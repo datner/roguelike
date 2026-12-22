@@ -605,7 +605,7 @@ pub(crate) mod tests {
 
     fn at_camp() -> GameState {
         let blueprints = crate::base::camp::with_camp(
-            crate::base::state::tests::test_blueprints(),
+            crate::testkit::test_blueprints(),
             Some(crate::base::camp::tests::test_camp()),
         );
         crate::start::new(9, blueprints).unwrap()
@@ -655,8 +655,7 @@ pub(crate) mod tests {
         let mut phases = test_phases();
         phases[0].weather = Some(dust);
         let blueprints = crate::base::camp::with_camp(
-            crate::base::phase::with_phases(crate::base::state::tests::test_blueprints(), phases)
-                .unwrap(),
+            crate::base::phase::with_phases(crate::testkit::test_blueprints(), phases).unwrap(),
             Some(crate::base::camp::tests::test_camp()),
         );
         let mut state = crate::start::new(9, blueprints).unwrap();
@@ -670,8 +669,7 @@ pub(crate) mod tests {
         let mut phases = test_phases();
         phases[0].air = Some("room".into());
         let blueprints = crate::base::camp::with_camp(
-            crate::base::phase::with_phases(crate::base::state::tests::test_blueprints(), phases)
-                .unwrap(),
+            crate::base::phase::with_phases(crate::testkit::test_blueprints(), phases).unwrap(),
             Some(crate::base::camp::tests::test_camp()),
         );
         let mut state = crate::start::new(9, blueprints).unwrap();
@@ -711,7 +709,7 @@ pub(crate) mod tests {
 
     #[test]
     fn the_lean_strengthens_its_element_only_and_only_in_its_phase() {
-        let mut state = crate::base::state::tests::bare_state();
+        let mut state = crate::testkit::bare_state();
         let fire = DamageTypes::single(DamageTypeId::FIRE);
         let cold = DamageTypes::single(DamageTypeId::COLD);
         assert_eq!(
@@ -735,7 +733,7 @@ pub(crate) mod tests {
 
     /// A bare state in the test embers, which bend every rule.
     fn in_embers() -> GameState {
-        let mut state = crate::base::state::tests::bare_state();
+        let mut state = crate::testkit::bare_state();
         set_floor_phase(&mut state, "Embers");
         state
     }
@@ -751,7 +749,7 @@ pub(crate) mod tests {
     fn move_cost_makes_a_step_dearer_only_in_its_phase() {
         use crate::base::entity::Energy;
         for (mut state, cost) in [
-            (crate::base::state::tests::bare_state(), crate::cost::MOVE),
+            (crate::testkit::bare_state(), crate::cost::MOVE),
             (in_embers(), crate::cost::MOVE * 3 / 2),
         ] {
             let player = state.player;
@@ -774,10 +772,7 @@ pub(crate) mod tests {
             regen_ticks: 100,
             growth: Vec::new(),
         });
-        for (mut state, ticks) in [
-            (crate::base::state::tests::bare_state(), 100),
-            (in_embers(), 200),
-        ] {
+        for (mut state, ticks) in [(crate::testkit::bare_state(), 100), (in_embers(), 200)] {
             let player = state.player;
             state.give(player, pool.clone());
             let (_, rates) = crate::base::technique::stamina(&state, player).unwrap();
@@ -803,14 +798,14 @@ pub(crate) mod tests {
             // Three tiles east of the player at (1, 1): past a radius of 2.
             crate::light::lit_by(&state)(4, 1).is_some()
         };
-        assert!(!lit_at_edge(crate::base::state::tests::bare_state()));
+        assert!(!lit_at_edge(crate::testkit::bare_state()));
         assert!(lit_at_edge(in_embers()));
     }
 
     /// A learner on a floor of the shipped data in `phase`, and a goblin.
     fn attuning_in(phase: &str) -> (GameState, Entity) {
         let data = crate::testkit::blueprints();
-        let mut state = crate::base::state::tests::bare_state_with(data);
+        let mut state = crate::testkit::bare_state_with(data);
         set_floor_phase(&mut state, phase);
         let player = state.player;
         state.give(player, crate::base::entity::Learner);
@@ -925,8 +920,7 @@ pub(crate) mod tests {
     fn a_phase_naming_an_unknown_attunement_fails_to_load() {
         let mut phases = test_phases();
         phases[1].attunement = Some("Lava attunement".into());
-        let loaded =
-            crate::base::phase::with_phases(crate::base::state::tests::test_blueprints(), phases);
+        let loaded = crate::base::phase::with_phases(crate::testkit::test_blueprints(), phases);
         assert!(matches!(loaded, Err(BlueprintError::BadPhases(why)) if why.contains("Lava")));
     }
 
@@ -986,9 +980,8 @@ pub(crate) mod tests {
             ..Palette::default()
         };
         let blueprints =
-            crate::base::phase::with_phases(crate::base::state::tests::test_blueprints(), phases)
-                .unwrap();
-        let mut state = crate::base::state::tests::bare_state_with(blueprints);
+            crate::base::phase::with_phases(crate::testkit::test_blueprints(), phases).unwrap();
+        let mut state = crate::testkit::bare_state_with(blueprints);
         assert_eq!(palette(&state).sat, 100, "camp is the top");
         let floors = crate::base::dungeon::tests::test_dungeon().floors;
         assert!(floors > 1);

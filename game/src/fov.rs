@@ -369,7 +369,7 @@ mod tests {
 
     #[test]
     fn tall_grass_is_seen_but_hides_what_is_past_it() {
-        let mut state = crate::state::tests::bare_state();
+        let mut state = crate::testkit::bare_state();
         state.map.set(3, 1, Tile::Grass);
         state.run(crate::command::Command::UpdateFov);
         assert_eq!(state.memory.visible.get(3, 1), Some(&true));

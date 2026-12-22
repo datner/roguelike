@@ -861,7 +861,7 @@ mod tests {
     use crate::command::Wait;
 
     use super::*;
-    use crate::base::state::tests::{bare_state, test_blueprints};
+    use crate::testkit::{bare_state, test_blueprints};
     use crate::command::{Attack, Command};
     use crate::entity::{DamageTypeId, Stat};
     use crate::input::{Dir, PlayerAction};

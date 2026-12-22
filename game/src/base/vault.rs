@@ -556,7 +556,7 @@ pub(crate) fn stamp_floor(
 mod tests {
     use super::*;
     use crate::base::resolve::Mutate;
-    use crate::base::state::tests::test_blueprints;
+    use crate::testkit::test_blueprints;
     use crate::blueprint::ron_options;
 
     const GOOD: &str = r####"(layout: ["###", "#g.", "###"], things: {'g': (blueprint: "Goblin", asleep: true)}, dungeons: ["Test"])"####;

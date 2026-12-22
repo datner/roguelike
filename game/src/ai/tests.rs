@@ -4,7 +4,7 @@ use crate::entity::{Dead, Melee};
 use crate::fov::{self, RADIUS};
 use crate::input::PlayerAction;
 use crate::spawn::Spawn;
-use crate::state::tests::bare_state;
+use crate::testkit::bare_state;
 use crate::testkit::{last_log, see_everything, sure_hits, thing};
 use crate::time::{Tick, take_turn};
 
@@ -203,7 +203,7 @@ fn thing_moves(state: &mut GameState, to: (i32, i32)) {
 
 fn archer_at(at: Position) -> (GameState, Entity) {
     let data = crate::assembly::content::load(&crate::testkit::data()).unwrap();
-    let mut state = crate::state::tests::bare_state_with(data);
+    let mut state = crate::testkit::bare_state_with(data);
     let archer = state
         .spawn(Spawn::blueprint("GoblinArcher").with(at))
         .unwrap();
@@ -670,7 +670,7 @@ fn kind_of(state: &GameState, actor: Entity) -> IntentKind {
 
 fn data_state() -> GameState {
     let data = crate::assembly::content::load(&crate::testkit::data()).unwrap();
-    crate::state::tests::bare_state_with(data)
+    crate::testkit::bare_state_with(data)
 }
 
 fn at_data(state: &mut GameState, name: &str, at: (i32, i32)) -> Entity {
@@ -756,7 +756,7 @@ fn a_skittish_archer_steps_away_and_gives_the_free_blow() {
 #[test]
 fn a_fleeing_goblin_steps_away_though_not_skittish() {
     let data = crate::assembly::content::load(&crate::testkit::data()).unwrap();
-    let mut state = crate::state::tests::bare_state_with(data);
+    let mut state = crate::testkit::bare_state_with(data);
     let goblin = state
         .spawn(Spawn::blueprint("Goblin").with(Position { x: 2, y: 1 }))
         .unwrap();
@@ -1074,7 +1074,7 @@ fn smoke_between_a_mourner_and_you_lets_it_step() {
 #[test]
 fn a_mourners_hunt_is_the_same_game_from_the_same_seed() {
     let run = || {
-        let mut state = crate::state::tests::bare_state_seeded(7);
+        let mut state = crate::testkit::bare_state_seeded(7);
         let mourner = mourner(&mut state, (7, 2), 12);
         walled_off(&mut state);
         for _ in 0..12 {

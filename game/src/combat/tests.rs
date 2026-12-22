@@ -1,11 +1,11 @@
 use super::*;
+use crate::assembly::tests::command::{BLOW, UNSOURCED};
 use crate::base::resolve::Mutate;
 use crate::command::Attack;
-use crate::command::tests::{BLOW, UNSOURCED};
 use crate::entity::{Bleeding, OnHitEntry};
 use crate::spawn::Spawn;
 use crate::state::MessageLog;
-use crate::state::tests::{bare_state, bare_state_seeded};
+use crate::testkit::{bare_state, bare_state_seeded};
 use crate::testkit::{blank, last_log, sure_hits, thing};
 
 #[test]

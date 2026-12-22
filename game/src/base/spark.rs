@@ -231,7 +231,7 @@ pub(crate) fn resolve_table(
 mod tests {
     use super::*;
     use crate::base::state::GameState;
-    use crate::base::state::tests::bare_state_with;
+    use crate::testkit::bare_state_with;
     use crate::entity::{Learner, Skills, Spark};
     use hecs::Entity;
 

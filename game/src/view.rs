@@ -677,12 +677,12 @@ mod tests {
 
     fn data_state() -> GameState {
         let data = crate::testkit::data();
-        crate::state::tests::bare_state_with(crate::assembly::content::load(&data).unwrap())
+        crate::testkit::bare_state_with(crate::assembly::content::load(&data).unwrap())
     }
 
     #[test]
     fn footwork_facts_round_to_a_tenth_of_a_percent() {
-        let mut state = crate::state::tests::bare_state();
+        let mut state = crate::testkit::bare_state();
         let read = |state: &mut GameState, bp| {
             let item = crate::testkit::thing("footwork")
                 .with(crate::entity::Footwork { perfect_bp: bp })
@@ -695,7 +695,7 @@ mod tests {
 
     #[test]
     fn the_hit_chance_on_a_creature_comes_with_its_reasons() {
-        let mut state = crate::state::tests::bare_state();
+        let mut state = crate::testkit::bare_state();
         crate::testkit::thing("goblin")
             .health(5)
             .hostile()
@@ -773,7 +773,7 @@ mod tests {
             .make(&mut state);
         assert_eq!(inventory_view(&state)[0].trains, ["Slash", "Dagger"]);
     }
-    use crate::state::tests::bare_state;
+    use crate::testkit::bare_state;
     use crate::testkit::{last_log, thing};
     use crate::time::take_turn;
 

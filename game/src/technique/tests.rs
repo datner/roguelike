@@ -7,7 +7,7 @@ use crate::entity::{Name, Position, Technique};
 use crate::holding;
 use crate::input::{Dir, PlayerAction};
 use crate::state::GameState;
-use crate::state::tests::bare_state;
+use crate::testkit::bare_state;
 use crate::testkit::{last_log, see_everything, sure_hits, thing};
 use crate::time::take_turn;
 
@@ -100,7 +100,7 @@ fn health(state: &GameState, who: Entity) -> i32 {
 /// The real brute and a player beside it, from the data.
 fn brute_beside_player() -> (GameState, Entity) {
     let data = crate::assembly::content::load(&crate::testkit::data()).unwrap();
-    let mut state = crate::state::tests::bare_state_with(data);
+    let mut state = crate::testkit::bare_state_with(data);
     let brute = state
         .spawn(crate::spawn::Spawn::blueprint("GoblinBrute").at(2, 1))
         .unwrap();
@@ -354,7 +354,7 @@ fn a_shove_across_open_floor_staggers_a_wind_up_and_leaves_it_open() {
 #[test]
 fn a_trip_shows_at_least_nine_in_ten_to_hit_a_goblin() {
     let data = crate::assembly::content::load(&crate::testkit::data()).unwrap();
-    let mut state = crate::state::tests::bare_state_with(data);
+    let mut state = crate::testkit::bare_state_with(data);
     let goblin = state
         .spawn(crate::spawn::Spawn::blueprint("Goblin").at(2, 1))
         .unwrap();
@@ -378,7 +378,7 @@ fn a_trips_opening_outlasts_the_trippers_next_turn() {
 
 #[test]
 fn a_shove_over_the_edge_of_a_chasm_kills() {
-    let mut state = crate::state::tests::bare_state();
+    let mut state = crate::testkit::bare_state();
     state.map.set(3, 1, Tile::Chasm);
     let goblin = crate::testkit::thing("goblin")
         .health(8)
@@ -402,7 +402,7 @@ fn a_shove_over_the_edge_of_a_chasm_kills() {
 
 #[test]
 fn a_shove_into_deep_water_drowns() {
-    let mut state = crate::state::tests::bare_state();
+    let mut state = crate::testkit::bare_state();
     state.map.set(3, 1, Tile::DeepWater);
     let goblin = crate::testkit::thing("goblin")
         .health(8)
@@ -426,7 +426,7 @@ fn a_shove_into_deep_water_drowns() {
 
 #[test]
 fn the_player_shoved_into_deep_water_hauls_out_a_turn_down() {
-    let mut state = crate::state::tests::bare_state();
+    let mut state = crate::testkit::bare_state();
     state.map.set(4, 1, Tile::DeepWater);
     let goblin = crate::testkit::thing("goblin")
         .health(8)
@@ -949,7 +949,7 @@ fn tough_goblin(state: &mut GameState, at: (i32, i32)) -> Entity {
 
 /// The real content, the player at (1, 1).
 fn content() -> GameState {
-    crate::state::tests::bare_state_with(crate::testkit::blueprints())
+    crate::testkit::bare_state_with(crate::testkit::blueprints())
 }
 
 /// `creature` braced, as the `Brace` technique leaves it.
@@ -1149,7 +1149,7 @@ fn an_effect_rider_applies_its_effect_on_a_hit() {
 fn a_trip_leaves_the_target_reeling_until_its_time_runs_out() {
     let data = crate::testkit::data();
     let blueprints = crate::assembly::content::load(&data).unwrap();
-    let mut state = crate::state::tests::bare_state_with(blueprints);
+    let mut state = crate::testkit::bare_state_with(blueprints);
     see_everything(&mut state);
     let player = state.player;
     let trip = known(state.reads(), player)
@@ -1567,7 +1567,7 @@ fn fighter(
 }
 
 fn test_body() -> crate::entity::Body {
-    let crate::blueprint::ComponentDef::Body(body) = crate::state::tests::test_body() else {
+    let crate::blueprint::ComponentDef::Body(body) = crate::base::fixture::test_body() else {
         unreachable!("test_body is a body");
     };
     body
@@ -1738,7 +1738,7 @@ fn a_creature_never_sweeps_its_own_side() {
 fn real() -> GameState {
     let data = crate::testkit::data();
     let blueprints = crate::assembly::content::load(&data).unwrap();
-    let mut state = crate::state::tests::bare_state_with(blueprints);
+    let mut state = crate::testkit::bare_state_with(blueprints);
     see_everything(&mut state);
     state
 }

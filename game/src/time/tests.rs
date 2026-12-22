@@ -3,13 +3,13 @@ use std::ops::ControlFlow;
 
 use super::*;
 use crate::action::{Done, Exit};
+use crate::assembly::tests::command::UNSOURCED;
 use crate::command::MAX_COMMANDS_PER_STEP;
-use crate::command::tests::UNSOURCED;
 use crate::cost;
 use crate::damage::Damage;
 use crate::entity::{Health, Position};
 use crate::input::{Dir, InputEvent};
-use crate::state::tests::{bare_state, test_blueprints};
+use crate::testkit::{bare_state, test_blueprints};
 use crate::testkit::{blank, last_log, sure_hits};
 use crate::verbs::Die;
 

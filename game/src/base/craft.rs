@@ -1430,7 +1430,7 @@ const SCAVENGING_BP_PER_LEVEL: u32 = 250;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::base::state::tests::bare_state;
+    use crate::testkit::bare_state;
     use crate::blueprint::ComponentDef;
     use crate::entity::{Item, Name, Yield};
     use crate::testkit::thing;
@@ -1505,7 +1505,7 @@ mod tests {
     /// The real data, the player a learner in the bare room.
     fn learner() -> GameState {
         let data = crate::testkit::blueprints();
-        let mut state = crate::base::state::tests::bare_state_with(data);
+        let mut state = crate::testkit::bare_state_with(data);
         let player = state.player;
         state.give(player, crate::entity::Learner);
         state
@@ -2487,7 +2487,7 @@ mod tests {
         };
         let (name, requires) = (discovery.name.clone(), discovery.requires.clone());
         let ready_to_be_inspired = |rare: bool| {
-            let mut state = crate::base::state::tests::bare_state_with(data.clone());
+            let mut state = crate::testkit::bare_state_with(data.clone());
             let player = state.player;
             let mut skills = crate::entity::Skills::default();
             for &(skill, level) in &requires {

@@ -153,7 +153,7 @@ pub(crate) fn register(registry: &mut crate::event::EventRegistry) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::state::tests::bare_state;
+    use crate::testkit::bare_state;
     use crate::testkit::thing;
     use crate::time::Tick;
 
@@ -214,7 +214,7 @@ mod tests {
     /// The shipped smoke pot in the player's pack, in the hand-built room.
     fn pot_state() -> (GameState, crate::ItemRef) {
         let blueprints = crate::assembly::content::load(&crate::testkit::data()).unwrap();
-        let mut state = crate::state::tests::bare_state_with(blueprints);
+        let mut state = crate::testkit::bare_state_with(blueprints);
         let player = state.player;
         let pot = state
             .spawn(Spawn::blueprint("SmokePot").carried_by(player))
@@ -276,7 +276,7 @@ mod tests {
     /// The shipped bag of caltrops in the player's pack, shipped content.
     fn bag_state() -> (GameState, crate::ItemRef) {
         let blueprints = crate::assembly::content::load(&crate::testkit::data()).unwrap();
-        let mut state = crate::state::tests::bare_state_with(blueprints);
+        let mut state = crate::testkit::bare_state_with(blueprints);
         let player = state.player;
         let bag = state
             .spawn(Spawn::blueprint("CaltropBag").carried_by(player))
@@ -323,7 +323,7 @@ mod tests {
 
     fn goblin_at_caltrops() -> (GameState, Entity) {
         let blueprints = crate::assembly::content::load(&crate::testkit::data()).unwrap();
-        let mut state = crate::state::tests::bare_state_with(blueprints);
+        let mut state = crate::testkit::bare_state_with(blueprints);
         state.spawn(Spawn::blueprint("Caltrops").at(3, 1)).unwrap();
         let goblin = thing("goblin")
             .health(100)
@@ -373,7 +373,7 @@ mod tests {
     #[test]
     fn looking_at_a_patch_of_caltrops_says_it_hurts() {
         let blueprints = crate::assembly::content::load(&crate::testkit::data()).unwrap();
-        let mut state = crate::state::tests::bare_state_with(blueprints);
+        let mut state = crate::testkit::bare_state_with(blueprints);
         state.spawn(Spawn::blueprint("Caltrops").at(3, 1)).unwrap();
         let seen = crate::lore::inspect(&state, (3, 1)).unwrap();
         assert!(

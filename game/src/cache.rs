@@ -118,7 +118,7 @@ mod tests {
             odds,
         };
         crate::find::with_finds(
-            crate::state::tests::test_blueprints()
+            crate::testkit::test_blueprints()
                 .with_unchecked(
                     "Trinket",
                     vec![

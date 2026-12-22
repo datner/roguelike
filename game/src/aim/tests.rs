@@ -1,6 +1,6 @@
 use super::*;
 use crate::entity::{AmmoKind, DamageTypeId, Stat};
-use crate::state::tests::bare_state;
+use crate::testkit::bare_state;
 use crate::testkit::{see_everything, thing};
 
 fn knife(state: &mut GameState) -> Shot {

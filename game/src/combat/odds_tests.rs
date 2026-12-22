@@ -4,7 +4,7 @@ use crate::command::Attack;
 use crate::entity::{Learner, OnHitEntry, Skills};
 use crate::skill::xp_for;
 use crate::state::MessageLog;
-use crate::state::tests::bare_state;
+use crate::testkit::bare_state;
 use crate::testkit::{blank, thing};
 
 /// A 1000 HP dummy beside the player, the player with natural 4-4.
@@ -193,7 +193,7 @@ fn strike_of(state: &GameState, attacker: Entity) -> Dice {
 #[test]
 fn an_opening_is_named_sure_with_what_it_pays() {
     let data = crate::assembly::content::load(&crate::testkit::data()).unwrap();
-    let mut state = crate::state::tests::bare_state_with(data);
+    let mut state = crate::testkit::bare_state_with(data);
     let goblin = state
         .spawn(crate::spawn::Spawn::blueprint("Goblin").at(2, 1))
         .unwrap();
@@ -219,7 +219,7 @@ fn an_opening_is_named_sure_with_what_it_pays() {
 /// goblin beside it, on the shipped content (for its `OffBalance`).
 fn knifer() -> (GameState, Entity) {
     let data = crate::assembly::content::load(&crate::testkit::data()).unwrap();
-    let mut state = crate::state::tests::bare_state_with(data);
+    let mut state = crate::testkit::bare_state_with(data);
     let player = state.player;
     thing("knife")
         .item()

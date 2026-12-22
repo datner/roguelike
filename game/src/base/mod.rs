@@ -30,6 +30,8 @@ pub mod event;
 pub(crate) mod explain;
 pub(crate) mod explore;
 pub(crate) mod find;
+#[cfg(any(test, feature = "testing"))]
+pub mod fixture;
 pub mod floor;
 pub(crate) mod fov;
 pub(crate) mod fx;

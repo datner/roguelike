@@ -1,14 +1,18 @@
+use crate::base::turn::*;
+use crate::event::{Ctx, Side};
+use crate::state::GameState;
+use hecs::Entity;
 use std::cell::RefCell;
+use std::ops::ControlFlow;
 use std::rc::Rc;
 
-use super::*;
-use crate::base::state::tests::bare_state;
 use crate::command::{Command, Move, Step, Wait};
 use crate::cost;
 use crate::entity::{Dead, Energy, Position};
 use crate::input::Dir;
 use crate::prio;
 use crate::reason::Reasons;
+use crate::testkit::bare_state;
 use crate::testkit::thing;
 
 /// A step to `to` that no part has given a stumble.
@@ -194,7 +198,7 @@ fn a_done_reads_its_cause_and_root_from_the_turn() {
 
 #[test]
 fn damage_reports_what_it_dealt_and_a_killing_blow_pushes_die() {
-    use crate::base::command::tests::UNSOURCED;
+    use crate::assembly::tests::command::UNSOURCED;
     use crate::damage::Damage;
     let mut state = bare_state();
     let goblin = goblin(&mut state, 3, 1);
@@ -227,7 +231,7 @@ fn damage_reports_what_it_dealt_and_a_killing_blow_pushes_die() {
 
 #[test]
 fn damage_to_the_dead_ends_interrupted() {
-    use crate::base::command::tests::UNSOURCED;
+    use crate::assembly::tests::command::UNSOURCED;
     use crate::damage::Damage;
     let mut state = bare_state();
     let goblin = goblin(&mut state, 3, 1);

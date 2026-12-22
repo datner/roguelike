@@ -463,7 +463,7 @@ pub fn ideas(state: &GameState) -> Vec<IdeaView> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::base::state::tests::bare_state_with;
+    use crate::testkit::bare_state_with;
     use crate::combat;
     use crate::entity::{Footwork, Learner, Skills};
     use crate::testkit::{last_log, thing};

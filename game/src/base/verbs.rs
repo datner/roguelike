@@ -508,7 +508,7 @@ plain_rules!(ModifyDuration, "ModifyDuration", |v, s| {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::base::state::tests::bare_state;
+    use crate::testkit::bare_state;
     use crate::entity::{Dead, Energy, Position};
     use crate::prio;
     use crate::reason::Reasons;

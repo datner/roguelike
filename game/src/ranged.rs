@@ -632,7 +632,7 @@ mod tests {
     use crate::entity::{AmmoKind, Armor, DamageTypeId, OnHit, OnHitEntry, Stat};
     use crate::fx::take_fx;
     use crate::input::PlayerAction;
-    use crate::state::tests::bare_state;
+    use crate::testkit::bare_state;
     use crate::testkit::{last_log, sure_hits, thing};
     use crate::time::take_turn;
     use crate::view::ItemRef;
@@ -1062,7 +1062,7 @@ mod tests {
     #[test]
     fn a_throw_is_deterministic_per_seed() {
         let run = |seed| {
-            let mut state = crate::state::tests::bare_state_seeded(seed);
+            let mut state = crate::testkit::bare_state_seeded(seed);
             let item = thing("knife")
                 .item()
                 .throwable(6, (1, 9), Stat::Agility, &CUTS_AND_PIERCES)
@@ -1260,7 +1260,7 @@ mod tests {
     /// can be made), and a goblin at (4, 1).
     fn archery() -> (GameState, Entity) {
         let data = crate::assembly::content::load(&crate::testkit::data()).unwrap();
-        let mut state = crate::state::tests::bare_state_with(data);
+        let mut state = crate::testkit::bare_state_with(data);
         bow(&mut state);
         let quiver = quiver(&mut state);
         for _ in 0..3 {
@@ -1406,7 +1406,7 @@ mod odds_tests {
     use crate::entity::{Learner, Stat};
     use crate::input::PlayerAction;
     use crate::state::MessageLog;
-    use crate::state::tests::bare_state;
+    use crate::testkit::bare_state;
     use crate::testkit::thing;
     use crate::time::take_turn;
     use crate::view::ItemRef;

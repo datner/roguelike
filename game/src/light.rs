@@ -800,7 +800,7 @@ mod tests {
     use super::*;
     use crate::entity::Light;
     use crate::input::PlayerAction;
-    use crate::state::tests::bare_state;
+    use crate::testkit::bare_state;
     use crate::testkit::thing;
 
     /// The player at (1, 1) holding a torch of radius 11, after a turn.
@@ -1305,7 +1305,7 @@ mod tests {
     #[test]
     fn the_first_signs_blue_flame_shines_blue_on_the_ground_round_it() {
         let blueprints = crate::assembly::content::load(&crate::testkit::data()).unwrap();
-        let mut state = crate::state::tests::bare_state_with(blueprints);
+        let mut state = crate::testkit::bare_state_with(blueprints);
         let flame = state
             .spawn(crate::spawn::Spawn::blueprint("BlueFlame").at(20, 10))
             .unwrap();

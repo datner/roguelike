@@ -679,7 +679,7 @@ mod tests {
     use crate::command::Attack;
     use crate::entity::{Energy, Health, Melee, OnHit, OnHitEntry};
     use crate::holding;
-    use crate::state::tests::bare_state;
+    use crate::testkit::bare_state;
     use crate::testkit::{last_log, sure_hits, thing};
     use crate::time::{Step, step};
     use crate::verbs::Die;
@@ -878,7 +878,7 @@ mod tests {
 
     #[test]
     fn spending_an_opening_expires_it_before_later_commands() {
-        let mut state = crate::state::tests::bare_state_with(crate::testkit::blueprints());
+        let mut state = crate::testkit::bare_state_with(crate::testkit::blueprints());
         let target = thing("goblin").health(100).at(2, 1).make(&mut state);
         let blueprint = state.blueprints.id("OffBalance").unwrap();
         state.run(
@@ -1115,7 +1115,7 @@ mod openings {
     use crate::entity::{Deflect, Melee, OffBalance, Rider};
     use crate::input::Dir;
     use crate::map::Tile;
-    use crate::state::tests::bare_state_with;
+    use crate::testkit::bare_state_with;
     use crate::testkit::thing;
     use crate::verbs::Ride;
 

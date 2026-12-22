@@ -942,7 +942,7 @@ pub(crate) mod tests {
     use super::*;
     use crate::base::components::Stat;
     use crate::base::health::Health;
-    use crate::base::state::tests::bare_state;
+    use crate::testkit::bare_state;
     use crate::command::Attack;
     use crate::testkit::{sure_hits, thing};
 
@@ -1314,7 +1314,7 @@ pub(crate) mod tests {
     }
 
     fn spark_state(seed: u64) -> GameState {
-        let mut state = crate::base::state::tests::bare_state_seeded(seed);
+        let mut state = crate::testkit::bare_state_seeded(seed);
         crate::testkit::see_everything(&mut state);
         state
     }

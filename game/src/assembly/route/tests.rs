@@ -1,6 +1,6 @@
 use super::*;
 use crate::entity::{Dead, Fleeing, Found, Quarry, Route};
-use crate::state::tests::bare_state;
+use crate::testkit::bare_state;
 use crate::testkit::thing;
 
 /// The number of log lines, the newest first; a bookkeeping command that

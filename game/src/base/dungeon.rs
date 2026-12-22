@@ -1121,7 +1121,7 @@ pub(crate) mod tests {
         let mut dungeon = test_dungeon();
         dungeon.encounters[0].members[0].blueprint = "Dragon".into();
         let loaded = crate::base::dungeon::with_dungeons(
-            crate::base::state::tests::test_blueprints(),
+            crate::testkit::test_blueprints(),
             BTreeMap::from([("Lair".to_string(), dungeon)]),
         );
         assert!(matches!(
@@ -1131,7 +1131,7 @@ pub(crate) mod tests {
         let mut dungeon = test_dungeon();
         dungeon.items[0].blueprint = Some("Grail".into());
         let loaded = crate::base::dungeon::with_dungeons(
-            crate::base::state::tests::test_blueprints(),
+            crate::testkit::test_blueprints(),
             BTreeMap::from([("Lair".to_string(), dungeon)]),
         );
         assert!(
@@ -1160,7 +1160,7 @@ pub(crate) mod tests {
 
     fn load(dungeon: Dungeon) -> Result<Blueprints, BlueprintError> {
         crate::base::dungeon::with_dungeons(
-            crate::base::state::tests::test_blueprints(),
+            crate::testkit::test_blueprints(),
             BTreeMap::from([("Lair".to_string(), dungeon)]),
         )
     }
@@ -1183,7 +1183,7 @@ pub(crate) mod tests {
                 ..test_dungeon()
             });
             let blueprints = crate::base::dungeon::with_dungeons(
-                crate::base::state::tests::test_blueprints(),
+                crate::testkit::test_blueprints(),
                 BTreeMap::from([("Test".to_string(), dungeon)]),
             )
             .unwrap();
@@ -1381,7 +1381,7 @@ pub(crate) mod tests {
             ..test_dungeon()
         };
         let blueprints = crate::base::dungeon::with_dungeons(
-            crate::base::state::tests::test_blueprints(),
+            crate::testkit::test_blueprints(),
             BTreeMap::from([("Test".to_string(), dungeon)]),
         )
         .unwrap();
@@ -1545,7 +1545,7 @@ pub(crate) mod tests {
             ..test_dungeon()
         };
         let blueprints = crate::base::dungeon::with_dungeons(
-            crate::base::state::tests::test_blueprints(),
+            crate::testkit::test_blueprints(),
             BTreeMap::from([("Test".to_string(), dungeon)]),
         )
         .unwrap();
@@ -1633,7 +1633,7 @@ pub(crate) mod tests {
     #[test]
     fn a_blocking_fixture_cannot_be_walked_onto() {
         use crate::input::PlayerAction;
-        let mut state = crate::base::state::tests::bare_state();
+        let mut state = crate::testkit::bare_state();
         crate::testkit::thing("fire")
             .look('&', crate::cell::Rgb(255, 120, 40))
             .with(crate::base::components::BlocksMovement)
@@ -1651,7 +1651,7 @@ pub(crate) mod tests {
     #[test]
 
     fn explore_routes_round_a_blocking_fixture() {
-        let mut state = crate::base::state::tests::bare_state();
+        let mut state = crate::testkit::bare_state();
         for x in 0..state.map.width {
             for y in 0..state.map.height {
                 state.map.set(x, y, Tile::Wall);
@@ -1696,7 +1696,7 @@ pub(crate) mod tests {
             ..test_dungeon()
         };
         let loaded = crate::base::dungeon::with_dungeons(
-            crate::base::state::tests::test_blueprints(),
+            crate::testkit::test_blueprints(),
             BTreeMap::from([("Lair".to_string(), dungeon)]),
         );
         assert!(
@@ -1740,7 +1740,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_group_anchors_on_its_spot_when_the_floor_has_one() {
-        let mut state = crate::base::state::tests::bare_state_seeded(0);
+        let mut state = crate::testkit::bare_state_seeded(0);
         let mut map = crate::map::tests::room();
         map.set(30, 10, Tile::Door);
         state.map = map;
@@ -1759,7 +1759,7 @@ pub(crate) mod tests {
     }
 
     fn room_state(seed: u64) -> crate::base::state::GameState {
-        let mut state = crate::base::state::tests::bare_state_seeded(seed);
+        let mut state = crate::testkit::bare_state_seeded(seed);
         state.map = crate::map::tests::room();
         state
     }
@@ -1918,7 +1918,7 @@ pub(crate) mod tests {
         let mut dungeon = test_dungeon();
         dungeon.encounters[0].members.clear();
         let loaded = crate::base::dungeon::with_dungeons(
-            crate::base::state::tests::test_blueprints(),
+            crate::testkit::test_blueprints(),
             BTreeMap::from([("Lair".to_string(), dungeon)]),
         );
         assert!(matches!(

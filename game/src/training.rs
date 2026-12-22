@@ -142,7 +142,7 @@ mod tests {
     use crate::entity::Skills;
     use crate::input::PlayerAction;
     use crate::spawn::Spawn;
-    use crate::state::tests::bare_state_with;
+    use crate::testkit::bare_state_with;
     use crate::testkit::last_log;
     use crate::time::take_turn;
     use crate::view::{ItemRef, inventory_view};

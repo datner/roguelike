@@ -543,7 +543,7 @@ proptest! {
             materials.push(fitting[pick % fitting.len()]);
         }
 
-        let mut crafted = crate::state::tests::bare_state_with(blueprints.clone());
+        let mut crafted = crate::testkit::bare_state_with(blueprints.clone());
         let player = crafted.player;
         crafted.map.set(2, 2, Tile::Workbench);
         crafted.give(player, crate::entity::Recipes(vec![def.name.clone()]));
@@ -574,7 +574,7 @@ proptest! {
         let product = product.expect("the craft made its product");
         let quality = *crafted.part::<crate::entity::Quality>(product).unwrap();
 
-        let mut made = crate::state::tests::bare_state_with(blueprints.clone());
+        let mut made = crate::testkit::bare_state_with(blueprints.clone());
         let found = crate::craft::make(&mut made, &def, &materials, quality, None);
         let found = found.expect("make made its product");
         prop_assert_eq!(what_it_is(&crafted, product), what_it_is(&made, found));

@@ -214,7 +214,7 @@ mod tests {
 
     use super::*;
     use crate::base::command::Command;
-    use crate::base::state::tests::{bare_state, bare_state_with};
+    use crate::testkit::{bare_state, bare_state_with};
     use crate::entity::{Dozing, Material, Telegraph};
     use crate::testkit::{blank, thing};
 

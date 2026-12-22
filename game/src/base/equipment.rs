@@ -221,8 +221,8 @@ pub(crate) fn return_nocked(m: &mut impl Mutate, actor: Entity, launcher: Entity
 mod tests {
     use super::*;
     use crate::base::command::Command;
-    use crate::base::command::tests::BLOW;
-    use crate::base::state::tests::bare_state;
+    use crate::assembly::tests::command::BLOW;
+    use crate::testkit::bare_state;
     use crate::damage::Damage;
     use crate::entity::{Armor, Health};
     use crate::input::PlayerAction;

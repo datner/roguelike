@@ -229,7 +229,7 @@ mod tests {
     use crate::entity::{Health, Learner, Skills};
     use crate::input::PlayerAction;
     use crate::spawn::Spawn;
-    use crate::state::tests::bare_state_with;
+    use crate::testkit::bare_state_with;
     use crate::testkit::{last_log, sure_hits, thing};
     use crate::time::take_turn;
     use crate::view::inventory_view;

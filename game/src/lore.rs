@@ -433,7 +433,7 @@ mod tests {
     use super::*;
     use crate::command::Command;
     use crate::entity::{Armor, Skills};
-    use crate::state::tests::bare_state;
+    use crate::testkit::bare_state;
     use crate::testkit::{see_everything, thing};
 
     fn lore_xp(state: &GameState) -> u32 {
@@ -443,7 +443,7 @@ mod tests {
 
     #[test]
     fn a_creature_hidden_in_grass_is_not_offered_to_look_at() {
-        let mut state = crate::state::tests::bare_state();
+        let mut state = crate::testkit::bare_state();
         crate::testkit::thing("goblin")
             .health(5)
             .hostile()

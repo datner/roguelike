@@ -269,7 +269,7 @@ pub(crate) mod tests {
     use super::super::scene::{Beat, fix, words};
     use super::*;
     use crate::base::components::Appearance;
-    use crate::base::state::tests::test_blueprints;
+    use crate::testkit::test_blueprints;
 
     /// A camp for tests: a small room, the entrance to the test dungeon
     /// two steps east of where you arrive.

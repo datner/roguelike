@@ -363,7 +363,7 @@ mod tests {
 
     fn with(table: Vec<FindDef>) -> Result<Blueprints, BlueprintError> {
         crate::base::find::with_finds(
-            crate::base::state::tests::test_blueprints().with_rarities(rarities()),
+            crate::testkit::test_blueprints().with_rarities(rarities()),
             table,
         )
     }
@@ -492,7 +492,7 @@ mod tests {
     }
 
     use crate::base::craft::{Crafting, Give, PropertyDef, RecipeDef, Slot};
-    use crate::base::state::tests::bare_state_seeded;
+    use crate::testkit::bare_state_seeded;
     use crate::dungeon::Scatter;
     use crate::entity::{Focus, Material, Name, School};
 

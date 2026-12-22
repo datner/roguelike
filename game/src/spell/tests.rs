@@ -2,7 +2,7 @@ use super::*;
 use crate::base::resolve::Mutate;
 use crate::entity::{Armor, Binding, Health};
 use crate::input::PlayerAction;
-use crate::state::tests::bare_state;
+use crate::testkit::bare_state;
 use crate::testkit::{last_log, see_everything, thing};
 use crate::time::Tick;
 use crate::verbs::Die;
@@ -59,7 +59,7 @@ fn skill_names(state: &GameState, spell: Entity) -> Vec<String> {
 
 #[test]
 fn fire_burns_tall_grass_to_floor() {
-    let mut state = crate::state::tests::bare_state();
+    let mut state = crate::testkit::bare_state();
     state.map.set(3, 1, Tile::Grass);
     state.map.set(4, 1, Tile::Grass);
     state.run(Command::UpdateFov);
@@ -199,7 +199,7 @@ fn a_spell_into_an_opening_pays_and_spends_it_and_the_next_cast_does_not() {
 /// under a cooldown discipline of the test's own.
 fn real_lance() -> (GameState, Entity) {
     let blueprints = crate::assembly::content::load(&crate::testkit::data()).unwrap();
-    let mut state = crate::state::tests::bare_state_with(blueprints);
+    let mut state = crate::testkit::bare_state_with(blueprints);
     see_everything(&mut state);
     let player = state.player;
     state.give(
@@ -744,7 +744,7 @@ const HEAT_LIMIT: u32 = 6;
 /// and a firebolt of `power` 2 (a price of 4).
 fn stoker() -> (GameState, Entity) {
     let data = crate::assembly::content::load(&crate::testkit::data()).unwrap();
-    let mut state = crate::state::tests::bare_state_with(data);
+    let mut state = crate::testkit::bare_state_with(data);
     see_everything(&mut state);
     let player = state.player;
     // The data's player pays for Pyromancy in heat too; use this test's numbers.

@@ -18,21 +18,6 @@ use crate::base::movement::Wait;
 
 pub(crate) mod bracket;
 mod froms;
-#[cfg(test)]
-pub(crate) mod tests;
-
-#[cfg(test)]
-use crate::base::components::Dead;
-#[cfg(test)]
-use crate::base::entity::{Energy, Found, Position, Strikes, Weapon};
-#[cfg(test)]
-use crate::base::health::Health;
-#[cfg(test)]
-use crate::input::Dir;
-#[cfg(test)]
-use crate::map::Tile;
-#[cfg(test)]
-use crate::{cost, equipment, fx, holding};
 
 /// Upper bound on commands applied per `apply_commands` call, so a handler
 /// feedback loop degrades into an error message instead of a hang. Each

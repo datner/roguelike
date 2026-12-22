@@ -39,7 +39,7 @@ pub(crate) fn enemies(reads: Reads<'_>, a: Entity, b: Entity) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::base::state::tests::bare_state;
+    use crate::testkit::bare_state;
     use crate::testkit::thing;
 
     #[test]

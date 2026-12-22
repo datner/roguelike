@@ -181,7 +181,7 @@ mod tests {
     use crate::damage_type::DamageTypes;
     use crate::entity::Skills;
     use crate::state::GameState;
-    use crate::state::tests::bare_state_with;
+    use crate::testkit::bare_state_with;
 
     fn data() -> Blueprints {
         crate::testkit::blueprints()

@@ -1,6 +1,6 @@
 use super::*;
 use crate::entity::{Armor, Health};
-use crate::state::tests::bare_state;
+use crate::testkit::bare_state;
 use crate::testkit::{see_everything, thing};
 
 fn health(state: &GameState, who: Entity) -> i32 {

@@ -958,12 +958,13 @@ pub(crate) fn start(world_seed: u64, camp: &Camp, layout: &CampLayout) -> Floor 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::base::fixture::player_position;
     use crate::base::resolve::Mutate;
     use crate::command::Command;
     use crate::entity::Timed;
     use crate::input::PlayerAction;
-    use crate::state::tests::{bare_state, player_position, test_blueprints};
     use crate::testkit::thing;
+    use crate::testkit::{bare_state, test_blueprints};
     use crate::time::take_turn;
 
     /// A new game whose content can build floors, standing on the stairs.

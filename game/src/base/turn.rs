@@ -502,6 +502,3 @@ pub(crate) fn sides(reads: Reads<'_>, action: &Action) -> Vec<(Entity, Side)> {
     }
     heard
 }
-
-#[cfg(test)]
-mod tests;

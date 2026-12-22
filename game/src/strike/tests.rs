@@ -8,7 +8,7 @@ use crate::combat::CERTAIN;
 use crate::entity::Health;
 use crate::event::Side;
 use crate::prio;
-use crate::state::tests::bare_state;
+use crate::testkit::bare_state;
 use crate::testkit::{sure_hits, thing};
 
 /// Test part: its holder's hits are all critical, for double damage.
