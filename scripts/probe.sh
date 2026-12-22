@@ -120,9 +120,6 @@ mapfile -t tops < <(printf '%s\n' "${tops[@]}" | sort -u)
   echo "//! The kernel, the closed lists and the core vocabulary (docs/plans/core-lift.md)."
   echo
   for t in "${tops[@]}"; do
-    if [ "$t" = testkit_verbs ]; then
-      echo '#[cfg(any(test, feature = "testing"))]'
-    fi
     echo "pub mod $t;"
   done
 } >game-core/src/base/mod.rs
