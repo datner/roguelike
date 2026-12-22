@@ -1,49 +1,19 @@
-use crate::base::blueprint::BlueprintId;
-use crate::base::blueprints::{Blueprints, OnHitDef, SummonDef};
-use crate::base::components::{
-    Appearance, BlocksMovement, Dead, FlightLook, Melee, Name, Player, Spell, SpellDamage, Stats,
-    Throwable,
-};
-use crate::base::components::{Natural, Pronoun};
+use crate::base::blueprints::Blueprints;
+use crate::base::components::{Dead, Name, Throwable};
 use crate::base::damage_type::Armor;
 use crate::base::entity::{
-    Ability, Attuned, Blow, Called, Crumbles, Dash, Delivers, Descends, Giver, Hazard, Hold,
-    Keepsake, Lasts, Lays, Lesson, Loose, Made, Material, Memoir, Note, Obscures, OffBalance,
-    Offered, Origin, Performed, Quality, Recipes, Relic, Revealed, Reveals, Salvage, Shatters,
-    Sighted, Stamina, Stashed, Steady, Stock, Studied, Teaches, Technique, TechniqueAi, Verb,
-    Workable, Yields,
+    Area, Attachments, Binding, Bleeding, CooldownCasting, Deflect, Discovered, EffectTarget,
+    Familiarity, Footwork, Found, Graze, Item, Learner, Mana, ManaCasting, Position, Proficiency,
+    Recharging, RestBudget, Skills, SpawnSeq, Style, Summon, SummonLimit, Summoned, Timed, Trains,
 };
 use crate::base::entity::{
-    Ammo, Area, Attachments, Binding, Blast, Bleeding, Block, BloodCasting, Body, Chain,
-    CooldownCasting, Deflect, Delay, Discovered, Duration, EffectTarget, Energy, Equippable,
-    EquippedOn, Familiarity, Fizzle, Focus, Footwork, Found, Graze, Heat, HeatCasting, Hostile,
-    Inventory, Item, Launcher, Learner, Light, Mana, ManaCasting, Morale, OnHit, OnHitEntry,
-    Position, Proficiency, Projectile, Quarry, Quiver, Reaches, Recharging, Regeneration,
-    RestBudget, Scroll, Skills, Spark, Sparks, SpawnSeq, Speed, SpellAi, SpellRiders, Spends,
-    Strikes, Style, Summon, SummonLimit, Summoned, Tempers, Timed, Trains, Weapon,
+    Attuned, Blow, Dash, Lesson, Loose, OffBalance, Performed, Sighted, Stamina, Studied, Technique,
 };
-use crate::base::entity::{
-    Braced, Desperate, Doused, Dozing, Drawn, Draws, Eyes, Fleeing, Furniture, Glimpse, Hardiness,
-    Held, Holds, Home, KeepsClear, Left, Loosed, Noted, Opportunist, Quiet, Rallies, Ripples,
-    Roams, Route, Skirmish, Skittish, Sleeps, SprintAi, Sprinting, Steadied, Strode, Stumbles,
-    TakesCover, Telegraph, Unwatched, WindUp, Wounds,
-};
-use crate::base::health::BaseHealth;
-use crate::base::health::Health;
-use crate::base::skill::SkillId;
-use crate::base::skill_book::SkillBook;
 use crate::base::state::GameState;
-use crate::base::style_def::StyleDef;
-use crate::base::technique::defs::{Missing, Names, TechniqueDef};
-use crate::base::telling::record::{Bar, Deepest, Epitaph, Ledger};
-use crate::base::time::{Tick, Timer, TimerKey, Timers};
-use crate::base::worth::Worth;
+use crate::base::time::{Tick, Timer};
 use crate::command::Wait;
-use hecs::{Component, Entity, EntityBuilder, EntityRef, World};
-use ron::extensions::Extensions;
-use ron::ser::PrettyConfig;
-use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use crate::testkit::Kit;
+use hecs::Entity;
 
 use crate::base::save::*;
 use crate::command::{Attack, Command};

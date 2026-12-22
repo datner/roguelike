@@ -2,6 +2,7 @@ use super::*;
 use crate::base::resolve::Mutate;
 use crate::entity::{Armor, Binding, Health};
 use crate::input::PlayerAction;
+use crate::testkit::Kit;
 use crate::testkit::bare_state;
 use crate::testkit::{last_log, see_everything, thing};
 use crate::time::Tick;

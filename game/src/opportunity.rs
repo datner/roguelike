@@ -401,6 +401,7 @@ mod tests {
     use crate::entity::Health;
     use crate::fx::Fx;
     use crate::input::Dir;
+    use crate::testkit::Kit;
     use crate::testkit::bare_state;
     use crate::testkit::{see_everything, sure_hits, thing};
 

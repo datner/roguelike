@@ -859,7 +859,7 @@ mod tests {
 
     #[test]
     fn the_words_load_and_use_no_word_the_bible_bans() {
-        let words = crate::content::table::<Words>(&data()).unwrap();
+        let words = crate::testkit::table::<Words>(&data()).unwrap();
         let traces = words.traces.general.iter().chain(
             words
                 .traces
@@ -983,7 +983,7 @@ mod tests {
 
     #[test]
     fn every_skill_in_the_data_has_words() {
-        let words = crate::content::table::<Words>(&data()).unwrap();
+        let words = crate::testkit::table::<Words>(&data()).unwrap();
         #[derive(Deserialize)]
         struct Named {
             name: String,

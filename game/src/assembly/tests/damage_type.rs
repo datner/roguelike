@@ -1,14 +1,8 @@
-use crate::base::blueprint::BlueprintError;
 use crate::base::damage_type::*;
-use serde::de::{self, EnumAccess, MapAccess, VariantAccess, Visitor};
-use serde::ser::SerializeStruct;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use std::cell::RefCell;
-use std::fmt;
 
 #[test]
 fn the_data_lists_the_game_s_own_first() {
-    let table = crate::content::table::<DamageTypeTable>(&crate::testkit::data())
+    let table = crate::testkit::table::<DamageTypeTable>(&crate::testkit::data())
         .expect("the data's damage types load");
     for (at, name) in OWN.iter().enumerate() {
         assert_eq!(table.id(name).map(DamageTypeId::index), Some(at));

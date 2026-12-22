@@ -963,6 +963,7 @@ mod tests {
     use crate::command::Command;
     use crate::entity::Timed;
     use crate::input::PlayerAction;
+    use crate::testkit::Kit;
     use crate::testkit::thing;
     use crate::testkit::{bare_state, test_blueprints};
     use crate::time::take_turn;
@@ -997,7 +998,6 @@ mod tests {
             "There are no stairs down here."
         );
     }
-
     #[test]
     fn the_stairs_lead_to_a_new_floor_the_same_from_the_same_seed() {
         let mut a = at_the_stairs(9);

@@ -1,3 +1,4 @@
+use crate::testkit::Kit;
 use std::cell::RefCell;
 use std::ops::ControlFlow;
 use std::rc::Rc;

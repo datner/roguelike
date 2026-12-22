@@ -294,7 +294,7 @@ mod tests {
     /// blueprints: the error text, if any.
     fn load(change: impl FnOnce(&mut ExplanationsDef)) -> Result<(), String> {
         let data = crate::testkit::data();
-        let mut def = crate::content::table::<ExplanationsDef>(&data).unwrap();
+        let mut def = crate::testkit::table::<ExplanationsDef>(&data).unwrap();
         change(&mut def);
         crate::base::explain::with_explanations(crate::testkit::load(&data).unwrap(), def)
             .map(|_| ())
@@ -379,17 +379,17 @@ mod tests {
         let data = crate::testkit::data();
         let blueprints = crate::testkit::load(&data).unwrap();
         let mut faults =
-            explanation_faults(&crate::content::table::<ExplanationsDef>(&data).unwrap());
+            explanation_faults(&crate::testkit::table::<ExplanationsDef>(&data).unwrap());
         faults.extend(thought_faults(
-            &crate::content::table::<crate::thought::ThoughtsDef>(&data).unwrap(),
+            &crate::testkit::table::<crate::thought::ThoughtsDef>(&data).unwrap(),
             &blueprints,
         ));
         assert!(faults.is_empty(), "{}", faults.join("\n"));
         // An empty list of faults over empty data would prove nothing.
-        let def = crate::content::table::<ExplanationsDef>(&data).unwrap();
+        let def = crate::testkit::table::<ExplanationsDef>(&data).unwrap();
         assert!(!def.skills.is_empty() && !def.blueprints.is_empty() && !def.principles.is_empty());
         assert!(
-            !crate::content::table::<crate::thought::ThoughtsDef>(&data)
+            !crate::testkit::table::<crate::thought::ThoughtsDef>(&data)
                 .unwrap()
                 .discoveries
                 .is_empty()

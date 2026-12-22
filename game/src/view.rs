@@ -674,6 +674,7 @@ mod tests {
     use super::*;
     use crate::entity::{Stat, Trains};
     use crate::input::PlayerAction;
+    use crate::testkit::Kit;
 
     fn data_state() -> GameState {
         let data = crate::testkit::data();

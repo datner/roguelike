@@ -85,6 +85,7 @@ mod tests {
     use super::*;
     use crate::entity::{Descends, Health, Opportunist};
     use crate::input::PlayerAction;
+    use crate::testkit::Kit;
     use crate::testkit::{bare_state, test_blueprints};
     use crate::testkit::{last_log, see_everything, sure_hits, thing};
     use crate::time::take_turn;

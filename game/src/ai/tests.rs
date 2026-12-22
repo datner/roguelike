@@ -4,6 +4,7 @@ use crate::entity::{Dead, Melee};
 use crate::fov::{self, RADIUS};
 use crate::input::PlayerAction;
 use crate::spawn::Spawn;
+use crate::testkit::Kit;
 use crate::testkit::bare_state;
 use crate::testkit::{last_log, see_everything, sure_hits, thing};
 use crate::time::{Tick, take_turn};
@@ -997,7 +998,6 @@ fn mourner(state: &mut GameState, at: (i32, i32), range: i32) -> Entity {
         .with(crate::entity::Unwatched { range })
         .make(state)
 }
-
 /// A wall down x = 4 with a closed door at (4, 1): the player, at (1, 5),
 /// cannot see the door's far side even once it stands open.
 fn walled_off(state: &mut GameState) {

@@ -1,15 +1,9 @@
-use crate::base::blueprint::BlueprintError;
-use crate::base::blueprints::Blueprints;
-use crate::base::entity::Delivers;
 use crate::base::means::{Means, MeansId};
 use crate::base::means_table::*;
-use crate::base::state::Reads;
-use hecs::Entity;
-use serde::Deserialize;
 
 #[test]
 fn the_data_lists_the_game_s_own_first() {
-    let table = crate::content::table::<MeansTable>(&crate::testkit::data())
+    let table = crate::testkit::table::<MeansTable>(&crate::testkit::data())
         .expect("the data's means load");
     assert_eq!(table.id("Melee"), Some(MeansId::MELEE));
     assert_eq!(table.id("Missile"), Some(MeansId::MISSILE));

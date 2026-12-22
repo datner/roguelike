@@ -1,8 +1,5 @@
 use crate::base::map::*;
 use crate::rng::Rngs;
-use rand::RngExt;
-use rand_pcg::Pcg64;
-use serde::{Deserialize, Serialize};
 
 /// A hand-built 40×20 room: walled border and a short interior wall at
 /// x = 8, y = 3..6. Tests that aren't about generation use this, so

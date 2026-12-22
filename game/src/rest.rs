@@ -235,6 +235,7 @@ mod tests {
     use super::*;
     use crate::base::resolve::Mutate;
     use crate::entity::Energy;
+    use crate::testkit::Kit;
     use crate::testkit::bare_state;
     use crate::time::{Step, step};
     use crate::verbs::Die;

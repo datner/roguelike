@@ -13,14 +13,12 @@ use crate::base::ranged::{Fire, Land, Throw};
 use crate::base::spell::{Cast, Pay};
 use crate::base::strike::Strike;
 
-#[cfg(test)]
 impl From<crate::base::testkit_verbs::Eat> for Command {
     fn from(verb: crate::base::testkit_verbs::Eat) -> Self {
         Command::Eat(verb, None)
     }
 }
 
-#[cfg(test)]
 impl From<crate::base::testkit_verbs::Resist> for Command {
     fn from(verb: crate::base::testkit_verbs::Resist) -> Self {
         Command::Resist(verb, None)

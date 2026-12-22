@@ -1,7 +1,6 @@
 use crate::base::blueprint::BlueprintError;
 use crate::base::tiles::*;
 use crate::map::Tile;
-use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -11,7 +10,7 @@ fn data() -> PathBuf {
 
 #[test]
 fn the_shipped_table_loads_and_names_its_terrain() {
-    let tiles = crate::content::table::<Tiles>(&data()).unwrap();
+    let tiles = crate::testkit::table::<Tiles>(&data()).unwrap();
     assert!(tiles.atlas.ends_with("tiles.png"));
     assert!(tiles.atlas.exists(), "the atlas ships beside the table");
     let floor = tiles.terrain(Tile::Floor).unwrap();
@@ -61,7 +60,7 @@ fn a_blueprint_naming_an_unknown_sprite_fails_at_load() {
     )]);
     let loaded = Blueprints::resolve(raw)
         .unwrap()
-        .with_tiles(crate::content::table::<Tiles>(&data()).unwrap());
+        .with_tiles(crate::testkit::table::<Tiles>(&data()).unwrap());
     assert!(matches!(
         loaded,
         Err(BlueprintError::UnknownSprite { owner, sprite }) if owner == "Ghost" && sprite == "ghost"

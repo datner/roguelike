@@ -1,12 +1,11 @@
 use crate::base::blueprint::BlueprintError;
 use crate::base::reason::ReasonId;
 use crate::base::reasons::*;
-use serde::Deserialize;
 
 #[test]
 fn the_data_lists_the_brackets_own_reason() {
     let reasons =
-        crate::content::table::<Reasons>(&crate::testkit::data()).expect("the data's reasons load");
+        crate::testkit::table::<Reasons>(&crate::testkit::data()).expect("the data's reasons load");
     assert_eq!(reasons.name(reasons.exhausted()), EXHAUSTED);
 }
 

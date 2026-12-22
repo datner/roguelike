@@ -1,9 +1,8 @@
-use crate::base::entity::{Hostile, Summoned};
 use crate::base::side::*;
 use crate::base::state::Reads;
+use crate::testkit::Kit;
 use crate::testkit::bare_state;
 use crate::testkit::thing;
-use hecs::Entity;
 
 #[test]
 fn a_summon_takes_its_owners_side() {

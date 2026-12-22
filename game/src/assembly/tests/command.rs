@@ -13,6 +13,7 @@ use crate::input::Dir;
 use crate::map::Tile;
 use crate::spawn::Spawn;
 use crate::strike::Strike;
+use crate::testkit::Kit;
 use crate::testkit::bare_state;
 use crate::testkit::{last_log, sure_hits, thing};
 use crate::{cost, holding};

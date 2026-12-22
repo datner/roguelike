@@ -220,6 +220,7 @@ mod tests {
     use crate::command::Command;
     use crate::entity::{DamageTypeId, Stat};
     use crate::spawn::Spawn;
+    use crate::testkit::Kit;
     use crate::testkit::bare_state;
     use crate::testkit::{last_log, thing};
 

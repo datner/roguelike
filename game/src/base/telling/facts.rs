@@ -604,11 +604,12 @@ mod tests {
     use super::*;
     use crate::base::command::Command;
     use crate::base::resolve::Mutate;
-    use crate::testkit::{bare_state, bare_state_seeded};
     use crate::command::Move;
     use crate::entity::{AmmoKind, BlocksMovement, SpawnSeq, Stat};
     use crate::input::Dir;
     use crate::telling::ledger::{FightStart, Pools};
+    use crate::testkit::Kit;
+    use crate::testkit::{bare_state, bare_state_seeded};
     use crate::testkit::{see_everything, thing};
 
     fn foe(state: &mut GameState, x: i32, y: i32, health: i32) -> (hecs::Entity, u64) {
@@ -941,8 +942,7 @@ mod tests {
     fn a_save_round_trips_the_ledger() {
         let state = fought(3, true);
         let text = crate::save::to_ron(&state).unwrap();
-        let loaded =
-            crate::save::from_ron(&text, crate::testkit::test_blueprints()).unwrap();
+        let loaded = crate::save::from_ron(&text, crate::testkit::test_blueprints()).unwrap();
         let ledger = |state: &GameState| (*state.part::<Ledger>(state.player).unwrap()).clone();
         assert_eq!(ledger(&loaded), ledger(&state));
     }
@@ -1016,7 +1016,7 @@ mod tests {
         let (mut state, _) = arrived();
         let at = *state.part::<crate::entity::Position>(state.player).unwrap();
         let words =
-            crate::content::table::<crate::telling::Words>(&crate::testkit::data()).unwrap();
+            crate::testkit::table::<crate::telling::Words>(&crate::testkit::data()).unwrap();
         // Water everywhere but where the player stands, and none of it in sight.
         for y in 0..state.map.height {
             for x in 0..state.map.width {
@@ -1050,7 +1050,7 @@ mod tests {
         let (mut state, _) = arrived();
         let at = *state.part::<crate::entity::Position>(state.player).unwrap();
         let words =
-            crate::content::table::<crate::telling::Words>(&crate::testkit::data()).unwrap();
+            crate::testkit::table::<crate::telling::Words>(&crate::testkit::data()).unwrap();
         blind_but(&mut state, (at.x, at.y));
         for dy in -1..=1 {
             state.map.set(at.x + 1, at.y + dy, Tile::Rubble);

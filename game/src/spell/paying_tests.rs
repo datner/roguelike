@@ -1,5 +1,6 @@
 use super::*;
 use crate::entity::{Armor, Health};
+use crate::testkit::Kit;
 use crate::testkit::bare_state;
 use crate::testkit::{see_everything, thing};
 
@@ -247,7 +248,6 @@ fn fizzling(state: &mut GameState) {
         },
     );
 }
-
 #[test]
 fn armor_makes_casting_fizzle_and_a_fizzle_still_costs() {
     let (mut state, bolt) = blood_mage();

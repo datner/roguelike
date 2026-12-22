@@ -433,6 +433,7 @@ mod tests {
     use super::*;
     use crate::command::Command;
     use crate::entity::{Armor, Skills};
+    use crate::testkit::Kit;
     use crate::testkit::bare_state;
     use crate::testkit::{see_everything, thing};
 

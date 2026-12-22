@@ -5,6 +5,7 @@ use crate::command::Attack;
 use crate::entity::{Bleeding, OnHitEntry};
 use crate::spawn::Spawn;
 use crate::state::MessageLog;
+use crate::testkit::Kit;
 use crate::testkit::{bare_state, bare_state_seeded};
 use crate::testkit::{blank, last_log, sure_hits, thing};
 

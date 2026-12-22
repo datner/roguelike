@@ -88,6 +88,7 @@ const CRUMBLE: &str = "The others crumble to dust.";
 
 #[cfg(test)]
 mod tests {
+    use crate::testkit::Kit;
     use hecs::Entity;
 
     use super::*;

@@ -1,4 +1,5 @@
 use crate::command::{Move, Wait};
+use crate::testkit::Kit;
 use std::ops::ControlFlow;
 
 use super::*;

@@ -1,3 +1,4 @@
+use crate::testkit::Kit;
 use hecs::Entity;
 
 use super::*;

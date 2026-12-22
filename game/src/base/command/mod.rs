@@ -126,9 +126,9 @@ pub(crate) enum Command {
     FreeBlow(crate::base::opportunity::FreeBlow, Option<Cause>),
     /// Test verbs (`testkit`, the proof that a new verb is contained): a
     /// creature eats; a creature resists another.
-    #[cfg(test)]
+    #[doc(hidden)]
     Eat(crate::base::testkit_verbs::Eat, Option<Cause>),
-    #[cfg(test)]
+    #[doc(hidden)]
     Resist(crate::base::testkit_verbs::Resist, Option<Cause>),
     Ride(verbs::Ride, Option<Cause>),
     Recharge(verbs::Recharge, Option<Cause>),
@@ -270,9 +270,7 @@ impl Command {
             Command::Pay(verb, None) => Command::Pay(verb, cause),
             Command::Perform(verb, None) => Command::Perform(verb, cause),
             Command::FreeBlow(verb, None) => Command::FreeBlow(verb, cause),
-            #[cfg(test)]
             Command::Eat(verb, None) => Command::Eat(verb, cause),
-            #[cfg(test)]
             Command::Resist(verb, None) => Command::Resist(verb, cause),
             other => other,
         }

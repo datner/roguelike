@@ -174,7 +174,7 @@ mod tests {
     /// `odd` as its thoughts, the data's inventions kept: the error, if any.
     fn load(odd: &[(&str, &str)]) -> Result<(), String> {
         let data = crate::testkit::data();
-        let mut def = crate::content::table::<ThoughtsDef>(&data).unwrap();
+        let mut def = crate::testkit::table::<ThoughtsDef>(&data).unwrap();
         def.discoveries = BTreeMap::from([(
             "Odd".to_string(),
             odd.iter()
@@ -215,7 +215,7 @@ mod tests {
     #[test]
     fn every_style_invention_needs_a_thought() {
         let data = crate::testkit::data();
-        let mut def = crate::content::table::<ThoughtsDef>(&data).unwrap();
+        let mut def = crate::testkit::table::<ThoughtsDef>(&data).unwrap();
         let (technique, _) = def.inventions.pop_first().unwrap();
         let error = crate::base::thought::with_thoughts(crate::testkit::load(&data).unwrap(), def)
             .map(|_| ())

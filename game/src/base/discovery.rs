@@ -463,9 +463,10 @@ pub fn ideas(state: &GameState) -> Vec<IdeaView> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testkit::bare_state_with;
     use crate::combat;
     use crate::entity::{Footwork, Learner, Skills};
+    use crate::testkit::Kit;
+    use crate::testkit::bare_state_with;
     use crate::testkit::{last_log, thing};
 
     fn data() -> Blueprints {
@@ -637,7 +638,7 @@ mod tests {
     #[test]
     fn an_ideas_thought_is_the_files_for_its_first_unmet_requirement() {
         let written =
-            crate::content::table::<crate::thought::ThoughtsDef>(&crate::testkit::data()).unwrap();
+            crate::testkit::table::<crate::thought::ThoughtsDef>(&crate::testkit::data()).unwrap();
         let blueprints = data();
         let book = blueprints.skills();
         let mut shown = 0;

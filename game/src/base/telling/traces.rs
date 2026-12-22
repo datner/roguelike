@@ -537,12 +537,12 @@ fn realise(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testkit::test_blueprints;
     use crate::telling::facts::{Family, arrival, of_arrival};
     use crate::telling::samples;
+    use crate::testkit::test_blueprints;
 
     fn words() -> Words {
-        crate::content::table::<Words>(&crate::testkit::data()).unwrap()
+        crate::testkit::table::<Words>(&crate::testkit::data()).unwrap()
     }
 
     fn family(name: &str, count: usize, dozing: usize) -> Family {

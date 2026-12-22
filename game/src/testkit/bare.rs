@@ -2,9 +2,9 @@
 
 use std::collections::BTreeMap;
 
+use crate::assembly::tests::map::room;
 use crate::base::blueprints::{Blueprint, Blueprints, ComponentDef, SummonDef};
 use crate::base::fixture::test_body;
-use crate::assembly::tests::map::room;
 use crate::cell::Rgb;
 use crate::entity::Position;
 use crate::entity::{

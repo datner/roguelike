@@ -210,12 +210,13 @@ pub(crate) fn shown(state: &GameState, trigger: Trigger) -> usize {
 
 #[cfg(test)]
 mod tests {
+    use crate::testkit::Kit;
     use hecs::Entity;
 
     use super::*;
     use crate::base::command::Command;
-    use crate::testkit::{bare_state, bare_state_with};
     use crate::entity::{Dozing, Material, Telegraph};
+    use crate::testkit::{bare_state, bare_state_with};
     use crate::testkit::{blank, thing};
 
     const ALL: [Trigger; 15] = [

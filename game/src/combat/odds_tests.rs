@@ -4,6 +4,7 @@ use crate::command::Attack;
 use crate::entity::{Learner, OnHitEntry, Skills};
 use crate::skill::xp_for;
 use crate::state::MessageLog;
+use crate::testkit::Kit;
 use crate::testkit::bare_state;
 use crate::testkit::{blank, thing};
 

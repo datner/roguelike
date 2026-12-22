@@ -12,6 +12,7 @@ use crate::entity::Position;
 use crate::entity::{Armor, Attachments, Found, Item, Light, Name};
 use crate::input::{Dir, PlayerAction};
 use crate::map::Tile;
+use crate::testkit::Kit;
 use crate::testkit::{bare_state, bare_state_with, test_blueprints};
 use crate::testkit::{last_log, thing};
 use hecs::Entity;
@@ -497,7 +498,6 @@ fn a_telegraphed_tile_keeps_the_telegraphs_colour() {
     assert!(crate::technique::telegraphed(&state).contains(&(1, 1)));
     assert_eq!(bg_at(&state, (1, 1)), TELEGRAPH_BG);
 }
-
 /// `bare_state` under a phase with `palette`, a knife out of view
 /// remembered, a wall and a floor in view.
 fn graded_state(palette: crate::phase::Palette) -> GameState {

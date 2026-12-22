@@ -492,9 +492,9 @@ mod tests {
     }
 
     use crate::base::craft::{Crafting, Give, PropertyDef, RecipeDef, Slot};
-    use crate::testkit::bare_state_seeded;
     use crate::dungeon::Scatter;
     use crate::entity::{Focus, Material, Name, School};
+    use crate::testkit::bare_state_seeded;
 
     fn recipe_entry(recipe: &str) -> FindDef {
         FindDef {

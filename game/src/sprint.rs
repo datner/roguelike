@@ -116,6 +116,7 @@ mod tests {
     use crate::command::Move;
     use crate::entity::{Energy, Pool};
     use crate::input::{Dir, PlayerAction};
+    use crate::testkit::Kit;
     use crate::testkit::bare_state;
     use crate::testkit::{last_log, thing};
     use crate::time::take_turn;

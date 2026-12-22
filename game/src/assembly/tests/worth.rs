@@ -1,5 +1,4 @@
 use crate::testkit;
-use serde::{Deserialize, Serialize};
 
 #[test]
 fn every_worth_is_positive() {

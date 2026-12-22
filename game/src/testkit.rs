@@ -62,6 +62,18 @@ pub(crate) fn loader() -> crate::content::Loader {
     crate::assembly::content::loader()
 }
 
+/// One table of the game's content from `data`, with what it needs, for the
+/// tests of the module that owns it.
+pub(crate) fn table<T: crate::content::Table>(
+    data: &std::path::Path,
+) -> Result<T, crate::blueprint::BlueprintError> {
+    let mut loader = loader();
+    loader.wanted.clear();
+    loader.want::<T>();
+    let got = loader.load(&crate::content::Dir::new(data))?;
+    got.require::<T>().cloned()
+}
+
 /// The `Blueprints` of `content()`, built once per test binary and cloned.
 pub(crate) fn blueprints() -> crate::blueprint::Blueprints {
     static BUILT: std::sync::OnceLock<crate::blueprint::Blueprints> = std::sync::OnceLock::new();
@@ -107,13 +119,41 @@ pub(crate) fn blank() -> Spawn {
     Spawn::blank()
 }
 
-impl Spawn {
+pub(crate) trait Kit: Sized {
+    fn make(self, state: &mut GameState) -> Entity;
+    fn look(self, glyph: char, fg: Rgb) -> Self;
+    fn item(self) -> Self;
+    fn found(self) -> Self;
+    fn fits(self, part: PartKind) -> Self;
+    fn weapon(self, min: i32, max: i32, stat: Stat) -> Self;
+    fn throwable(self, range: i32, damage: (i32, i32), stat: Stat, types: &[DamageTypeId]) -> Self;
+    fn spell(self, school: School, range: i32, power: i32) -> Self;
+    fn spell_damage(self, min: i32, max: i32) -> Self;
+    fn area(self, shape: Shape, hits: Hits, falloff: i32) -> Self;
+    fn launcher(self, range: i32, ammo: AmmoKind, stat: Stat) -> Self;
+    fn quiver(self, ammo: AmmoKind, capacity: u32) -> Self;
+    fn ammo(self, kind: AmmoKind) -> Self;
+    fn projectile(self, min: i32, max: i32, types: &[DamageTypeId], break_bp: u32) -> Self;
+    fn armor(self, av: i32) -> Self;
+    fn health(self, max: i32) -> Self;
+    fn melee(self, min: i32, max: i32) -> Self;
+    fn stats(self, strength: i32, agility: i32) -> Self;
+    fn summoned_by(self, owner: Entity) -> Self;
+    fn hostile(self) -> Self;
+    fn hands(self) -> Self;
+    fn speed(self, speed: u32) -> Self;
+    fn energy(self, energy: i64) -> Self;
+    fn seq(self, seq: u64) -> Self;
+    fn equipped_on(self, owner: Entity, part: u32) -> Self;
+}
+
+impl Kit for Spawn {
     /// `GameState::spawn`, unwrapped: a test's spawn failing is a test bug.
-    pub(crate) fn make(self, state: &mut GameState) -> Entity {
+    fn make(self, state: &mut GameState) -> Entity {
         state.spawn(self).expect("test spawn")
     }
 
-    pub(crate) fn look(self, glyph: char, fg: Rgb) -> Self {
+    fn look(self, glyph: char, fg: Rgb) -> Self {
         self.with(Appearance {
             glyph,
             fg,
@@ -122,19 +162,19 @@ impl Spawn {
         })
     }
 
-    pub(crate) fn item(self) -> Self {
+    fn item(self) -> Self {
         self.with(Item)
     }
 
-    pub(crate) fn found(self) -> Self {
+    fn found(self) -> Self {
         self.with(Found)
     }
 
-    pub(crate) fn fits(self, part: PartKind) -> Self {
+    fn fits(self, part: PartKind) -> Self {
         self.with(Equippable { part })
     }
 
-    pub(crate) fn weapon(self, min: i32, max: i32, stat: Stat) -> Self {
+    fn weapon(self, min: i32, max: i32, stat: Stat) -> Self {
         self.with(Weapon {
             min,
             max,
@@ -143,7 +183,7 @@ impl Spawn {
         })
     }
 
-    pub(crate) fn throwable(
+    fn throwable(
         self,
         range: i32,
         (min, max): (i32, i32),
@@ -159,7 +199,7 @@ impl Spawn {
         })
     }
 
-    pub(crate) fn spell(self, school: School, range: i32, power: i32) -> Self {
+    fn spell(self, school: School, range: i32, power: i32) -> Self {
         self.with(Spell {
             school,
             range,
@@ -167,7 +207,7 @@ impl Spawn {
         })
     }
 
-    pub(crate) fn spell_damage(self, min: i32, max: i32) -> Self {
+    fn spell_damage(self, min: i32, max: i32) -> Self {
         self.with(SpellDamage {
             min,
             max,
@@ -175,7 +215,7 @@ impl Spawn {
         })
     }
 
-    pub(crate) fn area(self, shape: Shape, hits: Hits, falloff: i32) -> Self {
+    fn area(self, shape: Shape, hits: Hits, falloff: i32) -> Self {
         self.with(Area {
             shape,
             hits,
@@ -183,7 +223,7 @@ impl Spawn {
         })
     }
 
-    pub(crate) fn launcher(self, range: i32, ammo: AmmoKind, stat: Stat) -> Self {
+    fn launcher(self, range: i32, ammo: AmmoKind, stat: Stat) -> Self {
         self.with(Launcher {
             range,
             ammo,
@@ -193,21 +233,15 @@ impl Spawn {
         })
     }
 
-    pub(crate) fn quiver(self, ammo: AmmoKind, capacity: u32) -> Self {
+    fn quiver(self, ammo: AmmoKind, capacity: u32) -> Self {
         self.with(Quiver { ammo, capacity })
     }
 
-    pub(crate) fn ammo(self, kind: AmmoKind) -> Self {
+    fn ammo(self, kind: AmmoKind) -> Self {
         self.with(Ammo(kind))
     }
 
-    pub(crate) fn projectile(
-        self,
-        min: i32,
-        max: i32,
-        types: &[DamageTypeId],
-        break_bp: u32,
-    ) -> Self {
+    fn projectile(self, min: i32, max: i32, types: &[DamageTypeId], break_bp: u32) -> Self {
         self.with(Projectile {
             min,
             max,
@@ -216,20 +250,20 @@ impl Spawn {
         })
     }
 
-    pub(crate) fn armor(self, av: i32) -> Self {
+    fn armor(self, av: i32) -> Self {
         self.with(Armor::uniform(av))
     }
 
     /// At full health.
-    pub(crate) fn health(self, max: i32) -> Self {
+    fn health(self, max: i32) -> Self {
         self.with(Health { current: max, max })
     }
 
-    pub(crate) fn melee(self, min: i32, max: i32) -> Self {
+    fn melee(self, min: i32, max: i32) -> Self {
         self.with(Melee { min, max })
     }
 
-    pub(crate) fn stats(self, strength: i32, agility: i32) -> Self {
+    fn stats(self, strength: i32, agility: i32) -> Self {
         self.with(Stats {
             strength,
             agility,
@@ -237,16 +271,16 @@ impl Spawn {
         })
     }
 
-    pub(crate) fn summoned_by(self, owner: Entity) -> Self {
+    fn summoned_by(self, owner: Entity) -> Self {
         self.with(Summoned { owner })
     }
 
-    pub(crate) fn hostile(self) -> Self {
+    fn hostile(self) -> Self {
         self.with(Hostile)
     }
 
     /// A `Body` with one hand: it opens doors.
-    pub(crate) fn hands(self) -> Self {
+    fn hands(self) -> Self {
         self.with(crate::entity::Body(vec![crate::entity::BodyPart {
             kind: PartKind::Hand,
             name: "hand".into(),
@@ -254,23 +288,23 @@ impl Spawn {
     }
 
     /// Registration gives it `Energy(0)`, as for any actor.
-    pub(crate) fn speed(self, speed: u32) -> Self {
+    fn speed(self, speed: u32) -> Self {
         self.with(Speed(speed))
     }
 
-    pub(crate) fn energy(mut self, energy: i64) -> Self {
+    fn energy(mut self, energy: i64) -> Self {
         self.overrides.add(Energy(energy));
         self
     }
 
     /// Replaces the registered `SpawnSeq`, for scheduler tie-break tests.
-    pub(crate) fn seq(mut self, seq: u64) -> Self {
+    fn seq(mut self, seq: u64) -> Self {
         self.overrides.add(SpawnSeq(seq));
         self
     }
 
     /// Equipped by `owner` on body part `part`.
-    pub(crate) fn equipped_on(mut self, owner: Entity, part: u32) -> Self {
+    fn equipped_on(mut self, owner: Entity, part: u32) -> Self {
         self.held = Some(Held::Equipped(owner, part));
         self
     }

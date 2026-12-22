@@ -511,6 +511,7 @@ fn paths_from(state: &GameState, from: Position, quiet: bool) -> Paths {
 mod tests {
     use super::*;
     use crate::cell::Rgb;
+    use crate::testkit::Kit;
     use crate::testkit::bare_state;
     use crate::testkit::{last_log, thing};
 

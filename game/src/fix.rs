@@ -91,6 +91,7 @@ mod tests {
     use super::*;
     use crate::input::PlayerAction;
     use crate::state::GameState;
+    use crate::testkit::Kit;
     use crate::testkit::{blueprints, last_log, thing, to_stairs_up};
     use crate::time::take_turn;
     use crate::view::ItemRef;

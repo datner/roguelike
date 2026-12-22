@@ -1068,7 +1068,7 @@ mod tests {
 
     fn words() -> Words {
         let data = crate::testkit::data();
-        crate::content::table::<Words>(&data).unwrap()
+        crate::testkit::table::<Words>(&data).unwrap()
     }
 
     /// A fact of this key with details of the test's own.

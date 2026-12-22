@@ -247,7 +247,6 @@ rules_with_act!(DrawRules for Draw, |v, r, _action| {
 /// Within this long of its last shot a shooter is still reloading; a step in
 /// that time means the next arrow was drawn on the move.
 pub(crate) const SETTLE: u64 = 200;
-
 /// Whether `actor`'s next arrow, shot from `stand`, was drawn on the move:
 /// it shot within `SETTLE` and has stepped since (or steps to `stand` first,
 /// as a technique's dash does). The first shot of an encounter never is: the
@@ -632,6 +631,7 @@ mod tests {
     use crate::entity::{AmmoKind, Armor, DamageTypeId, OnHit, OnHitEntry, Stat};
     use crate::fx::take_fx;
     use crate::input::PlayerAction;
+    use crate::testkit::Kit;
     use crate::testkit::bare_state;
     use crate::testkit::{last_log, sure_hits, thing};
     use crate::time::take_turn;
@@ -1406,6 +1406,7 @@ mod odds_tests {
     use crate::entity::{Learner, Stat};
     use crate::input::PlayerAction;
     use crate::state::MessageLog;
+    use crate::testkit::Kit;
     use crate::testkit::bare_state;
     use crate::testkit::thing;
     use crate::time::take_turn;

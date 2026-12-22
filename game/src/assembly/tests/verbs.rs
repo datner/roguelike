@@ -1,11 +1,10 @@
-use crate::base::action::{On, Verb};
-use crate::base::effect::DurationChange;
 use crate::base::state::GameState;
 use crate::base::verbs::*;
 use crate::cost;
 use crate::entity::{Dead, Energy, Position};
 use crate::prio;
 use crate::reason::Reasons;
+use crate::testkit::Kit;
 use crate::testkit::bare_state;
 use crate::testkit::thing;
 use hecs::Entity;

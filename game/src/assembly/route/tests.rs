@@ -1,5 +1,6 @@
 use super::*;
 use crate::entity::{Dead, Fleeing, Found, Quarry, Route};
+use crate::testkit::Kit;
 use crate::testkit::bare_state;
 use crate::testkit::thing;
 

@@ -1,9 +1,5 @@
-use crate::base::blueprint::BlueprintError;
-use crate::base::spawn::{Held, Source, Spawn};
-use crate::base::state::GameState;
-use crate::holding;
+use crate::base::spawn::Spawn;
 use crate::save::parts_of;
-use hecs::Entity;
 
 /// What `GameState::spawn` gives a creature, a laid thing and a player: the bundles their
 /// owners build must add exactly what the `start` calls after spawning added.

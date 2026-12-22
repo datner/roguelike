@@ -153,6 +153,7 @@ pub(crate) fn register(registry: &mut crate::event::EventRegistry) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testkit::Kit;
     use crate::testkit::bare_state;
     use crate::testkit::thing;
     use crate::time::Tick;

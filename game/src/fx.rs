@@ -257,6 +257,7 @@ mod tests {
     use crate::command::Move;
     use crate::entity::Health;
     use crate::input::Dir;
+    use crate::testkit::Kit;
     use crate::testkit::bare_state;
     use crate::testkit::{last_log, thing};
 

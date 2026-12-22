@@ -12,8 +12,6 @@ use serde::de::DeserializeOwned;
 use crate::base::blueprint::BlueprintError;
 use crate::base::blueprints::ron_options;
 use crate::damage_type::DamageTypeTable;
-#[cfg(test)]
-use crate::testkit;
 
 /// Where content comes from. Paths are relative to the content root and
 /// `/`-separated (`"entities"`, `"telling/angles.ron"`).
@@ -164,17 +162,6 @@ pub fn folder<T: DeserializeOwned>(
     Ok(out)
 }
 
-/// One table of the game's content from `data`, with what it needs, for the
-/// tests of the module that owns it.
-#[cfg(test)]
-pub(crate) fn table<T: Table>(data: &Path) -> Result<T, BlueprintError> {
-    let mut loader = testkit::loader();
-    loader.wanted.clear();
-    loader.want::<T>();
-    let got = loader.load(&Dir::new(data))?;
-    got.require::<T>().cloned()
-}
-
 /// What a table that names damage types needs: the loader builds it inside
 /// `damage_type::scoped`.
 pub(crate) fn after_damage_types() -> Vec<TypeId> {
@@ -239,7 +226,7 @@ struct Entry {
 #[derive(Default)]
 pub struct Loader {
     registered: Vec<Entry>,
-    wanted: Vec<TypeId>,
+    pub wanted: Vec<TypeId>,
 }
 
 impl Loader {

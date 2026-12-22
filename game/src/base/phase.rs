@@ -556,6 +556,7 @@ fn bottom(state: &GameState, phase: &str) -> (Option<String>, Option<String>) {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::testkit::Kit;
 
     #[test]
     fn the_baseline_palette_changes_no_colour() {
@@ -633,7 +634,7 @@ pub(crate) mod tests {
     /// The data's phases, read under the game's own damage types (their
     /// elements are names).
     fn shipped(data: &std::path::Path) -> Vec<Phase> {
-        crate::content::table::<Phases>(data).unwrap().0
+        crate::testkit::table::<Phases>(data).unwrap().0
     }
 
     #[test]

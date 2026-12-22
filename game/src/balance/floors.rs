@@ -1085,6 +1085,7 @@ fn gained(state: &GameState, before: &BTreeMap<String, u32>) -> BTreeMap<String,
 
 #[cfg(test)]
 mod tests {
+    use crate::testkit::Kit;
 
     use super::*;
     use crate::balance::Tier;

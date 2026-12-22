@@ -556,8 +556,8 @@ pub(crate) fn stamp_floor(
 mod tests {
     use super::*;
     use crate::base::resolve::Mutate;
-    use crate::testkit::test_blueprints;
     use crate::blueprint::ron_options;
+    use crate::testkit::test_blueprints;
 
     const GOOD: &str = r####"(layout: ["###", "#g.", "###"], things: {'g': (blueprint: "Goblin", asleep: true)}, dungeons: ["Test"])"####;
 
@@ -906,8 +906,8 @@ mod tests {
     #[test]
     fn every_shipped_vault_finds_a_site() {
         let data = crate::testkit::data();
-        let vaults = crate::content::table::<Vaults>(&data).unwrap();
-        let dungeons = crate::content::table::<crate::dungeon::Dungeons>(&data).unwrap();
+        let vaults = crate::testkit::table::<Vaults>(&data).unwrap();
+        let dungeons = crate::testkit::table::<crate::dungeon::Dungeons>(&data).unwrap();
         let rarities = crate::rarity::Rarities::default();
         for (key, vault) in &vaults.0 {
             if FIRST_DIVE.contains(&key.as_str()) {
@@ -946,8 +946,8 @@ mod tests {
     #[test]
     fn every_rolled_vault_fits_somewhere() {
         let data = crate::testkit::data();
-        let vaults = crate::content::table::<Vaults>(&data).unwrap();
-        let dungeons = crate::content::table::<crate::dungeon::Dungeons>(&data).unwrap();
+        let vaults = crate::testkit::table::<Vaults>(&data).unwrap();
+        let dungeons = crate::testkit::table::<crate::dungeon::Dungeons>(&data).unwrap();
         let rarities = crate::rarity::Rarities::default();
         for (key, vault) in &vaults.0 {
             if FIRST_DIVE.contains(&key.as_str()) {

@@ -346,8 +346,8 @@ mod tests {
     use rand::RngExt;
 
     use super::*;
-    use crate::map::floor_candidates;
     use crate::assembly::tests::map::room;
+    use crate::map::floor_candidates;
     use crate::rng::Rngs;
 
     fn sees(view: &Grid<bool>, (x, y): (i32, i32)) -> bool {

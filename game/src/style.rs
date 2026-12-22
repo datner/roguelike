@@ -220,6 +220,7 @@ pub fn styles(state: &GameState) -> Vec<StyleView> {
 
 #[cfg(test)]
 mod tests {
+    use crate::testkit::Kit;
 
     use super::*;
     use crate::action::Reach;

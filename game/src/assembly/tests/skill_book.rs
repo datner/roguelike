@@ -1,29 +1,16 @@
-use crate::base::blow::{CERTAIN, Dice, Odds, Outcome};
+use crate::base::blow::Dice;
 use crate::base::blueprint::BlueprintError;
 use crate::base::components::Stat;
-use crate::base::components::{Name, School, Spell, SpellDamage};
-use crate::base::damage_type::DamageTypeId;
-use crate::base::entity::{
-    Area, Body, Chain, Delay, EquippedOn, Familiarity, Learner, PartKind, Shape, Skills, Spark,
-    Summon, Trains, Weapon,
-};
-use crate::base::equipment::equipped;
-use crate::base::fx;
-use crate::base::grammar::{Subject, capitalize};
+use crate::base::entity::{Familiarity, Learner, Skills, Spark, Trains};
 use crate::base::health::Health;
-use crate::base::resolve::{Mutate, Resolve};
-use crate::base::skill::Launch;
 use crate::base::skill::{Domain, SkillId};
 use crate::base::skill_book::*;
 use crate::base::state::GameState;
-use crate::base::state::Reads;
 use crate::command::Attack;
-use crate::damage_type::DamageTypeTable;
+use crate::testkit::Kit;
 use crate::testkit::bare_state;
 use crate::testkit::{sure_hits, thing};
 use hecs::Entity;
-use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
 fn def(name: &str, domain: Domain, weight: u32) -> SkillDef {
     SkillDef {
@@ -385,7 +372,7 @@ fn a_blows_line_is_an_event_and_a_loaded_log_is_all_events() {
 
 #[test]
 fn the_data_file_loads() {
-    let book = crate::content::table::<SkillBook>(&crate::testkit::data()).unwrap();
+    let book = crate::testkit::table::<SkillBook>(&crate::testkit::data()).unwrap();
     assert!(book.core.is_some());
     assert!(book.id("Dagger").is_some());
 }

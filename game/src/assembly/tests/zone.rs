@@ -1,12 +1,8 @@
 use crate::base::curve::Amount;
 use crate::base::zone::*;
-use crate::input::Dir;
 use crate::map::{Grid, Map, Tile, floor_candidates};
 use crate::rng::stream;
-use rand::RngExt;
 use rand_pcg::Pcg64;
-use serde::Deserialize;
-use std::collections::VecDeque;
 
 fn corridor() -> Map {
     let mut map = Grid::new(12, 3, Tile::Wall);

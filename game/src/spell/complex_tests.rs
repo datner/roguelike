@@ -1,5 +1,6 @@
 use super::*;
 use crate::entity::SpellAi;
+use crate::testkit::Kit;
 use crate::testkit::bare_state;
 use crate::testkit::{see_everything, thing};
 

@@ -282,6 +282,7 @@ mod tests {
     use crate::input::{Dir, PlayerAction};
     use crate::map::Tile;
     use crate::spawn::Spawn;
+    use crate::testkit::Kit;
     use crate::testkit::{bare_state, bare_state_with, test_blueprints};
     use crate::testkit::{last_log, see_everything, thing};
     use crate::time::take_turn;

@@ -800,6 +800,7 @@ mod tests {
     use super::*;
     use crate::entity::Light;
     use crate::input::PlayerAction;
+    use crate::testkit::Kit;
     use crate::testkit::bare_state;
     use crate::testkit::thing;
 

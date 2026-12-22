@@ -1430,9 +1430,10 @@ const SCAVENGING_BP_PER_LEVEL: u32 = 250;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testkit::bare_state;
     use crate::blueprint::ComponentDef;
     use crate::entity::{Item, Name, Yield};
+    use crate::testkit::Kit;
+    use crate::testkit::bare_state;
     use crate::testkit::thing;
     use crate::verbs::Die;
 

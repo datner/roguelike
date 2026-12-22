@@ -282,7 +282,6 @@ fn apply_bookkeeping(r: &mut Resolve<'_>, command: Command) {
         // The clock and the reaping list are the drain's own (ADR 0006, 0048); these arms never run.
         | Command::AdvanceClock { .. }
         | Command::Reap(..) => {}
-        #[cfg(test)]
         Command::Eat(..) | Command::Resist(..) => {}
         // Slice 4 of docs/plans/sparks.md says what a spark brings.
         Command::Spark { learner, domain } => crate::spark::bring(r, learner, domain),

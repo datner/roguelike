@@ -963,9 +963,10 @@ fn hang_doors(map: &mut Map, rooms: &[Room], percent: u32, rng: &mut Pcg64) {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::assembly::tests::zone::test_cave;
     use crate::base::resolve::Mutate;
     use crate::input::Dir;
-    use crate::assembly::tests::zone::test_cave;
+    use crate::testkit::Kit;
 
     /// A dungeon for tests: goblins on every floor, one more each floor down.
     pub(crate) fn test_dungeon() -> Dungeon {

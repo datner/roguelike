@@ -248,6 +248,7 @@ pub(crate) fn spawn_player(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testkit::Kit;
     use crate::testkit::test_blueprints;
 
     fn origin(key: &str, blueprint: &str) -> OriginDef {

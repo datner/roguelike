@@ -679,6 +679,7 @@ mod tests {
     use crate::command::Attack;
     use crate::entity::{Energy, Health, Melee, OnHit, OnHitEntry};
     use crate::holding;
+    use crate::testkit::Kit;
     use crate::testkit::bare_state;
     use crate::testkit::{last_log, sure_hits, thing};
     use crate::time::{Step, step};
@@ -1115,6 +1116,7 @@ mod openings {
     use crate::entity::{Deflect, Melee, OffBalance, Rider};
     use crate::input::Dir;
     use crate::map::Tile;
+    use crate::testkit::Kit;
     use crate::testkit::bare_state_with;
     use crate::testkit::thing;
     use crate::verbs::Ride;

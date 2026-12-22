@@ -73,7 +73,6 @@ pub(crate) mod style_def;
 pub(crate) mod surface;
 pub(crate) mod technique;
 pub(crate) mod telling;
-#[cfg(test)]
 pub(crate) mod testkit_verbs;
 pub(crate) mod thought;
 pub(crate) mod tiles;

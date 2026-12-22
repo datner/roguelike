@@ -1,6 +1,7 @@
 use crate::base::turn::*;
 use crate::event::{Ctx, Side};
 use crate::state::GameState;
+use crate::testkit::Kit;
 use hecs::Entity;
 use std::cell::RefCell;
 use std::ops::ControlFlow;
@@ -247,7 +248,6 @@ fn damage_to_the_dead_ends_interrupted() {
         }
         .into(),
     );
-
     assert_eq!(*exits.borrow(), [Exit::Interrupted]);
 }
 

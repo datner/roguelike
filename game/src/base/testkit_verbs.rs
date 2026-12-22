@@ -9,6 +9,10 @@ use crate::base::action::Verb;
 /// Marks food that has been eaten. `Eat`'s Do leaves the food in the world,
 /// so `Done<Eat>` still reaches it (a despawned entity has no holders).
 #[derive(Debug, Clone, Copy)]
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "only the test rules construct it")
+)]
 pub(crate) struct Eaten;
 
 /// The one verb a new kind of action takes: a type and its `impl Verb`, with

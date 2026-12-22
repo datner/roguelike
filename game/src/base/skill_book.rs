@@ -78,9 +78,9 @@ pub(crate) struct Core {
 #[derive(Debug, Clone, Default)]
 pub struct SkillBook {
     /// Indexed by `SkillId`; ids follow file order.
-    pub defs: Vec<SkillDef>,
+    pub(crate) defs: Vec<SkillDef>,
     ids: BTreeMap<String, SkillId>,
-    pub core: Option<Core>,
+    pub(crate) core: Option<Core>,
     /// The skill striking with each damage type trains, by `DamageTypeId`.
     damage: Vec<Option<SkillId>>,
     /// The skills each damage type's `tempers` names: being hurt by it trains them.

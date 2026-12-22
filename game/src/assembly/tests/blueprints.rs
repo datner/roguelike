@@ -1,39 +1,16 @@
-use crate::base::blueprint::{BlueprintError, BlueprintId};
+use crate::base::blueprint::BlueprintError;
 use crate::base::blueprints::*;
-use crate::base::components::Natural;
-use crate::base::components::{
-    Appearance, BlocksMovement, FlightLook, Melee, Name, Player, Spell, SpellDamage, Stats,
-    Throwable,
-};
+use crate::base::components::Melee;
 use crate::base::damage_type::Armor;
+use crate::base::entity::Delivers;
 use crate::base::entity::{
-    Ability, Braced, Called, Crumbles, Delivers, Descends, Desperate, Draws, Eyes, Furniture,
-    Glimpse, Hardiness, Hazard, Held, Hold, Holds, KeepsClear, Keepsake, Lasts, Lays, Material,
-    Note, Obscures, OffBalance, Offered, Opportunist, Quiet, Rallies, Recipes, Relic, Ripples,
-    Roams, Salvage, Shatters, Skirmish, Skittish, Sleeps, SpellRiders, SprintAi, Steady, Stock,
-    Stumbles, TakesCover, Teaches, TechniqueAi, Unwatched, Verb, WindUp, Workable, Yields,
+    Body, BodyPart, CooldownCasting, Duration, Equippable, ManaCasting, OnHit, OnHitEntry,
+    PartKind, Skills, Speed, Technique, Trains,
 };
-use crate::base::entity::{
-    Ammo, Area, Binding, Blast, Bleeding, Block, BloodCasting, Blow, Body, BodyPart, Chain,
-    CooldownCasting, Dash, Deflect, Delay, Duration, Equippable, Fizzle, Focus, Footwork, Graze,
-    Heat, HeatCasting, Hostile, Item, Launcher, Learner, Lesson, Light, Loose, Mana, ManaCasting,
-    Morale, OnHit, OnHitEntry, PartKind, Proficiency, Projectile, Quiver, Reaches, Regeneration,
-    Scroll, Skills, Sparks, Speed, SpellAi, Spends, Stamina, Strikes, Style, Summon, SummonLimit,
-    Technique, Tempers, Trains, Weapon,
-};
-use crate::base::equipment::free_part;
-use crate::base::fov;
 use crate::base::health::Health;
-use crate::base::skill_book::{SkillBook, xp_for};
-use crate::base::style_def::StyleDef;
-use crate::base::technique::defs::{Missing, Names, RiderDef, TechniqueDef};
-use crate::base::tiles::Tiles;
-use crate::base::worth::Worth;
-use hecs::EntityBuilder;
-use ron::extensions::Extensions;
-use serde::{Deserialize, Serialize};
+use crate::base::skill_book::SkillBook;
+use crate::base::technique::defs::TechniqueDef;
 use std::collections::BTreeMap;
-use std::mem::discriminant;
 use std::path::PathBuf;
 
 use crate::base::holding;
@@ -302,11 +279,11 @@ fn known_techniques_are_inherited_replaced_and_checked() {
 #[test]
 fn abilities_are_never_taught_invented_or_discovered() {
     let data = data_dir();
-    let skills = || crate::content::table::<SkillBook>(&data).unwrap();
+    let skills = || crate::testkit::table::<SkillBook>(&data).unwrap();
     let refused = |ability: &str| {
         let mut raw =
             crate::damage_type::scoped(&crate::damage_type::DamageTypeTable::default(), || {
-                crate::content::table::<RawEntities>(&data)
+                crate::testkit::table::<RawEntities>(&data)
             })
             .unwrap()
             .0;
@@ -316,7 +293,7 @@ fn abilities_are_never_taught_invented_or_discovered() {
             .and_then(|blueprints| {
                 crate::base::discovery::with_discoveries(
                     blueprints,
-                    crate::content::table::<crate::base::discovery::DiscoveryDefs>(&data)
+                    crate::testkit::table::<crate::base::discovery::DiscoveryDefs>(&data)
                         .unwrap()
                         .0,
                 )
