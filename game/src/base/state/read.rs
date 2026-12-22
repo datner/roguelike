@@ -98,6 +98,11 @@ where
 }
 
 impl GameState {
+    /// Seats the player a start has spawned. Assembly only, before the first turn.
+    pub fn seat_player(&mut self, player: Entity) {
+        self.player = player;
+    }
+
     pub fn reads(&self) -> Reads<'_> {
         Reads::of(&self.world)
     }

@@ -136,7 +136,7 @@ Writes: `game/src/start.rs` (new), `game/src/assembly/new.rs` (deleted), `game/s
 
 Done when: the probe's game lib run has `orphan` E0116 at 0 and no `method` error on `GameState`; no `impl GameState` is left outside `game/src/base/`; `cargo test -p game` passes with the count unchanged; `scripts/check.sh --changed` is green; committed.
 
-### 5. The seam at the edge — open (development)
+### 5. The seam at the edge — done (development)
 
 Needs: 1, 4
 Task: T149

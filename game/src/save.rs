@@ -7,7 +7,12 @@ pub fn read(
     text: &str,
     blueprints: crate::blueprint::Blueprints,
 ) -> Result<crate::state::GameState, crate::base::save::LoadError> {
-    let mut state = crate::base::save::read_raw(text, blueprints)?;
+    let state = crate::base::save::read_raw(
+        text,
+        blueprints,
+        crate::start::event_registry(),
+        crate::assembly::route::ROUTING,
+    )?;
     if let crate::base::dive::Place::Floor { dungeon, .. } = &state.place
         && crate::base::dungeon::dungeon(&state.blueprints, dungeon).is_none()
     {
@@ -15,8 +20,6 @@ pub fn read(
             dungeon.clone(),
         ));
     }
-    state.events = crate::start::event_registry();
-    state.routing = crate::assembly::route::ROUTING;
     Ok(state)
 }
 

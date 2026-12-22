@@ -208,7 +208,8 @@ pub(crate) fn with_map(
         crate::assembly::route::ROUTING,
     );
     state.log.push(format!("Seed: {seed}"));
-    state.player = crate::base::origin::spawn_player(&mut state, origin, player_at)?;
+    let player = crate::base::origin::spawn_player(&mut state, origin, player_at)?;
+    state.seat_player(player);
     state.give(state.player(), crate::telling::Ledger::default());
     stock_quivers(&mut state)?;
     crate::fov::update(&mut state);

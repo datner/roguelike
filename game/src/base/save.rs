@@ -447,7 +447,13 @@ fn header(text: &str) -> Result<Header, ron::error::SpannedError> {
     }
 }
 
-pub(crate) fn read_raw(text: &str, blueprints: Blueprints) -> Result<GameState, LoadError> {
+/// `events` and `routing` are the assembly's, which a state cannot carry in a save.
+pub(crate) fn read_raw(
+    text: &str,
+    blueprints: Blueprints,
+    events: crate::base::event::EventRegistry,
+    routing: crate::base::command::bracket::Routing,
+) -> Result<GameState, LoadError> {
     let header = header(text).map_err(LoadError::Parse)?;
     if header.version != SAVE_VERSION {
         return Err(LoadError::Version {
@@ -535,6 +541,8 @@ pub(crate) fn read_raw(text: &str, blueprints: Blueprints) -> Result<GameState, 
         next_seq: save.timers.next_seq,
     };
     state.blueprints = blueprints;
+    state.events = events;
+    state.routing = routing;
     Ok(state)
 }
 

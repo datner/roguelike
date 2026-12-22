@@ -115,7 +115,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/state/log.rs` (~500) — The message log: one line type, so a line's text, why, kind and mark can never drift apart. Only the texts are saved.
 - [module] `game/src/base/state/mod.rs` (~400) — `GameState`, the message log, and `render_view`, which turns what the player knows into a `Grid<Cell>`.
 - [module] `game/src/base/state/mutation.rs` (~300) — Changing the world: `Spawn` creates, the checked helpers change.
-- [module] `game/src/base/state/read.rs` (~100) — Reading parts (docs/plans/game-split.md, Part access): one entity asked for typed parts.
+- [module] `game/src/base/state/read.rs` (~200) — Reading parts (docs/plans/game-split.md, Part access): one entity asked for typed parts.
 - [module] `game/src/base/state/tests.rs` (~1000) — (no module doc).
 - [module] `game/src/base/strike.rs` (~100) — What a strike carries and reports, as a value. The blow's rules stay in `strike`, which re-exports this.
 - [module] `game/src/base/style.rs` (~400) — Styles (ADR 0019): practices a creature discovers and follows. A style grows by uses that follow it; its principles switch on at levels of its skill, so a fresh style changes nothing. Known styles are carried and inert; the followed one is attached.
