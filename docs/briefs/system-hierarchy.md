@@ -83,14 +83,14 @@ Where it doesn't, and why:
 
 - **camp is the second most named system.** Space vocabulary lives in it: `Footprint`, `Door`, `Ground`, `Walls`, `Camp`. Damage, dungeon, spell, technique and view reach into camp for space.
 - **telling is two things.** Core vocabulary (`Who`, `Key`, `Fact`, `Told`) and auxiliary tellers that read legacy, vault, dungeon, equipment and skill_book. legacy names 11 of telling's types, and telling names legacy's back.
-- **Magic is named like core.** `damage_type`, `legacy` and `means_table` name technique's `Names`, and `skill_book` names spell's `Burst`.
+- **Magic is not named like core; the count was wrong.** `systems.py` matches type names in comments and in same-named variants. The `Names` hits from `damage_type`, `legacy` and `means_table` are comments, and the `Burst` hits from `skill_book`, `area`, `laid` and `view` are the generic `Shape::Burst` variant. The only real readers of magic are what decides or routes an action (`ai`, `aim`, `opportunity`, `resolve`, `balance`, assembly), plus view's `CostLine` and the kernel's loading code.
 - **Core names auxiliary (inversions):**
   - `time` → `Health`; `health` → `SkillBook`;
-  - `damage_type` → ranged's `Fire` and technique's `Names`;
+  - `damage_type` → ranged's `Fire`;
   - `dungeon` → `Fire`, `Health`, telling's `Pools`;
   - `phase` → `Camp`;
   - `fx` → `Strike`, `Spark`, `Told`;
-  - `skill_book` → combat's `Dice`, `Odds` and spell's `Burst`;
+  - `skill_book` → combat's `Dice`, `Odds`;
   - `surface` → camp's `Camp`, `Door`.
 - **view and dungeon sit inside the cycle.** I expected both on top: view is presentation, and dungeon is generation.
 
