@@ -53,6 +53,7 @@ After this plan `scripts/systems.py --core` prints 0 uses, and `check.sh` keeps 
 ### 1. The core ratchet — open (mechanical)
 
 Needs: none
+Task: T137
 Scout: `rg -n "def main|def raw_uses|--uses|--types|--cycles" scripts/systems.py`, `rg -n "^run cycles|STEPS=|\[lint\]=|hit '\^scripts/'|hit '\^game/'" scripts/check.sh`, `rg -n "\"cycles\"" .pi/extensions/project-check.ts`
 Writes: `scripts/systems.py`, `scripts/check.sh`, `.pi/extensions/project-check.ts`
 
@@ -71,6 +72,7 @@ Done when: both runs exit as stated, `scripts/check.sh --changed` is green and r
 ### 2. Small misfiled items move down — open (mechanical)
 
 Needs: 1
+Task: T138
 Scout: `scripts/item.sh --range Amount MAX_SLOTS Stamp Placed Thing FindRoll`, `rg -n "Amount\b" game/src --glob '!**/tests*'`, `rg -n "MAX_SLOTS|dive::Stamp|Stamp \{|vault::Placed|vault::Thing|FindRoll" game/src`
 Writes: `game/src/base/curve.rs` (new), `game/src/base/floor.rs` (new), `game/src/base/mod.rs`, `game/src/base/dungeon.rs`, `game/src/base/zone.rs`, `game/src/base/craft.rs`, `game/src/base/input.rs`, `game/src/base/verbs.rs`, `game/src/base/dive.rs`, `game/src/base/vault.rs`, `game/src/base/find.rs`, `game/src/base/state/mod.rs`, `game/src/base/resolve.rs`, the files the Scout lists for `Stamp`, `scripts/core.txt`, `docs/MAP.md`
 
@@ -86,6 +88,7 @@ Done when: `scripts/systems.py --core` lists no use from `base/zone.rs`, `base/i
 ### 3. Component and save vocabulary into the core — open (development)
 
 Needs: 1
+Task: T139
 Scout: `scripts/systems.py --core`, `scripts/item.sh --range Ledger Bar Deepest Epitaph SparkEntry SparkGrant Requirement RiderDef StyleDef TechniqueDef Names Missing DeathView`, `rg -n "^pub (struct|enum)|^pub\(crate\) (struct|enum)" game/src/base/telling/facts.rs game/src/base/telling/tell.rs game/src/base/telling/ledger.rs game/src/base/technique/defs.rs`
 Writes: `game/src/base/telling/record.rs` (new), `game/src/base/telling/mod.rs`, `game/src/base/telling/ledger.rs`, `game/src/base/telling/epitaph.rs`, `game/src/base/telling/facts.rs`, `game/src/base/telling/tell.rs`, `game/src/base/spark.rs`, `game/src/base/discovery.rs`, `game/src/base/style.rs`, `game/src/base/style_def.rs` (new), `game/src/base/technique/defs.rs`, `game/src/base/mod.rs`, `game/src/base/entity.rs`, `game/src/base/save.rs`, `game/src/base/blueprints.rs` (imports only), `scripts/core.txt`, `docs/MAP.md`
 
@@ -103,6 +106,7 @@ Done when: `scripts/systems.py --core` lists no use from `base/entity.rs`, `base
 ### 4. Growth and equipping call through hooks — open (development)
 
 Needs: 3
+Task: T140
 Scout: `scripts/item.sh --range Routing ROUTING following thriving invent_resolve attuning inspire_resolve unmet_followed`, `rg -n "style::|phase::|discovery::|hint::" game/src/base/skill_book.rs game/src/base/turn.rs game/src/base/equipment.rs`, `rg -n "Routing \{|ROUTING" game/src`
 Writes: `game/src/base/command/bracket.rs`, `game/src/base/skill_book.rs`, `game/src/base/turn.rs`, `game/src/base/equipment.rs`, `game/src/assembly/route.rs`, `game/src/style.rs` (if a wrapper is needed), `docs/MAP.md`
 
@@ -117,6 +121,7 @@ Done when: `scripts/systems.py --core` lists no use from `base/skill_book.rs`, `
 ### 5. The camp layout leaves the state — open (development)
 
 Needs: 2
+Task: T141
 Scout: `scripts/item.sh --range Content set_camp_layout camp_floor`, `rg -n "camp_layout|set_camp_layout" game/src front/src gui/src bench`
 Writes: `game/src/base/content.rs`, `game/src/base/state/mod.rs`, `game/src/base/camp/mod.rs`, `game/src/dive.rs`, `game/src/assembly/new.rs`, `front/src/saves.rs`, `docs/MAP.md`
 
@@ -131,6 +136,7 @@ Done when: `scripts/systems.py --core` lists no use of `CampLayout` from `base/s
 ### 6. Tables: the seam, crafting and growth's tables — open (design)
 
 Needs: 3, 5
+Task: T142
 Scout: `scripts/systems.py --core`, `scripts/item.sh --range Blueprints Loader::all Blueprints::from_content Blueprints::resolve_with Blueprints::with_crafting`, `rg -n "blueprints(\(\))?\.(recipes|properties|stocks|crafting|discoveries|sparks|thoughts|explanations|explanation_of)\(" game/src front/src gui/src bench`
 Writes: `game/src/base/blueprints.rs`, `game/src/base/content.rs`, `game/src/assembly/content.rs` (new), `game/src/assembly/mod.rs`, `game/src/base/craft.rs`, `game/src/base/discovery.rs`, `game/src/base/spark.rs`, `game/src/base/thought.rs`, `game/src/base/explain.rs`, the call sites the Scout's `rg` lists, `docs/decisions/0042-content-loads-in-one-phase.md` (a superseding note), `docs/MAP.md`
 
@@ -150,6 +156,7 @@ Done when: `scripts/systems.py --core` lists no use from `base/blueprints.rs` or
 ### 7. Tables: the world's tables — open (development)
 
 Needs: 6
+Task: T143
 Scout: `scripts/systems.py --core`, `rg -n "blueprints(\(\))?\.(dungeon|dungeons|first_dungeon|camp|settlement|phases|origins|origin|legacy|telling|hints|vaults|finds)\(" game/src front/src gui/src bench`
 Writes: `game/src/base/blueprints.rs`, `game/src/assembly/content.rs`, `game/src/base/dungeon.rs`, `game/src/base/camp/site.rs`, `game/src/base/camp/building.rs`, `game/src/base/phase.rs`, `game/src/base/origin.rs`, `game/src/base/legacy.rs`, `game/src/base/telling/words.rs`, `game/src/base/telling/traces.rs`, `game/src/base/hint.rs`, `game/src/base/vault.rs`, `game/src/base/find.rs`, the call sites the Scout's `rg` lists, `docs/MAP.md`
 
@@ -166,6 +173,7 @@ Done when: `scripts/systems.py --core` lists no use from `base/blueprints.rs`, `
 ### 8. Core free — open (mechanical)
 
 Needs: 2, 3, 4, 5, 6, 7
+Task: T144
 Scout: `scripts/systems.py --core`, `rg -n "core-max" scripts/check.sh`
 Writes: `scripts/check.sh`, `docs/plans/core-free.md`, `docs/briefs/system-hierarchy.md`, `docs/roadmap.md`
 
