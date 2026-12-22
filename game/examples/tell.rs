@@ -91,7 +91,7 @@ fn show(
             seed,
         );
         ornaments += u64::from(telling.ornament.is_some());
-        speaker.used(&telling);
+        game::telling::tell::used(&mut speaker, &telling);
         let entry = by_angle.entry(telling.angle.clone()).or_default();
         entry.0 += 1;
         if entry.1.len() < SHOWN && !entry.1.iter().any(|t| t.text() == telling.text()) {
@@ -471,7 +471,7 @@ fn lives(words: &Words, count: u64) {
                     .collect(),
             );
             let mut after = narrator.clone();
-            after.used(&account);
+            game::telling::tell::used(&mut after, &account);
             let life = tell(
                 words,
                 Occasion::Life,
@@ -480,12 +480,12 @@ fn lives(words: &Words, count: u64) {
                 &after,
                 seed.wrapping_add(0x9E37_79B9_7F4A_7C15),
             );
-            narrator.used(&account);
+            game::telling::tell::used(&mut narrator, &account);
             if life.lines.is_empty() {
                 continue;
             }
             let recent = narrator.recent.clone();
-            narrator.used(&life);
+            game::telling::tell::used(&mut narrator, &life);
             narrator.recent = recent;
             told += 1;
             ornaments += u64::from(life.ornament.is_some());

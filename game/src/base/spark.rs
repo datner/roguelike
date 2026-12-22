@@ -6,41 +6,22 @@
 
 use std::collections::BTreeMap;
 
-use serde::{Deserialize, Serialize};
-
 use crate::base::blueprint::BlueprintError;
 use crate::base::blueprints::Blueprints;
-use crate::base::discovery::{self, DiscoveryDef, Grant, Granted, Requirement};
+use crate::base::discovery::{self, DiscoveryDef, Grant, Granted};
 use crate::base::skill::{Domain, SkillId};
+pub use crate::base::skill::{Requirement, SparkEntry, SparkGrant};
 
-/// What a spark gives, as written in RON: discovery's grants, plus a lump of
-/// xp, kept apart from `Grant` so discoveries' RON stays as it is.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum SparkGrant {
-    Proficiency(String),
-    Style(String),
-    Technique(String),
-    Recipe(String),
-    /// Xp into skills, by name. Never held, so it is always there to give.
-    Xp(BTreeMap<String, u32>),
-}
-
-impl SparkGrant {
-    /// The discovery grant this is, if it is not xp.
-    fn discovery(&self) -> Option<Grant> {
-        match self {
-            Self::Proficiency(name) => Some(Grant::Proficiency(name.clone())),
-            Self::Style(name) => Some(Grant::Style(name.clone())),
-            Self::Technique(name) => Some(Grant::Technique(name.clone())),
-            Self::Recipe(name) => Some(Grant::Recipe(name.clone())),
-            Self::Xp(_) => None,
-        }
+/// The discovery grant a spark grant is, if it is not xp.
+fn discovery_grant(grant: &SparkGrant) -> Option<Grant> {
+    match grant {
+        SparkGrant::Proficiency(name) => Some(Grant::Proficiency(name.clone())),
+        SparkGrant::Style(name) => Some(Grant::Style(name.clone())),
+        SparkGrant::Technique(name) => Some(Grant::Technique(name.clone())),
+        SparkGrant::Recipe(name) => Some(Grant::Recipe(name.clone())),
+        SparkGrant::Xp(_) => None,
     }
 }
-
-/// One spark entry: `(grant, requires)`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SparkEntry(pub SparkGrant, pub Vec<Requirement>);
 
 /// `data/sparks.ron`: each domain's entries, in the order they are tried.
 pub type SparkTable = BTreeMap<Domain, Vec<SparkEntry>>;
@@ -109,9 +90,7 @@ pub(crate) fn resolve(entry: &SparkEntry, blueprints: &Blueprints) -> Result<Gif
     let def = DiscoveryDef {
         name: name.clone(),
         requires: requires.clone(),
-        grants: grant
-            .discovery()
-            .unwrap_or_else(|| Grant::Recipe(String::new())),
+        grants: discovery_grant(grant).unwrap_or_else(|| Grant::Recipe(String::new())),
     };
     let resolved = discovery::resolve(vec![def], blueprints)?
         .pop()

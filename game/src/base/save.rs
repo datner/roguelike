@@ -47,10 +47,9 @@ use crate::base::health::Health;
 use crate::base::skill::SkillId;
 use crate::base::skill_book::SkillBook;
 use crate::base::state::GameState;
-use crate::base::style::StyleDef;
-use crate::base::technique::{Missing, Names, TechniqueDef};
-use crate::base::telling::epitaph::Epitaph;
-use crate::base::telling::ledger::{Bar, Deepest, Ledger};
+use crate::base::style_def::StyleDef;
+use crate::base::technique::defs::{Missing, Names, TechniqueDef};
+use crate::base::telling::record::{Bar, Deepest, Epitaph, Ledger};
 use crate::base::time::{Tick, Timer, TimerKey, Timers};
 use crate::base::worth::Worth;
 

@@ -440,7 +440,7 @@ fn life_of(
         dungeon,
     };
     let mut narrator = Speaker::narrator_with(record.bar.clone(), record.recent.clone());
-    narrator.used(account);
+    crate::base::telling::tell::used(&mut narrator, account);
     let telling = tell(
         blueprints.telling(),
         Occasion::Life,
@@ -465,12 +465,12 @@ pub(crate) fn bar(
     let mut narrator =
         crate::base::telling::Speaker::narrator_with(newest.bar.clone(), newest.recent.clone());
     if let Some(telling) = telling_of(blueprints, newest) {
-        narrator.used(&telling);
+        crate::base::telling::tell::used(&mut narrator, &telling);
         if let Some(life) = life_of(blueprints, newest, &telling) {
             // Its ornament spends the same budget; its angle is no death's, so the death
             // angles' memory keeps its two places.
             let recent = narrator.recent.clone();
-            narrator.used(&life);
+            crate::base::telling::tell::used(&mut narrator, &life);
             narrator.recent = recent;
         }
     }
@@ -1201,7 +1201,8 @@ mod tests {
                 .next()
                 .cloned()
                 .unwrap();
-            let text = epitaph.tell(state.blueprints.telling()).text();
+            let text =
+                crate::base::telling::epitaph::tell(&epitaph, state.blueprints.telling()).text();
             let seen = crate::lore::inspect(&state, spot).unwrap();
             assert_eq!(seen.lines.first(), Some(&text), "the epitaph comes first");
             assert!(seen.lines.len() >= 2, "and the note after it: {seen:?}");
@@ -1774,7 +1775,7 @@ mod epitaph_tests {
         for world in 0..200 {
             let gap = usize::try_from(world).unwrap() % gaps.len();
             let epitaph = epitaph(&blueprints, &life, world, gap, &gaps[gap].name).unwrap();
-            let telling = epitaph.tell(blueprints.telling());
+            let telling = crate::base::telling::epitaph::tell(&epitaph, blueprints.telling());
             assert!(!telling.lines.is_empty(), "told nothing: {epitaph:?}");
             for key in told(&telling) {
                 assert!(
@@ -1867,7 +1868,7 @@ mod epitaph_tests {
                         "{tic} inside its bar"
                     );
                 }
-                speaker.used(&telling);
+                crate::base::telling::tell::used(&mut speaker, &telling);
             }
         }
         assert!(used > 0, "no tic was ever used");

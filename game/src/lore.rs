@@ -341,7 +341,9 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
     // A ruin's epitaph comes first, under its name (docs/plans/telling.md).
     let mut lines: Vec<String> = state
         .part::<crate::telling::Epitaph>(thing)
-        .map(|epitaph| epitaph.tell(state.blueprints.telling()).text())
+        .map(|epitaph| {
+            crate::base::telling::epitaph::tell(&epitaph, state.blueprints.telling()).text()
+        })
         .filter(|text| !text.is_empty())
         .into_iter()
         .collect();

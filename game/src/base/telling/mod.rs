@@ -7,13 +7,15 @@
 pub mod epitaph;
 pub mod facts;
 pub mod ledger;
+pub mod record;
 pub mod samples;
 pub mod tell;
 pub mod traces;
 pub mod words;
 
-pub use epitaph::Epitaph;
-pub use facts::{Band, Fact, Facts, Key, SkillKind, Weighed};
-pub use ledger::{Bar, Deepest, Ledger};
-pub use tell::{About, Know, Line, Speaker, State, Stumble, Telling, Told, say, tell};
+pub use record::{
+    About, Band, Bar, Deepest, Epitaph, Fact, Facts, Key, Know, Ledger, SkillKind, Speaker, State,
+    Weighed,
+};
+pub use tell::{Line, Stumble, Telling, Told, say, tell};
 pub use words::{Occasion, Words};

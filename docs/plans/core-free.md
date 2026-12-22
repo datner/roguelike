@@ -85,7 +85,7 @@ Writes: `game/src/base/curve.rs` (new), `game/src/base/floor.rs` (new), `game/sr
 
 Done when: `scripts/systems.py --core` lists no use from `base/zone.rs`, `base/input.rs`, `base/verbs.rs` or `base/dive.rs`, and none of `Placed`, `Thing` or `FindRoll` from `base/state/mod.rs` or `base/resolve.rs`; `cargo test -p game` passes; the check is green; the slice is marked done and committed.
 
-### 3. Component and save vocabulary into the core — open (development)
+### 3. Component and save vocabulary into the core — done (development)
 
 Needs: 1
 Task: T139

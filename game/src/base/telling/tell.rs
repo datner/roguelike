@@ -5,9 +5,9 @@
 
 use rand::RngExt;
 use rand_pcg::Pcg64;
-use serde::{Deserialize, Serialize};
 
-use super::facts::{Fact, Facts, Key};
+pub use super::record::{About, Know, Speaker, State};
+use super::record::{Fact, Facts, Key};
 use super::words::{Angle, Form, Fragment, Occasion, Ornament, Place, Role, Words};
 use crate::base::components::Pronoun;
 use crate::rng::stream;
@@ -32,127 +32,17 @@ const ORNAMENT_IN: u32 = 5;
 /// A speaker who is not steady stumbles with a 1 in `STUMBLE_IN` chance a telling.
 pub const STUMBLE_IN: u32 = 3;
 
-/// Who a telling is about: the character, by name and pronoun.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct About {
-    pub name: String,
-    pub pronoun: Pronoun,
-    /// The name of the dungeon a `Depth` fact names by key ("the Caves").
-    pub dungeon: Option<String>,
-}
-
-/// What a speaker knows: a filter over facts (docs/plans/telling.md, A speaker).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Know {
-    /// Every fact: the narrator, or someone who was there.
-    #[default]
-    All,
-    /// Only facts of these keys.
-    Only(Vec<Key>),
-}
-
-impl Know {
-    /// The facts that pass.
-    #[must_use]
-    pub fn filter(&self, facts: &Facts) -> Facts {
-        match self {
-            Self::All => facts.clone(),
-            Self::Only(keys) => Facts(
-                facts
-                    .0
-                    .iter()
-                    .filter(|weighed| keys.contains(&weighed.fact.key()))
-                    .cloned()
-                    .collect(),
-            ),
-        }
-    }
-}
-
-/// How a speaker is; a speaker who is not steady may falter (Disfluency).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum State {
-    #[default]
-    Steady,
-    Shaken,
-    Grieving,
-    Drunk,
-    Failing,
-}
-
-/// Who tells: what they know, their temper (`tempers.ron`; `None` for the narrator, the game's
-/// own voice), their tics (by id, from their temper's), their state, and what they told last.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Speaker {
-    pub know: Know,
-    pub temper: Option<String>,
-    /// At most `TICS` of the temper's tics: the signature phrases this person uses.
-    pub tics: Vec<String>,
-    pub state: State,
-    /// The angles of this voice's last two tellings, latest last; each is half as likely.
-    pub recent: Vec<String>,
-    /// The ornament bar: what each of this voice's last `BAR` tellings carried (`None` for a
-    /// plain one), latest last. An ornament or tic in it is not used again.
-    pub bar: Vec<Option<String>>,
-}
-
 /// How many tics a person has.
 pub const TICS: usize = 3;
 
-impl Speaker {
-    /// The game's own voice: knows every fact, steady, no tics.
-    #[must_use]
-    pub fn narrator() -> Self {
-        Self::default()
-    }
-
-    /// The narrator with the history the lineage kept: its ornament bar and its last angles.
-    #[must_use]
-    pub fn narrator_with(bar: Vec<Option<String>>, recent: Vec<String>) -> Self {
-        Self {
-            bar,
-            recent,
-            ..Self::default()
-        }
-    }
-
-    /// The visitor arriving at a floor: knows only what the floor's creatures leave (the
-    /// ground is told apart, before them: `traces::tell_ground`), steady, no temper
-    /// (every arrival angle at weight 1) and no tics; its tellings carry no ornament.
-    #[must_use]
-    pub fn visitor() -> Self {
-        Self {
-            know: Know::Only(Key::FAMILIES.to_vec()),
-            ..Self::default()
-        }
-    }
-
-    /// A person of this temper who knows this much, with these tics.
-    #[must_use]
-    pub fn person(temper: &str, know: Know, tics: Vec<String>) -> Self {
-        Self {
-            know,
-            temper: Some(temper.to_string()),
-            tics,
-            ..Self::default()
-        }
-    }
-
-    /// Whether this is a person speaking, not the narrator: their words come first.
-    #[must_use]
-    pub fn is_person(&self) -> bool {
-        self.temper.is_some()
-    }
-
-    /// Remembers a telling it gave: its angle and its ornament.
-    pub fn used(&mut self, telling: &Telling) {
-        self.recent.push(telling.angle.clone());
-        let extra = self.recent.len().saturating_sub(2);
-        self.recent.drain(..extra);
-        self.bar.push(telling.ornament.clone());
-        let extra = self.bar.len().saturating_sub(BAR);
-        self.bar.drain(..extra);
-    }
+/// Remembers a telling the speaker gave: its angle and its ornament.
+pub fn used(speaker: &mut Speaker, telling: &Telling) {
+    speaker.recent.push(telling.angle.clone());
+    let extra = speaker.recent.len().saturating_sub(2);
+    speaker.recent.drain(..extra);
+    speaker.bar.push(telling.ornament.clone());
+    let extra = speaker.bar.len().saturating_sub(BAR);
+    speaker.bar.drain(..extra);
 }
 
 /// One fact as told: what it was, the job it did, the fragment that worded it, the
@@ -1696,7 +1586,7 @@ mod tests {
             }
             assert!(telling.lines.len() <= SENTENCES, "{text}");
             carried.push(telling.ornament.clone());
-            speaker.used(&telling);
+            crate::base::telling::tell::used(&mut speaker, &telling);
         }
         let taken = carried.iter().flatten().count();
         assert!(
@@ -1824,7 +1714,7 @@ mod tests {
                 &speaker,
                 seed,
             );
-            speaker.used(&telling);
+            crate::base::telling::tell::used(&mut speaker, &telling);
             *shapes.entry(telling.skeleton()).or_default() += 1;
             assert_ne!(telling.text(), last, "seed {seed} told the same twice");
             last = telling.text();

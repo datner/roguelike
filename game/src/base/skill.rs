@@ -28,3 +28,29 @@ pub enum Domain {
     /// Making things (docs/plans/crafting.md): never counts toward a fight.
     Craft,
 }
+
+/// What a discovery or a spark needs, as written in RON.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Requirement {
+    /// A skill, by name, at least at this level.
+    Skill(String, u32),
+    /// Being on a dive in this phase, by key (docs/plans/phases.md): the
+    /// moment of inspiration must happen there.
+    Phase(String),
+}
+
+/// What a spark gives, as written in RON: discovery's grants, plus a lump of
+/// xp, kept apart from `Grant` so discoveries' RON stays as it is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SparkGrant {
+    Proficiency(String),
+    Style(String),
+    Technique(String),
+    Recipe(String),
+    /// Xp into skills, by name. Never held, so it is always there to give.
+    Xp(std::collections::BTreeMap<String, u32>),
+}
+
+/// One spark entry: `(grant, requires)`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SparkEntry(pub SparkGrant, pub Vec<Requirement>);

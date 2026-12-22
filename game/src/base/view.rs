@@ -19,7 +19,7 @@ pub struct DeathView {
     /// Not resting, but within a few turns of a rest's end.
     pub just_woken: bool,
     /// What the death leaves to be told (docs/plans/telling.md).
-    pub facts: crate::base::telling::Facts,
+    pub facts: crate::base::telling::record::Facts,
 }
 
 pub use crate::base::input::ItemRef;

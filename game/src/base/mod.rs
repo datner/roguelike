@@ -67,6 +67,7 @@ pub(crate) mod spell;
 pub mod state;
 pub(crate) mod strike;
 pub(crate) mod style;
+pub(crate) mod style_def;
 pub(crate) mod surface;
 pub(crate) mod technique;
 pub(crate) mod telling;

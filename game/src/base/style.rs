@@ -4,120 +4,21 @@
 //! inert; the followed one is attached.
 
 use hecs::Entity;
-use serde::{Deserialize, Serialize};
 
 use crate::base::action::Action;
 use crate::base::blueprint::BlueprintId;
 use crate::base::blueprints::Blueprints;
-use crate::base::entity::{Body, Does, EquippedOn, PartKind, Principle, SpawnSeq, Style};
+use crate::base::entity::{Body, Does, EquippedOn, PartKind, SpawnSeq, Style};
 use crate::base::grammar::{Subject, capitalize};
 use crate::base::resolve::{Mutate, Resolve};
-use crate::base::skill::{Domain, SkillId};
+use crate::base::skill::SkillId;
 use crate::base::skill_book::{self as skill, SkillBook};
 use crate::base::spawn::Spawn;
 use crate::base::state::{GameState, Reads};
-use crate::base::technique::{Missing, Names};
 use crate::base::verbs::FollowStyle;
 use crate::holding;
 
-/// A `Style` as written in RON and saves: skills by name.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct StyleDef {
-    pub domains: Vec<Domain>,
-    pub skill: String,
-    pub follows: Vec<String>,
-    /// Skills the wielded weapon must have for a use to follow it (the
-    /// short bow); read from the hand, not the use.
-    #[serde(default)]
-    pub wielding: Vec<String>,
-    #[serde(default)]
-    pub principles: Vec<Principle>,
-    /// Technique blueprints by name, each at a level of its skill.
-    #[serde(default)]
-    pub invents: Vec<(u32, String)>,
-    /// Phases by key, each with % more style XP on a dive there.
-    #[serde(default)]
-    pub thrives: Vec<(String, u32)>,
-}
-
-impl StyleDef {
-    /// The skills it names, for checking at load.
-    pub(crate) fn names(&self) -> impl Iterator<Item = &String> {
-        std::iter::once(&self.skill)
-            .chain(&self.follows)
-            .chain(&self.wielding)
-    }
-
-    /// With every name resolved, or the first one `names` lacks.
-    pub(crate) fn resolve(&self, names: &Names<'_>) -> Result<Style, Missing> {
-        let id = |name: &String| {
-            names
-                .skills
-                .id(name)
-                .ok_or_else(|| Missing::Skill(name.clone()))
-        };
-        let mut follows = self.follows.iter().map(id).collect::<Result<Vec<_>, _>>()?;
-        follows.sort();
-        let mut wielding = self
-            .wielding
-            .iter()
-            .map(id)
-            .collect::<Result<Vec<_>, _>>()?;
-        wielding.sort();
-        Ok(Style {
-            domains: self.domains.clone(),
-            skill: id(&self.skill)?,
-            follows,
-            wielding,
-            principles: self.principles.clone(),
-            invents: self
-                .invents
-                .iter()
-                .map(|(level, name)| {
-                    let id =
-                        (names.blueprint)(name).ok_or_else(|| Missing::Blueprint(name.clone()))?;
-                    Ok((*level, id))
-                })
-                .collect::<Result<_, Missing>>()?,
-            thrives: self.thrives.clone(),
-        })
-    }
-
-    /// `style` with every id named, or the first one `names` lacks.
-    pub(crate) fn of(style: &Style, names: &Names<'_>) -> Result<Self, Missing> {
-        let name = |id: SkillId| {
-            names
-                .skills
-                .get(id)
-                .map(|def| def.name.clone())
-                .ok_or(Missing::SkillId(id))
-        };
-        Ok(Self {
-            domains: style.domains.clone(),
-            skill: name(style.skill)?,
-            follows: style
-                .follows
-                .iter()
-                .map(|&id| name(id))
-                .collect::<Result<_, _>>()?,
-            wielding: style
-                .wielding
-                .iter()
-                .map(|&id| name(id))
-                .collect::<Result<_, _>>()?,
-            principles: style.principles.clone(),
-            invents: style
-                .invents
-                .iter()
-                .map(|&(level, id)| {
-                    let name = (names.blueprint_name)(id).ok_or(Missing::BlueprintId(id))?;
-                    Ok((level, name))
-                })
-                .collect::<Result<_, Missing>>()?,
-            thrives: style.thrives.clone(),
-        })
-    }
-}
+pub use crate::base::style_def::StyleDef;
 
 /// How much more style XP `skill` (a style's own) gains now, in percent: what
 /// the followed style it belongs to thrives on in the dive's phase.

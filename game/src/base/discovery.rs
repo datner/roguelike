@@ -15,15 +15,7 @@ use crate::base::spawn::Spawn;
 use crate::base::state::{GameState, LineKind};
 use crate::holding;
 
-/// What a discovery needs, as written in RON.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Requirement {
-    /// A skill, by name, at least at this level.
-    Skill(String, u32),
-    /// Being on a dive in this phase, by key (docs/plans/phases.md): the
-    /// moment of inspiration must happen there.
-    Phase(String),
-}
+pub use crate::base::skill::Requirement;
 
 /// What a discovery gives, as written in RON.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

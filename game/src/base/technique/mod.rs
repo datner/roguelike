@@ -8,7 +8,7 @@
 //! performing against the fight's rules are in the top-level `technique`,
 //! which re-exports this (docs/plans/game-split.md, 11j).
 
-mod defs;
+pub(crate) mod defs;
 mod perform;
 mod ready;
 mod shove;

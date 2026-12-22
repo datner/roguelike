@@ -6,7 +6,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::base::blueprint::BlueprintId;
 use crate::base::skill::{Domain, SkillId};
-use crate::base::spark;
 use crate::base::time::Tick;
 use crate::cell::Rgb;
 
@@ -156,7 +155,7 @@ pub use crate::base::components::{
     Stats, Throwable,
 };
 
-pub use crate::base::telling::{Bar, Deepest, Epitaph, Ledger};
+pub use crate::base::telling::record::{Bar, Deepest, Epitaph, Ledger};
 pub use crate::damage_type::{Armor, DamageTypeId, DamageTypes};
 pub use crate::worth::Worth;
 
@@ -168,7 +167,7 @@ pub use crate::base::components::{Pronoun, School, Stat};
 /// damage and the spend of any opening (ADR 0036). Effects by blueprint name,
 /// resolved when it is cast; a part of its own so `SpellDamage` stays damage.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SpellRiders(pub Vec<crate::base::technique::RiderDef>);
+pub struct SpellRiders(pub Vec<crate::base::technique::defs::RiderDef>);
 
 /// The ground a spell covers; see `area::tiles`. Distances are rings, so a
 /// radius-1 burst is the 3×3 block around its centre.
@@ -1214,7 +1213,7 @@ impl Spark {
 /// fires while facing, wielding, following or casting this
 /// (docs/plans/sparks.md, Decisions).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Sparks(pub Vec<spark::SparkEntry>);
+pub struct Sparks(pub Vec<crate::base::skill::SparkEntry>);
 
 /// Marks a proficiency (ADR 0018): a passive qualification attached to the
 /// creature that attained it, whose other parts do the work.
