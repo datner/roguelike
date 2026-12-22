@@ -153,7 +153,7 @@ Writes: `game/src/base/state/mod.rs`, `game/src/base/resolve.rs`, the `game` fil
 
 Done when: the probe's `seam` group is 0; `core-api.txt`'s new lines are listed in the commit; `scripts/check.sh --changed` is green; committed.
 
-### 6. Test support crosses the edge — open (development)
+### 6. Test support crosses the edge — done (development)
 
 Needs: 1, 2
 Task: T150
@@ -186,6 +186,8 @@ Writes: `game-core/` (`Cargo.toml`, `clippy.toml`, `src/lib.rs`, `src/base/` by 
 Done when: `cargo test -p game-core` and `cargo test -p game` pass, with counts that sum to the old count; `front`, `gui`, `bench` and `camplab` build; `scripts/check.sh units` and `core` pass; the timings are in `## Measured`; `scripts/check.sh --changed` is green; committed.
 
 ## Measured
+
+**After slice 6 (`c7a9ea72`):** the core set (`core.txt`, 71 files with `base/fixture.rs`) is **15,701 lines**, of which about 200 are the `mod tests` blocks left in it (pure-core ones); the game-playing tests (5,798 lines in `game/src/assembly/tests/`, including `state`, `command` and `turn`) moved out, and the set was 21,860 lines with them. `scripts/probe.sh core`: `core-tests` **0**. One difference from the plan: `GameState.world` is `pub(crate)` (was `pub(in crate::base)`) so the moved tests reach it; slice 7's lift resolves it (a core accessor or a `Beside` field). Fields and types the moved tests read were made `pub` (`Reasons.0`, `MeansTable.0`, `DamageTypeTable.0`, `SkillBook.defs`/`core` at `pub(crate)`, `Loader.wanted`).
 
 **After slices 2 and 3 (`scripts/probe.sh core` at `895006a8`):** `core-lib` **0**, `core-tests` **191** (path 161, private 7, method 21, other 2), `game-lib` **372** (path 87, **seam 231**, orphan 2, method 40, other 12), `game-tests` not reached, `deps` skipped. `seam` is measured: **231**, so slice 5 stays open. The 2 orphans left are the E0116s (`impl GameState` in `assembly/new.rs` and `populate.rs`: slice 4); the E0117s are gone.
 

@@ -70,3 +70,4 @@ base/telling/record.rs
 base/style_def.rs
 base/view.rs
 base/explore.rs
+base/fixture.rs
