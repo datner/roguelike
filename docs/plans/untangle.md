@@ -3,7 +3,7 @@ title: untangle
 permalink: roguelike/plans/untangle
 type: plan
 status: open
-open_slices: 7
+open_slices: 6
 ---
 
 # Plan: untangle
@@ -37,7 +37,7 @@ A cycle among systems is what stops any of them leaving `game` as a crate. This 
 
 ## Slices
 
-### 1. The cycle ratchet — open (mechanical)
+### 1. The cycle ratchet — done (mechanical)
 
 Needs: none
 Scout: `rg -n "def main|== every cycle|--system|--history" scripts/systems.py`, `rg -n "^run units|STEPS=|\[lint\]=|hit '\^scripts/'|hit '\^game/'" scripts/check.sh`, `rg -n "units" .pi/extensions/project-check.ts`

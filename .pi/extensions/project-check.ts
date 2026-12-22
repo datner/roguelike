@@ -64,7 +64,7 @@ const REF_PATTERN = /^[A-Za-z0-9._/~^@{}-]+$/;
 
 const GROUPS = ["docs", "lint", "tests", "full"] as const;
 const STEPS = [
-  "fmt", "map", "memory-index", "plan-status", "decisions", "boundary", "connections", "plans",
+  "fmt", "map", "memory-index", "plan-status", "decisions", "boundary", "units", "cycles", "connections", "plans",
   "links", "glossary", "skills", "rules", "clippy", "test-data", "test", "nudge", "kb-eval",
 ] as const;
 

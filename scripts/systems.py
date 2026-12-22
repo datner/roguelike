@@ -14,6 +14,7 @@ Usage (from the repo root; system python, no packages):
   scripts/systems.py              fan-in table, type reach, the knot, its edges
   scripts/systems.py --history D  also replay the last D days of feat/fix commits
   scripts/systems.py --all        every symbol in game/src, not only base's types
+  scripts/systems.py --cycles N   print the cycle ratchet line and exit 1 above N
   scripts/systems.py --system S   also list every type S names and every user of S's types
 """
 
@@ -283,6 +284,14 @@ def main():
     systems = sorted(set(home.values()) | set(uses))
     fanin = {h: {u for u in systems if h in fanout[u]} for h in systems}
     ntypes = collections.Counter(home.values())
+    graph = {s: {h for h in fanout[s] if not is_top(h)} for s in systems if not is_top(s)}
+    comps = sccs(graph)
+    cycles = sorted((c for c in comps if len(c) > 1), key=len, reverse=True)
+    if "--cycles" in sys.argv:
+        allowed = int(sys.argv[sys.argv.index("--cycles") + 1])
+        n = sum(map(len, cycles))
+        print(f"cycles: {n} systems (allowed {allowed})")
+        sys.exit(1 if n > allowed else 0)
 
     print(f"types with a home: {len(home)} (names in two systems dropped: {len(dup)})")
     print("\n== systems by fan-in: how many other systems name its types ==")
@@ -296,8 +305,6 @@ def main():
     print(f"0: {len([n for n in home if n not in users])} "
           + " ".join(f"{k}: {reach[k]}" for k in sorted(reach)))
 
-    graph = {s: {h for h in fanout[s] if not is_top(h)} for s in systems if not is_top(s)}
-    comps = sccs(graph)
     knot = max(comps, key=len)
     print("\n== with the closed lists, state and routing on top: the knot (largest cycle) ==")
     print(f"{len(knot)} systems, {sum(lines[s] for s in knot)} non-test lines: {', '.join(knot)}")
@@ -318,7 +325,6 @@ def main():
     for k in sorted(by):
         print(f"L{k}: {', '.join(sorted(by[k]))}")
 
-    cycles = sorted((c for c in comps if len(c) > 1), key=len, reverse=True)
     print(f"\n== every cycle: {len(cycles)}, {sum(map(len, cycles))} systems; "
           "its edges user -> home, the types named ==")
     for c in cycles:
