@@ -148,6 +148,7 @@ Scout: `scripts/probe.sh core --list seam`
 Writes: `game/src/base/state/mod.rs`, `game/src/base/resolve.rs`, the `game` files the probe lists, `scripts/core-api.txt`
 
 - At each site where `game` names a protected field: if it only reads, add a read accessor (`&self -> &T`). If an applier writes, go through `r.beside()` or `Mutate`. If neither fits, block with the site.
+- Building a state (T149's block, settled): core's `read_raw` takes `events` and `routing` as arguments, as `GameState::empty` already does, and `game/src/save.rs` passes them instead of assigning them. `base/origin.rs` is `game`'s, so `spawn_player` can't set `player` either: core gets one `pub fn seat_player(&mut self, player: Entity)` (doc: assembly only, before the first turn), listed in `core-api.txt`, and `start.rs` calls it. `with_map` is unchanged. No field joins `Beside`.
 
 Done when: the probe's `seam` group is 0; `core-api.txt`'s new lines are listed in the commit; `scripts/check.sh --changed` is green; committed.
 
