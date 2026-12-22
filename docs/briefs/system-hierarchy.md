@@ -84,14 +84,13 @@ Where it matches:
 - Body, words and movement are core, as expected; camp, telling, legacy, dungeon and magic sit high.
 - The layers already exist for most of the game. With the closed lists, state and routing on top, the layers read: L0 the leaf vocabulary (grammar, damage_type, skill, movement, reason, means, surface, fov, …), L1 tiles, dungeon, climb, ammo, …, L2 the body knot, L3 ranged, equipment, light, rest, discovery and the camp knot, L4 lore and the magic knot, L5 ai, aim, craft, resolve, style, up to vault and dive at L8.
 
-Where it doesn't: three cycles, 16 systems, 36 edges. `scripts/systems.py` prints them all with the types named.
+Where it doesn't: three cycles, 13 systems (once `#[cfg(test)]` items are left out too). `scripts/systems.py` prints them all with the types named; `docs/plans/untangle.md` breaks them.
 
-- **Body and fight are one knot** (10 systems, about 5.9k lines): combat, damage, effect, fx, health, hint, phase, skill_book, strike, time. The edges that point up:
-  - `time` → `Health`, `health` → `SkillBook`: kernel time and core health name higher systems.
+- **Body and fight are one knot** (8 systems, about 3.8k lines): combat, damage, effect, fx, health, hint, skill_book, strike. The edges that point up:
+  - `health` → `SkillBook`, `fx` → `Health`: core names higher systems through parameter types.
   - `skill_book` and `strike` → combat's `Dice`, `Odds`, `BlowMods`: rolling vocabulary filed in combat.
-  - `effect` → hint's `Trigger`, `hint` → `Fx`: hints sit inside the body.
   - `combat` names everything else in the knot, which is right for the system on top of it.
-- **camp, legacy and telling are one knot**: camp → legacy's `Lineage`, `Record`; legacy → camp's `CampLayout`; legacy → 11 of telling's types; telling → legacy's `Record`.
+- **legacy and telling are one knot**: legacy → 11 of telling's types; telling → legacy's `Record`, through the epitaph rolled from a record.
 - **spell, technique and view are one knot**: spell → technique's `RiderDef`, technique → view's `ItemRef`, view → spell's `CostLine`.
 - Magic is auxiliary: outside the kernel's loading code, only what decides or routes an action (ai, aim, opportunity, resolve, balance, assembly) names it.
 
@@ -109,7 +108,7 @@ Where it doesn't: three cycles, 16 systems, 36 edges. `scripts/systems.py` print
    - a misfiled type moves down;
    - a read that crosses up becomes a command or event the assembly routes;
    - a function becomes one the assembly passes in.
-   Start with the three cycles above, 36 edges in all.
+   Start with the three cycles above.
 3. Option A's cost: systems stop taking `&GameState` and read through views, and the closed lists move to `game`. What does that do to `Reads`, `Resolve` and `Building` (ADR 0047)?
 4. What to keep from `docs/plans/game-crates.md` (the probe, the visibility rule, the `testing` feature, `Kit`, Starting a game), and in what order relative to breaking the cycle.
 5. The `game-core` budget is moot for now. The owner set the measure to 110k and will clamp it once the crate exists.

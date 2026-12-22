@@ -38,6 +38,7 @@ TOP_TYPES = {
     "InputEvent", "PlayerAction", "Rngs", "Building", "Beside", "Resolve", "Mutate", "Reads",
 }
 DEF = re.compile(r"^\s*pub(?:\([^)]*\))?\s+(?:struct|enum|trait|type)\s+([A-Z][A-Za-z0-9]*)", re.M)
+SITES = collections.defaultdict(set)  # (user system, type) -> path:line of each use
 SCIP = "target/systems.scip"
 
 
@@ -157,6 +158,28 @@ def is_top(s):
     return s.startswith("assembly") or s in ("balance", "rating", "kernel")
 
 
+def test_lines(text):
+    """0-based lines of every `#[cfg(test)]` item: the attribute through the item's closing
+    brace (or its `;`), by brace depth. Strings and comments holding braces could misplace an
+    end; good enough for a measurement."""
+    lines = text.split("\n")
+    out, i = set(), 0
+    while i < len(lines):
+        if lines[i].strip().startswith("#[cfg(test)]"):
+            depth, opened, j = 0, False, i
+            while j < len(lines):
+                code = lines[j].split("//")[0]
+                depth += code.count("{") - code.count("}")
+                opened = opened or "{" in code
+                out.add(j)
+                if (opened and depth <= 0) or (not opened and code.rstrip().endswith(";")):
+                    break
+                j += 1
+            i = j
+        i += 1
+    return out
+
+
 def load():
     files = {}
     for d, _, names in os.walk(SRC):
@@ -168,8 +191,7 @@ def load():
             if s is None or s in SKIP:
                 continue
             text = open(p, encoding="utf-8").read()
-            m = re.search(r"^#\[cfg\(test\)\]\s*\n\s*mod\s+\w+\s*\{", text, re.M)
-            files[p] = (s, text[: m.start()] if m else text)
+            files[p] = (s, text, test_lines(text))
     owners = {}
     for line in open("scripts/owners.tsv", encoding="utf-8"):
         if line.startswith("#") or not line.strip():
@@ -177,10 +199,12 @@ def load():
         part, mod = line.split("\t")[:2]
         owners[part] = mod.split("/")[-1] if mod.startswith("base/") else mod.split("/")[0]
     home, dup, defs = {}, set(), {}
-    for p, (s, t) in files.items():
+    for p, (s, t, _) in files.items():
         if "/base/" in p:
             for m in DEF.finditer(t):
                 name = m.group(1)
+                if t.count("\n", 0, m.start(1)) in files[p][2]:
+                    continue
                 h = owners.get(name, s)
                 if name in home and home[name] != h:
                     dup.add(name)
@@ -199,18 +223,18 @@ def load():
             # A module path (`use base::x`) is not a dependency on what it holds.
             if sym.endswith("/"):
                 continue
-            if p in files and at in files and line <= files[p][1].count("\n"):
+            if p in files and at in files and line not in files[p][2]:
                 name = sym.split(" ")[-1].rstrip("#.()").replace("#", "::")[-60:]
                 home[name] = files[at][0]
                 uses[files[p][0]].add(name)
         dup = set()
     else:
         for p, line, name in resolved(defs):
-            # files holds only the non-test text, so a use past its end is in a test module.
-            if p in files and name in home and line <= files[p][1].count("\n"):
+            if p in files and name in home and line not in files[p][2]:
                 uses[files[p][0]].add(name)
-    for _, (s, t) in files.items():
-        lines[s] += t.count("\n")
+                SITES[(files[p][0], name)].add(f"{p}:{line + 1}")
+    for _, (s, t, tests) in files.items():
+        lines[s] += t.count("\n") + 1 - len(tests)
     return home, dup, uses, lines
 
 
@@ -313,7 +337,7 @@ def main():
         print(f"\n== {s}: what it names (out) and who names it (in) ==")
         for n in sorted(uses[s], key=lambda n: (home[n], n)):
             if home[n] != s:
-                print(f"  out {home[n]:14} {n}")
+                print(f"  out {home[n]:14} {n:20} {' '.join(sorted(SITES[(s, n)]))[:160]}")
         for n in sorted((n for n in home if home[n] == s), key=lambda n: (-len(users[n]), n)):
             if users[n]:
                 print(f"  in  {n:20} {', '.join(sorted(users[n]))[:110]}")
