@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 11
+open_slices: 12
 ---
 
 # Plan: game-split
@@ -894,7 +894,7 @@ Done when: `scripts/units.sh` passes, its `base_paths` reading `lib.rs`'s inline
 
 Needs: 11l
 
-T95's second attempt (2026-12-22) lifted `base` and hit about 30 orphan-rule errors in `game`. The edge ratchet never counted these: inside one crate an `impl` on another module's type is no edge, so `cut-edges.tsv` was empty while the lift was still blocked. Its WIP is the branch `wip/t95-lift` (`3cd9f7e8`, from `a2e708c5`; the stash rebuilt as a commit with its untracked `game-core/Cargo.toml` and `froms.rs` included). It holds a `game-core/` that builds alone, with `froms.rs` and `GameState::{run, run_timer, run_step_command}` in it. Slices 13b to 13f read it as a reference. Nobody rebases it.
+T95's second attempt (2026-12-22) lifted `base` and hit about 30 orphan-rule errors in `game`. The edge ratchet never counted these: inside one crate an `impl` on another module's type is no edge, so `cut-edges.tsv` was empty while the lift was still blocked. Its WIP is the branch `wip/t95-lift` (`3cd9f7e8`, from `a2e708c5`; the stash rebuilt as a commit with its untracked `game-core/Cargo.toml` and `froms.rs` included). It holds a `game-core/` that builds alone, with `froms.rs` and `GameState::{run, run_timer, run_step_command}` in it. Slices 13b to 13g read it as a reference. Nobody rebases it.
 
 Scout: `rg -n '^(base_paths|world_counts|world_uses|orphan_counts|orphans)\(\)' scripts/units.sh` (the shell functions this copies; `item.sh` reads only Rust), `sgconfig.yml` (ast-grep's project config, from slice 6)
 
@@ -911,6 +911,7 @@ This writes a ratchet like the ones beside it. The matcher is given exactly here
 - **`base_test_paths SRC`** is `base_paths` with the test filter inverted. It prints only the `crate::<module>::` hits that `base_paths` skips: `tests.rs`, `tests/`, `#[cfg(test)]` modules and items. Add `testkit` and `testing` to its module list. Its rows count per file into the same `orphan_counts` output.
 - **`orphans DIR_OR_TSV [ACTUAL_FILE]`** is `world_uses` with the words changed. A file not listed fails, and so does a count above or below its row, or a listed file now at zero.
 - Fixtures follow `scripts/fixtures/world-uses/`: one passing case, plus one failing case each for unlisted, over and under. Add them to `--test`.
+- (Since 13a: test rows are `13f+13g` and testkit's `impl Spawn` is 13g's; `orphans.tsv`'s slice column is left as 13a wrote it.)
 - **Fill `scripts/orphans.tsv`** from `orphan_counts game/src`. The `slice` column: `impl Verb` and their `XRules`-only files take 13b or 13c (13b if no body names a module outside base); `From … for Command` takes 13d; `impl GameState` takes 13e; test rows take 13f; `Strike`, `Dice` and `ExploreItems` take 13c. Constructors and methods that read only base take 13d: `ItemRef` (`view.rs`), `DurationChange` (`effect.rs`) and `Spawn` (`spawn.rs`). `testkit.rs` takes `13d+13f`: 13d closes its `Eat` and `Resist` impls, and 13f closes its `impl Spawn`. A file that needs two slices gets `+`. Answered 2026-12-22: `ItemView` and `opportunity.rs`'s `Blow` are local types, so a row for them is a false positive. The local-name rule must exclude them.
 - **Check against the branch:** `git worktree add /tmp/t95 wip/t95-lift`, then `cargo check -p game --message-format short 2>&1 | rg 'E0116|E0117|E0118|E0119|E0210|E0433|E0425'` there, then `git worktree remove /tmp/t95`. Every orphan error's file must have a non-test row in `orphans.tsv`. Every non-test row's file must have an error.
   - A row with no error: drop its name from base names only if it is defined outside base too and the file imports the outside one.
@@ -992,11 +993,37 @@ Writes: `game/src/assembly/new.rs`, `game/src/assembly/populate.rs`, `game/src/a
 
 Done when: no `impl GameState` is left outside base; `front`, `gui` and `bench` build on `game::start`; test counts are unchanged; `scripts/check.sh units` passes with `orphans.tsv` lowered; `scripts/check.sh --changed` is green; committed.
 
-### 13f. Base tests stop naming the game — open (development)
+### 13f. Base test paths by script — open (mechanical)
 
-Needs: 13e
+Needs: 13a
 
-13a's test rows: about 40 base files, about 164 `testkit::` uses, and a few `assembly` and system paths (`assembly::route::ROUTING`, `assembly::movement::MoveRules`, `ai::path_step`, `technique::techniques`).
+13a's test rows are 628 `crate::<module>::` paths in base test code. 170 name `testkit`, `testing` or `assembly`, and those are 13g's. The other ~460 go through modules outside base that only re-export base (`crate::entity::`, `time`, `blueprint`, `verbs`, …). Most of those resolve into base and are a path rewrite, as 11k did for base's non-test code. A script does it, and the compiler decides which ones.
+
+Why a text rewrite and not ast-grep: a qualified path is exact text, and ast-grep can't match inside macro arguments (13a found it missed 113 of 620) or tell where a path resolves. The compiler can.
+
+Scout: `scripts/units.sh --orphans game/src`, `rg -n '^_base_hits\(\)|^base_test_paths\(\)' scripts/units.sh`
+
+Writes: `scripts/hoist-test-paths.sh` (new, one-off: committed with its run and deleted in the slice's last commit), the base files in `orphans.tsv`'s test rows, `scripts/orphans.tsv`, `docs/plans/game-split.md` (Progress)
+
+- **`scripts/hoist-test-paths.sh rewrite`:**
+  - Takes `base_test_paths game/src` (`file:line crate::<m>::`).
+  - Skips `m` in `testkit`, `testing` and `assembly`, and any `m` with neither `game/src/base/<m>.rs` nor `game/src/base/<m>/`.
+  - On each remaining line, replaces `crate::<m>::` with `crate::base::<m>::`, and only in that hit's text.
+  - Writes each change (`file:line m`) to `target/hoist.txt`.
+  - Leaves non-test lines alone: run `base_paths` before and after, and it must print the same.
+- **Settle with the compiler.** Run `cargo check -p game --tests --message-format short 2>&1 | rg '^game/src/base/.*error\[E0(412|425|432|433|603)\]'`.
+  - **`hoist-test-paths.sh revert`** reads those `file:line` errors. For each one on a line in `target/hoist.txt`, it puts that line's `crate::base::<m>::` back to `crate::<m>::`.
+  - Repeat the check and revert until the check is clean, at most three rounds. Still failing after that is a block, with the errors.
+- The paths left are the ones that resolve outside base. Record per module how many remain in Progress, for 13g.
+- Lower `orphans.tsv` from `units.sh --orphans`. Run `cargo_test -p game` and check the count is unchanged. Delete the script in a last commit.
+
+Done when: no base test path to a module whose item lives in base is left (a check run after one more `rewrite` is clean, with nothing to revert); the paths left are counted per module in Progress; test counts are unchanged; `scripts/check.sh units` passes with `orphans.tsv` lowered; `scripts/check.sh --changed` is green; committed.
+
+### 13g. Base tests stop naming the game — open (development)
+
+Needs: 13e, 13f
+
+What 13f leaves: about 40 base files, about 164 `testkit::` uses, the paths 13f counted as resolving outside base, and a few `assembly` and system paths (`assembly::route::ROUTING`, `assembly::movement::MoveRules`, `ai::path_step`, `technique::techniques`).
 
 Scout: `scripts/orphans.tsv` (test rows), `scripts/map.sh --sigs game/src/testkit.rs`, `scripts/map.sh --sigs game/src/testing.rs`
 
@@ -1011,12 +1038,12 @@ Done when: `orphans.tsv` is empty (delete the file and its check, or leave the c
 
 ### 13. Lift `game-core` — open (development)
 
-Needs: 13f
+Needs: 13g
 Task: T95
 
 Blocked (2026-12-21): the first attempt found base not self-contained (11k's Why) and `game-core` at about 42k lines against the 30k cap, about 18k of it tests. Its WIP was dropped. Redo it from 11l's base. It stays a path rewrite.
 
-Blocked again (2026-12-22): orphan impls the ratchet couldn't see. Slices 13a to 13f close them. Redo from main, with `wip/t95-lift` as a reference for the visibility rewrite (`pub(crate)` to `pub` where `game` names an item) and the manifests. Don't cherry-pick its moves: 13d and 13e redo them in base first. 13f moves the populated-game tests, so the test-move bullet below shrinks to checking that none are left. After the test move, measure `game-core` against the 30k cap again and ask the owner before setting its budget.
+Blocked again (2026-12-22): orphan impls the ratchet couldn't see. Slices 13a to 13g close them. Redo from main, with `wip/t95-lift` as a reference for the visibility rewrite (`pub(crate)` to `pub` where `game` names an item) and the manifests. Don't cherry-pick its moves: 13d and 13e redo them in base first. 13g moves the populated-game tests, so the test-move bullet below shrinks to checking that none are left. After the test move, measure `game-core` against the 30k cap again and ask the owner before setting its budget.
 
 Scout: `scripts/units.sh`, `rg -n '^\[workspace|^members' -A12 Cargo.toml`, `rg -n 'testing' game/Cargo.toml`
 
