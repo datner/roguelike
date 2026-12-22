@@ -931,13 +931,13 @@ Scout: `scripts/item.sh Verb Rules base/action.rs`, `scripts/item.sh --range rul
 
 Writes: `game/src/base/action.rs`, `game/src/base/turn.rs`, `game/src/base/verbs.rs`, `game/src/base/craft.rs`, `game/src/base/opportunity.rs`, `game/src/base/spell.rs`, `game/src/cache.rs`, `game/src/base/cache.rs`, `game/src/climb.rs`, `game/src/base/climb.rs`, `scripts/orphans.tsv`
 
-- Remove `on`, `cost` and `ask` from `Verb`. It keeps `NAME`, `Ask`, `Result`, `actor` and `participants`.
-- A verb whose `on`, `cost` and `ask` bodies read only base keeps them as **inherent** methods on its payload in base (`impl Forfeit { pub(crate) fn on(&self, state: &GameState) -> On … }`). Then `verb.on(state)` in its `XRules`, and in every `rules_with_act!` expansion, still resolves. Change the macro's `Verb::on(verb, state)` (and `cost`, `ask`) to method syntax, `verb.on(state)`.
-- Move `impl Verb for X` into base beside the payload for the verbs whose bodies are base-only: the `base/verbs.rs` macro list, `ExpireEffect`, `FreeBlow`, `Pay`, the two craft verbs, and outside base `Forfeit` and `ClimbDown`. Their `XRules` stay where they are.
+- `Verb` keeps `on`, `cost` and `ask` in this slice (amended 2026-12-22): removing them forces every `impl Verb` with a rule-calling body (`Strike`, `Move`, `Damage`, …) to move now, and those files are 13c's. 13c removes them once its bodies are in their `XRules`.
+- Change the macro's `Verb::on(verb, state)` (and `cost`, `ask`) to method syntax, `verb.on(state)`, so 13c's inherent methods resolve without touching the macro again.
+- Move `impl Verb for X`, bodies included, into base beside the payload for the verbs whose bodies are base-only: the `base/verbs.rs` macro list, `ExpireEffect`, `FreeBlow`, `Pay`, the two craft verbs, and outside base `Forfeit` and `ClimbDown`. Their `XRules` stay where they are. Touch no other verb's impl.
 - An `Ask` or `Result` type defined outside base moves into base: it is a system type core names.
 - Lower `orphans.tsv` by the rows this closes.
 
-Done when: `Verb` has no `on`, `cost` or `ask`; `impl Verb for Forfeit` and `for ClimbDown` live in base; test counts are unchanged; `scripts/check.sh units` passes with `orphans.tsv` lowered; `scripts/check.sh --changed` is green; committed.
+Done when: `impl Verb for Forfeit` and `for ClimbDown` live in base; test counts are unchanged; `scripts/check.sh units` passes with `orphans.tsv` lowered; `scripts/check.sh --changed` is green; committed.
 
 ### 13c. Verbs with rules in their Consider — open (development)
 
@@ -945,15 +945,16 @@ Needs: 13b
 
 Scout: `scripts/orphans.tsv`, 13b's commit (the pattern), `rust_lsp_document_symbols` on `game/src/strike.rs`
 
-Writes: `game/src/strike.rs`, `game/src/base/strike.rs`, `game/src/assembly/attack.rs`, `game/src/base/attack.rs`, `game/src/technique/perform.rs`, `game/src/ranged.rs`, `game/src/base/ranged.rs`, `game/src/spell/mod.rs`, `game/src/spell/effect.rs`, `game/src/base/spell.rs`, `game/src/assembly/movement.rs`, `game/src/base/movement.rs`, `game/src/damage.rs`, `game/src/base/damage.rs`, `game/src/combat.rs`, `game/src/base/combat.rs`, `game/src/explore.rs`, `game/src/base/explore.rs`, `scripts/orphans.tsv`
+Writes: `game/src/strike.rs`, `game/src/base/strike.rs`, `game/src/assembly/attack.rs`, `game/src/base/attack.rs`, `game/src/technique/perform.rs`, `game/src/ranged.rs`, `game/src/base/ranged.rs`, `game/src/spell/mod.rs`, `game/src/spell/effect.rs`, `game/src/base/spell.rs`, `game/src/assembly/movement.rs`, `game/src/base/movement.rs`, `game/src/damage.rs`, `game/src/base/damage.rs`, `game/src/combat.rs`, `game/src/base/combat.rs`, `game/src/explore.rs`, `game/src/base/explore.rs`, `game/src/base/action.rs`, `game/src/base/verbs.rs`, `game/src/base/craft.rs`, `game/src/base/opportunity.rs`, `game/src/base/cache.rs`, `game/src/base/climb.rs`, `scripts/orphans.tsv`
 
+- Remove `on`, `cost` and `ask` from `Verb` (moved here from 13b). It keeps `NAME`, `Ask`, `Result`, `actor` and `participants`. 13b's base-only verbs turn their trait bodies into inherent methods in base (`impl Forfeit { pub(crate) fn on(&self, state: &GameState) -> On … }`).
 - For each of `Strike`, `Attack`, `Perform`, `Land`, `Throw`, `Fire`, `Burst`, `Cast`, `Move`, `Wait` and `Damage`: move `impl Verb` (data only) into base beside the payload.
-  - A base-only `on`, `cost` or `ask` body becomes an inherent method in base, as in 13b.
+  - A base-only `on`, `cost` or `ask` body becomes an inherent method in base, as above.
   - A body that calls a rule moves into the verb's `XRules` method in its system file. Examples: `Strike::ask` calls `combat::base_odds`, `Move::cost` calls `ai::opens_a_door`, `phase::grown` and `sprint::can_step`, and `Damage::ask` calls `phase::leaned`.
 - The inherent `impl Strike` (`strike.rs:27`, `:275`), `impl Dice` (`combat.rs:169`), `impl BlowMods` (`combat.rs:224`; `bump` reads `equipped`, so check whether that is base's) and `impl ExploreItems` (`explore.rs:16`) follow the Shape decision. A constructor or accessor that reads only base moves into base (`Strike::of`, `flown`, `means_in` if so). A method that calls a rule becomes a free function in its module, and its callers change from `strike.land(r, ..)` to `strike::land(strike, r, ..)`. `land` and `deal` are rules. Rewrite the callers with rust-analyzer's SSR (the `rust-analyzer-ssr` skill): first write the free function, then put the rule `// $s.land($r, $a, $b, $c) ==>> crate::strike::land($s, $r, $a, $b, $c)` as a comment in `strike.rs` and apply `Apply SSR in workspace` with `rust_code_action` on it. The rule matches only `Strike::land`, by type, and reaches macro arguments. Delete the comment and let the compiler catch anything left.
 - One commit per file group (strike, ranged, spell, movement, damage, the rest), each lowering `orphans.tsv`. If this goes over the budget, block after a commit with the groups left. The ratchet keeps what landed.
 
-Done when: no `impl Verb`, `impl Strike`, `impl Dice`, `impl BlowMods` or `impl ExploreItems` is left outside base; test counts are unchanged; `scripts/check.sh units` passes with `orphans.tsv` lowered; `scripts/check.sh --changed` is green; committed.
+Done when: `Verb` has no `on`, `cost` or `ask`; no `impl Verb`, `impl Strike`, `impl Dice`, `impl BlowMods` or `impl ExploreItems` is left outside base; test counts are unchanged; `scripts/check.sh units` passes with `orphans.tsv` lowered; `scripts/check.sh --changed` is green; committed.
 
 ### 13d. Conversions, test verbs and plain moves into base — open (development)
 
