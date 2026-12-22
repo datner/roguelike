@@ -65,7 +65,7 @@ Writes: `game/src/base/blow.rs` (new), `game/src/base/combat.rs`, `game/src/base
 
 Done when: `scripts/systems.py` lists no edge `-> combat` from skill_book or strike, `cargo test -p game` passes, the check is green, the slice is marked done and committed.
 
-### 3. Health takes the toughness skill, not the book — open (mechanical)
+### 3. Health takes the toughness skill, not the book — done (mechanical)
 
 Needs: 1
 Scout: `scripts/item.sh --range start from_toughness refresh game/src/health.rs`, `rg -n "health::start|health::refresh|from_toughness" game/src`

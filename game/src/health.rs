@@ -22,13 +22,12 @@ pub(crate) struct Hardy {
 
 /// `Hardy` for what `builder` holds, before the entity exists; `None` without `Hardiness` and
 /// `Health`.
-pub(crate) fn start(builder: &EntityBuilder, book: &skill::SkillBook) -> Option<Hardy> {
+pub(crate) fn start(builder: &EntityBuilder, toughness: Option<skill::SkillId>) -> Option<Hardy> {
     let per_level = builder.get::<&Hardiness>()?.per_level;
     let health = *builder.get::<&Health>()?;
-    let xp = book
-        .core()
+    let xp = toughness
         .zip(builder.get::<&Skills>())
-        .map_or(0, |(core, skills)| skills.xp(core.toughness));
+        .map_or(0, |(toughness, skills)| skills.xp(toughness));
     let max = health.max + grown(per_level, xp);
     Some(Hardy {
         base: BaseHealth(health.max),
@@ -45,14 +44,14 @@ fn grown(per_level: i32, xp: u32) -> i32 {
 }
 
 /// Max health from Toughness right now.
-fn from_toughness(reads: Reads<'_>, book: &skill::SkillBook, entity: Entity) -> i32 {
+fn from_toughness(reads: Reads<'_>, toughness: Option<skill::SkillId>, entity: Entity) -> i32 {
     let Some(per_level) = reads.part::<Hardiness>(entity).map(|h| h.per_level) else {
         return 0;
     };
-    let xp = book.core().map_or(0, |core| {
+    let xp = toughness.map_or(0, |toughness| {
         reads
             .part::<Skills>(entity)
-            .map_or(0, |skills| skills.xp(core.toughness))
+            .map_or(0, |skills| skills.xp(toughness))
     });
     grown(per_level, xp)
 }
@@ -63,7 +62,12 @@ pub(crate) fn refresh(on: &mut impl Mutate, entity: Entity) {
     let Some(base) = on.reads().part::<BaseHealth>(entity).map(|base| base.0) else {
         return;
     };
-    let max = base + from_toughness(on.reads(), on.skills(), entity);
+    let max = base
+        + from_toughness(
+            on.reads(),
+            on.skills().core().map(|core| core.toughness),
+            entity,
+        );
     if let Some(health) = on.parts::<&mut Health>(entity) {
         let grown = max - health.max;
         health.max = max;
@@ -209,8 +213,12 @@ mod tests {
                 .unwrap();
             let state = GameState::new_as(1, data(), Some(&origin.key)).unwrap();
             // A starting Toughness level raises the declared health too.
-            let max =
-                declared + from_toughness(state.reads(), state.blueprints.skills(), state.player);
+            let max = declared
+                + from_toughness(
+                    state.reads(),
+                    state.blueprints.skills().core().map(|core| core.toughness),
+                    state.player,
+                );
             assert_eq!(health(&state), (max, max), "{}", origin.key);
         }
     }

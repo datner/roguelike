@@ -28,7 +28,7 @@ fn starts(
     book: &crate::SkillBook,
     now: time::Tick,
 ) -> Option<time::Tick> {
-    if let Some(hardy) = health::start(builder, book) {
+    if let Some(hardy) = health::start(builder, book.core().map(|core| core.toughness)) {
         builder.add_bundle(hardy);
     }
     if let Some(budget) = rest::start(builder, book) {
