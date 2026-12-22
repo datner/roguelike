@@ -175,8 +175,9 @@ Done when: `scripts/systems.py --core` lists no use from `base/blueprints.rs`, `
 Needs: 2, 3, 4, 5, 6, 7
 Task: T144
 Scout: `scripts/systems.py --core`, `rg -n "core-max" scripts/check.sh`
-Writes: `scripts/check.sh`, `docs/plans/core-free.md`, `docs/briefs/system-hierarchy.md`, `docs/roadmap.md`
+Writes: `game/src/base/save.rs`, `game/src/save.rs`, `scripts/check.sh`, `docs/plans/core-free.md`, `docs/briefs/system-hierarchy.md`, `docs/roadmap.md`
 
+- Move the unknown-dungeon check out of `base::save::read_raw` (it names `dungeon::dungeon`, the one use slice 7 left) into `save::read`, run on the returned state's `place` and `blueprints` before `events` and `routing` are set. The error stays `LoadError::UnknownDungeon`; behaviour is unchanged.
 - Run `scripts/systems.py --core`. If it lists any use, stop and paste the list in a `blocked` report: each row is a gap in this plan, not work for this slice.
 - Set the `core` step to `--core-max 0`.
 - In `docs/briefs/system-hierarchy.md`, add one line under "Where it stands": the core is free (date), with `core.txt`'s file count and line count (`wc -l` over its files).
