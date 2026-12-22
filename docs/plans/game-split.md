@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 6
+open_slices: 12
 ---
 
 # Plan: game-split
@@ -890,12 +890,117 @@ Tier after these decisions: development.
 
 Done when: `scripts/units.sh` passes, its `base_paths` reading `lib.rs`'s inline modules (item 0); `scripts/modgraph.sh game --leaving base` prints nothing; `cut-edges.tsv` has no `base` line; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 13. Lift `game-core` — open (development)
+### 13a. Count the orphan impls — open (development)
 
 Needs: 11l
+
+T95's second attempt (2026-12-22) lifted `base` and hit about 30 orphan-rule errors in `game`. The edge ratchet never counted these: inside one crate an `impl` on another module's type is no edge, so `cut-edges.tsv` was empty while the lift was still blocked. Its WIP is the branch `wip/t95-lift` (`45b5d076`, from `a2e708c5`). It holds a `game-core/` that builds alone, with `froms.rs` and `GameState::{run, run_timer, run_step_command}` in it. Slices 13b to 13f read it as a reference. Nobody rebases it.
+
+Scout: `scripts/units.sh` (`base_paths`, the `cut-edges` check), `git switch --detach wip/t95-lift && cargo check -p game 2>&1 | rg -c 'E0116|E0117|E0118|E0119|E0210'` (then switch back)
+
+Writes: `scripts/units.sh`, `scripts/orphans.tsv` (new: `file`, `count`, `slice`), a failing fixture beside the existing ones, `docs/plans/game-split.md` (this slice's Progress)
+
+- The `units` step lists every `impl` block outside `game/src/base/` that the orphan rule would refuse once `base` is its own crate:
+  - an inherent `impl T` where `T` is defined in `base/`;
+  - an `impl Trait for T` where both `Trait` and `T` are defined in `base/` or are foreign (`From`, `Default`, serde's traits).
+  - `impl Rules<X> for XRules` is legal: `XRules` is local to `game`.
+  - Take the defined names from `base/`'s `struct`, `enum`, `trait` and `type` lines. A name defined both in and outside `base/` counts as `base`'s only where the impl's file imports it from `base`.
+- The same step counts `base/`'s `#[cfg(test)]` and `testing` code that names a module outside `base/` (`crate::testkit`, `crate::testing`, `crate::assembly`, system modules). `cut-edges.tsv` skips test code. After the lift that code is a dev-dependency cycle.
+- Write both counts to `scripts/orphans.tsv` (one row per file, with the slice from 13b to 13f that closes it). The ratchet works the way `world-uses` does: a file not listed fails, and so does a count above or below its row.
+- Check the list against the branch: every error `cargo check -p game` gives on `wip/t95-lift` must match a row. A row with no error there is a false positive: fix the matcher, don't list it. If the text match can't be made to agree, block with the mismatches.
+
+Done when: `scripts/orphans.tsv` lists every orphan impl and every base test path to a non-base module, and agrees with `wip/t95-lift`'s errors (the counts are in Progress); the new fixture fails and `scripts/check.sh units` passes; `scripts/check.sh --changed` is green; committed.
+
+### 13b. `Verb` keeps only data — open (development)
+
+Needs: 13a
+
+This finishes the Verb/Rules decision (Cutting the giant). `Rules<V>` already holds `on`, `cost` and `ask`, and the routing names each `XRules`. But `Verb` (`base/action.rs:93`) still requires `on`, `cost` and `ask` too. Every `XRules` forwards to `verb.on(state)`, and the macro in `base/turn.rs:230-280` calls `Verb::on/cost/ask` by path. So an `impl Verb` can't move into base while its bodies call rules.
+
+Scout: `scripts/item.sh Verb Rules base/action.rs`, `scripts/item.sh --range rules_with_act base/turn.rs`, `ForfeitRules` in `game/src/cache.rs` (the template)
+
+Writes: `game/src/base/action.rs`, `game/src/base/turn.rs`, `game/src/base/verbs.rs`, `game/src/base/craft.rs`, `game/src/base/opportunity.rs`, `game/src/base/spell.rs`, `game/src/cache.rs`, `game/src/base/cache.rs`, `game/src/climb.rs`, `game/src/base/climb.rs`, `scripts/orphans.tsv`
+
+- Remove `on`, `cost` and `ask` from `Verb`. It keeps `NAME`, `Ask`, `Result`, `actor` and `participants`.
+- A verb whose `on`, `cost` and `ask` bodies read only base keeps them as **inherent** methods on its payload in base (`impl Forfeit { pub(crate) fn on(&self, state: &GameState) -> On … }`). Then `verb.on(state)` in its `XRules`, and in every `rules_with_act!` expansion, still resolves. Change the macro's `Verb::on(verb, state)` (and `cost`, `ask`) to method syntax, `verb.on(state)`.
+- Move `impl Verb for X` into base beside the payload for the verbs whose bodies are base-only: the `base/verbs.rs` macro list, `ExpireEffect`, `FreeBlow`, `Pay`, the two craft verbs, and outside base `Forfeit` and `ClimbDown`. Their `XRules` stay where they are.
+- An `Ask` or `Result` type defined outside base moves into base: it is a system type core names.
+- Lower `orphans.tsv` by the rows this closes.
+
+Done when: `Verb` has no `on`, `cost` or `ask`; `impl Verb for Forfeit` and `for ClimbDown` live in base; test counts are unchanged; `scripts/check.sh units` passes with `orphans.tsv` lowered; `scripts/check.sh --changed` is green; committed.
+
+### 13c. Verbs with rules in their Consider — open (development)
+
+Needs: 13b
+
+Scout: `scripts/orphans.tsv`, 13b's commit (the pattern), `rust_lsp_document_symbols` on `game/src/strike.rs`
+
+Writes: `game/src/strike.rs`, `game/src/base/strike.rs`, `game/src/assembly/attack.rs`, `game/src/base/attack.rs`, `game/src/technique/perform.rs`, `game/src/ranged.rs`, `game/src/base/ranged.rs`, `game/src/spell/mod.rs`, `game/src/spell/effect.rs`, `game/src/base/spell.rs`, `game/src/assembly/movement.rs`, `game/src/base/movement.rs`, `game/src/damage.rs`, `game/src/base/damage.rs`, `game/src/combat.rs`, `game/src/base/combat.rs`, `game/src/explore.rs`, `game/src/base/explore.rs`, `scripts/orphans.tsv`
+
+- For each of `Strike`, `Attack`, `Perform`, `Land`, `Throw`, `Fire`, `Burst`, `Cast`, `Move`, `Wait` and `Damage`: move `impl Verb` (data only) into base beside the payload.
+  - A base-only `on`, `cost` or `ask` body becomes an inherent method in base, as in 13b.
+  - A body that calls a rule moves into the verb's `XRules` method in its system file. Examples: `Strike::ask` calls `combat::base_odds`, `Move::cost` calls `ai::opens_a_door`, `phase::grown` and `sprint::can_step`, and `Damage::ask` calls `phase::leaned`.
+- The inherent `impl Strike` (`strike.rs:27`, `:275`), `impl Dice` (`combat.rs:169`) and `impl ExploreItems` (`explore.rs:16`) follow the Shape decision. A constructor or accessor that reads only base moves into base (`Strike::of`, `flown`, `means_in` if so). A method that calls a rule becomes a free function in its module, and its callers change from `strike.land(r, ..)` to `strike::land(strike, r, ..)`. `land` and `deal` are rules.
+- One commit per file group (strike, ranged, spell, movement, damage, the rest), each lowering `orphans.tsv`. If this goes over the budget, block after a commit with the groups left. The ratchet keeps what landed.
+
+Done when: no `impl Verb`, `impl Strike`, `impl Dice` or `impl ExploreItems` is left outside base; test counts are unchanged; `scripts/check.sh units` passes with `orphans.tsv` lowered; `scripts/check.sh --changed` is green; committed.
+
+### 13d. Conversions and the test verbs into base — open (development)
+
+Needs: 13c
+
+Scout: `scripts/orphans.tsv`, `wip/t95-lift:game-core/src/froms.rs`, `Command::Eat` in `game/src/base/command/mod.rs:144`
+
+Writes: `game/src/base/command/froms.rs` (new), `game/src/base/command/mod.rs`, the files holding `impl From<_> for Command` outside base, `game/src/base/testkit_verbs.rs` (new, under the same `cfg` as `Command::Eat`), `game/src/testkit.rs`, `scripts/orphans.tsv`
+
+- Every `impl From<X> for Command` outside base moves to `base/command/froms.rs`. They are one-line constructors. Take the branch's file as the starting point.
+- `Command` names `crate::testkit::Eat` and `Resist`, so the closed list points into the test support. Their payloads and `impl Verb` move into a base file under the same `cfg` as their variants. `EatRules` and `ResistRules` stay in `testkit.rs`: `ResistRules` reads `effect::BASIS_POINTS`.
+
+Done when: no `impl From<_> for Command` is left outside base and `Command` names no type outside base; test counts are unchanged; `scripts/check.sh units` passes with `orphans.tsv` lowered; `scripts/check.sh --changed` is green; committed.
+
+### 13e. Starting a game is the assembly's functions — open (development)
+
+Needs: 13d
+
+This applies the Shape decision to `GameState`'s constructors. The Cutting-the-giant decision already says the constructor "takes the assembly's populate and event-registration functions".
+
+Scout: `rust_lsp_document_symbols` on `game/src/assembly/new.rs`, `game/src/assembly/populate.rs` and `game/src/assembly/route.rs`; `scripts/item.sh Building game/src/base/resolve.rs`; `rust_lsp_references` on `GameState::new` (about 66 sites: game 38, gui 9, front 3, bench 1, and the other `new_*` and `bare*`)
+
+Writes: `game/src/assembly/new.rs`, `game/src/assembly/populate.rs`, `game/src/assembly/route.rs`, `game/src/base/state/`, `game/src/base/resolve.rs` only through the block rule, `game/src/lib.rs`, every caller of the constructors (`front`, `gui`, `bench`, game tests), `scripts/core-api.txt`, `scripts/orphans.tsv`
+
+- `with_map`'s mechanism (an empty state plus `Routing` plus the event registry) becomes a core constructor that takes the assembly's `event_registry` result and `ROUTING` as arguments, beside `GameState::empty`.
+- The named starts (`new`, `new_as`, `new_in_lineage`, `new_of`, `lineage_and_camp`, `bare`, `bare_as`, `bare_in`, `with_map`, `to_bottom`) become free functions in a new `game::start` module. They pick the camp, the lineage and the origin, which are rules. Callers write `game::start::new(seed, blueprints)`. Delete the dead `lineage_and_camp`, `bare_as` and `bare_in` if they have no callers.
+  Why: a re-export can't keep the `GameState::new` path, and an extension trait would hide which crate starts a game. The frontends' 13 sites are a one-time rewrite.
+- `populate.rs`'s methods (`populate`, `stock_quivers*`, `place_*`, `scatter_*`, `settle`, …) become free functions over `&mut Building` (Part access: a world under construction is built only through `Building`). A primitive that `Building` lacks is a block. Never add a `pub` mutator on `GameState`.
+- `run`, `run_timer` and `run_step_command` move into `base/state/` and route through `state.routing`. The branch shows they need nothing else.
+- `core-api.txt`: the constructor lines change. List them in the commit message; no widening otherwise.
+
+Done when: no `impl GameState` is left outside base; `front`, `gui` and `bench` build on `game::start`; test counts are unchanged; `scripts/check.sh units` passes with `orphans.tsv` lowered; `scripts/check.sh --changed` is green; committed.
+
+### 13f. Base tests stop naming the game — open (development)
+
+Needs: 13e
+
+13a's test rows: about 40 base files, about 164 `testkit::` uses, and a few `assembly` and system paths (`assembly::route::ROUTING`, `assembly::movement::MoveRules`, `ai::path_step`, `technique::techniques`).
+
+Scout: `scripts/orphans.tsv` (test rows), `scripts/map.sh --sigs game/src/testkit.rs`, `scripts/map.sh --sigs game/src/testing.rs`
+
+Writes: the base test modules in `orphans.tsv`, `game/src/base/fixture.rs` (new, `#[cfg(test)]`), `game/src/assembly/tests/` (new files, one per base module whose tests move), `scripts/orphans.tsv`, `scripts/units.tsv` only by lowering
+
+- A base test that plays a game (populate, routing, a `MoveRules` or a system rule) moves out of `base/` to `game/src/assembly/tests/<module>.rs`, unchanged apart from its paths. This is most of `command/tests.rs`, `state/tests.rs` and `turn/tests.rs`, and the content tests in `vault`, `origin`, `discovery`, `hint` and `explain`.
+- A base test that needs only data and a bare state uses `base/fixture.rs`. It holds only what those tests call: `testkit::data()`'s loader and a `GameState` from an explicit world over base's primitives. Slice 14 grows this into `game-testkit`, so keep it small and don't copy `Spawn`.
+- Commit per group of files, each lowering `orphans.tsv`. If this goes over the budget, block after a commit with the files left. Afterwards, record the lines left in `base/` (tests included) in Progress, for 13's budget.
+
+Done when: `orphans.tsv` is empty (delete the file and its check, or leave the check on an empty list, whichever leaves fewer lines); test counts sum to the old count; base's line count is in Progress; `scripts/check.sh --changed` is green; committed.
+
+### 13. Lift `game-core` — open (development)
+
+Needs: 13f
 Task: T95
 
-Blocked (2026-12-21): the first attempt found base not self-contained (11k's Why) and `game-core` at about 42k lines against the 30k cap, about 18k of it tests. Its WIP was dropped. Redo it from 11l's base. It stays a path rewrite. After the test move, measure `game-core` against the 30k cap again and ask the owner before setting its budget.
+Blocked (2026-12-21): the first attempt found base not self-contained (11k's Why) and `game-core` at about 42k lines against the 30k cap, about 18k of it tests. Its WIP was dropped. Redo it from 11l's base. It stays a path rewrite.
+
+Blocked again (2026-12-22): orphan impls the ratchet couldn't see. Slices 13a to 13f close them. Redo from main, with `wip/t95-lift` as a reference for the visibility rewrite (`pub(crate)` to `pub` where `game` names an item) and the manifests. Don't cherry-pick its moves: 13d and 13e redo them in base first. 13f moves the populated-game tests, so the test-move bullet below shrinks to checking that none are left. After the test move, measure `game-core` against the 30k cap again and ask the owner before setting its budget.
 
 Scout: `scripts/units.sh`, `rg -n '^\[workspace|^members' -A12 Cargo.toml`, `rg -n 'testing' game/Cargo.toml`
 
