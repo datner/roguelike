@@ -229,6 +229,7 @@ impl Turn {
 /// A `<Verb>Rules` type whose Consider, price and answers are the verb's own (`Verb`'s
 /// defaults and its `on`/`how`/`cost`/`ask`/`settle`/`unreachable`/`provokes`) and whose Do is
 /// the body given: the shape every piece's plain verb takes in game-split 8 to 10.
+#[macro_export]
 macro_rules! rules_with_act {
     ($(#[$attr:meta])* $rules:ident for $verb:ty, |$v:ident, $r:ident, $action:ident| $act:expr) => {
         pub(crate) struct $rules;
@@ -272,7 +273,7 @@ macro_rules! rules_with_act {
         }
     };
 }
-pub(crate) use rules_with_act;
+pub use crate::rules_with_act;
 
 /// The Consider: fired as a question at the actor, then at what it acts on.
 /// Each handler gets the answer so far and returns it rewritten

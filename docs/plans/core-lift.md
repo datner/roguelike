@@ -3,7 +3,7 @@ permalink: roguelike/plans/core-lift
 title: core-lift
 type: plan
 status: open
-open_slices: 6
+open_slices: 5
 ---
 
 # Plan: core-lift
@@ -92,7 +92,7 @@ Writes: `scripts/probe.sh` (new), `docs/plans/core-lift.md` (`## Measured`)
 
 Done when: `scripts/probe.sh core` prints the four runs with their groups, and its counts are in `## Measured`; `scripts/check.sh --changed` is green; committed.
 
-### 2. Core names core by its definitions — open (mechanical)
+### 2. Core names core by its definitions — done (mechanical)
 
 Needs: none
 Task: T146

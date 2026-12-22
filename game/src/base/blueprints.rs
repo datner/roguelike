@@ -44,8 +44,8 @@ use crate::base::entity::{
 use crate::base::equipment::free_part;
 use crate::base::health::Health;
 use crate::base::skill_book::{SkillBook, xp_for};
-use crate::base::style::StyleDef;
-use crate::base::technique::{Missing, Names, RiderDef, TechniqueDef};
+use crate::base::style_def::StyleDef;
+use crate::base::technique::defs::{Missing, Names, RiderDef, TechniqueDef};
 use crate::base::worth::Worth;
 
 pub use crate::base::blueprint::{BlueprintError, BlueprintId};

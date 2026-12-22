@@ -9,7 +9,7 @@
 //! which re-exports this (docs/plans/game-split.md, 11j).
 
 pub(crate) mod defs;
-mod perform;
+pub(crate) mod perform;
 mod ready;
 mod shove;
 mod view;
@@ -22,7 +22,6 @@ use crate::base::state::Reads;
 use crate::holding;
 
 pub use defs::{ComboDef, NeedDef, RiderDef, StyleBonusDef, TechniqueDef};
-pub(crate) use defs::{Missing, Names};
 
 #[cfg(test)]
 pub(crate) use perform::stagger;

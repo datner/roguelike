@@ -24,6 +24,7 @@ use crate::cell::Rgb;
 ///
 /// A save walks them in this order; an entity with a component none of them
 /// covers fails to save rather than losing it.
+#[macro_export]
 macro_rules! with_components {
     ($callback:ident) => {
         $callback! {
@@ -142,7 +143,7 @@ macro_rules! with_components {
         }
     };
 }
-pub(crate) use with_components;
+pub use crate::with_components;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Position {

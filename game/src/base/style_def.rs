@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::base::entity::{Principle, Style};
 use crate::base::skill::{Domain, SkillId};
-use crate::base::technique::{Missing, Names};
+use crate::base::technique::defs::{Missing, Names};
 
 /// A `Style` as written in RON and saves: skills by name.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

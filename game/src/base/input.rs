@@ -194,7 +194,7 @@ pub enum PlayerAction {
     /// (docs/plans/crafting.md).
     Craft {
         recipe: u32,
-        inputs: [Option<ItemRef>; crate::base::craft::MAX_SLOTS],
+        inputs: [Option<ItemRef>; MAX_SLOTS],
     },
 }
 
