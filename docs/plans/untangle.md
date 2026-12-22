@@ -3,7 +3,7 @@ title: untangle
 permalink: roguelike/plans/untangle
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: untangle
