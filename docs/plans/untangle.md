@@ -2,8 +2,8 @@
 title: untangle
 permalink: roguelike/plans/untangle
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: untangle
@@ -120,7 +120,7 @@ Writes: `game/src/base/legacy.rs`, `game/src/base/telling/epitaph.rs`, `game/src
 
 Done when: `scripts/systems.py --system telling` lists no `out legacy`, `cargo test -p game` passes, the check is green, the slice is marked done and committed.
 
-### 7. Layers recorded — open (development)
+### 7. Layers recorded — done (development)
 
 Needs: 2, 3, 4, 5, 6
 Scout: `rg -n "cycles" scripts/check.sh`, `rg -n "three cycles|Measured hierarchy" docs/briefs/system-hierarchy.md`

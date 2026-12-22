@@ -315,8 +315,8 @@ run decisions decisions
 run boundary boundary
 # scripts/units.tsv: each crate's line budget and the layers it may depend on (ADR on game crates).
 run units    bash -c 'scripts/units.sh --test && scripts/units.sh'
-# More types in cycles than allowed (docs/plans/untangle.md): the cycle ratchet.
-run cycles   scripts/systems.py --cycles 13
+# Any cycle among systems fails (docs/plans/untangle.md): the layers hold.
+run cycles   scripts/systems.py --cycles 0
 # docs/plans/README.md: every game-system plan says what it reads and what reads it.
 run connections bash -c 'scripts/connections.sh --test && scripts/connections.sh'
 # docs/plans/README.md (Format): plans stay readable a part at a time.
