@@ -54,7 +54,7 @@ Written before measuring, from what a Qud-like is made of:
   - space: tiles, walls, doors, ground, footprints;
   - body: health, damage, damage types, skills and stats;
   - words: grammar, who did what, the facts tellers narrate.
-- **Middle:** fight (combat, strike, ranged, ammo, opportunity) and magic (spell, technique, style). Built on the core systems; much depends on them.
+- **Primary:** combat, strike, ranged, ammo, opportunity, and magic (spell, technique, style). Built on the core systems; much depends on them. (Not "fight": the tier may hold more than fighting.)
 - **Auxiliary:** camp, craft, legacy, discovery, vault, dungeon generation, AI, light, rest, sleep, lore, hints, tellers, the view.
 
 ## Measured hierarchy
@@ -95,6 +95,21 @@ Where it didn't (until `docs/plans/untangle.md`): three cycles, 13 systems. They
 - L6: dive, opportunity, sleep
 - Magic is auxiliary: outside the kernel's loading code, only what decides or routes an action (ai, aim, opportunity, resolve, balance, assembly) names it.
 
+## Kernel, measured per file
+
+`scripts/systems.py --split-kernel` (2026-12-22) counts each kernel file in `base/` as a system of its own and puts nothing on top. The kernel is then no layer: 36 kernel files and 21 systems form one cycle of 57. Three kinds of file make it:
+
+- **Machinery that names a system's type.** About 16 edges, each one enumerable:
+  - `state`: `CampLayout` (camp), `ExploreItems` (explore), `Sight` (fov), `Fx` (fx), `Subject` (grammar), `Energy` (time), `DeathView` (view);
+  - `resolve`: `Fx`, `SkillBook` (skill_book), `DeathView`;
+  - `event`: `Sight`; `turn`: `Position` (assembly), `ReasonId` (reason); `action`: `Means`, `ReasonId`, `SkillId`; `time`: `Energy`; `zone`: `Amount` (dungeon).
+- **Aggregates that name every system by design:** `command` (13 systems' verbs), `content` and `blueprints` (20+ systems' tables), `save`, and `verbs`. These are the closed lists; they sit above the systems wherever they live.
+- **`entity.rs`, a grab bag:** 146 component types used outside it, most by 3 to 6 systems, plus the components of damage_type, health, skill, spark, technique, telling and ledger. It is the systems' vocabulary filed under the kernel, not kernel.
+
+What the bracket requires (`action`, `turn`) is only leaves: `Means`, `ReasonId`, `SkillId` (L0, nothing out) and `Position`. So the bracket can be kernel if those leaves sit at or below it; nothing above requires it to be primary. The state's edges are fields that hold a system's data (`Fx`, `Sight`, `CampLayout`, `DeathView`, `ExploreItems`, `Energy`). Each is either a misfiled type that moves down or a field that leaves the kernel's state. Those 16 edges, not a taste in tiers, decide where the kernel ends.
+
+Caveat: default mode counts only types defined in `base/`; `--all` counts every symbol and has not been run per kernel file.
+
 ## Conclusions
 
 - "game-core rarely changes" is the wrong goal. Body and space vocabulary change often while the game is designed, and rebuilding everything then is correct, because everything is built from them.
@@ -104,7 +119,7 @@ Where it didn't (until `docs/plans/untangle.md`): three cycles, 13 systems. They
 
 ## Open for the design session
 
-1. Which hierarchy, explicitly: kernel → core systems (space, body, words) → fight → auxiliary. Magic is auxiliary (measured above). Is dungeon generation core space or auxiliary?
+1. Which hierarchy, explicitly: kernel → core systems (space, body, words) → primary → auxiliary. Not chosen by taste: a system's tier follows from what it requires and what requires it (Kernel, measured per file). Magic is auxiliary (measured above). Is dungeon generation core space or auxiliary?
 2. Each edge inside the cycle gets one resolution, as game-split's Boundaries decision orders them:
    - a misfiled type moves down;
    - a read that crosses up becomes a command or event the assembly routes;

@@ -16,6 +16,8 @@ Usage (from the repo root; system python, no packages):
   scripts/systems.py --all        every symbol in game/src, not only base's types
   scripts/systems.py --cycles N   print the cycle ratchet line and exit 1 above N
   scripts/systems.py --system S   also list every type S names and every user of S's types
+  scripts/systems.py --split-kernel  each kernel file is a system of its own (k:state,
+                                  k:command, ...), none on top: what the kernel needs
 """
 
 import collections
@@ -146,13 +148,18 @@ def system_of(path):
     rel = os.path.relpath(path, SRC).split(os.sep)
     if rel[0] == "base":
         s = stem(rel[1])
-        return "kernel" if s in KERNEL else s
+        if s in KERNEL:
+            return "k:" + s if SPLIT else "kernel"
+        return s
     s = stem(rel[0])
     if s == "lib":
         return None
     if s == "assembly" and len(rel) > 1:
         return "assembly/" + stem(rel[1])
     return s
+
+
+SPLIT = "--split-kernel" in sys.argv
 
 
 def is_top(s):
