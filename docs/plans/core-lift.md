@@ -3,7 +3,7 @@ permalink: roguelike/plans/core-lift
 title: core-lift
 type: plan
 status: open
-open_slices: 7
+open_slices: 6
 ---
 
 # Plan: core-lift
@@ -72,7 +72,7 @@ Read first: `docs/briefs/system-hierarchy.md` (Compile probe, Open for the desig
 
 ## Slices
 
-### 1. The probe script — open (development)
+### 1. The probe script — done (development)
 
 Needs: none
 Task: T145
@@ -184,6 +184,8 @@ Writes: `game-core/` (`Cargo.toml`, `clippy.toml`, `src/lib.rs`, `src/base/` by 
 Done when: `cargo test -p game-core` and `cargo test -p game` pass, with counts that sum to the old count; `front`, `gui`, `bench` and `camplab` build; `scripts/check.sh units` and `core` pass; the timings are in `## Measured`; `scripts/check.sh --changed` is green; committed.
 
 ## Measured
+
+**`scripts/probe.sh core` at `3a199b80` (slice 1, the rule as written in Decisions, 15 s):** `core-lib` **6** (path 5, other 1), `core-tests` **197** (path 166, private 7, method 21, other 3), `game-lib` and `game-tests` **not reached** (cargo stops at `game-core`'s failed lib), `deps` skipped. `seam` is **0 in the runs reached, and unmeasured**: it needs `game --lib` to compile against core, which waits on slice 2's six lib errors (`style` and `technique::{Missing, Names, RiderDef, TechniqueDef, Perform}` imports, `craft::MAX_SLOTS`, a `&str` for a `String` at `blueprints.rs:843`). Slice 5 is not marked done: rerun `scripts/probe.sh core` after slice 2 and read `seam`. The macros need no re-export: `#[macro_export]` alone puts them at the crate root, and a `pub use` beside them is E0252.
 
 2026-12-22, at `aab4c641`, in the scratch worktree `/tmp/core-probe` (scripts at `/tmp/probe/`, not committed). `core.txt`'s 70 files and their three `tests.rs` children were `git mv`ed to `game-core/src/base/`, with core visibility widened to `pub`.
 
