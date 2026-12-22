@@ -5,7 +5,7 @@
 use hecs::Entity;
 
 use crate::Place;
-use crate::action::{Action, Asked, On, Rules, Verb};
+use crate::action::{Action, Asked, On, Rules};
 use crate::base::resolve::{Mutate, Resolve};
 use crate::entity::Position;
 use crate::map::Tile;

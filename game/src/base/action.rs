@@ -101,19 +101,10 @@ pub(crate) trait Verb: Copy + Debug + 'static {
 
     fn actor(&self) -> Entity;
 
-    fn on(&self, state: &GameState) -> On;
-
     /// The entities whose death or despawning interrupts it.
     fn participants(&self) -> [Option<Entity>; 2] {
         [Some(self.actor()), None]
     }
-
-    /// The energy it costs its actor; `None` for a consequence, paid for by
-    /// what caused it. Charged only when the actor is its root's.
-    fn cost(&self, state: &GameState) -> Option<i64>;
-
-    /// The answer before any part has its say.
-    fn ask(&self, state: &GameState) -> Self::Ask;
 }
 
 /// A verb's rules apart from its data (game-split, Cutting the giant): what the bracket asks to

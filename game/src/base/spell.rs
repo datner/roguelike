@@ -55,17 +55,17 @@ impl Verb for Pay {
     fn actor(&self) -> Entity {
         self.caster
     }
+}
 
-    fn on(&self, _state: &GameState) -> On {
+impl Pay {
+    pub(crate) fn on(&self, _state: &GameState) -> On {
         On::Item(self.spell)
     }
 
     /// A consequence: the cast has paid its energy.
-    fn cost(&self, _state: &GameState) -> Option<i64> {
+    pub(crate) fn cost(&self, _state: &GameState) -> Option<i64> {
         None
     }
-
-    fn ask(&self, _state: &GameState) {}
 }
 
 /// `actor` casts `spell` at the tile `at` (ADR 0014): a verb (ADR 0037).

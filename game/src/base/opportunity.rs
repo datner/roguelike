@@ -28,17 +28,19 @@ impl Verb for FreeBlow {
         self.opportunist
     }
 
-    fn on(&self, _state: &GameState) -> On {
-        On::Creature(self.mover)
-    }
-
     fn participants(&self) -> [Option<Entity>; 2] {
         [Some(self.opportunist), Some(self.mover)]
     }
+}
 
-    fn cost(&self, _state: &GameState) -> Option<i64> {
+impl FreeBlow {
+    pub(crate) fn on(&self, _state: &GameState) -> On {
+        On::Creature(self.mover)
+    }
+
+    pub(crate) fn cost(&self, _state: &GameState) -> Option<i64> {
         None
     }
 
-    fn ask(&self, _state: &GameState) -> Self::Ask {}
+    pub(crate) fn ask(&self, _state: &GameState) {}
 }

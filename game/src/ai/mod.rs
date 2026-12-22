@@ -158,8 +158,6 @@ fn plan(state: &GameState, actor: Entity) -> Plan {
 /// the same answer the warning reads): it bumps the first opportunist, or waits
 /// when none is beside it. A fleer and a `Skittish` creature go anyway.
 fn hold_ground(state: &GameState, actor: Entity, plan: Plan) -> Plan {
-    use crate::action::Verb;
-
     let Some(me) = state.part::<Position>(actor).map(|p| *p) else {
         return plan;
     };
@@ -180,7 +178,13 @@ fn hold_ground(state: &GameState, actor: Entity, plan: Plan) -> Plan {
         }
         Plan::Cast { spell, at, .. } => {
             let cast = crate::spell::Cast { actor, spell, at };
-            if crate::spell::CastRules::provokes(&cast, state, &cast.ask(state)).is_none() {
+            if crate::spell::CastRules::provokes(
+                &cast,
+                state,
+                &crate::spell::CastRules::ask(&cast, state),
+            )
+            .is_none()
+            {
                 return plan;
             }
             (

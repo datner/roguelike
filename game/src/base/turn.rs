@@ -233,15 +233,12 @@ macro_rules! rules_with_act {
 
         impl $crate::base::turn::Rules<$verb> for $rules {
             fn on(verb: &$verb, state: &$crate::base::state::GameState) -> $crate::base::turn::On {
-                use $crate::base::turn::Verb as _;
                 verb.on(state)
             }
             fn cost(verb: &$verb, state: &$crate::base::state::GameState) -> Option<i64> {
-                use $crate::base::turn::Verb as _;
                 verb.cost(state)
             }
             fn ask(verb: &$verb, state: &$crate::base::state::GameState) {
-                use $crate::base::turn::Verb as _;
                 verb.ask(state);
             }
             fn settle(_verb: &$verb, _state: &$crate::base::state::GameState, _ask: ()) {}

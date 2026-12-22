@@ -172,21 +172,8 @@ impl Verb for Strike {
         self.attacker
     }
 
-    fn on(&self, _state: &GameState) -> On {
-        On::Creature(self.target)
-    }
-
     fn participants(&self) -> [Option<Entity>; 2] {
         [Some(self.attacker), Some(self.target)]
-    }
-
-    /// A consequence: the bump or technique that struck it has paid.
-    fn cost(&self, _state: &GameState) -> Option<i64> {
-        None
-    }
-
-    fn ask(&self, state: &GameState) -> Odds {
-        combat::base_odds(state, &self.dice, self.attacker, self.target).0
     }
 }
 
@@ -194,17 +181,18 @@ impl Verb for Strike {
 pub(crate) struct StrikeRules;
 
 impl Rules<Strike> for StrikeRules {
-    fn on(verb: &Strike, state: &GameState) -> On {
-        verb.on(state)
+    fn on(verb: &Strike, _state: &GameState) -> On {
+        On::Creature(verb.target)
     }
     fn how(verb: &Strike, state: &GameState) -> How {
         verb.how_in(state.reads(), &state.blueprints)
     }
-    fn cost(verb: &Strike, state: &GameState) -> Option<i64> {
-        verb.cost(state)
+    /// A consequence: the bump or technique that struck it has paid.
+    fn cost(_verb: &Strike, _state: &GameState) -> Option<i64> {
+        None
     }
     fn ask(verb: &Strike, state: &GameState) -> Odds {
-        verb.ask(state)
+        combat::base_odds(state, &verb.dice, verb.attacker, verb.target).0
     }
     fn settle(verb: &Strike, state: &GameState, ask: Odds) -> Odds {
         combat::sure_into_opening(state, verb, ask)

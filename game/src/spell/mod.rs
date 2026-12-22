@@ -107,24 +107,40 @@ impl Verb for Cast {
         self.actor
     }
 
-    fn on(&self, _state: &GameState) -> On {
-        On::Tile(self.at.0, self.at.1)
-    }
-
     fn participants(&self) -> [Option<Entity>; 2] {
         [Some(self.actor), Some(self.spell)]
     }
+}
 
-    fn cost(&self, _state: &GameState) -> Option<i64> {
+/// `Cast`'s rules: the Consider is the verb's own, the Do is here.
+pub(crate) struct CastRules;
+
+impl Rules<Cast> for CastRules {
+    fn on(verb: &Cast, _state: &GameState) -> On {
+        On::Tile(verb.at.0, verb.at.1)
+    }
+    fn how(verb: &Cast, state: &GameState) -> How {
+        How {
+            means: crate::means::of(
+                state.reads(),
+                &state.blueprints,
+                &[Some(verb.spell)],
+                MeansId::SPELL,
+            ),
+            reach: Reach::Footprint,
+            skills: skill::cast(state.reads(), state.blueprints.skills(), verb.spell),
+            with: Some(verb.spell),
+        }
+    }
+    fn cost(_verb: &Cast, _state: &GameState) -> Option<i64> {
         Some(crate::cost::CAST)
     }
-
     /// The spell as written. A scroll pays its own way: it is carried, so no
     /// part of it hears the caster's Consider, and a caster's discipline must
     /// never claim it.
-    fn ask(&self, state: &GameState) -> Casting {
-        let data = state.part::<Spell>(self.spell).map(|spell| *spell);
-        let scroll = state.part::<Scroll>(self.spell).is_some();
+    fn ask(verb: &Cast, state: &GameState) -> Casting {
+        let data = state.part::<Spell>(verb.spell).map(|spell| *spell);
+        let scroll = state.part::<Scroll>(verb.spell).is_some();
         Casting {
             school: data.map(|data| data.school),
             range: data.map_or(0, |data| data.range),
@@ -143,34 +159,6 @@ impl Verb for Cast {
             price: scroll.then_some(Price::UseUp),
             fizzle_bp: 0,
         }
-    }
-}
-
-/// `Cast`'s rules: the Consider is the verb's own, the Do is here.
-pub(crate) struct CastRules;
-
-impl Rules<Cast> for CastRules {
-    fn on(verb: &Cast, state: &GameState) -> On {
-        verb.on(state)
-    }
-    fn how(verb: &Cast, state: &GameState) -> How {
-        How {
-            means: crate::means::of(
-                state.reads(),
-                &state.blueprints,
-                &[Some(verb.spell)],
-                MeansId::SPELL,
-            ),
-            reach: Reach::Footprint,
-            skills: skill::cast(state.reads(), state.blueprints.skills(), verb.spell),
-            with: Some(verb.spell),
-        }
-    }
-    fn cost(verb: &Cast, state: &GameState) -> Option<i64> {
-        verb.cost(state)
-    }
-    fn ask(verb: &Cast, state: &GameState) -> Casting {
-        verb.ask(state)
     }
     fn settle(_verb: &Cast, _state: &GameState, ask: Casting) -> Casting {
         ask

@@ -33,27 +33,10 @@ impl Verb for Damage {
         }
     }
 
-    fn on(&self, _state: &GameState) -> On {
-        On::Creature(self.target)
-    }
-
     /// Only the victim: a blow lands whether or not its giver still lives, and
     /// an effect's own entity may be gone.
     fn participants(&self) -> [Option<Entity>; 2] {
         [Some(self.target), None]
-    }
-
-    fn cost(&self, _state: &GameState) -> Option<i64> {
-        None
-    }
-
-    fn ask(&self, state: &GameState) -> Taken {
-        let types = self.cause.types();
-        Taken {
-            amount: crate::phase::leaned(state, self.amount, types),
-            armor: Armor::default(),
-            types,
-        }
     }
 }
 
@@ -61,14 +44,19 @@ impl Verb for Damage {
 pub(crate) struct DamageRules;
 
 impl Rules<Damage> for DamageRules {
-    fn on(verb: &Damage, state: &GameState) -> On {
-        verb.on(state)
+    fn on(verb: &Damage, _state: &GameState) -> On {
+        On::Creature(verb.target)
     }
-    fn cost(verb: &Damage, state: &GameState) -> Option<i64> {
-        verb.cost(state)
+    fn cost(_verb: &Damage, _state: &GameState) -> Option<i64> {
+        None
     }
     fn ask(verb: &Damage, state: &GameState) -> Taken {
-        verb.ask(state)
+        let types = verb.cause.types();
+        Taken {
+            amount: crate::phase::leaned(state, verb.amount, types),
+            armor: Armor::default(),
+            types,
+        }
     }
     fn settle(_verb: &Damage, _state: &GameState, ask: Taken) -> Taken {
         ask

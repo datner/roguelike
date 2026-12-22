@@ -351,8 +351,8 @@ pub(crate) fn check_fire(state: &GameState, actor: Entity, at: (i32, i32)) -> Re
 pub(crate) struct ThrowRules;
 
 impl Rules<Throw> for ThrowRules {
-    fn on(verb: &Throw, state: &GameState) -> On {
-        verb.on(state)
+    fn on(verb: &Throw, _state: &GameState) -> On {
+        On::Tile(verb.at.0, verb.at.1)
     }
     fn how(verb: &Throw, state: &GameState) -> How {
         How {
@@ -367,12 +367,10 @@ impl Rules<Throw> for ThrowRules {
             with: Some(verb.item),
         }
     }
-    fn cost(verb: &Throw, state: &GameState) -> Option<i64> {
-        verb.cost(state)
+    fn cost(_verb: &Throw, _state: &GameState) -> Option<i64> {
+        Some(cost::THROW)
     }
-    fn ask(verb: &Throw, state: &GameState) {
-        verb.ask(state);
-    }
+    fn ask(_verb: &Throw, _state: &GameState) {}
     fn settle(_verb: &Throw, _state: &GameState, _ask: ()) {}
     fn unreachable(
         _verb: &Throw,
@@ -405,8 +403,8 @@ impl Rules<Throw> for ThrowRules {
 pub(crate) struct FireRules;
 
 impl Rules<Fire> for FireRules {
-    fn on(verb: &Fire, state: &GameState) -> On {
-        verb.on(state)
+    fn on(verb: &Fire, _state: &GameState) -> On {
+        On::Tile(verb.at.0, verb.at.1)
     }
     /// Its skills are its arrow's strike's (`skill::missile`), so a style's
     /// principle that answers the shot (bow dancing's `ShootsFree`) scopes to
@@ -419,12 +417,10 @@ impl Rules<Fire> for FireRules {
             ..How::default()
         }
     }
-    fn cost(verb: &Fire, state: &GameState) -> Option<i64> {
-        verb.cost(state)
+    fn cost(_verb: &Fire, _state: &GameState) -> Option<i64> {
+        Some(cost::FIRE)
     }
-    fn ask(verb: &Fire, state: &GameState) {
-        verb.ask(state);
-    }
+    fn ask(_verb: &Fire, _state: &GameState) {}
     fn settle(_verb: &Fire, _state: &GameState, _ask: ()) {}
     fn unreachable(
         _verb: &Fire,
@@ -530,29 +526,18 @@ impl Verb for Land {
         self.shooter
     }
 
-    fn on(&self, _state: &GameState) -> On {
-        On::Tile(self.at.0, self.at.1)
-    }
-
     /// Only the missile: it lands even if the shooter died on the way.
     fn participants(&self) -> [Option<Entity>; 2] {
         [Some(self.missile), None]
     }
-
-    /// A consequence: the shot or throw that sent it has paid.
-    fn cost(&self, _state: &GameState) -> Option<i64> {
-        None
-    }
-
-    fn ask(&self, _state: &GameState) {}
 }
 
 /// `Land`'s rules: the Consider is the verb's own, the Do is here.
 pub(crate) struct LandRules;
 
 impl Rules<Land> for LandRules {
-    fn on(verb: &Land, state: &GameState) -> On {
-        verb.on(state)
+    fn on(verb: &Land, _state: &GameState) -> On {
+        On::Tile(verb.at.0, verb.at.1)
     }
     fn how(verb: &Land, state: &GameState) -> How {
         How {
@@ -567,12 +552,11 @@ impl Rules<Land> for LandRules {
             ..How::default()
         }
     }
-    fn cost(verb: &Land, state: &GameState) -> Option<i64> {
-        verb.cost(state)
+    /// A consequence: the shot or throw that sent it has paid.
+    fn cost(_verb: &Land, _state: &GameState) -> Option<i64> {
+        None
     }
-    fn ask(verb: &Land, state: &GameState) {
-        verb.ask(state);
-    }
+    fn ask(_verb: &Land, _state: &GameState) {}
     fn settle(_verb: &Land, _state: &GameState, _ask: ()) {}
     fn unreachable(
         _verb: &Land,
@@ -670,19 +654,9 @@ impl Verb for Throw {
         self.actor
     }
 
-    fn on(&self, _state: &GameState) -> On {
-        On::Tile(self.at.0, self.at.1)
-    }
-
     fn participants(&self) -> [Option<Entity>; 2] {
         [Some(self.actor), Some(self.item)]
     }
-
-    fn cost(&self, _state: &GameState) -> Option<i64> {
-        Some(cost::THROW)
-    }
-
-    fn ask(&self, _state: &GameState) {}
 }
 
 impl From<Throw> for Command {
@@ -699,16 +673,6 @@ impl Verb for Fire {
     fn actor(&self) -> Entity {
         self.actor
     }
-
-    fn on(&self, _state: &GameState) -> On {
-        On::Tile(self.at.0, self.at.1)
-    }
-
-    fn cost(&self, _state: &GameState) -> Option<i64> {
-        Some(cost::FIRE)
-    }
-
-    fn ask(&self, _state: &GameState) {}
 }
 
 impl From<Fire> for Command {

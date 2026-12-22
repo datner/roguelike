@@ -245,25 +245,14 @@ impl Verb for Burst {
     fn actor(&self) -> Entity {
         self.caster
     }
-
-    fn on(&self, _state: &GameState) -> On {
-        On::Tile(self.at.0, self.at.1)
-    }
-
-    /// Nobody's turn: it goes off on its own.
-    fn cost(&self, _state: &GameState) -> Option<i64> {
-        None
-    }
-
-    fn ask(&self, _state: &GameState) {}
 }
 
 /// `Burst`'s rules: the Consider is the verb's own, the Do is here.
 pub(crate) struct BurstRules;
 
 impl Rules<Burst> for BurstRules {
-    fn on(verb: &Burst, state: &GameState) -> On {
-        verb.on(state)
+    fn on(verb: &Burst, _state: &GameState) -> On {
+        On::Tile(verb.at.0, verb.at.1)
     }
     fn how(_verb: &Burst, _state: &GameState) -> How {
         How {
@@ -272,8 +261,9 @@ impl Rules<Burst> for BurstRules {
             ..How::default()
         }
     }
-    fn cost(verb: &Burst, state: &GameState) -> Option<i64> {
-        verb.cost(state)
+    /// Nobody's turn: it goes off on its own.
+    fn cost(_verb: &Burst, _state: &GameState) -> Option<i64> {
+        None
     }
     fn ask(_verb: &Burst, _state: &GameState) {}
     fn settle(_verb: &Burst, _state: &GameState, _ask: ()) {}

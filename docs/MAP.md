@@ -29,7 +29,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/assembly/attack.rs` (~200) — (no module doc).
 - [module] `game/src/assembly/death.rs` (~100) — (no module doc).
 - [module] `game/src/assembly/mod.rs` (~100) — The assembly: routing, `GameState`'s constructors and the render, which name every system.
-- [module] `game/src/assembly/movement.rs` (~600) — (no module doc).
+- [module] `game/src/assembly/movement.rs` (~500) — (no module doc).
 - [module] `game/src/assembly/new.rs` (~200) — `GameState`'s constructors, which name the systems; core's `empty` takes the registrations.
 - [module] `game/src/assembly/populate.rs` (~500) — Filling a floor from the dungeon's spawn table and its vaults.
 - [module] `game/src/assembly/render.rs` (~300) — What the player sees of the world.
@@ -178,7 +178,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/origin.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
 - [module] `game/src/phase.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
 - [module] `game/src/properties.rs` (~700) — Properties over generated play (docs/plans/content-free-tests.md): what the architecture promises, checked on many games instead of a few examples. A game is a seed and a list of `Act`s played through the real turn loop, so every state checked is one play can reach, and a failure shrinks to a short list.
-- [module] `game/src/ranged.rs` (~1600) — Flight of a thrown or fired thing (ADR 0013): the straight line it travels, the first creature on it, and where it comes to rest. Only how it meets the first creature is rolled.
+- [module] `game/src/ranged.rs` (~1500) — Flight of a thrown or fired thing (ADR 0013): the straight line it travels, the first creature on it, and where it comes to rest. Only how it meets the first creature is rolled.
 - [module] `game/src/rating.rs` (~100) — A creature's rating: one number for how much it takes to face it, read from what it is and wears, never written (docs/plans/sparks.md, Decisions). `isqrt(offence × defence)`: a square root keeps a pair's sum meaningful. Techniques, spells and ranged attacks add nothing yet; the bench's Ratings table shows where that misleads.
 - [module] `game/src/reason.rs` (~100) — The reasons an action can be refused for: the `ReasonId` and the table.
 - [module] `game/src/resolve.rs` (~200) — Resolving the player's input (ADR 0001): what a `PlayerAction` names (an item by its reference, a spell, a technique, a style) found among what the player has, and the command it asks for. Kept apart from `time`, which only schedules: the scheduler need not know crafting's slots or which styles the player knows.

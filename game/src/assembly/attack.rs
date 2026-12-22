@@ -24,26 +24,16 @@ impl Verb for Attack {
         self.attacker
     }
 
-    fn on(&self, _state: &GameState) -> On {
-        On::Creature(self.target)
-    }
-
     fn participants(&self) -> [Option<Entity>; 2] {
         [Some(self.attacker), Some(self.target)]
     }
-
-    fn cost(&self, _state: &GameState) -> Option<i64> {
-        None
-    }
-
-    fn ask(&self, _state: &GameState) {}
 }
 
 pub(crate) struct AttackRules;
 
 impl Rules<Attack> for AttackRules {
-    fn on(verb: &Attack, state: &GameState) -> On {
-        verb.on(state)
+    fn on(verb: &Attack, _state: &GameState) -> On {
+        On::Creature(verb.target)
     }
     fn how(_verb: &Attack, _state: &GameState) -> How {
         How {
@@ -52,12 +42,10 @@ impl Rules<Attack> for AttackRules {
             ..How::default()
         }
     }
-    fn cost(verb: &Attack, state: &GameState) -> Option<i64> {
-        verb.cost(state)
+    fn cost(_verb: &Attack, _state: &GameState) -> Option<i64> {
+        None
     }
-    fn ask(verb: &Attack, state: &GameState) {
-        verb.ask(state);
-    }
+    fn ask(_verb: &Attack, _state: &GameState) {}
     fn act(v: Attack, r: &mut Resolve<'_>, action: &Action, _asked: Asked<()>) {
         attack_resolve(r, action, v.attacker, v.target)
     }

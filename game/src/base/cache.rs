@@ -22,18 +22,20 @@ impl Verb for Forfeit {
         self.actor
     }
 
-    fn on(&self, _state: &GameState) -> On {
-        On::Item(self.item)
-    }
-
     fn participants(&self) -> [Option<Entity>; 2] {
         [Some(self.actor), Some(self.item)]
     }
+}
+
+impl Forfeit {
+    pub(crate) fn on(&self, _state: &GameState) -> On {
+        On::Item(self.item)
+    }
 
     /// A consequence of the pick-up, which paid.
-    fn cost(&self, _state: &GameState) -> Option<i64> {
+    pub(crate) fn cost(&self, _state: &GameState) -> Option<i64> {
         None
     }
 
-    fn ask(&self, _state: &GameState) {}
+    pub(crate) fn ask(&self, _state: &GameState) {}
 }

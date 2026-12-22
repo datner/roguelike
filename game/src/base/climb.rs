@@ -23,17 +23,19 @@ impl Verb for ClimbDown {
         self.actor
     }
 
-    fn on(&self, _state: &GameState) -> On {
-        On::Item(self.item)
-    }
-
     fn participants(&self) -> [Option<Entity>; 2] {
         [Some(self.actor), Some(self.item)]
     }
+}
 
-    fn cost(&self, _state: &GameState) -> Option<i64> {
+impl ClimbDown {
+    pub(crate) fn on(&self, _state: &GameState) -> On {
+        On::Item(self.item)
+    }
+
+    pub(crate) fn cost(&self, _state: &GameState) -> Option<i64> {
         Some(cost::CLIMB)
     }
 
-    fn ask(&self, _state: &GameState) {}
+    pub(crate) fn ask(&self, _state: &GameState) {}
 }

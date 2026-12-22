@@ -29,19 +29,9 @@ impl Verb for Perform {
         self.actor
     }
 
-    fn on(&self, _state: &GameState) -> On {
-        On::Tile(self.at.0, self.at.1)
-    }
-
     fn participants(&self) -> [Option<Entity>; 2] {
         [Some(self.actor), Some(self.technique)]
     }
-
-    fn cost(&self, _state: &GameState) -> Option<i64> {
-        Some(crate::cost::PERFORM)
-    }
-
-    fn ask(&self, _state: &GameState) {}
 }
 
 /// `Perform`'s rules (game-split 8e): the Do over `Resolve`; the rest stay the verb's own, which
@@ -49,8 +39,8 @@ impl Verb for Perform {
 pub(crate) struct PerformRules;
 
 impl Rules<Perform> for PerformRules {
-    fn on(verb: &Perform, state: &GameState) -> On {
-        verb.on(state)
+    fn on(verb: &Perform, _state: &GameState) -> On {
+        On::Tile(verb.at.0, verb.at.1)
     }
     /// Its footprint finds what it strikes; its skills are its blows' own
     /// (`Strike::how_in`), named when each strikes.
@@ -67,12 +57,10 @@ impl Rules<Perform> for PerformRules {
             ..How::default()
         }
     }
-    fn cost(verb: &Perform, state: &GameState) -> Option<i64> {
-        verb.cost(state)
+    fn cost(_verb: &Perform, _state: &GameState) -> Option<i64> {
+        Some(crate::cost::PERFORM)
     }
-    fn ask(verb: &Perform, state: &GameState) {
-        verb.ask(state);
-    }
+    fn ask(_verb: &Perform, _state: &GameState) {}
     fn settle(_verb: &Perform, _state: &GameState, _ask: ()) {}
     /// What `refusal` finds: the technique isn't ready, or can't be aimed
     /// there. A shot's own refusal (`ranged`, no reasons yet) is `not_ready`.

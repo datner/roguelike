@@ -34,22 +34,28 @@ macro_rules! plain_rules {
                 $actor
             }
 
-            fn on(&self, $s: &GameState) -> On {
-                let $v = self;
-                $on
-            }
-
             fn participants(&self) -> [Option<Entity>; 2] {
                 let $v = self;
                 $who
             }
+        }
 
-            fn cost(&self, $s: &GameState) -> Option<i64> {
+        #[allow(
+            unused_variables,
+            reason = "a plain verb names itself and the state in its expressions; not every one uses both"
+        )]
+        impl $name {
+            pub(crate) fn on(&self, $s: &GameState) -> On {
+                let $v = self;
+                $on
+            }
+
+            pub(crate) fn cost(&self, $s: &GameState) -> Option<i64> {
                 let $v = self;
                 $cost
             }
 
-            fn ask(&self, _state: &GameState) {}
+            pub(crate) fn ask(&self, _state: &GameState) {}
         }
 
         impl From<$name> for crate::base::command::Command {
@@ -466,16 +472,18 @@ impl Verb for ExpireEffect {
     fn actor(&self) -> Entity {
         self.0
     }
+}
 
-    fn on(&self, _state: &GameState) -> On {
+impl ExpireEffect {
+    pub(crate) fn on(&self, _state: &GameState) -> On {
         On::Nothing
     }
 
-    fn cost(&self, _state: &GameState) -> Option<i64> {
+    pub(crate) fn cost(&self, _state: &GameState) -> Option<i64> {
         None
     }
 
-    fn ask(&self, _state: &GameState) {}
+    pub(crate) fn ask(&self, _state: &GameState) {}
 }
 
 impl From<ExpireEffect> for crate::base::command::Command {

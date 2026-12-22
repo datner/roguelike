@@ -7,7 +7,7 @@ use hecs::Entity;
 use rand::RngExt;
 use serde::Deserialize;
 
-use crate::base::action::{Action, Asked, On, Rules, Verb};
+use crate::base::action::{Action, Asked, On, Rules};
 use crate::base::blueprint::{BlueprintError, BlueprintId};
 use crate::base::blueprints::ComponentDef;
 use crate::base::components::{Name, School};

@@ -1,7 +1,7 @@
 use hecs::Entity;
 use rand::RngExt;
 
-use crate::action::{Action, Asked, How, On, Reach, Rules, Verb, rules_with_act};
+use crate::action::{Action, Asked, How, On, Reach, Rules, rules_with_act};
 use crate::ammo;
 use crate::base::resolve::{Mutate, Resolve};
 use crate::cost;
@@ -280,24 +280,24 @@ pub(crate) use crate::base::movement::{Step, Wait};
 
 pub(crate) use crate::base::movement::Move;
 
-impl Verb for Move {
-    const NAME: &'static str = "Move";
-    type Ask = Step;
-    type Result = ();
+/// `Move`'s rules: everything but the Do is the verb's own.
+pub(crate) struct MoveRules;
 
-    fn actor(&self) -> Entity {
-        self.actor
+impl Rules<Move> for MoveRules {
+    fn on(verb: &Move, state: &GameState) -> On {
+        destination(state, verb.actor, verb.dir).map_or(On::Nothing, |(x, y)| On::Tile(x, y))
     }
-
-    fn on(&self, state: &GameState) -> On {
-        destination(state, self.actor, self.dir).map_or(On::Nothing, |(x, y)| On::Tile(x, y))
+    fn how(_verb: &Move, _state: &GameState) -> How {
+        How {
+            reach: Reach::Place,
+            ..How::default()
+        }
     }
-
     /// A step onto rubble or into a closed door costs more, the phase may
     /// slow every step, and a sprinter's step that its stamina pays for
     /// costs half.
-    fn cost(&self, state: &GameState) -> Option<i64> {
-        let (actor, dir) = (self.actor, self.dir);
+    fn cost(verb: &Move, state: &GameState) -> Option<i64> {
+        let (actor, dir) = (verb.actor, verb.dir);
         let cost = if onto_rubble(state, actor, dir) {
             cost::RUBBLE_STEP
         } else if crate::ai::opens_a_door(state, actor, dir) {
@@ -319,33 +319,11 @@ impl Verb for Move {
             cost
         })
     }
-
-    fn ask(&self, state: &GameState) -> Self::Ask {
+    fn ask(verb: &Move, state: &GameState) -> Step {
         Step {
-            to: destination(state, self.actor, self.dir),
+            to: destination(state, verb.actor, verb.dir),
             stumble_bp: None,
         }
-    }
-}
-
-/// `Move`'s rules: everything but the Do is the verb's own.
-pub(crate) struct MoveRules;
-
-impl Rules<Move> for MoveRules {
-    fn on(verb: &Move, state: &GameState) -> On {
-        verb.on(state)
-    }
-    fn how(_verb: &Move, _state: &GameState) -> How {
-        How {
-            reach: Reach::Place,
-            ..How::default()
-        }
-    }
-    fn cost(verb: &Move, state: &GameState) -> Option<i64> {
-        verb.cost(state)
-    }
-    fn ask(verb: &Move, state: &GameState) -> Step {
-        verb.ask(state)
     }
     fn settle(_verb: &Move, _state: &GameState, ask: Step) -> Step {
         ask
@@ -376,26 +354,6 @@ impl Rules<Move> for MoveRules {
             try_move_resolve(r, verb.actor, to, asked.ask.stumble_bp);
         }
     }
-}
-
-impl Verb for Wait {
-    const NAME: &'static str = "Wait";
-    type Ask = ();
-    type Result = ();
-
-    fn actor(&self) -> Entity {
-        self.actor
-    }
-
-    fn on(&self, _state: &GameState) -> On {
-        On::Nothing
-    }
-
-    fn cost(&self, _state: &GameState) -> Option<i64> {
-        Some(cost::WAIT)
-    }
-
-    fn ask(&self, _state: &GameState) {}
 }
 
 rules_with_act!(WaitRules for Wait, |_v, _r, _action| {});

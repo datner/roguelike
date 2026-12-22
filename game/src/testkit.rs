@@ -429,19 +429,21 @@ impl Verb for Eat {
         self.actor
     }
 
-    fn on(&self, _state: &GameState) -> On {
-        On::Item(self.food)
-    }
-
     fn participants(&self) -> [Option<Entity>; 2] {
         [Some(self.actor), Some(self.food)]
     }
+}
 
-    fn cost(&self, _state: &GameState) -> Option<i64> {
+impl Eat {
+    pub(crate) fn on(&self, _state: &GameState) -> On {
+        On::Item(self.food)
+    }
+
+    pub(crate) fn cost(&self, _state: &GameState) -> Option<i64> {
         Some(cost::WAIT)
     }
 
-    fn ask(&self, _state: &GameState) {}
+    pub(crate) fn ask(&self, _state: &GameState) {}
 }
 
 crate::action::rules_with_act!(
@@ -480,21 +482,8 @@ impl Verb for Resist {
         self.who
     }
 
-    fn on(&self, _state: &GameState) -> On {
-        On::Creature(self.against)
-    }
-
     fn participants(&self) -> [Option<Entity>; 2] {
         [Some(self.who), Some(self.against)]
-    }
-
-    /// A consequence of the strike that called for it.
-    fn cost(&self, _state: &GameState) -> Option<i64> {
-        None
-    }
-
-    fn ask(&self, _state: &GameState) -> Pass {
-        Pass { pass_bp: 5_000 }
     }
 }
 
@@ -502,14 +491,15 @@ impl Verb for Resist {
 pub(crate) struct ResistRules;
 
 impl crate::action::Rules<Resist> for ResistRules {
-    fn on(verb: &Resist, state: &GameState) -> On {
-        verb.on(state)
+    fn on(verb: &Resist, _state: &GameState) -> On {
+        On::Creature(verb.against)
     }
-    fn cost(verb: &Resist, state: &GameState) -> Option<i64> {
-        verb.cost(state)
+    /// A consequence of the strike that called for it.
+    fn cost(_verb: &Resist, _state: &GameState) -> Option<i64> {
+        None
     }
-    fn ask(verb: &Resist, state: &GameState) -> Pass {
-        verb.ask(state)
+    fn ask(_verb: &Resist, _state: &GameState) -> Pass {
+        Pass { pass_bp: 5_000 }
     }
     fn settle(_verb: &Resist, _state: &GameState, ask: Pass) -> Pass {
         ask
