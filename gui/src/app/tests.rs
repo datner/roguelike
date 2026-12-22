@@ -492,7 +492,7 @@ fn with_motion_off_a_death_is_not_played() {
 /// wakes. The tiles are the hero's `(x + 1..=4, y)`.
 fn ground_scene() -> (game::GameState, Layout, game::Layers, (i32, i32)) {
     let setup = setup("ground");
-    let blueprints = game::Blueprints::load(&setup.data_dir).unwrap();
+    let blueprints = game::assembly::content::load(&setup.data_dir).unwrap();
     let mut state = game::GameState::new(3, blueprints).unwrap();
     let layout = Layout::new(egui::Rect::from_min_size(
         egui::Pos2::ZERO,

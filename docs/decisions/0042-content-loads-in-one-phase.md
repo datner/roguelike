@@ -24,9 +24,14 @@ Date: 2026-12-13
 ## Consequences
 - A new kind of content is one `Table` impl in its module, registered once; nothing else changes.
 - Loader errors (a missing required file, a bad entry, an unknown name) are tested on a few inline files, not on the shipped `data/` or temporary directories.
-- `Blueprints::load(&Path)` keeps its signature as `Dir` plus a full load, so callers outside `game` don't change.
+- `Blueprints::load(&Path)` keeps its signature as `Dir` plus a full load, so callers outside `game` don't change. (Superseded: it is `assembly::content::load(&Path)` now, below.)
 - Parsing independent tables on threads is possible (the order is fixed by the loader, not by which finishes first) and left until content is big enough to need it.
 - Revisit loading during play only alongside an id scheme that survives it (ADR 0004's `BlueprintId`).
+
+## Superseding note (2026-12-22, docs/plans/core-free.md slice 6)
+- [decision] **The auxiliary tables live in `Content` inside `Blueprints`.** `Blueprints` keeps the resolved entities and the core tables as fields, and holds the rest in `tables: Content`, read by `Blueprints::table::<T>()`. Each auxiliary module reads its own through a free function over `&Blueprints` (`craft::recipe_defs`, `discovery::discoveries`, `spark::sparks`, `thought::thoughts`, `explain::explanations`), returning its own empty value when the table is absent.
+- [decision] **The assembly holds the list.** The full loader (`assembly::content::loader()`, once `Loader::all()`) and the ordered list of auxiliary checks live in `game/src/assembly/content.rs`. `Blueprints::from_content` resolves the core only; `assembly::content::load(&Path)` (once `Blueprints::load`) runs it, then each module's `check(&mut Blueprints, &Content)` in the listed order, under the damage-type table. Both are free functions, not inherent impls, so the assembly adds no orphan impl to a core type. A test that builds a `Blueprints` from `Content` goes through `assembly::content::from_content` (as `testkit::blueprints()` does).
+- [why] The core names no auxiliary module, so it can be lifted into its own crate; the list of tables stays one closed, explicit list, now in the top layer that names every system.
 
 ## Relations
 - part_of [[Decisions]]

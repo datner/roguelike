@@ -442,7 +442,7 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
 /// Makes the first of the build's recipes the player can now; whether it did.
 fn craft(state: &mut GameState, build: &Build) -> bool {
     let player = state.player;
-    let recipes = state.blueprints.recipes();
+    let recipes = crate::base::craft::recipe_defs(&state.blueprints);
     let wanted: Vec<u32> = (0..)
         .zip(recipes)
         .filter(|(_, recipe)| build.crafts.contains(&recipe.name))

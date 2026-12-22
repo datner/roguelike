@@ -192,7 +192,7 @@ fn strike_of(state: &GameState, attacker: Entity) -> Dice {
 
 #[test]
 fn an_opening_is_named_sure_with_what_it_pays() {
-    let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+    let data = crate::assembly::content::load(&crate::testkit::data()).unwrap();
     let mut state = crate::state::tests::bare_state_with(data);
     let goblin = state
         .spawn(crate::spawn::Spawn::blueprint("Goblin").at(2, 1))
@@ -218,7 +218,7 @@ fn an_opening_is_named_sure_with_what_it_pays() {
 /// The player wielding a knife that spends `Spends(100)`, and a sturdy
 /// goblin beside it, on the shipped content (for its `OffBalance`).
 fn knifer() -> (GameState, Entity) {
-    let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+    let data = crate::assembly::content::load(&crate::testkit::data()).unwrap();
     let mut state = crate::state::tests::bare_state_with(data);
     let player = state.player;
     thing("knife")

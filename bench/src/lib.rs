@@ -717,7 +717,7 @@ mod tests {
     }
 
     fn data() -> Blueprints {
-        Blueprints::load(&dir().join("../data")).unwrap()
+        game::assembly::content::load(&dir().join("../data")).unwrap()
     }
 
     fn named(name: &str, extends: Option<&str>) -> Build {

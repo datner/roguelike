@@ -368,7 +368,7 @@ fn proof(blueprints: &Blueprints, words: &Words) {
 fn main() {
     if std::env::args().nth(1).as_deref() == Some("proof") {
         let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../data");
-        let blueprints = match Blueprints::load(&data) {
+        let blueprints = match game::assembly::content::load(&data) {
             Ok(blueprints) => blueprints,
             Err(err) => {
                 eprintln!("{err}");

@@ -11,8 +11,9 @@ use serde::de::DeserializeOwned;
 
 use crate::base::blueprint::BlueprintError;
 use crate::base::blueprints::ron_options;
-use crate::base::{spark, vault};
 use crate::damage_type::DamageTypeTable;
+#[cfg(test)]
+use crate::testkit;
 
 /// Where content comes from. Paths are relative to the content root and
 /// `/`-separated (`"entities"`, `"telling/angles.ron"`).
@@ -167,7 +168,7 @@ pub fn folder<T: DeserializeOwned>(
 /// tests of the module that owns it.
 #[cfg(test)]
 pub(crate) fn table<T: Table>(data: &Path) -> Result<T, BlueprintError> {
-    let mut loader = Loader::all();
+    let mut loader = testkit::loader();
     loader.wanted.clear();
     loader.want::<T>();
     let got = loader.load(&Dir::new(data))?;
@@ -197,6 +198,13 @@ pub trait Table: Clone + Send + Sync + 'static {
 #[derive(Clone, Default)]
 pub struct Content {
     tables: BTreeMap<TypeId, Arc<dyn Any + Send + Sync>>,
+}
+
+/// Lists how many tables it holds: the tables are not all `Debug`.
+impl std::fmt::Debug for Content {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Content({} tables)", self.tables.len())
+    }
 }
 
 impl Content {
@@ -237,77 +245,6 @@ pub struct Loader {
 impl Loader {
     pub fn new() -> Self {
         Self::default()
-    }
-
-    /// Every table the game has, in the order content was once read, all
-    /// wanted.
-    pub fn all() -> Self {
-        use crate::base::blueprints::RawEntities;
-        use crate::base::camp::{CampFile, Settlement};
-        use crate::base::craft::Crafting;
-        use crate::base::discovery::DiscoveryDefs;
-        use crate::base::dungeon::Dungeon;
-        use crate::base::explain::ExplanationsDef;
-        use crate::base::find::FindDef;
-        use crate::base::hint::Hints;
-        use crate::base::legacy::Legacy;
-        use crate::base::means_table::MeansTable;
-        use crate::base::origin::OriginDef;
-        use crate::base::phase::Phase;
-        use crate::base::rarity::Rarities;
-        use crate::base::reasons::Reasons;
-        use crate::base::skill_book::SkillBook;
-        use crate::base::telling::Words;
-        use crate::base::thought::ThoughtsDef;
-        use crate::base::tiles::Tiles;
-        let mut loader = Self::new();
-        loader
-            .register::<DamageTypeTable>()
-            .register::<SkillBook>()
-            .register::<Words>()
-            .register::<RawEntities>()
-            .register::<DiscoveryDefs>()
-            .register::<spark::SparkTable>()
-            .register::<ThoughtsDef>()
-            .register::<ExplanationsDef>()
-            .register::<Tiles>()
-            .register::<Vec<OriginDef>>()
-            .register::<Vec<Phase>>()
-            .register::<BTreeMap<String, Dungeon>>()
-            .register::<Rarities>()
-            .register::<BTreeMap<String, vault::Vault>>()
-            .register::<Legacy>()
-            .register::<Reasons>()
-            .register::<Hints>()
-            .register::<MeansTable>()
-            .register::<Crafting>()
-            .register::<Vec<FindDef>>()
-            .register::<CampFile>()
-            .register::<Settlement>();
-        loader
-            .want::<DamageTypeTable>()
-            .want::<SkillBook>()
-            .want::<Words>()
-            .want::<RawEntities>()
-            .want::<DiscoveryDefs>()
-            .want::<spark::SparkTable>()
-            .want::<ThoughtsDef>()
-            .want::<ExplanationsDef>()
-            .want::<Tiles>()
-            .want::<Vec<OriginDef>>()
-            .want::<Vec<Phase>>()
-            .want::<BTreeMap<String, Dungeon>>()
-            .want::<Rarities>()
-            .want::<BTreeMap<String, vault::Vault>>()
-            .want::<Legacy>()
-            .want::<Reasons>()
-            .want::<Hints>()
-            .want::<MeansTable>()
-            .want::<Crafting>()
-            .want::<Vec<FindDef>>()
-            .want::<CampFile>()
-            .want::<Settlement>();
-        loader
     }
 
     /// Makes `T` known, in registration order (which breaks ordering ties).

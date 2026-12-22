@@ -359,9 +359,7 @@ mod tests {
         let mut state = bare_state_with(data);
         teach(&mut state, &[Trigger::Discovery, Trigger::Proficiency]);
         let player = state.player;
-        let mut needs: Vec<_> = state
-            .blueprints
-            .discoveries()
+        let mut needs: Vec<_> = crate::base::discovery::discoveries(&state.blueprints)
             .iter()
             .flat_map(|d| d.requires.clone())
             .collect();

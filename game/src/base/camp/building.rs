@@ -262,10 +262,10 @@ pub(crate) fn check(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::content::{Files, Loader};
+    use crate::content::Files;
 
     fn shipped() -> Settlement {
-        let content = Loader::all()
+        let content = crate::testkit::loader()
             .load(&crate::content::Dir::new(crate::testkit::data()))
             .expect("the data loads");
         content.require::<Settlement>().expect("loaded").clone()

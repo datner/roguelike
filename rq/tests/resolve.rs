@@ -1,7 +1,6 @@
 //! Pins `rq`'s inheritance rule against `game`'s on the real content, and the commands built
 //! on it.
 
-use game::Blueprints;
 use rq::index::Index;
 use rq::resolve;
 use std::collections::BTreeSet;
@@ -22,7 +21,7 @@ fn variant(debug: &str) -> String {
 
 #[test]
 fn resolution_matches_game() {
-    let game = Blueprints::load(&data()).expect("data loads");
+    let game = game::assembly::content::load(&data()).expect("data loads");
     let index = Index::load(&data());
     assert!(index.errors.is_empty(), "{:?}", index.errors);
     let mut checked = 0;

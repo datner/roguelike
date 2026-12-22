@@ -194,7 +194,7 @@ fn a_pursuer_through_a_closed_door_arrives_half_a_turn_after_one_through_a_doorw
 }
 
 fn stumbler(chance_bp: u32, fleeing: bool) -> (GameState, Entity) {
-    let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+    let data = crate::testkit::blueprints();
     let mut state = crate::base::state::tests::bare_state_with(data);
     let goblin = thing("goblin")
         .health(5)

@@ -946,9 +946,7 @@ mod tests {
     /// holds its tile and has arrows, and a floor never comes up empty.
     #[test]
     fn the_castles_vaults_lay_and_populate_on_seeds_1_to_20() {
-        let data = crate::blueprint::Blueprints::load(&crate::testkit::data())
-            .unwrap()
-            .with_camp(None);
+        let data = crate::testkit::blueprints().with_camp(None);
         let mut laid = BTreeMap::<String, usize>::new();
         let mut archers = 0;
         for seed in 1..=20u64 {
@@ -1003,7 +1001,7 @@ mod tests {
     /// shipped camp's `first_dive`: a dive that drops one would miss its scene.
     #[test]
     fn his_vaults_fit_every_first_dive() {
-        let blueprints = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let blueprints = crate::testkit::blueprints();
         let fixed = crate::testkit::first_dive(&blueprints);
         let dungeon = blueprints.dungeon(&fixed.dungeon).unwrap();
         let stamp = Stamp {

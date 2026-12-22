@@ -752,7 +752,7 @@ pub(crate) mod tests {
 
     /// A learner on a floor of the shipped data in `phase`, and a goblin.
     fn attuning_in(phase: &str) -> (GameState, Entity) {
-        let data = crate::base::blueprints::Blueprints::load(&crate::testkit::data()).unwrap();
+        let data = crate::testkit::blueprints();
         let mut state = crate::base::state::tests::bare_state_with(data);
         set_floor_phase(&mut state, phase);
         let player = state.player;
@@ -878,7 +878,7 @@ pub(crate) mod tests {
     /// met, the relic once brought home. Reads the shipped data's first pair, pins no names.
     #[test]
     fn a_bottom_names_its_guardian_once_met_and_its_relic_once_home() {
-        let blueprints = crate::Blueprints::load(&crate::testkit::data()).unwrap();
+        let blueprints = crate::testkit::blueprints();
         let mut state = GameState::bare(9, blueprints).unwrap();
         let key = state.phase.clone();
         let dungeon_key = state.blueprints.first_dungeon().unwrap().to_string();
@@ -903,7 +903,7 @@ pub(crate) mod tests {
     /// Folk names take "the" and a capital (docs/bible.md); pins no wording.
     #[test]
     fn shipped_phase_and_dungeon_names_are_folk_names() {
-        let blueprints = crate::Blueprints::load(&crate::testkit::data()).unwrap();
+        let blueprints = crate::testkit::blueprints();
         let folk = |name: &str| {
             name.strip_prefix("the ")
                 .and_then(|rest| rest.chars().next())

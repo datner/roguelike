@@ -125,7 +125,7 @@ fn craft(state: &GameState, act: &Act) -> Option<(u32, [Option<hecs::Entity>; MA
     let Act::Craft(recipe, pick) = *act else {
         return None;
     };
-    let recipes = state.blueprints.recipes().len();
+    let recipes = crate::base::craft::recipe_defs(&state.blueprints).len();
     let recipe = u32::try_from(recipe % recipes.max(1))
         .ok()
         .filter(|_| recipes > 0)?;
@@ -524,7 +524,7 @@ proptest! {
         picks in proptest::collection::vec(0..64usize, MAX_SLOTS),
     ) {
         let blueprints = blueprints();
-        let recipes = blueprints.recipes();
+        let recipes = crate::base::craft::recipe_defs(&blueprints);
         prop_assume!(!recipes.is_empty());
         let index = recipe % recipes.len();
         let def = recipes[index].clone();

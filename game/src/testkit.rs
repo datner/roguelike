@@ -38,11 +38,25 @@ pub(crate) fn content() -> crate::content::Content {
     static LOADED: std::sync::OnceLock<crate::content::Content> = std::sync::OnceLock::new();
     LOADED
         .get_or_init(|| {
-            crate::content::Loader::all()
+            crate::assembly::content::loader()
                 .load(&crate::content::Dir::new(data()))
                 .expect("the test content loads")
         })
         .clone()
+}
+
+/// A full load of `data` through the assembly: `base`'s tests reach the
+/// assembly only through `testkit`, so the core's tests name no system above
+/// it (`check.sh units`, orphans).
+pub(crate) fn load(
+    data: &std::path::Path,
+) -> Result<crate::blueprint::Blueprints, crate::blueprint::BlueprintError> {
+    crate::assembly::content::load(data)
+}
+
+/// The loader of every table (`assembly::content::loader`), for `base`'s tests.
+pub(crate) fn loader() -> crate::content::Loader {
+    crate::assembly::content::loader()
 }
 
 /// The `Blueprints` of `content()`, built once per test binary and cloned.
@@ -50,7 +64,7 @@ pub(crate) fn blueprints() -> crate::blueprint::Blueprints {
     static BUILT: std::sync::OnceLock<crate::blueprint::Blueprints> = std::sync::OnceLock::new();
     BUILT
         .get_or_init(|| {
-            crate::blueprint::Blueprints::from_content(&content()).expect("the test content builds")
+            crate::assembly::content::from_content(&content()).expect("the test content builds")
         })
         .clone()
 }

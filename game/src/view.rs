@@ -629,9 +629,7 @@ pub fn skills(state: &GameState) -> Vec<SkillView> {
                 level,
                 xp,
                 next: (level < skill::MAX_LEVEL).then(|| skill::xp_for(level + 1)),
-                explains: state
-                    .blueprints
-                    .explanations()
+                explains: crate::base::explain::explanations(&state.blueprints)
                     .skill(id)
                     .map(str::to_string),
                 weight: def.weight,
@@ -679,7 +677,7 @@ mod tests {
 
     fn data_state() -> GameState {
         let data = crate::testkit::data();
-        crate::state::tests::bare_state_with(crate::Blueprints::load(&data).unwrap())
+        crate::state::tests::bare_state_with(crate::assembly::content::load(&data).unwrap())
     }
 
     #[test]

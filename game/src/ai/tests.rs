@@ -202,7 +202,7 @@ fn thing_moves(state: &mut GameState, to: (i32, i32)) {
 }
 
 fn archer_at(at: Position) -> (GameState, Entity) {
-    let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+    let data = crate::assembly::content::load(&crate::testkit::data()).unwrap();
     let mut state = crate::state::tests::bare_state_with(data);
     let archer = state
         .spawn(Spawn::blueprint("GoblinArcher").with(at))
@@ -402,7 +402,7 @@ fn a_cornered_archer_fights() {
 
 #[test]
 fn a_placed_archer_has_arrows() {
-    let data = crate::blueprint::Blueprints::load(&crate::testkit::data())
+    let data = crate::assembly::content::load(&crate::testkit::data())
         .unwrap()
         .with_camp(None);
     let mut state = GameState::new(3, data).unwrap();
@@ -668,7 +668,7 @@ fn kind_of(state: &GameState, actor: Entity) -> IntentKind {
 }
 
 fn data_state() -> GameState {
-    let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+    let data = crate::assembly::content::load(&crate::testkit::data()).unwrap();
     crate::state::tests::bare_state_with(data)
 }
 
@@ -754,7 +754,7 @@ fn a_skittish_archer_steps_away_and_gives_the_free_blow() {
 
 #[test]
 fn a_fleeing_goblin_steps_away_though_not_skittish() {
-    let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+    let data = crate::assembly::content::load(&crate::testkit::data()).unwrap();
     let mut state = crate::state::tests::bare_state_with(data);
     let goblin = state
         .spawn(Spawn::blueprint("Goblin").with(Position { x: 2, y: 1 }))
@@ -1765,7 +1765,7 @@ fn with_no_light_the_player_sees_only_their_dark_sight_and_lit_tiles() {
 
 #[test]
 fn the_duelists_talisman_lights_steady_and_white_with_the_off_hand_free() {
-    let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+    let data = crate::assembly::content::load(&crate::testkit::data()).unwrap();
     let mut state = GameState::new_as(7, data, Some("Duelist")).unwrap();
     let (light, steady) = crate::fov::held(state.reads(), state.player).expect("a light");
     assert!(steady, "no flame: it never flickers");

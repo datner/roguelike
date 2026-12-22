@@ -41,7 +41,7 @@ After this plan `scripts/systems.py --core` prints 0 uses, and `check.sh` keeps 
 - [decision] **Calls from core rules into higher rules become hooks.** `Routing` (`base/command/bracket.rs`), which the assembly already hands to the state as `ROUTING`, gains a `Hooks` struct of plain `fn` pointers. The core calls `(state.routing.hooks.x)(…)` exactly where it calls the rule today, and the assembly fills `Hooks` with the existing functions.
 - [why] A hook keeps the call at the same point in the resolution, so no order and no number changes. Two other fixes were weighed. A Consider would make growth an event, which changes who is asked and in what order. Pushing a command would move style invention and inspiration after the action. Both change behaviour, and this plan changes none. (The brief's "becomes a Consider" for growth's modifiers is overruled here for that reason.)
 - [decision] **Auxiliary tables leave `Blueprints`' fields for its `Content`.** `Blueprints` keeps the resolved entity blueprints and the core tables: skills, damage types, means, reasons, tiles and rarities. It gains `tables: Content`, the type-keyed table store `content.rs` already has (ADR 0042), with `pub fn table<T: Table>(&self) -> Option<&T>`. Each auxiliary module offers its readers as free functions over `&Blueprints` (`craft::recipes(&blueprints)`), returning its own empty value when the table is absent, as `Blueprints::default()` does today.
-- [decision] **`Loader::all()` moves to the assembly (`game/src/assembly/content.rs`), and so does the list of cross-table checks.** Each auxiliary module owns its `check(&Blueprints) -> Result<(), BlueprintError>`, moved out of `Blueprints::from_content`, `resolve_with` and `with_crafting`. The assembly runs them in one listed order after the core resolves.
+- [decision] **`Loader::all()` moves to the assembly (`game/src/assembly/content.rs`, as the free `loader()`, with `Blueprints::load` as the free `load`: an inherent impl there would be an orphan), and so does the list of cross-table checks.** Each auxiliary module owns its `check(&Blueprints) -> Result<(), BlueprintError>`, moved out of `Blueprints::from_content`, `resolve_with` and `with_crafting`. The assembly runs them in one listed order after the core resolves.
 - [why] The list of every table is a closed list, and it stays closed: one explicit list in one file, now in the top crate. Lookup by type was already how `Content` works, and a table missing from the list is still a load error (`BlueprintError::Missing`) that every test loading `data/` hits. The `inventory` crate could replace the hand-written list (Follow-ups); this plan doesn't adopt it.
 - [decision] **Auxiliary state a game is given leaves the state's fields for a type-keyed slot.** `GameState` gains `given: Content` ("what the lineage gives a game, by type; never saved"), and `Content` gains `pub fn insert<T: Any + Send + Sync>(&mut self, value: T)`. `CampLayout` goes there: `camp::set_layout(state, layout)` replaces `GameState::set_camp_layout`, and dive reads `state.given.get::<CampLayout>()`.
 - [why] The camp layout is camp's, and camp is auxiliary; camp-growth is reshaping it now. Without a slot, the core would have to name camp's types or change whenever camp does. It is set once and read once and never saved, which is exactly what `Content` already models.
@@ -133,7 +133,7 @@ Writes: `game/src/base/content.rs`, `game/src/base/state/mod.rs`, `game/src/base
 
 Done when: `scripts/systems.py --core` lists no use of `CampLayout` from `base/state/mod.rs`, `cargo test -p game` and `cargo test -p front` pass, the check is green, the slice is marked done and committed.
 
-### 6. Tables: the seam, crafting and growth's tables — open (design)
+### 6. Tables: the seam, crafting and growth's tables — done (design)
 
 Needs: 3, 5
 Task: T142
@@ -142,7 +142,7 @@ Writes: `game/src/base/blueprints.rs`, `game/src/base/content.rs`, `game/src/ass
 
 - Build the seam from Decisions, tables:
   - `Blueprints.tables: Content` and `Blueprints::table::<T>()`;
-  - `Loader::all()` moves to `assembly/content.rs`, unchanged in order;
+  - `Loader::all()` moves to `assembly/content.rs`, unchanged in order, as the free `assembly::content::loader()` (and `Blueprints::load` as `assembly::content::load`), since an inherent impl outside the core is an orphan (`check.sh units`);
   - the assembly's load runs `Blueprints::from_content` for the core, then each auxiliary module's `check` in one listed order.
 - Move these tables off `Blueprints`' fields into `tables`, each with its accessors as free functions in its module, its validation out of `from_content` or `with_crafting` into the module's `check`, and every call site rewritten (the Scout's `rg`):
   - crafting (properties, stocks, recipes, `Fitting`, `Give`, `Shaping`);

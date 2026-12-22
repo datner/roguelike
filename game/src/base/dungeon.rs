@@ -1044,7 +1044,7 @@ pub(crate) mod tests {
     #[test]
     fn the_shipped_dungeons_load() {
         let data = crate::testkit::data();
-        let blueprints = Blueprints::load(&data).unwrap();
+        let blueprints = crate::testkit::load(&data).unwrap();
         let caves = blueprints.dungeon("Caves").expect("the caves ship");
         assert!(!caves.name.is_empty());
         assert!(!caves.encounters.is_empty());
@@ -1287,7 +1287,7 @@ pub(crate) mod tests {
     /// The first floor of the caves in `phase`, from camp, by its stairs.
     fn caves_in(phase: &str) -> crate::base::state::GameState {
         use crate::base::entity::Position;
-        let data = crate::base::blueprints::Blueprints::load(&crate::testkit::data()).unwrap();
+        let data = crate::testkit::blueprints();
         let mut state = crate::base::state::GameState::new(5, data).unwrap();
         state.phase = phase.into();
         let camp = state.blueprints.camp().unwrap();
@@ -1708,7 +1708,7 @@ pub(crate) mod tests {
     #[test]
     fn every_group_finds_room_on_every_data_floor() {
         use crate::base::entity::Position;
-        let data = crate::base::blueprints::Blueprints::load(&crate::testkit::data()).unwrap();
+        let data = crate::testkit::blueprints();
         let phases: Vec<String> = data.phases().iter().map(|p| p.key.clone()).collect();
         let dungeons: Vec<(String, Dungeon)> = data
             .dungeons()
@@ -1879,7 +1879,7 @@ pub(crate) mod tests {
     fn natives_resist_and_deal_their_element() {
         use crate::base::components::Natural;
         use crate::base::damage_type::{Armor, DamageTypeId, DamageTypes};
-        let data = crate::base::blueprints::Blueprints::load(&crate::testkit::data()).unwrap();
+        let data = crate::testkit::blueprints();
         let mut state = crate::base::state::GameState::new(5, data).unwrap();
         for (native, element) in [
             ("EmberImp", DamageTypeId::FIRE),

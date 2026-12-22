@@ -756,7 +756,7 @@ mod tests {
         assert!(bad.check().unwrap_err().contains("asks for Roaming"));
 
         // A family's trace that says its noun is marked so; `_.ron` never says one.
-        let blueprints = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let blueprints = crate::testkit::blueprints();
         let (name, noun) = blueprints
             .dungeons()
             .flat_map(|(_, d)| d.encounters.iter().flat_map(|e| e.lineup()))

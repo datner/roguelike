@@ -16,7 +16,7 @@ pub mod title;
 pub(crate) mod tests {
     use std::path::{Path, PathBuf};
 
-    use game::{Blueprints, GameState};
+    use game::GameState;
 
     /// The content every `front` test loads: frozen, so balance and new
     /// content never move a flow test (`scripts/fixtures.sh`).
@@ -31,7 +31,7 @@ pub(crate) mod tests {
 
     /// `state`, starting as another origin (`data/origins.ron`).
     pub fn state_as(origin: &str) -> GameState {
-        let blueprints = Blueprints::load(&data()).unwrap();
+        let blueprints = game::assembly::content::load(&data()).unwrap();
         GameState::new_as(3, blueprints, Some(origin)).unwrap()
     }
 }

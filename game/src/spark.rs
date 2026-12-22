@@ -25,10 +25,7 @@ pub(crate) fn bring(r: &mut Resolve<'_>, learner: Entity, domain: Domain) {
             entries.extend(sparks.0.iter().cloned());
         }
     }
-    let table = r
-        .state()
-        .blueprints
-        .sparks()
+    let table = crate::base::spark::sparks(&r.state().blueprints)
         .get(&domain)
         .cloned()
         .unwrap_or_default();

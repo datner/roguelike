@@ -77,6 +77,48 @@ impl crate::content::Table for DiscoveryDefs {
     }
 }
 
+/// What skill combinations inspire (`data/discoveries.ron`, ADR 0018), in
+/// list order; empty for content without them.
+pub(crate) fn discoveries(blueprints: &Blueprints) -> &[Discovery] {
+    blueprints
+        .table::<Vec<Discovery>>()
+        .map_or(&[], Vec::as_slice)
+}
+
+/// The assembly's load step for discoveries: resolved against the core,
+/// each phase one there is, then kept in `blueprints`' tables.
+pub(crate) fn check(
+    blueprints: &mut Blueprints,
+    content: &crate::content::Content,
+) -> Result<(), BlueprintError> {
+    let defs = content.require::<DiscoveryDefs>()?.0.clone();
+    *blueprints = with_discoveries(std::mem::take(blueprints), defs)?;
+    let phases = blueprints.phases();
+    for discovery in discoveries(blueprints) {
+        if let Some(key) = discovery
+            .phase
+            .as_ref()
+            .filter(|key| !phases.iter().any(|phase| &phase.key == *key))
+        {
+            return Err(BlueprintError::BadPhases(format!(
+                "discovery {:?} needs no phase {key:?}",
+                discovery.name
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// `blueprints` with `defs` as their discoveries, every name checked.
+pub fn with_discoveries(
+    mut blueprints: Blueprints,
+    defs: Vec<DiscoveryDef>,
+) -> Result<Blueprints, BlueprintError> {
+    let resolved = resolve(defs, &blueprints)?;
+    blueprints.insert_table(resolved);
+    Ok(blueprints)
+}
+
 /// Resolves `defs` against `blueprints`: every skill and blueprint named
 /// must exist, and the blueprint granted must be a proficiency, a style or a
 /// technique, as the grant says.
@@ -172,9 +214,7 @@ pub(crate) fn made(state: &GameState, learner: Entity) -> Vec<String> {
 #[cfg(test)]
 pub(crate) fn inspire(state: &mut GameState, learner: Entity) {
     let mut discovered = made(state, learner);
-    let new: Vec<(String, Granted)> = state
-        .blueprints
-        .discoveries()
+    let new: Vec<(String, Granted)> = crate::base::discovery::discoveries(&state.blueprints)
         .iter()
         .filter(|d| !discovered.contains(&d.name))
         .filter(|d| d.requires.iter().all(|&req| met(state, learner, req)))
@@ -222,10 +262,7 @@ pub(crate) fn holds(state: &GameState, learner: Entity, granted: &Granted) -> bo
 /// `inspire` through an applier's mutation capability.
 pub(crate) fn inspire_resolve(r: &mut Resolve<'_>, learner: Entity) {
     let mut discovered = made(r.state(), learner);
-    let new: Vec<(String, Granted)> = r
-        .state()
-        .blueprints
-        .discoveries()
+    let new: Vec<(String, Granted)> = crate::base::discovery::discoveries(&r.state().blueprints)
         .iter()
         .filter(|d| !discovered.contains(&d.name))
         .filter(|d| d.requires.iter().all(|&req| met(r.state(), learner, req)))
@@ -367,15 +404,13 @@ pub fn ideas(state: &GameState) -> Vec<IdeaView> {
         .map(|r| r.0.clone())
         .unwrap_or_default();
     let book = state.blueprints.skills();
-    let thoughts = state.blueprints.thoughts();
+    let thoughts = crate::base::thought::thoughts(&state.blueprints);
     let named = |reqs: Vec<&(SkillId, u32)>| -> Vec<(String, u32)> {
         reqs.into_iter()
             .filter_map(|&(id, level)| Some((book.get(id)?.name.clone(), level)))
             .collect()
     };
-    state
-        .blueprints
-        .discoveries()
+    crate::base::discovery::discoveries(&state.blueprints)
         .iter()
         .filter(|d| !discovered.contains(&d.name))
         .filter_map(|d| {
@@ -572,9 +607,7 @@ mod tests {
                 unmet: 1,
                 missing: Vec::new(),
                 phase: None,
-                thought: state
-                    .blueprints
-                    .thoughts()
+                thought: crate::base::thought::thoughts(&state.blueprints)
                     .of_requirement("Footwork", dodge)
                     .map(str::to_string),
             }]
@@ -610,7 +643,7 @@ mod tests {
         let blueprints = data();
         let book = blueprints.skills();
         let mut shown = 0;
-        for d in blueprints.discoveries() {
+        for d in crate::base::discovery::discoveries(&blueprints) {
             let names: Vec<(&str, u32)> = d
                 .requires
                 .iter()
@@ -646,7 +679,11 @@ mod tests {
             requires: vec![Requirement::Skill(skill.into(), 1)],
             grants: Grant::Proficiency(grants.into()),
         };
-        let error = |defs| data().with_discoveries(defs).unwrap_err().to_string();
+        let error = |defs| {
+            crate::base::discovery::with_discoveries(data(), defs)
+                .unwrap_err()
+                .to_string()
+        };
         assert_eq!(
             error(vec![def("Juggling", "Footwork")]),
             r#"discovery "Odd" names unknown "Juggling" (or not a proficiency)"#

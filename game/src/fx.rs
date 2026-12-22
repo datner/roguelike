@@ -489,7 +489,7 @@ mod tests {
 
     #[test]
     fn the_shortcut_stands_the_player_beside_a_guardian() {
-        let blueprints = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let blueprints = crate::assembly::content::load(&crate::testkit::data()).unwrap();
         let mut state = crate::state::GameState::new(7, blueprints).unwrap();
         assert!(state.to_bottom());
         let player = player_at(&state).unwrap();

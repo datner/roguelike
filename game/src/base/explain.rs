@@ -78,6 +78,48 @@ impl crate::content::Table for ExplanationsDef {
     }
 }
 
+/// What each skill, proficiency, style and principle does
+/// (`data/explanations.ron`); none for content without the file.
+pub fn explanations(blueprints: &Blueprints) -> &Explanations {
+    static NONE: Explanations = Explanations {
+        skills: BTreeMap::new(),
+        blueprints: BTreeMap::new(),
+        principles: BTreeMap::new(),
+    };
+    blueprints.table::<Explanations>().unwrap_or(&NONE)
+}
+
+/// The explanation of the style or proficiency whose things are called
+/// `noun` (entities keep no link to their blueprint, only their `Name`).
+pub(crate) fn explanation_of<'a>(blueprints: &'a Blueprints, noun: &str) -> Option<&'a str> {
+    blueprints
+        .all()
+        .filter(|(_, blueprint)| blueprint.noun() == Some(noun))
+        .find_map(|(id, _)| explanations(blueprints).blueprint(id))
+}
+
+/// The assembly's load step for explanations, after the skills and
+/// blueprints.
+pub(crate) fn check(
+    blueprints: &mut Blueprints,
+    content: &crate::content::Content,
+) -> Result<(), BlueprintError> {
+    let def = content.require::<ExplanationsDef>()?.clone();
+    *blueprints = with_explanations(std::mem::take(blueprints), def)?;
+    Ok(())
+}
+
+/// `blueprints` with `def` as their explanations: every skill, proficiency,
+/// style and principle needs one.
+pub fn with_explanations(
+    mut blueprints: Blueprints,
+    def: ExplanationsDef,
+) -> Result<Blueprints, BlueprintError> {
+    let resolved = resolve(def, &blueprints)?;
+    blueprints.insert_table(resolved);
+    Ok(blueprints)
+}
+
 /// Resolves `def` against `blueprints`: every skill, every blueprint with
 /// `Proficiency` or `Style` and every `Does` has a non-empty text, and no
 /// text belongs to anything else.
@@ -254,9 +296,7 @@ mod tests {
         let data = crate::testkit::data();
         let mut def = crate::content::table::<ExplanationsDef>(&data).unwrap();
         change(&mut def);
-        Blueprints::load(&data)
-            .unwrap()
-            .with_explanations(def)
+        crate::base::explain::with_explanations(crate::testkit::load(&data).unwrap(), def)
             .map(|_| ())
             .map_err(|err| err.to_string())
     }
@@ -337,7 +377,7 @@ mod tests {
     #[test]
     fn words_keep_their_rules() {
         let data = crate::testkit::data();
-        let blueprints = Blueprints::load(&data).unwrap();
+        let blueprints = crate::testkit::load(&data).unwrap();
         let mut faults =
             explanation_faults(&crate::content::table::<ExplanationsDef>(&data).unwrap());
         faults.extend(thought_faults(
@@ -369,7 +409,7 @@ mod tests {
             seen += 1;
             let noun = blueprint.noun().unwrap_or_default();
             assert!(
-                blueprints.explanation_of(noun).is_some(),
+                crate::base::explain::explanation_of(&blueprints, noun).is_some(),
                 "{} ({noun:?}) has no explanation by its noun",
                 blueprint.name
             );

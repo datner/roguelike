@@ -5,7 +5,7 @@
 //! Components that hold types (`Weapon`, `Armor`, `Natural`…) are plain and
 //! serialize straight from blueprints and into saves, so an id has to find its
 //! name with no table in its hand: the table of the content being read or
-//! saved is set for that reading with `scoped` (`Blueprints::load`, the save
+//! saved is set for that reading with `scoped` (`assembly::content::load`, the save
 //! and load). Outside one there is no table, and reading or writing a type is
 //! a serde error: a fallback to the game's own seven would work until content
 //! added an eighth. Ids are file order, so one build's ids never reach a save.

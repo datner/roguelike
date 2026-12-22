@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use game::{Blueprints, GameState, OriginView, Place, random_seed};
+use game::{GameState, OriginView, Place, random_seed};
 
 use crate::menu::{Action, Menu};
 use crate::saves::{self, Loaded};
@@ -85,7 +85,7 @@ pub fn perform(menu: &mut Menu, setup: &Setup, action: Action) -> Option<Next> {
 /// deleted.
 fn abandon(setup: &Setup, character: &str) -> Result<(), String> {
     let path = saves::path(&setup.saves_dir, character)?;
-    let loaded = Blueprints::load(&setup.data_dir)
+    let loaded = game::assembly::content::load(&setup.data_dir)
         .ok()
         .and_then(|blueprints| saves::load(&path, blueprints).ok());
     match loaded {
@@ -97,7 +97,10 @@ fn abandon(setup: &Setup, character: &str) -> Result<(), String> {
 /// Reloads the menu's save list and the lineage's fallen from disk.
 pub fn refresh(menu: &mut Menu, setup: &Setup) {
     let saves_dir = setup.saves_dir.as_path();
-    match (saves::lineage(saves_dir), Blueprints::load(&setup.data_dir)) {
+    match (
+        saves::lineage(saves_dir),
+        game::assembly::content::load(&setup.data_dir),
+    ) {
         (Ok(lineage), Ok(blueprints)) => menu.set_fallen(
             lineage
                 .records
@@ -140,7 +143,7 @@ pub fn names(setup: &Setup) -> Vec<String> {
 /// What a new character can start as, for the menu; none if the content
 /// fails to load (starting a game then says why).
 pub fn origins(setup: &Setup) -> Vec<OriginView> {
-    Blueprints::load(&setup.data_dir)
+    game::assembly::content::load(&setup.data_dir)
         .map(|blueprints| game::origins(&blueprints))
         .unwrap_or_default()
 }
@@ -158,7 +161,7 @@ pub struct Game {
 /// A throwaway visitor beside the guardian at a dungeon's bottom
 /// (`gui --bottom`): never saved, buried or counted.
 pub fn bottom(setup: &Setup) -> Result<Game, String> {
-    let blueprints = Blueprints::load(&setup.data_dir).map_err(|err| {
+    let blueprints = game::assembly::content::load(&setup.data_dir).map_err(|err| {
         format!(
             "Failed to load blueprints from {}: {err}",
             setup.data_dir.display()
@@ -226,7 +229,7 @@ fn load_or_new(
     (origin, pronoun): (Option<&str>, game::Pronoun),
     save_path: &Path,
 ) -> Result<(GameState, bool), String> {
-    let blueprints = Blueprints::load(&setup.data_dir).map_err(|err| {
+    let blueprints = game::assembly::content::load(&setup.data_dir).map_err(|err| {
         format!(
             "Failed to load blueprints from {}: {err}",
             setup.data_dir.display()
@@ -455,7 +458,7 @@ mod tests {
         let mut game = start(&setup, "hero", None, game::Pronoun::They).unwrap();
         finish(&mut game, 1).unwrap();
         assert!(game.path.exists(), "a living quit saves as before");
-        let blueprints = Blueprints::load(&setup.data_dir).unwrap();
+        let blueprints = game::assembly::content::load(&setup.data_dir).unwrap();
         let Ok(Loaded::Saved(mut state)) = saves::load(&game.path, blueprints) else {
             panic!("the save loads");
         };

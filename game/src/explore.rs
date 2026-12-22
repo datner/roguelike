@@ -962,7 +962,7 @@ mod tests {
     #[test]
     #[ignore = "a measurement, run by hand"]
     fn explore_cost() {
-        let blueprints = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let blueprints = crate::assembly::content::load(&crate::testkit::data()).unwrap();
         let mut sums = [0usize; 9];
         println!("seed steps tail walk seen unfound stairs | again: steps seen unfound");
         for seed in 1..=10u64 {

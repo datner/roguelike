@@ -1354,7 +1354,9 @@ mod tests {
         assert_eq!(flat(&whereabouts(&camp)[1]), "Next dive  the Stillness");
 
         let data = crate::tests::data();
-        let blueprints = game::Blueprints::load(&data).unwrap().with_camp(None);
+        let blueprints = game::assembly::content::load(&data)
+            .unwrap()
+            .with_camp(None);
         let floor = GameState::new(3, blueprints).unwrap();
         assert_eq!(
             flat(&status(&floor)),

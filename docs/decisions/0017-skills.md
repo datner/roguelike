@@ -21,7 +21,7 @@ cannot be ground out by repetition. The build plan is
 
 ## Decision
 
-- [decision] **Skills are flat, data-defined tags.** `data/skills.ron` lists each skill with a domain and a weight; there is no tree. Load gives each a runtime-only `SkillId` (file order); saves and blueprints use names, and every name in a blueprint is checked at load. The skill list travels inside `Blueprints` (`Blueprints::load(data_dir)`), so everything that holds content holds it.
+- [decision] **Skills are flat, data-defined tags.** `data/skills.ron` lists each skill with a domain and a weight; there is no tree. Load gives each a runtime-only `SkillId` (file order); saves and blueprints use names, and every name in a blueprint is checked at load. The skill list travels inside `Blueprints` (`assembly::content::load(data_dir)`), so everything that holds content holds it.
 - [why] Skills cut across each other (Pierce spans daggers and spears).
 - [decision] **The code names a few core skills** (`skill::Core`: Melee, Unarmed, Pierce, Slash, Blunt): the ones an action or circumstance implies rather than a part. A skill file without them fails to load. An empty `SkillBook` (tests) has no core, and then no action uses or trains a skill.
 - [decision] **An action's skills** are the action's own (Melee), the tool's (`Trains([..])` on the item; Unarmed for natural attacks) and one per kind of damage dealt (`Weapon.types`: Slashing → Slash), so data never repeats what the weapon already says. `skill::melee` collects them, sorted.

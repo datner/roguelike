@@ -1,7 +1,7 @@
 //! Inheritance on `rq`'s own tree, by `game`'s rule (`resolve_one` in `game/src/blueprint.rs`),
 //! and the commands built on it: `show --resolved`, `tree`, `has`, `values`, `fields`.
 //!
-//! The rule is pinned against `game::Blueprints::load` by `rq/tests/resolve.rs`.
+//! The rule is pinned against `game::assembly::content::load` by `rq/tests/resolve.rs`.
 
 use crate::index::{Entry, Index};
 use crate::tree::{Kind, Node};

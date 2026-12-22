@@ -17,10 +17,9 @@ use crate::base::fov;
 use crate::base::origin::OriginDef;
 use crate::base::phase::Phase;
 use crate::base::tiles::Tiles;
-use crate::base::{spark, vault};
+use crate::base::vault;
 use std::collections::BTreeMap;
 use std::mem::discriminant;
-use std::path::Path;
 
 use hecs::EntityBuilder;
 use ron::extensions::Extensions;
@@ -32,7 +31,6 @@ use crate::base::components::{
     Throwable,
 };
 use crate::base::damage_type::Armor;
-use crate::base::discovery::{self, Discovery, DiscoveryDef};
 use crate::base::entity::{
     Ability, Braced, Called, Crumbles, Delivers, Descends, Desperate, Draws, Eyes, Furniture,
     Glimpse, Hardiness, Hazard, Held, Hold, Holds, KeepsClear, Keepsake, Lasts, Lays, Material,
@@ -230,17 +228,11 @@ pub struct Blueprints {
     ids: BTreeMap<String, BlueprintId>,
     /// The skill list (`data/skills.ron`), which blueprints name skills from.
     skills: SkillBook,
-    /// What skill combinations inspire (`data/discoveries.ron`, ADR 0018).
-    discoveries: Vec<Discovery>,
-    /// Each domain's spark entries (`data/sparks.ron`, docs/plans/sparks.md).
-    sparks: BTreeMap<crate::base::skill::Domain, Vec<spark::Gift>>,
-    /// What an idea still lacks, in the character's words
-    /// (`data/thoughts.ron`, docs/plans/growth-felt.md).
-    thoughts: crate::base::thought::Thoughts,
-    /// What each skill, proficiency, style and principle does
-    /// (`data/explanations.ron`, docs/plans/self-explaining.md); empty for
-    /// content without the file.
-    explanations: crate::base::explain::Explanations,
+    /// The auxiliary tables (crafting, discoveries, sparks, thoughts,
+    /// explanations), by type: each module owns its own and reads it
+    /// through a free function, so the core names none of them (ADR 0042,
+    /// docs/plans/core-free.md).
+    tables: crate::content::Content,
     /// Sprites (`data/tiles.ron`, ADR 0023).
     tiles: Tiles,
     /// The dungeons (`data/dungeons/`), by file stem: how their floors are
@@ -259,9 +251,6 @@ pub struct Blueprints {
     /// How many lives a lineage keeps and what time leaves of them
     /// (`data/legacy.ron`).
     legacy: crate::base::legacy::Legacy,
-    /// Properties and recipes (`data/properties.ron`, `data/recipes.ron`,
-    /// docs/plans/crafting.md).
-    crafting: crate::base::craft::Crafting,
     /// What told text is built from (`data/telling/`, docs/plans/telling.md); empty for content
     /// without any, which then tells nothing.
     telling: crate::base::telling::Words,
@@ -402,7 +391,7 @@ pub(crate) fn ron_options() -> ron::Options {
 #[derive(Clone)]
 pub(crate) struct RawEntities(pub(crate) BTreeMap<String, Blueprint>);
 
-use crate::content::{Content, Dir, Loader, Source};
+use crate::content::{Content, Source};
 
 impl crate::content::Table for RawEntities {
     const NAME: &'static str = "entities";
@@ -417,15 +406,10 @@ impl crate::content::Table for RawEntities {
 }
 
 impl Blueprints {
-    /// Loads the game's content from `data`: the skill list in `skills.ron`
-    /// and every blueprint in `entities/`.
-    pub fn load(data: &Path) -> Result<Self, BlueprintError> {
-        Self::from_content(&Loader::all().load(&Dir::new(data))?)
-    }
-
-    /// Builds from a full `Content` (`Loader::all`): resolves the entities,
-    /// then adds each table and runs its cross-checks, in the order content
-    /// was once read.
+    /// The core of a full `Content` (`assembly::content::loader`): resolves the entities,
+    /// then adds each core table and runs its cross-checks, in the order
+    /// content was once read. The auxiliary tables are the assembly's to add
+    /// (`assembly::content::from_content`); `assembly::content::load` does both.
     pub fn from_content(content: &Content) -> Result<Self, BlueprintError> {
         let damage = content.require::<crate::damage_type::DamageTypeTable>()?;
         // Content names damage types in components and phases: resolved under
@@ -434,18 +418,6 @@ impl Blueprints {
             Self::resolve_with(
                 content.require::<RawEntities>()?.0.clone(),
                 content.require::<SkillBook>()?.clone(),
-            )?
-            .with_discoveries(content.require::<discovery::DiscoveryDefs>()?.0.clone())?
-            .with_sparks(content.require::<spark::SparkTable>()?.clone())?
-            .with_thoughts(
-                content
-                    .require::<crate::base::thought::ThoughtsDef>()?
-                    .clone(),
-            )?
-            .with_explanations(
-                content
-                    .require::<crate::base::explain::ExplanationsDef>()?
-                    .clone(),
             )?
             .with_tiles(content.require::<Tiles>()?.clone())?
             .with_origins(content.require::<Vec<OriginDef>>()?.clone())?
@@ -461,15 +433,7 @@ impl Blueprints {
                     .require::<crate::base::means_table::MeansTable>()?
                     .clone(),
             )?
-            .with_crafting(content.require::<crate::base::craft::Crafting>()?.clone())
-            .and_then(|blueprints| {
-                blueprints.with_finds(
-                    content
-                        .require::<Vec<crate::base::find::FindDef>>()?
-                        .clone(),
-                )
-            })
-            .and_then(Blueprints::checked_lays)
+            .checked_lays()
             .and_then(|blueprints| {
                 blueprints.with_telling(content.require::<crate::base::telling::Words>()?.clone())
             })
@@ -671,17 +635,13 @@ impl Blueprints {
             resolved,
             ids,
             skills,
-            discoveries: Vec::new(),
-            sparks: BTreeMap::new(),
-            thoughts: crate::base::thought::Thoughts::default(),
-            explanations: crate::base::explain::Explanations::default(),
+            tables: crate::content::Content::default(),
             tiles: Tiles::default(),
             dungeons: BTreeMap::new(),
             camp: None,
             phases: Vec::new(),
             origins: Vec::new(),
             legacy: crate::base::legacy::Legacy::default(),
-            crafting: crate::base::craft::Crafting::default(),
             telling: crate::base::telling::Words::default(),
             reasons: crate::base::reasons::Reasons::default(),
             hints: crate::base::hint::Hints::default(),
@@ -694,283 +654,16 @@ impl Blueprints {
         })
     }
 
-    /// Every name crafting uses exists: a material's properties, a yield's
-    /// blueprint (at a chance no more than certain), a recipe's product and
-    /// the properties its slots need, and the recipes a creature knows; and
-    /// no recipe has more than `craft::MAX_SLOTS` slots. So none fails during
-    /// play.
-    pub fn with_crafting(
-        mut self,
-        crafting: crate::base::craft::Crafting,
-    ) -> Result<Self, BlueprintError> {
-        let bad = |why: String| Err(BlueprintError::BadCraft(why));
-        let properties = &crafting.properties;
-        let property = |name: &String| properties.iter().any(|known| &known.name == name);
-        for give in properties.iter().flat_map(|p| &p.gives) {
-            if let crate::base::craft::Give::Rider(effect) = give
-                && self.id(effect).is_none()
-            {
-                return bad(format!("a property's rider is unknown {effect:?}"));
-            }
-        }
-        for recipe in &crafting.recipes {
-            if let Some(shaping) = &recipe.shapes {
-                if !recipe.makes.is_empty() {
-                    return bad(format!("recipe {:?} both makes and shapes", recipe.name));
-                }
-                if recipe.slots.len() != 1 {
-                    return bad(format!(
-                        "recipe {:?} works one thing, not {}",
-                        recipe.name,
-                        recipe.slots.len()
-                    ));
-                }
-                if !crafting
-                    .stocks
-                    .iter()
-                    .any(|known| known.name == shaping.into)
-                {
-                    return bad(format!(
-                        "recipe {:?} shapes into unknown stock {:?}",
-                        recipe.name, shaping.into
-                    ));
-                }
-                if shaping.yields.0 == 0 || shaping.yields.0 > shaping.yields.1 {
-                    return bad(format!(
-                        "recipe {:?} yields {} to {}",
-                        recipe.name, shaping.yields.0, shaping.yields.1
-                    ));
-                }
-                for blueprint in &self.resolved {
-                    let material = blueprint
-                        .components
-                        .iter()
-                        .any(|def| matches!(def, ComponentDef::Material(_)));
-                    if material
-                        && crate::base::craft::fits(
-                            recipe,
-                            &recipe.slots[0],
-                            &crate::base::craft::Fitting::of_blueprint(blueprint),
-                        )
-                        && crate::base::craft::shaped(&self, &blueprint.name, &shaping.into)
-                            .is_none()
-                    {
-                        return bad(format!(
-                            "{:?} has no {:?} to be worked into",
-                            blueprint.name, shaping.into
-                        ));
-                    }
-                }
-            } else if self.id(&recipe.makes).is_none() {
-                return bad(format!(
-                    "recipe {:?} makes unknown {:?}",
-                    recipe.name, recipe.makes
-                ));
-            }
-            if recipe.slots.is_empty() || recipe.slots.len() > crate::base::craft::MAX_SLOTS {
-                return bad(format!(
-                    "recipe {:?} has {} slots, not 1 to {}",
-                    recipe.name,
-                    recipe.slots.len(),
-                    crate::base::craft::MAX_SLOTS
-                ));
-            }
-            if let Some(skill) = recipe.skills.iter().find(|s| self.skills.id(s).is_none()) {
-                return bad(format!(
-                    "recipe {:?} uses unknown skill {skill:?}",
-                    recipe.name
-                ));
-            }
-            if let Some(need) = recipe
-                .slots
-                .iter()
-                .flat_map(|s| &s.needs)
-                .find(|n| !property(n))
-            {
-                return bad(format!(
-                    "recipe {:?} needs unknown property {need:?}",
-                    recipe.name
-                ));
-            }
-            if let Some(role) = &recipe.named_by
-                && !recipe.slots.iter().any(|s| &s.role == role)
-            {
-                return bad(format!(
-                    "recipe {:?} is named by unknown slot {role:?}",
-                    recipe.name
-                ));
-            }
-            if recipe.slots.iter().any(|s| s.stocks.is_empty()) {
-                return bad(format!(
-                    "recipe {:?} has a slot that takes no stock",
-                    recipe.name
-                ));
-            }
-            if let Some(stock) = recipe
-                .slots
-                .iter()
-                .flat_map(|s| &s.stocks)
-                .find(|s| !crafting.stocks.iter().any(|known| &known.name == *s))
-            {
-                return bad(format!(
-                    "recipe {:?} takes unknown stock {stock:?}",
-                    recipe.name
-                ));
-            }
-        }
-        let recipe_known =
-            |name: &String| crafting.recipes.iter().any(|recipe| &recipe.name == name);
-        for blueprint in &self.resolved {
-            for def in &blueprint.components {
-                if let ComponentDef::Workable(workable) = def
-                    && let Some((method, _)) = workable.0.iter().find(|(method, _)| {
-                        !crafting.recipes.iter().any(|recipe| {
-                            recipe
-                                .shapes
-                                .as_ref()
-                                .is_some_and(|shaping| &shaping.method == method)
-                        })
-                    })
-                {
-                    return bad(format!(
-                        "{:?} is workable by unknown method {method:?}",
-                        blueprint.name
-                    ));
-                }
-            }
-        }
-        for recipe in &crafting.recipes {
-            if let Some(shaping) = &recipe.shapes {
-                let named = self.resolved.iter().any(|blueprint| {
-                    blueprint.components.iter().any(|def| {
-                        matches!(def, ComponentDef::Workable(w)
-                            if w.0.iter().any(|(m, _)| m == &shaping.method))
-                    })
-                });
-                if !named {
-                    return bad(format!(
-                        "recipe {:?} works by {:?}, which nothing is workable by",
-                        recipe.name, shaping.method
-                    ));
-                }
-            }
-        }
-        if let Some(name) = self
-            .sparks
-            .values()
-            .flatten()
-            .filter_map(spark::Gift::recipe)
-            .find(|name| !recipe_known(name))
-        {
-            return bad(format!("a spark grants unknown recipe {name:?}"));
-        }
-        for discovery in &self.discoveries {
-            if let crate::base::discovery::Granted::Recipe(name) = &discovery.grants
-                && !recipe_known(name)
-            {
-                return bad(format!(
-                    "discovery {:?} grants unknown recipe {name:?}",
-                    discovery.name
-                ));
-            }
-        }
-        for blueprint in &self.resolved {
-            for def in &blueprint.components {
-                match def {
-                    ComponentDef::Salvage(salvage) => {
-                        if let Some(recipe) = salvage.recipe.as_ref().filter(|r| !recipe_known(r)) {
-                            return bad(format!(
-                                "{:?} teaches unknown recipe {recipe:?}",
-                                blueprint.name
-                            ));
-                        }
-                        if let Some(part) = salvage.returns.iter().find(|p| self.id(p).is_none()) {
-                            return bad(format!("{:?} returns unknown {part:?}", blueprint.name));
-                        }
-                    }
-                    ComponentDef::Recipes(known) => {
-                        for name in &known.0 {
-                            if !crafting.recipes.iter().any(|recipe| &recipe.name == name) {
-                                return bad(format!(
-                                    "{:?} knows unknown recipe {name:?}",
-                                    blueprint.name
-                                ));
-                            }
-                        }
-                    }
-                    ComponentDef::Material(material) => {
-                        for property in &material.0 {
-                            if !properties.iter().any(|known| &known.name == property) {
-                                return bad(format!(
-                                    "{:?} has unknown property {property:?}",
-                                    blueprint.name
-                                ));
-                            }
-                        }
-                        if !blueprint
-                            .components
-                            .iter()
-                            .any(|def| matches!(def, ComponentDef::Stock(_)))
-                        {
-                            return bad(format!(
-                                "{:?} is a material with no stock",
-                                blueprint.name
-                            ));
-                        }
-                    }
-                    ComponentDef::Stock(stock) => {
-                        if !crafting.stocks.iter().any(|known| known.name == stock.0) {
-                            return bad(format!(
-                                "{:?} has unknown stock {:?}",
-                                blueprint.name, stock.0
-                            ));
-                        }
-                    }
-                    ComponentDef::Yields(yields) => {
-                        for entry in &yields.0 {
-                            if self.id(&entry.blueprint).is_none() {
-                                return bad(format!(
-                                    "{:?} yields unknown {:?}",
-                                    blueprint.name, entry.blueprint
-                                ));
-                            }
-                            if entry.chance_bp > 10_000 {
-                                return bad(format!(
-                                    "{:?} yields {:?} at over 10000 bp",
-                                    blueprint.name, entry.blueprint
-                                ));
-                            }
-                        }
-                    }
-                    _ => {}
-                }
-            }
-        }
-        self.crafting = crafting;
-        Ok(self)
+    /// An auxiliary table its module put in (ADR 0042, superseding note):
+    /// `None` when content has none, and the module reads its own empty value.
+    pub fn table<T: std::any::Any + Send + Sync>(&self) -> Option<&T> {
+        self.tables.get::<T>()
     }
 
-    pub fn properties(&self) -> &[crate::base::craft::PropertyDef] {
-        &self.crafting.properties
-    }
-
-    pub fn stocks(&self) -> &[crate::base::craft::StockDef] {
-        &self.crafting.stocks
-    }
-
-    /// The recipes, in `data/recipes.ron`'s order; a craft names one by index.
-    pub fn recipes(&self) -> &[crate::base::craft::RecipeDef] {
-        &self.crafting.recipes
-    }
-
-    /// `crafting`, unchecked: for tests that build recipes inline.
-    #[cfg(test)]
-    pub(crate) fn with_crafting_unchecked(
-        mut self,
-        crafting: crate::base::craft::Crafting,
-    ) -> Self {
-        self.crafting = crafting;
-        self
+    /// Puts `table` in, replacing any earlier one: the owning module's
+    /// `check` (or a test helper) calls it once the table is checked.
+    pub fn insert_table<T: std::any::Any + Send + Sync>(&mut self, table: T) {
+        self.tables.insert(table);
     }
 
     /// A blueprint of `components` named `name`, appended unchecked (the last
@@ -1156,60 +849,6 @@ impl Blueprints {
         &self.skills
     }
 
-    /// These blueprints with `defs` as their discoveries, every name checked.
-    pub fn with_discoveries(mut self, defs: Vec<DiscoveryDef>) -> Result<Self, BlueprintError> {
-        self.discoveries = discovery::resolve(defs, &self)?;
-        Ok(self)
-    }
-
-    /// These blueprints with `table` as their sparks, and every `Sparks`
-    /// part checked, each name resolved as a discovery's would be.
-    pub fn with_sparks(mut self, table: spark::SparkTable) -> Result<Self, BlueprintError> {
-        for blueprint in &self.resolved {
-            for def in &blueprint.components {
-                if let ComponentDef::Sparks(Sparks(entries)) = def {
-                    for entry in entries {
-                        spark::resolve(entry, &self)?;
-                    }
-                }
-            }
-        }
-        self.sparks = spark::resolve_table(table, &self)?;
-        Ok(self)
-    }
-
-    pub(crate) fn sparks(&self) -> &BTreeMap<crate::base::skill::Domain, Vec<spark::Gift>> {
-        &self.sparks
-    }
-
-    /// Set after the discoveries: every skill requirement of each, and every
-    /// style invention, needs a thought (`thought::resolve`).
-    pub fn with_thoughts(
-        mut self,
-        def: crate::base::thought::ThoughtsDef,
-    ) -> Result<Self, BlueprintError> {
-        self.thoughts = crate::base::thought::resolve(def, &self)?;
-        Ok(self)
-    }
-
-    pub(crate) fn thoughts(&self) -> &crate::base::thought::Thoughts {
-        &self.thoughts
-    }
-
-    /// Set after the skills and blueprints: every skill, proficiency, style
-    /// and principle needs an explanation (`explain::resolve`).
-    pub fn with_explanations(
-        mut self,
-        def: crate::base::explain::ExplanationsDef,
-    ) -> Result<Self, BlueprintError> {
-        self.explanations = crate::base::explain::resolve(def, &self)?;
-        Ok(self)
-    }
-
-    pub fn explanations(&self) -> &crate::base::explain::Explanations {
-        &self.explanations
-    }
-
     /// Every sprite a blueprint names must be in `tiles`.
     pub fn with_tiles(mut self, tiles: Tiles) -> Result<Self, BlueprintError> {
         for blueprint in &self.resolved {
@@ -1305,23 +944,6 @@ impl Blueprints {
                 }
             }
         }
-        for discovery in &self.discoveries {
-            if let Some(key) = discovery.phase.as_ref().filter(|key| !known(key)) {
-                return bad(format!(
-                    "discovery {:?} needs no phase {key:?}",
-                    discovery.name
-                ));
-            }
-        }
-        if let Some(key) = self
-            .sparks
-            .values()
-            .flatten()
-            .filter_map(spark::Gift::phase)
-            .find(|key| !known(key))
-        {
-            return bad(format!("a spark needs no phase {key:?}"));
-        }
         self.phases = phases;
         Ok(self)
     }
@@ -1378,14 +1000,6 @@ impl Blueprints {
             .map(|(key, dungeon)| (key.as_str(), dungeon))
     }
 
-    /// The explanation of the style or proficiency whose things are called
-    /// `noun` (entities keep no link to their blueprint, only their `Name`).
-    pub(crate) fn explanation_of(&self, noun: &str) -> Option<&str> {
-        self.all()
-            .filter(|(_, blueprint)| blueprint.noun() == Some(noun))
-            .find_map(|(id, _)| self.explanations().blueprint(id))
-    }
-
     /// Every blueprint, in id (name) order.
     pub(crate) fn all(&self) -> impl Iterator<Item = (BlueprintId, &ResolvedBlueprint)> {
         (0..)
@@ -1397,10 +1011,6 @@ impl Blueprints {
     /// by name.
     pub fn first_dungeon(&self) -> Option<&str> {
         self.dungeons.keys().next().map(String::as_str)
-    }
-
-    pub(crate) fn discoveries(&self) -> &[Discovery] {
-        &self.discoveries
     }
 
     pub fn id(&self, name: &str) -> Option<BlueprintId> {
@@ -2089,8 +1699,9 @@ mod tests {
             marked.components.push(ComponentDef::Ability);
             Blueprints::resolve_with(raw, skills())
                 .and_then(|blueprints| {
-                    blueprints.with_discoveries(
-                        crate::content::table::<discovery::DiscoveryDefs>(&data)
+                    crate::base::discovery::with_discoveries(
+                        blueprints,
+                        crate::content::table::<crate::base::discovery::DiscoveryDefs>(&data)
                             .unwrap()
                             .0,
                     )
@@ -2141,7 +1752,7 @@ mod tests {
 
     #[test]
     fn loads_the_data_directory() {
-        let blueprints = Blueprints::load(&data_dir()).expect("data should load");
+        let blueprints = crate::testkit::load(&data_dir()).expect("data should load");
         for name in [
             "Bleeding",
             "Creature",
@@ -2391,7 +2002,7 @@ mod tests {
 
     #[test]
     fn equipment_is_spawned_and_attached() {
-        let blueprints = Blueprints::load(&data_dir()).unwrap();
+        let blueprints = crate::testkit::load(&data_dir()).unwrap();
         let mut scratch = Scratch::new();
         let goblin = scratch
             .spawn(&blueprints, blueprints.id("Goblin").unwrap())
@@ -2409,7 +2020,7 @@ mod tests {
 
     #[test]
     fn a_followed_style_is_spawned_attached_and_found() {
-        let blueprints = Blueprints::load(&data_dir()).unwrap();
+        let blueprints = crate::testkit::load(&data_dir()).unwrap();
         let mut scratch = Scratch::new();
         let soldier = scratch
             .spawn(&blueprints, blueprints.id("LoneSoldier").unwrap())
@@ -2424,6 +2035,6 @@ mod tests {
 
     #[test]
     fn missing_directory_is_an_error() {
-        assert!(Blueprints::load(&data_dir().join("does-not-exist")).is_err());
+        assert!(crate::assembly::content::load(&data_dir().join("does-not-exist")).is_err());
     }
 }

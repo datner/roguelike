@@ -9,7 +9,7 @@ use serde::Deserialize;
 
 use crate::base::action::{Action, Asked, On, Rules};
 use crate::base::blueprint::{BlueprintError, BlueprintId};
-use crate::base::blueprints::ComponentDef;
+use crate::base::blueprints::{Blueprints, ComponentDef};
 use crate::base::components::{Name, School};
 use crate::base::damage_type::{Armor, DamageTypeId};
 use crate::base::entity::{
@@ -236,7 +236,7 @@ pub(crate) fn shaped(
 #[cfg(test)]
 pub(crate) fn fit_table(blueprints: &crate::base::blueprints::Blueprints) -> String {
     let mut table = String::new();
-    for recipe in blueprints.recipes() {
+    for recipe in crate::base::craft::recipe_defs(blueprints) {
         for slot in &recipe.slots {
             let mut names: Vec<&str> = blueprints
                 .all()
@@ -324,6 +324,307 @@ impl crate::content::Table for Crafting {
     }
 }
 
+/// The properties, in `data/properties.ron`'s order; empty without crafting.
+pub fn property_defs(blueprints: &Blueprints) -> &[PropertyDef] {
+    blueprints
+        .table::<Crafting>()
+        .map_or(&[], |crafting| &crafting.properties)
+}
+
+pub fn stock_defs(blueprints: &Blueprints) -> &[StockDef] {
+    blueprints
+        .table::<Crafting>()
+        .map_or(&[], |crafting| &crafting.stocks)
+}
+
+/// The recipes, in `data/recipes.ron`'s order; a craft names one by index.
+pub fn recipe_defs(blueprints: &Blueprints) -> &[RecipeDef] {
+    blueprints
+        .table::<Crafting>()
+        .map_or(&[], |crafting| &crafting.recipes)
+}
+
+/// The assembly's load step for crafting: checked against `blueprints`
+/// (with their discoveries and sparks already set), then kept in their
+/// tables.
+pub(crate) fn check(
+    blueprints: &mut Blueprints,
+    content: &crate::content::Content,
+) -> Result<(), BlueprintError> {
+    let crafting = content.require::<Crafting>()?.clone();
+    validate(blueprints, &crafting)?;
+    blueprints.insert_table(crafting);
+    Ok(())
+}
+
+/// `blueprints` with `crafting`, checked as a load checks it.
+pub fn with_crafting(
+    mut blueprints: Blueprints,
+    crafting: Crafting,
+) -> Result<Blueprints, BlueprintError> {
+    validate(&blueprints, &crafting)?;
+    blueprints.insert_table(crafting);
+    Ok(blueprints)
+}
+
+/// `crafting`, unchecked: for tests that build recipes inline.
+#[cfg(test)]
+pub(crate) fn with_crafting_unchecked(
+    mut blueprints: Blueprints,
+    crafting: Crafting,
+) -> Blueprints {
+    blueprints.insert_table(crafting);
+    blueprints
+}
+
+/// Every name crafting uses exists: a material's properties, a yield's
+/// blueprint (at a chance no more than certain), a recipe's product and
+/// the properties its slots need, and the recipes a creature knows; and
+/// no recipe has more than `MAX_SLOTS` slots. So none fails during
+/// play.
+fn validate(blueprints: &Blueprints, crafting: &Crafting) -> Result<(), BlueprintError> {
+    let resolved = || blueprints.all().map(|(_, blueprint)| blueprint);
+    let bad = |why: String| Err(BlueprintError::BadCraft(why));
+    let properties = &crafting.properties;
+    let property = |name: &String| properties.iter().any(|known| &known.name == name);
+    for give in properties.iter().flat_map(|p| &p.gives) {
+        if let Give::Rider(effect) = give
+            && blueprints.id(effect).is_none()
+        {
+            return bad(format!("a property's rider is unknown {effect:?}"));
+        }
+    }
+    for recipe in &crafting.recipes {
+        if let Some(shaping) = &recipe.shapes {
+            if !recipe.makes.is_empty() {
+                return bad(format!("recipe {:?} both makes and shapes", recipe.name));
+            }
+            if recipe.slots.len() != 1 {
+                return bad(format!(
+                    "recipe {:?} works one thing, not {}",
+                    recipe.name,
+                    recipe.slots.len()
+                ));
+            }
+            if !crafting
+                .stocks
+                .iter()
+                .any(|known| known.name == shaping.into)
+            {
+                return bad(format!(
+                    "recipe {:?} shapes into unknown stock {:?}",
+                    recipe.name, shaping.into
+                ));
+            }
+            if shaping.yields.0 == 0 || shaping.yields.0 > shaping.yields.1 {
+                return bad(format!(
+                    "recipe {:?} yields {} to {}",
+                    recipe.name, shaping.yields.0, shaping.yields.1
+                ));
+            }
+            for blueprint in resolved() {
+                let material = blueprint
+                    .components
+                    .iter()
+                    .any(|def| matches!(def, ComponentDef::Material(_)));
+                if material
+                    && fits(recipe, &recipe.slots[0], &Fitting::of_blueprint(blueprint))
+                    && shaped(blueprints, &blueprint.name, &shaping.into).is_none()
+                {
+                    return bad(format!(
+                        "{:?} has no {:?} to be worked into",
+                        blueprint.name, shaping.into
+                    ));
+                }
+            }
+        } else if blueprints.id(&recipe.makes).is_none() {
+            return bad(format!(
+                "recipe {:?} makes unknown {:?}",
+                recipe.name, recipe.makes
+            ));
+        }
+        if recipe.slots.is_empty() || recipe.slots.len() > MAX_SLOTS {
+            return bad(format!(
+                "recipe {:?} has {} slots, not 1 to {}",
+                recipe.name,
+                recipe.slots.len(),
+                MAX_SLOTS
+            ));
+        }
+        if let Some(skill) = recipe
+            .skills
+            .iter()
+            .find(|s| blueprints.skills().id(s).is_none())
+        {
+            return bad(format!(
+                "recipe {:?} uses unknown skill {skill:?}",
+                recipe.name
+            ));
+        }
+        if let Some(need) = recipe
+            .slots
+            .iter()
+            .flat_map(|s| &s.needs)
+            .find(|n| !property(n))
+        {
+            return bad(format!(
+                "recipe {:?} needs unknown property {need:?}",
+                recipe.name
+            ));
+        }
+        if let Some(role) = &recipe.named_by
+            && !recipe.slots.iter().any(|s| &s.role == role)
+        {
+            return bad(format!(
+                "recipe {:?} is named by unknown slot {role:?}",
+                recipe.name
+            ));
+        }
+        if recipe.slots.iter().any(|s| s.stocks.is_empty()) {
+            return bad(format!(
+                "recipe {:?} has a slot that takes no stock",
+                recipe.name
+            ));
+        }
+        if let Some(stock) = recipe
+            .slots
+            .iter()
+            .flat_map(|s| &s.stocks)
+            .find(|s| !crafting.stocks.iter().any(|known| &known.name == *s))
+        {
+            return bad(format!(
+                "recipe {:?} takes unknown stock {stock:?}",
+                recipe.name
+            ));
+        }
+    }
+    let recipe_known = |name: &String| crafting.recipes.iter().any(|recipe| &recipe.name == name);
+    for blueprint in resolved() {
+        for def in &blueprint.components {
+            if let ComponentDef::Workable(workable) = def
+                && let Some((method, _)) = workable.0.iter().find(|(method, _)| {
+                    !crafting.recipes.iter().any(|recipe| {
+                        recipe
+                            .shapes
+                            .as_ref()
+                            .is_some_and(|shaping| &shaping.method == method)
+                    })
+                })
+            {
+                return bad(format!(
+                    "{:?} is workable by unknown method {method:?}",
+                    blueprint.name
+                ));
+            }
+        }
+    }
+    for recipe in &crafting.recipes {
+        if let Some(shaping) = &recipe.shapes {
+            let named = resolved().any(|blueprint| {
+                blueprint.components.iter().any(|def| {
+                    matches!(def, ComponentDef::Workable(w)
+                        if w.0.iter().any(|(m, _)| m == &shaping.method))
+                })
+            });
+            if !named {
+                return bad(format!(
+                    "recipe {:?} works by {:?}, which nothing is workable by",
+                    recipe.name, shaping.method
+                ));
+            }
+        }
+    }
+    if let Some(name) = crate::base::spark::sparks(blueprints)
+        .values()
+        .flatten()
+        .filter_map(crate::base::spark::Gift::recipe)
+        .find(|name| !recipe_known(name))
+    {
+        return bad(format!("a spark grants unknown recipe {name:?}"));
+    }
+    for discovery in crate::base::discovery::discoveries(blueprints) {
+        if let crate::base::discovery::Granted::Recipe(name) = &discovery.grants
+            && !recipe_known(name)
+        {
+            return bad(format!(
+                "discovery {:?} grants unknown recipe {name:?}",
+                discovery.name
+            ));
+        }
+    }
+    for blueprint in resolved() {
+        for def in &blueprint.components {
+            match def {
+                ComponentDef::Salvage(salvage) => {
+                    if let Some(recipe) = salvage.recipe.as_ref().filter(|r| !recipe_known(r)) {
+                        return bad(format!(
+                            "{:?} teaches unknown recipe {recipe:?}",
+                            blueprint.name
+                        ));
+                    }
+                    if let Some(part) = salvage.returns.iter().find(|p| blueprints.id(p).is_none())
+                    {
+                        return bad(format!("{:?} returns unknown {part:?}", blueprint.name));
+                    }
+                }
+                ComponentDef::Recipes(known) => {
+                    for name in &known.0 {
+                        if !crafting.recipes.iter().any(|recipe| &recipe.name == name) {
+                            return bad(format!(
+                                "{:?} knows unknown recipe {name:?}",
+                                blueprint.name
+                            ));
+                        }
+                    }
+                }
+                ComponentDef::Material(material) => {
+                    for property in &material.0 {
+                        if !properties.iter().any(|known| &known.name == property) {
+                            return bad(format!(
+                                "{:?} has unknown property {property:?}",
+                                blueprint.name
+                            ));
+                        }
+                    }
+                    if !blueprint
+                        .components
+                        .iter()
+                        .any(|def| matches!(def, ComponentDef::Stock(_)))
+                    {
+                        return bad(format!("{:?} is a material with no stock", blueprint.name));
+                    }
+                }
+                ComponentDef::Stock(stock) => {
+                    if !crafting.stocks.iter().any(|known| known.name == stock.0) {
+                        return bad(format!(
+                            "{:?} has unknown stock {:?}",
+                            blueprint.name, stock.0
+                        ));
+                    }
+                }
+                ComponentDef::Yields(yields) => {
+                    for entry in &yields.0 {
+                        if blueprints.id(&entry.blueprint).is_none() {
+                            return bad(format!(
+                                "{:?} yields unknown {:?}",
+                                blueprint.name, entry.blueprint
+                            ));
+                        }
+                        if entry.chance_bp > 10_000 {
+                            return bad(format!(
+                                "{:?} yields {:?} at over 10000 bp",
+                                blueprint.name, entry.blueprint
+                            ));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    Ok(())
+}
+
 fn read_list<T: serde::de::DeserializeOwned>(
     src: &dyn crate::content::Source,
     path: &str,
@@ -348,7 +649,7 @@ pub(crate) fn ready(
     recipe: u32,
     chosen: [Option<Entity>; MAX_SLOTS],
 ) -> Result<Ready, String> {
-    let recipes = state.blueprints.recipes();
+    let recipes = crate::base::craft::recipe_defs(&state.blueprints);
     let Some(def) = usize::try_from(recipe).ok().and_then(|i| recipes.get(i)) else {
         return Err("There is no such recipe.".into());
     };
@@ -441,7 +742,7 @@ pub fn recipes(state: &GameState) -> Vec<RecipeView> {
         .map(|known| known.0.clone())
         .unwrap_or_default();
     let mut views: Vec<RecipeView> = (0..)
-        .zip(state.blueprints.recipes())
+        .zip(crate::base::craft::recipe_defs(&state.blueprints))
         .filter(|(_, def)| known.contains(&def.name))
         .filter_map(|(index, _)| recipe(state, index, [None; MAX_SLOTS]))
         .collect();
@@ -455,10 +756,8 @@ pub fn recipe(
     index: u32,
     chosen: [Option<ItemRef>; MAX_SLOTS],
 ) -> Option<RecipeView> {
-    let def = state
-        .blueprints
-        .recipes()
-        .get(usize::try_from(index).ok()?)?;
+    let def =
+        crate::base::craft::recipe_defs(&state.blueprints).get(usize::try_from(index).ok()?)?;
 
     let player = state.player;
     let carried = holding::carried(state.reads(), player);
@@ -701,7 +1000,7 @@ pub(crate) fn craft_resolve(
     };
     let Some(def) = usize::try_from(ready.recipe)
         .ok()
-        .and_then(|i| r.state().blueprints.recipes().get(i))
+        .and_then(|i| crate::base::craft::recipe_defs(&r.state().blueprints).get(i))
         .cloned()
     else {
         return;
@@ -893,9 +1192,7 @@ pub(crate) fn make(
     let gives: Vec<Give> = properties_of(state, materials)
         .iter()
         .filter_map(|name| {
-            state
-                .blueprints
-                .properties()
+            crate::base::craft::property_defs(&state.blueprints)
                 .iter()
                 .find(|p| &p.name == name)
         })
@@ -946,9 +1243,7 @@ pub(crate) fn make_resolve(
     let gives: Vec<Give> = properties_of(r.state(), materials)
         .iter()
         .filter_map(|name| {
-            r.state()
-                .blueprints
-                .properties()
+            crate::base::craft::property_defs(&r.state().blueprints)
                 .iter()
                 .find(|p| &p.name == name)
         })
@@ -1209,7 +1504,7 @@ mod tests {
 
     /// The real data, the player a learner in the bare room.
     fn learner() -> GameState {
-        let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let data = crate::testkit::blueprints();
         let mut state = crate::base::state::tests::bare_state_with(data);
         let player = state.player;
         state.give(player, crate::entity::Learner);
@@ -1492,9 +1787,7 @@ mod tests {
     #[test]
     fn a_discovery_can_grant_a_recipe() {
         let mut state = learner();
-        let Some(discovery) = state
-            .blueprints
-            .discoveries()
+        let Some(discovery) = crate::base::discovery::discoveries(&state.blueprints)
             .iter()
             .find_map(|d| match &d.grants {
                 crate::discovery::Granted::Recipe(recipe) => {
@@ -1543,20 +1836,20 @@ mod tests {
     #[test]
     fn a_name_crafting_uses_that_names_nothing_fails_to_load() {
         let data = crate::testkit::data();
-        let blueprints = crate::blueprint::Blueprints::load(&data).unwrap();
+        let blueprints = crate::testkit::load(&data).unwrap();
         let shipped = Crafting {
-            stocks: blueprints.stocks().to_vec(),
-            properties: blueprints.properties().to_vec(),
-            recipes: blueprints.recipes().to_vec(),
+            stocks: crate::base::craft::stock_defs(&blueprints).to_vec(),
+            properties: crate::base::craft::property_defs(&blueprints).to_vec(),
+            recipes: crate::base::craft::recipe_defs(&blueprints).to_vec(),
         };
-        assert!(blueprints.clone().with_crafting(shipped.clone()).is_ok());
+        assert!(crate::base::craft::with_crafting(blueprints.clone(), shipped.clone()).is_ok());
         let no_properties = Crafting {
             properties: Vec::new(),
             ..shipped.clone()
         };
         assert!(
             matches!(
-                blueprints.clone().with_crafting(no_properties),
+                crate::base::craft::with_crafting(blueprints.clone(), no_properties),
                 Err(BlueprintError::BadCraft(_))
             ),
             "materials and recipes name properties no longer listed"
@@ -1576,7 +1869,7 @@ mod tests {
             });
         if knows_one {
             assert!(
-                blueprints.clone().with_crafting(no_recipes).is_err(),
+                crate::base::craft::with_crafting(blueprints.clone(), no_recipes).is_err(),
                 "an origin knows a recipe no longer listed"
             );
         }
@@ -1585,11 +1878,11 @@ mod tests {
     #[test]
     fn a_material_without_a_stock_is_refused() {
         let data = crate::testkit::data();
-        let blueprints = crate::blueprint::Blueprints::load(&data).unwrap();
+        let blueprints = crate::testkit::load(&data).unwrap();
         let shipped = Crafting {
-            stocks: blueprints.stocks().to_vec(),
-            properties: blueprints.properties().to_vec(),
-            recipes: blueprints.recipes().to_vec(),
+            stocks: crate::base::craft::stock_defs(&blueprints).to_vec(),
+            properties: crate::base::craft::property_defs(&blueprints).to_vec(),
+            recipes: crate::base::craft::recipe_defs(&blueprints).to_vec(),
         };
         let ore = blueprints.clone().with_unchecked(
             "Ore",
@@ -1600,7 +1893,10 @@ mod tests {
             ],
         );
         assert!(
-            matches!(ore.with_crafting(shipped), Err(BlueprintError::BadCraft(_))),
+            matches!(
+                crate::base::craft::with_crafting(ore, shipped),
+                Err(BlueprintError::BadCraft(_))
+            ),
             "a material with no stock"
         );
     }
@@ -1608,11 +1904,11 @@ mod tests {
     #[test]
     fn an_unknown_stock_is_refused() {
         let data = crate::testkit::data();
-        let blueprints = crate::blueprint::Blueprints::load(&data).unwrap();
+        let blueprints = crate::testkit::load(&data).unwrap();
         let shipped = Crafting {
-            stocks: blueprints.stocks().to_vec(),
-            properties: blueprints.properties().to_vec(),
-            recipes: blueprints.recipes().to_vec(),
+            stocks: crate::base::craft::stock_defs(&blueprints).to_vec(),
+            properties: crate::base::craft::property_defs(&blueprints).to_vec(),
+            recipes: crate::base::craft::recipe_defs(&blueprints).to_vec(),
         };
         let ore = blueprints.clone().with_unchecked(
             "Ore",
@@ -1624,7 +1920,10 @@ mod tests {
             ],
         );
         assert!(
-            matches!(ore.with_crafting(shipped), Err(BlueprintError::BadCraft(_))),
+            matches!(
+                crate::base::craft::with_crafting(ore, shipped),
+                Err(BlueprintError::BadCraft(_))
+            ),
             "an unknown stock"
         );
     }
@@ -1654,7 +1953,7 @@ mod tests {
     /// `child`, the `Point` it is worked into.
     fn worked(methods: Vec<(String, u32)>, child: bool) -> crate::blueprint::Blueprints {
         let data = crate::testkit::data();
-        let base = crate::blueprint::Blueprints::load(&data).unwrap();
+        let base = crate::testkit::load(&data).unwrap();
         let base = base.with_unchecked(
             "Chunk",
             vec![
@@ -1683,11 +1982,11 @@ mod tests {
 
     /// The shipped crafting with `working_recipe` added last.
     fn working_crafting(blueprints: &crate::blueprint::Blueprints) -> Crafting {
-        let mut recipes = blueprints.recipes().to_vec();
+        let mut recipes = crate::base::craft::recipe_defs(blueprints).to_vec();
         recipes.push(working_recipe());
         Crafting {
-            stocks: blueprints.stocks().to_vec(),
-            properties: blueprints.properties().to_vec(),
+            stocks: crate::base::craft::stock_defs(blueprints).to_vec(),
+            properties: crate::base::craft::property_defs(blueprints).to_vec(),
             recipes,
         }
     }
@@ -1700,12 +1999,12 @@ mod tests {
         let mut recipe = working_recipe();
         recipe.skills = vec!["Dagger".into()];
         let crafting = Crafting {
-            stocks: blueprints.stocks().to_vec(),
-            properties: blueprints.properties().to_vec(),
+            stocks: crate::base::craft::stock_defs(&blueprints).to_vec(),
+            properties: crate::base::craft::property_defs(&blueprints).to_vec(),
             recipes: vec![recipe],
         };
         let mut state = bare_state();
-        state.blueprints = blueprints.with_crafting_unchecked(crafting);
+        state.blueprints = crate::base::craft::with_crafting_unchecked(blueprints, crafting);
         state.rngs.craft = rand_pcg::Pcg64::new(seed, crate::rng::stream::CRAFT);
         let player = state.player;
         state.give(player, Recipes(vec!["Knap".into()]));
@@ -1802,7 +2101,7 @@ mod tests {
     fn a_working_with_a_child_loads() {
         let blueprints = worked(vec![("knap".into(), 1)], true);
         let crafting = working_crafting(&blueprints);
-        assert!(blueprints.with_crafting(crafting).is_ok());
+        assert!(crate::base::craft::with_crafting(blueprints, crafting).is_ok());
     }
 
     #[test]
@@ -1811,7 +2110,7 @@ mod tests {
         let crafting = working_crafting(&blueprints);
         assert!(
             matches!(
-                blueprints.with_crafting(crafting),
+                crate::base::craft::with_crafting(blueprints, crafting),
                 Err(BlueprintError::BadCraft(_))
             ),
             "a material with no child to be worked into"
@@ -1825,7 +2124,7 @@ mod tests {
         crafting.recipes.last_mut().unwrap().makes = "Knife".into();
         assert!(
             matches!(
-                blueprints.with_crafting(crafting),
+                crate::base::craft::with_crafting(blueprints, crafting),
                 Err(BlueprintError::BadCraft(_))
             ),
             "a recipe that both makes and shapes"
@@ -1847,7 +2146,7 @@ mod tests {
             .method = "grind".into();
         assert!(
             matches!(
-                blueprints.with_crafting(crafting),
+                crate::base::craft::with_crafting(blueprints, crafting),
                 Err(BlueprintError::BadCraft(_))
             ),
             "a working nothing is workable by"
@@ -1860,7 +2159,7 @@ mod tests {
         let crafting = working_crafting(&blueprints);
         assert!(
             matches!(
-                blueprints.with_crafting(crafting),
+                crate::base::craft::with_crafting(blueprints, crafting),
                 Err(BlueprintError::BadCraft(_))
             ),
             "a material workable by a method no recipe names"
@@ -1878,7 +2177,7 @@ mod tests {
         });
         assert!(
             matches!(
-                blueprints.with_crafting(crafting),
+                crate::base::craft::with_crafting(blueprints, crafting),
                 Err(BlueprintError::BadCraft(_))
             ),
             "a working into a stock no stock list has"
@@ -1930,18 +2229,18 @@ mod tests {
     #[test]
     fn a_slot_with_no_stock_is_refused() {
         let data = crate::testkit::data();
-        let blueprints = crate::blueprint::Blueprints::load(&data).unwrap();
+        let blueprints = crate::testkit::load(&data).unwrap();
         let mut shiv = shiv();
         shiv.makes = "Knife".into();
         shiv.slots[0].stocks = Vec::new();
         let crafting = Crafting {
-            stocks: blueprints.stocks().to_vec(),
-            properties: blueprints.properties().to_vec(),
+            stocks: crate::base::craft::stock_defs(&blueprints).to_vec(),
+            properties: crate::base::craft::property_defs(&blueprints).to_vec(),
             recipes: vec![shiv],
         };
         assert!(
             matches!(
-                blueprints.with_crafting(crafting),
+                crate::base::craft::with_crafting(blueprints, crafting),
                 Err(BlueprintError::BadCraft(_))
             ),
             "a slot with no stock"
@@ -1951,18 +2250,18 @@ mod tests {
     #[test]
     fn a_slot_with_an_unknown_stock_is_refused() {
         let data = crate::testkit::data();
-        let blueprints = crate::blueprint::Blueprints::load(&data).unwrap();
+        let blueprints = crate::testkit::load(&data).unwrap();
         let mut shiv = shiv();
         shiv.makes = "Knife".into();
         shiv.slots[0].stocks = vec!["nonsense".into()];
         let crafting = Crafting {
-            stocks: blueprints.stocks().to_vec(),
-            properties: blueprints.properties().to_vec(),
+            stocks: crate::base::craft::stock_defs(&blueprints).to_vec(),
+            properties: crate::base::craft::property_defs(&blueprints).to_vec(),
             recipes: vec![shiv],
         };
         assert!(
             matches!(
-                blueprints.with_crafting(crafting),
+                crate::base::craft::with_crafting(blueprints, crafting),
                 Err(BlueprintError::BadCraft(_))
             ),
             "an unknown slot stock"
@@ -1985,11 +2284,14 @@ mod tests {
             })
             .to_vec();
         let known = Recipes(recipes.iter().map(|r| r.name.clone()).collect());
-        state.blueprints = state.blueprints.clone().with_crafting_unchecked(Crafting {
-            stocks: Vec::new(),
-            properties,
-            recipes,
-        });
+        state.blueprints = crate::base::craft::with_crafting_unchecked(
+            state.blueprints.clone(),
+            Crafting {
+                stocks: Vec::new(),
+                properties,
+                recipes,
+            },
+        );
         let player = state.player;
         state.give(player, known);
         let held = materials
@@ -2177,8 +2479,11 @@ mod tests {
     #[test]
     fn working_a_rare_material_can_inspire_and_a_common_one_never_does() {
         // A discovery from the real data whose skill requirements are met.
-        let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
-        let Some(discovery) = data.discoveries().iter().find(|d| d.phase.is_none()) else {
+        let data = crate::testkit::blueprints();
+        let Some(discovery) = crate::base::discovery::discoveries(&data)
+            .iter()
+            .find(|d| d.phase.is_none())
+        else {
             return;
         };
         let (name, requires) = (discovery.name.clone(), discovery.requires.clone());
@@ -2201,11 +2506,14 @@ mod tests {
                     gives: Vec::new(),
                 })
                 .to_vec();
-            state.blueprints = state.blueprints.clone().with_crafting_unchecked(Crafting {
-                stocks: Vec::new(),
-                properties,
-                recipes: vec![recipe],
-            });
+            state.blueprints = crate::base::craft::with_crafting_unchecked(
+                state.blueprints.clone(),
+                Crafting {
+                    stocks: Vec::new(),
+                    properties,
+                    recipes: vec![recipe],
+                },
+            );
             state.give(player, Recipes(vec!["Shiv".into()]));
             let edge: &[&str] = if rare { &["hard", "rare"] } else { &["hard"] };
             for props in [edge, &["flexible"][..]] {
@@ -2297,7 +2605,7 @@ mod tests {
 
     #[test]
     fn no_material_is_a_random_find() {
-        let blueprints = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let blueprints = crate::testkit::blueprints();
         let material = |id| {
             blueprints
                 .by_id(id)
@@ -2331,43 +2639,43 @@ mod tests {
             })
             .to_vec();
         let name = |n: &str| ComponentDef::Name(Name(n.into()));
-        state.blueprints = state
-            .blueprints
-            .clone()
-            .with_crafting_unchecked(Crafting {
+        state.blueprints = crate::base::craft::with_crafting_unchecked(
+            state.blueprints.clone(),
+            Crafting {
                 stocks: Vec::new(),
                 properties,
                 recipes: Vec::new(),
-            })
-            .with_unchecked(
-                "Reeling",
-                vec![
-                    name("reeling"),
-                    ComponentDef::OffBalance(crate::entity::OffBalance { bonus_pct: 50 }),
-                    ComponentDef::Duration(crate::entity::Duration(300)),
-                ],
-            )
-            .with_unchecked(
-                "Charm",
-                vec![
-                    name("charm"),
-                    ComponentDef::Item,
-                    ComponentDef::Armor(Armor::default()),
-                ],
-            )
-            .with_unchecked(
-                "Staff",
-                vec![
-                    name("staff"),
-                    ComponentDef::Item,
-                    ComponentDef::Focus(Focus {
-                        school: School::Arcane,
-                        range: 0,
-                        power: 0,
-                        damage: 0,
-                    }),
-                ],
-            );
+            },
+        )
+        .with_unchecked(
+            "Reeling",
+            vec![
+                name("reeling"),
+                ComponentDef::OffBalance(crate::entity::OffBalance { bonus_pct: 50 }),
+                ComponentDef::Duration(crate::entity::Duration(300)),
+            ],
+        )
+        .with_unchecked(
+            "Charm",
+            vec![
+                name("charm"),
+                ComponentDef::Item,
+                ComponentDef::Armor(Armor::default()),
+            ],
+        )
+        .with_unchecked(
+            "Staff",
+            vec![
+                name("staff"),
+                ComponentDef::Item,
+                ComponentDef::Focus(Focus {
+                    school: School::Arcane,
+                    range: 0,
+                    power: 0,
+                    damage: 0,
+                }),
+            ],
+        );
         let ids = materials
             .iter()
             .map(|&(called, props)| {
@@ -2520,20 +2828,23 @@ mod tests {
     #[test]
     fn naming_by_an_unknown_slot_is_refused() {
         let data = crate::testkit::data();
-        let blueprints = crate::blueprint::Blueprints::load(&data).unwrap();
+        let blueprints = crate::testkit::load(&data).unwrap();
         let shipped = Crafting {
-            stocks: blueprints.stocks().to_vec(),
-            properties: blueprints.properties().to_vec(),
-            recipes: blueprints.recipes().to_vec(),
+            stocks: crate::base::craft::stock_defs(&blueprints).to_vec(),
+            properties: crate::base::craft::property_defs(&blueprints).to_vec(),
+            recipes: crate::base::craft::recipe_defs(&blueprints).to_vec(),
         };
-        let mut recipe = blueprints.recipes()[0].clone();
+        let mut recipe = crate::base::craft::recipe_defs(&blueprints)[0].clone();
         recipe.named_by = Some("nonsense".into());
         assert!(
             matches!(
-                blueprints.with_crafting(Crafting {
-                    recipes: vec![recipe],
-                    ..shipped
-                }),
+                crate::base::craft::with_crafting(
+                    blueprints,
+                    Crafting {
+                        recipes: vec![recipe],
+                        ..shipped
+                    }
+                ),
                 Err(BlueprintError::BadCraft(_))
             ),
             "a recipe named by a slot it lacks"
@@ -2542,7 +2853,7 @@ mod tests {
 
     #[test]
     fn the_fit_table_is_current() {
-        let blueprints = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let blueprints = crate::testkit::blueprints();
         let table = fit_table(&blueprints);
         let path = crate::testkit::data().join("fits.txt");
         if std::env::var_os("UPDATE_FITS").is_some() {

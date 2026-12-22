@@ -173,7 +173,7 @@ mod tests {
         let mut saved = state();
         half_footwork(&mut saved);
         let text = game::save::to_ron(&saved).unwrap();
-        let blueprints = game::Blueprints::load(&crate::tests::data()).unwrap();
+        let blueprints = game::assembly::content::load(&crate::tests::data()).unwrap();
         let loaded = game::save::from_ron(&text, blueprints).unwrap();
         assert!(!game::ideas(&loaded).is_empty());
         let mut session = Session::new(loaded, "hero");

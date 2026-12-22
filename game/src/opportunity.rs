@@ -666,7 +666,7 @@ mod tests {
     /// opportunist sure to hit at (6, 5): the content holds `Held`,
     /// `OffBalance`, the skills and the player's bow and arrows.
     fn content_standoff() -> (GameState, Entity) {
-        let blueprints = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let blueprints = crate::assembly::content::load(&crate::testkit::data()).unwrap();
         let mut state = crate::state::tests::bare_state_with(blueprints);
         let player = state.player;
         state.give(player, Position { x: 5, y: 5 });

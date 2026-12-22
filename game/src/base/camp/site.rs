@@ -751,7 +751,7 @@ pub(crate) mod tests {
     #[test]
     fn the_shipped_camp_loads() {
         let data = crate::testkit::data();
-        let blueprints = Blueprints::load(&data).unwrap();
+        let blueprints = crate::testkit::load(&data).unwrap();
         let camp = blueprints.camp().expect("a camp ships");
         assert!(camp.entrances.iter().any(|(_, dungeon)| dungeon == "Caves"));
     }

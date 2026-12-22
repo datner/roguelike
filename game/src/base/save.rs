@@ -871,7 +871,7 @@ mod tests {
 
     fn data_blueprints() -> Blueprints {
         let dir = crate::testkit::data();
-        Blueprints::load(&dir).unwrap()
+        crate::testkit::load(&dir).unwrap()
     }
 
     /// A new game on the caves' first floor: the shipped content without

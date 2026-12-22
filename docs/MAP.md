@@ -27,6 +27,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/ammo.rs` (~400) — Ammunition handling (ADR 0013): which launcher is wielded, nocking an arrow, and the quiver. A nocked arrow is the only thing in its launcher's `Inventory`; a quiver's arrows are its `Inventory`, so both stay inert and are saved and despawned with their holder.
 - [module] `game/src/area.rs` (~200) — Which tiles a spell's `Shape` covers (ADR 0014): pure functions of the map, the caster's tile and the aimed tile, so a cast and its preview cover the same ground. Walls block. Tiles come nearest the centre first (ties by row, then column), which is also the order an area is animated in.
 - [module] `game/src/assembly/attack.rs` (~100) — (no module doc).
+- [module] `game/src/assembly/content.rs` (~100) — The list of every content table and the order the auxiliary tables are checked in: the assembly names every system, so the core loads its own tables and leaves the rest here (ADR 0042, superseding note; docs/plans/core-free.md, Decisions).
 - [module] `game/src/assembly/death.rs` (~100) — (no module doc).
 - [module] `game/src/assembly/mod.rs` (~100) — The assembly: routing, `GameState`'s constructors and the render, which name every system.
 - [module] `game/src/assembly/movement.rs` (~500) — (no module doc).
@@ -42,7 +43,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/attack.rs` (~100) — The bump payload. The rules that run its blows stay in `assembly::attack`, which re-exports this.
 - [module] `game/src/base/blow.rs` (~200) — How a blow resolved, as a value: its dice, odds, mods and outcome.
 - [module] `game/src/base/blueprint.rs` (~100) — The blueprint vocabulary core names: an id into the loaded set. The loader and the tables stay in `blueprint`, which re-exports this.
-- [module] `game/src/base/blueprints.rs` (~2400) — Data-driven entity definitions, loaded from `data/entities/*.ron`. A blueprint's name is its file stem. Inheritance is resolved once at load time, so spawning never walks the parent chain.
+- [module] `game/src/base/blueprints.rs` (~2000) — Data-driven entity definitions, loaded from `data/entities/*.ron`. A blueprint's name is its file stem. Inheritance is resolved once at load time, so spawning never walks the parent chain.
 - [module] `game/src/base/cache.rs` (~100) — The cache verbs' payloads. The rules that offer and take finds stay in `cache`, which re-exports these.
 - [module] `game/src/base/camp/building.rs` (~400) — Buildings and households as data (docs/specs/camp-generation.md, Data; ADR 0042): the catalogue the camp's generator builds from. Read from `data/camp/buildings/*.ron` and `data/camp/households.ron`, checked once against the blueprints at load, so a bad legend or a household that names a building nobody drew fails the load, never a placement.
 - [module] `game/src/base/camp/check.rs` (~500) — The checks of docs/specs/camp-generation.md (The checks), each a function returning `Result<(), Fault>`: run on every generated household before it is kept and by the tests over many seeds. A failure rejects a placement, never ships one. Checks 1, 2, 4, 5 and 6 judge one building as it is generated (a `Shell`, which still knows its core, pieces and gate); 3 and 9 judge what stands.
@@ -62,9 +63,9 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/command/mod.rs` (~300) — `Command` and `apply_commands`: the only place the world is mutated during play (ADR 0002).
 - [module] `game/src/base/command/tests.rs` (~1100) — (no module doc).
 - [module] `game/src/base/components.rs` (~200) — The entity components core names: plain data, no rules. The rules over them stay in `entity`, which re-exports these.
-- [module] `game/src/base/content.rs` (~600) — Content loads in one phase: each kind of content is a [`Table`] its module owns, a [`Loader`] builds the ones asked for (and what they need) once each from one [`Source`], and only the source touches the disk (ADR 0042).
+- [module] `game/src/base/content.rs` (~500) — Content loads in one phase: each kind of content is a [`Table`] its module owns, a [`Loader`] builds the ones asked for (and what they need) once each from one [`Source`], and only the source touches the disk (ADR 0042).
 - [module] `game/src/base/cost.rs` (~100) — Every action's energy cost, in one place so relative costs are reviewable. See ADR 0006 for the energy model.
-- [module] `game/src/base/craft.rs` (~2600) — Crafting (docs/plans/crafting.md): materials with properties, what creatures yield, and recipes over properties. Properties are listed in `data/properties.ron`, recipes in `data/recipes.ron`; a material names its own properties, and a product takes those of what went in.
+- [module] `game/src/base/craft.rs` (~2900) — Crafting (docs/plans/crafting.md): materials with properties, what creatures yield, and recipes over properties. Properties are listed in `data/properties.ron`, recipes in `data/recipes.ron`; a material names its own properties, and a product takes those of what went in.
 - [module] `game/src/base/curve.rs` (~100) — A number by floor (docs/plans/strata.md).
 - [module] `game/src/base/damage.rs` (~100) — The damage payload: what a `Damage` command carries and what its Consider asks. The rules over it (the `Verb` impl, handlers, armor sums) stay in `damage`, which re-exports these.
 - [module] `game/src/base/damage_type.rs` (~600) — How a blow or a spell harms (ADR 0012, 0037): a damage type is an entry in `data/damage.ron`, so a new one (psychic) is data, not code. Names in data and saves, `DamageTypeId`s at runtime (as skills, ADR 0017).
@@ -75,7 +76,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/entity.rs` (~1700) — Components: plain data stored in the hecs world. Behaviour lives in event handlers (see `event`) and in the command applier, never here.
 - [module] `game/src/base/equipment.rs` (~400) — Equipping items on body parts (Qud-style anatomy). An equipped item is in its owner's `Attachments` with `EquippedOn(part)`, so its parts take part in the owner's events; a carried one is in `Inventory` and inert.
 - [module] `game/src/base/event.rs` (~600) — Synchronous, typed event dispatch.
-- [module] `game/src/base/explain.rs` (~400) — Explanations (docs/plans/self-explaining.md): what each skill, proficiency, style and principle does, in their own data because they have no one home (skills in `skills.ron`, blueprints, `Does` in code). Load checks structure only (everything has one, nothing else does, none empty); the rules of voice are `words_keep_their_rules`, a test.
+- [module] `game/src/base/explain.rs` (~500) — Explanations (docs/plans/self-explaining.md): what each skill, proficiency, style and principle does, in their own data because they have no one home (skills in `skills.ron`, blueprints, `Does` in code). Load checks structure only (everything has one, nothing else does, none empty); the rules of voice are `words_keep_their_rules`, a test.
 - [module] `game/src/base/explore.rs` (~100) — What auto-explore does, a player setting saved with the game.
 - [module] `game/src/base/find.rs` (~600) — The find table (docs/plans/finds.md, Decisions): everything that can lie about, one entry each, rolled by rarity through `rarity::roll`. A floor's unnamed scatter asks it "what is found here"; a cache and a guardian's hoard will ask the same question.
 - [module] `game/src/base/floor.rs` (~100) — What is laid on this floor, as saved.
@@ -109,7 +110,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/side.rs` (~100) — Who fights whom (ADR 0015). Until there are factions there are two sides: hostile creatures and the player's. A summon is on its owner's side, so a goblin shaman's summons are hostile and the player's fight for them.
 - [module] `game/src/base/skill.rs` (~100) — The skill vocabulary the closed lists name: a skill's id and its domain. The book that hands the ids out and every rule over them stay in `skill`, which re-exports these.
 - [module] `game/src/base/skill_book.rs` (~1500) — Skills (ADR 0017): how well a creature does what it does, grown by doing it. Skills are flat, overlapping tags listed in `data/skills.ron`; one action uses several at once, and its level is their weighted average. Only XP is stored; levels are derived, so the curve can change freely.
-- [module] `game/src/base/spark.rs` (~300) — What a spark brings (docs/plans/sparks.md, Decisions): a spark entry is a grant and its requirements, listed per domain in `data/sparks.ron` and on the `Sparks` part of creatures, items, styles and spells. A grant goes through discovery's granting, so a technique or style arrives exactly as a discovered one does.
+- [module] `game/src/base/spark.rs` (~400) — What a spark brings (docs/plans/sparks.md, Decisions): a spark entry is a grant and its requirements, listed per domain in `data/sparks.ron` and on the `Sparks` part of creatures, items, styles and spells. A grant goes through discovery's granting, so a technique or style arrives exactly as a discovered one does.
 - [module] `game/src/base/spawn.rs` (~100) — `Spawn`: what to create and where it goes (ADR 0008). The rules that register and place it stay in `spawn`, which re-exports these.
 - [module] `game/src/base/spawning.rs` (~100) — Spawning a blueprint's own parts and what it holds, into a bare `World`. They sit in `base` so their holding calls do (no function outside `base` takes `&mut World` for holding); the type stays in `blueprint` until 11b (`scripts/cut-edges.tsv`).
 - [module] `game/src/base/spell.rs` (~200) — What a cast costs and the price-taking payload, as values. The rules that price a cast and take it stay in `spell`, which re-exports these.
@@ -250,7 +251,7 @@ Layer 10: shared frontend logic, no drawing
 - [module] `front/src/session/tests.rs` (~1600) — (no module doc).
 - [module] `front/src/targeting.rs` (~500) — Throwing, casting and looking from the keyboard: a small list to pick what to throw or cast, then a cursor to pick where, and the look cursor. Pure state; what a shot would do comes from `game::aim`, what looking reveals from `game::inspect`, never worked out here.
 - [module] `front/src/text.rs` (~1400) — Text the player reads in panels, as rows of segments a frontend styles: the character sheet, the equipment list, an item's name. Built once here so every frontend says the same thing.
-- [module] `front/src/title.rs` (~500) — Between games: performing the title menu's file actions, starting a character's game (their save, or a new one) and saving it on the way out. Frontends show the messages these return.
+- [module] `front/src/title.rs` (~600) — Between games: performing the title menu's file actions, starting a character's game (their save, or a new one) and saving it on the way out. Frontends show the messages these return.
 
 ## gui
 
@@ -364,6 +365,7 @@ Layer 10: the campaign lab
 - documents [[bottoms]]
 - documents [[calibration]]
 - documents [[content-free-tests]]
+- documents [[core-free]]
 - documents [[crafting]]
 - documents [[darkness]]
 - documents [[dives]]

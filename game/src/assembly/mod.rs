@@ -1,6 +1,7 @@
 //! The assembly: routing, `GameState`'s constructors and the render, which name every system.
 
 pub(crate) mod attack;
+pub mod content;
 pub(crate) mod death;
 pub(crate) mod movement;
 mod new;

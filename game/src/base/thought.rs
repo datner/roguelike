@@ -60,6 +60,38 @@ impl crate::content::Table for ThoughtsDef {
     }
 }
 
+/// What an idea still lacks, in the character's words
+/// (`data/thoughts.ron`); none for content without them.
+pub(crate) fn thoughts(blueprints: &Blueprints) -> &Thoughts {
+    static NONE: Thoughts = Thoughts {
+        discoveries: BTreeMap::new(),
+        inventions: BTreeMap::new(),
+    };
+    blueprints.table::<Thoughts>().unwrap_or(&NONE)
+}
+
+/// The assembly's load step for thoughts, after the discoveries.
+pub(crate) fn check(
+    blueprints: &mut Blueprints,
+    content: &crate::content::Content,
+) -> Result<(), BlueprintError> {
+    let def = content.require::<ThoughtsDef>()?.clone();
+    *blueprints = with_thoughts(std::mem::take(blueprints), def)?;
+    Ok(())
+}
+
+/// `blueprints` with `def` as their thoughts, set after the discoveries:
+/// every skill requirement of each, and every style invention, needs a
+/// thought.
+pub fn with_thoughts(
+    mut blueprints: Blueprints,
+    def: ThoughtsDef,
+) -> Result<Blueprints, BlueprintError> {
+    let resolved = resolve(def, &blueprints)?;
+    blueprints.insert_table(resolved);
+    Ok(blueprints)
+}
+
 /// Resolves `def` against `blueprints`, whose discoveries are already set:
 /// every skill requirement of every discovery and every style invention has
 /// a thought, and every thought belongs to one. How a thought reads is
@@ -73,7 +105,7 @@ pub(crate) fn resolve(
     let skill_name = |id: SkillId| book.get(id).map_or("", |s| s.name.as_str());
     let mut thoughts = Thoughts::default();
 
-    for discovery in blueprints.discoveries() {
+    for discovery in crate::base::discovery::discoveries(blueprints) {
         let written = def.discoveries.get(&discovery.name);
         for &(skill, _) in &discovery.requires {
             let name = skill_name(skill);
@@ -89,8 +121,7 @@ pub(crate) fn resolve(
         }
     }
     for (discovery, written) in &def.discoveries {
-        let requires = blueprints
-            .discoveries()
+        let requires = crate::base::discovery::discoveries(blueprints)
             .iter()
             .find(|d| &d.name == discovery)
             .map(|d| &d.requires);
@@ -150,19 +181,20 @@ mod tests {
                 .map(|&(skill, thought)| (skill.to_string(), thought.to_string()))
                 .collect(),
         )]);
-        Blueprints::load(&data)
-            .unwrap()
-            .with_discoveries(vec![DiscoveryDef {
+        crate::base::discovery::with_discoveries(
+            crate::testkit::load(&data).unwrap(),
+            vec![DiscoveryDef {
                 name: "Odd".into(),
                 requires: vec![
                     Requirement::Skill("Dodge".into(), 1),
                     Requirement::Skill("Poise".into(), 1),
                 ],
                 grants: Grant::Proficiency("Footwork".into()),
-            }])
-            .and_then(|blueprints| blueprints.with_thoughts(def))
-            .map(|_| ())
-            .map_err(|err| err.to_string())
+            }],
+        )
+        .and_then(|blueprints| crate::base::thought::with_thoughts(blueprints, def))
+        .map(|_| ())
+        .map_err(|err| err.to_string())
     }
 
     #[test]
@@ -185,9 +217,7 @@ mod tests {
         let data = crate::testkit::data();
         let mut def = crate::content::table::<ThoughtsDef>(&data).unwrap();
         let (technique, _) = def.inventions.pop_first().unwrap();
-        let error = Blueprints::load(&data)
-            .unwrap()
-            .with_thoughts(def)
+        let error = crate::base::thought::with_thoughts(crate::testkit::load(&data).unwrap(), def)
             .map(|_| ())
             .unwrap_err()
             .to_string();

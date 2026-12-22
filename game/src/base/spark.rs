@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 
 use crate::base::blueprint::BlueprintError;
-use crate::base::blueprints::Blueprints;
+use crate::base::blueprints::{Blueprints, ComponentDef};
 use crate::base::discovery::{self, DiscoveryDef, Grant, Granted};
 use crate::base::skill::{Domain, SkillId};
 pub use crate::base::skill::{Requirement, SparkEntry, SparkGrant};
@@ -42,7 +42,7 @@ pub(crate) enum Given {
 }
 
 impl Gift {
-    /// A recipe this gives, for `with_crafting`'s check.
+    /// A recipe this gives, for `craft::check`.
     pub(crate) fn recipe(&self) -> Option<&String> {
         match &self.given {
             Given::Granted(_, Granted::Recipe(name)) => Some(name),
@@ -50,7 +50,7 @@ impl Gift {
         }
     }
 
-    /// The phase it must happen in, for `with_phases`' check.
+    /// The phase it must happen in, for `spark::check`.
     pub(crate) fn phase(&self) -> Option<&String> {
         self.phase.as_ref()
     }
@@ -70,6 +70,58 @@ impl crate::content::Table for SparkTable {
     ) -> Result<Self, BlueprintError> {
         crate::content::required(src, "sparks.ron")
     }
+}
+
+/// Each domain's spark entries (`data/sparks.ron`, docs/plans/sparks.md);
+/// empty for content without them.
+pub(crate) fn sparks(blueprints: &Blueprints) -> &BTreeMap<Domain, Vec<Gift>> {
+    static NONE: BTreeMap<Domain, Vec<Gift>> = BTreeMap::new();
+    blueprints
+        .table::<BTreeMap<Domain, Vec<Gift>>>()
+        .unwrap_or(&NONE)
+}
+
+/// The assembly's load step for sparks: every `Sparks` part checked, each
+/// name resolved as a discovery's would be (so after the discoveries), each
+/// phase one there is, then the table kept in `blueprints`' tables.
+pub(crate) fn check(
+    blueprints: &mut Blueprints,
+    content: &crate::content::Content,
+) -> Result<(), BlueprintError> {
+    let table = content.require::<SparkTable>()?.clone();
+    *blueprints = with_sparks(std::mem::take(blueprints), table)?;
+    let phases = blueprints.phases();
+    if let Some(key) = sparks(blueprints)
+        .values()
+        .flatten()
+        .filter_map(Gift::phase)
+        .find(|key| !phases.iter().any(|phase| &phase.key == *key))
+    {
+        return Err(BlueprintError::BadPhases(format!(
+            "a spark needs no phase {key:?}"
+        )));
+    }
+    Ok(())
+}
+
+/// `blueprints` with `table` as their sparks, and every `Sparks` part
+/// checked.
+pub fn with_sparks(
+    mut blueprints: Blueprints,
+    table: SparkTable,
+) -> Result<Blueprints, BlueprintError> {
+    for (_, blueprint) in blueprints.all() {
+        for def in &blueprint.components {
+            if let ComponentDef::Sparks(crate::base::entity::Sparks(entries)) = def {
+                for entry in entries {
+                    resolve(entry, &blueprints)?;
+                }
+            }
+        }
+    }
+    let resolved = resolve_table(table, &blueprints)?;
+    blueprints.insert_table(resolved);
+    Ok(blueprints)
 }
 
 /// Resolves one entry against `blueprints` through discovery's resolution,
@@ -248,7 +300,7 @@ mod tests {
         let player = state.player;
         // Every martial entry granted or out of reach: an untrained learner
         // meets only the first, unconditional technique.
-        let first = state.blueprints.sparks()[&Domain::Martial][0].clone();
+        let first = crate::base::spark::sparks(&state.blueprints)[&Domain::Martial][0].clone();
         bring(&mut state, player, Domain::Martial);
         assert!(crate::spark::holds(&state, player, &first));
         let held = crate::holding::attached(state.reads(), player).len();
@@ -284,7 +336,7 @@ mod tests {
             _ => true,
         });
         assert_eq!(fired, Some(Domain::Martial));
-        let first = state.blueprints.sparks()[&Domain::Martial][0].clone();
+        let first = crate::base::spark::sparks(&state.blueprints)[&Domain::Martial][0].clone();
         bring(&mut state, player, Domain::Martial);
         assert!(
             crate::spark::holds(&state, player, &first),

@@ -155,7 +155,7 @@ mod tests {
 
     fn small(builds: &[&str], seeds: u64, last: u32) -> (Blueprints, Bench) {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let blueprints = Blueprints::load(&root.join("../data")).unwrap();
+        let blueprints = game::assembly::content::load(&root.join("../data")).unwrap();
         let mut bench = load(root).unwrap();
         let first_scenario = bench.scenarios[0].name.clone();
         let only = Narrow {

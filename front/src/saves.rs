@@ -290,7 +290,7 @@ mod tests {
 
     fn blueprints() -> Blueprints {
         let dir = crate::tests::data();
-        Blueprints::load(&dir).unwrap()
+        game::assembly::content::load(&dir).unwrap()
     }
 
     fn state() -> GameState {

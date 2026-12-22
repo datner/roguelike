@@ -197,17 +197,19 @@ pub fn styles(state: &GameState) -> Vec<StyleView> {
                 name: noun(world, thing),
                 level: skill::level(skill::xp(world, state.player, style.skill)),
                 followed: followed.contains(&thing),
-                explains: state
-                    .blueprints
-                    .explanation_of(&noun(world, thing))
-                    .map(str::to_string),
+                explains: crate::base::explain::explanation_of(
+                    &state.blueprints,
+                    &noun(world, thing),
+                )
+                .map(str::to_string),
                 needs,
                 fit,
                 principles: style
                     .principles
                     .iter()
                     .map(|p| {
-                        let says = state.blueprints.explanations().principle(p.does);
+                        let says =
+                            crate::base::explain::explanations(&state.blueprints).principle(p.does);
                         (p.from_level, says.map(str::to_string))
                     })
                     .collect(),

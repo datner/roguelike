@@ -85,7 +85,7 @@ fn run() -> Result<(), String> {
     }
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let blueprints =
-        game::Blueprints::load(&root.join("../data")).map_err(|err| err.to_string())?;
+        game::assembly::content::load(&root.join("../data")).map_err(|err| err.to_string())?;
     let bench = bench::narrow(bench::load(root)?, &only)?;
     if full {
         // The report run: the dives at `full_seeds`, raw rows out; no doll rows or headlines yet.

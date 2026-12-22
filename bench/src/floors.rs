@@ -763,9 +763,10 @@ mod tests {
 
     #[test]
     fn an_after_build_with_no_start_build_in_the_run_is_an_error() {
-        let data =
-            Blueprints::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../data"))
-                .unwrap();
+        let data = game::assembly::content::load(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../data"),
+        )
+        .unwrap();
         let mut build = balance_build();
         build.after = Some(10);
         build.extends = Some("missing".into());

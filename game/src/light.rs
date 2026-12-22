@@ -1304,7 +1304,7 @@ mod tests {
 
     #[test]
     fn the_first_signs_blue_flame_shines_blue_on_the_ground_round_it() {
-        let blueprints = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let blueprints = crate::assembly::content::load(&crate::testkit::data()).unwrap();
         let mut state = crate::state::tests::bare_state_with(blueprints);
         let flame = state
             .spawn(crate::spawn::Spawn::blueprint("BlueFlame").at(20, 10))

@@ -1259,7 +1259,7 @@ mod tests {
     /// A bow and a quiver of arrows that roll 4, the real content (so an opening
     /// can be made), and a goblin at (4, 1).
     fn archery() -> (GameState, Entity) {
-        let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let data = crate::assembly::content::load(&crate::testkit::data()).unwrap();
         let mut state = crate::state::tests::bare_state_with(data);
         bow(&mut state);
         let quiver = quiver(&mut state);

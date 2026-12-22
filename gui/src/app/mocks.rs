@@ -100,7 +100,7 @@ struct Palette {
 impl Palette {
     fn load(key: &str) -> Self {
         let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/data");
-        let blueprints = game::Blueprints::load(&data).expect("data");
+        let blueprints = game::assembly::content::load(&data).expect("data");
         let phase = blueprints
             .phases()
             .iter()

@@ -198,7 +198,7 @@ fn a_spell_into_an_opening_pays_and_spends_it_and_the_next_cast_does_not() {
 /// A bare room with the real content and the real arcane lance, cast
 /// under a cooldown discipline of the test's own.
 fn real_lance() -> (GameState, Entity) {
-    let blueprints = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+    let blueprints = crate::assembly::content::load(&crate::testkit::data()).unwrap();
     let mut state = crate::state::tests::bare_state_with(blueprints);
     see_everything(&mut state);
     let player = state.player;
@@ -743,7 +743,7 @@ const HEAT_LIMIT: u32 = 6;
 /// Pyromancy in heat (2 a power, limit 6, a point cooled per 100 ticks),
 /// and a firebolt of `power` 2 (a price of 4).
 fn stoker() -> (GameState, Entity) {
-    let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+    let data = crate::assembly::content::load(&crate::testkit::data()).unwrap();
     let mut state = crate::state::tests::bare_state_with(data);
     see_everything(&mut state);
     let player = state.player;

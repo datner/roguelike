@@ -478,7 +478,7 @@ fn new_scatters_unfound_items_and_places_a_reachable_exit() {
 #[test]
 fn a_floor_logs_the_place_and_its_traces_in_one_line_the_same_each_time() {
     let enter = |seed| {
-        let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let data = crate::testkit::blueprints();
         let mut state = GameState::bare(seed, data).unwrap();
         // Camp is where a game starts; stand the player on the first dungeon's first floor
         // and fill it, as `dive::descend` does.
@@ -806,7 +806,7 @@ fn bg_at(state: &GameState, at: (i32, i32)) -> Rgb {
 }
 
 fn data_state() -> GameState {
-    let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+    let data = crate::testkit::blueprints();
     bare_state_with(data)
 }
 

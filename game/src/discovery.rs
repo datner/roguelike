@@ -34,7 +34,8 @@ pub fn proficiencies(state: &GameState) -> Vec<ProficiencyView> {
                 .trim_start_matches("the ")
                 .to_string();
             ProficiencyView {
-                explains: state.blueprints.explanation_of(&name).map(str::to_string),
+                explains: crate::base::explain::explanation_of(&state.blueprints, &name)
+                    .map(str::to_string),
                 facts: view::facts(state, thing),
                 name,
             }

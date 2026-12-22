@@ -99,7 +99,7 @@ fn health(state: &GameState, who: Entity) -> i32 {
 
 /// The real brute and a player beside it, from the data.
 fn brute_beside_player() -> (GameState, Entity) {
-    let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+    let data = crate::assembly::content::load(&crate::testkit::data()).unwrap();
     let mut state = crate::state::tests::bare_state_with(data);
     let brute = state
         .spawn(crate::spawn::Spawn::blueprint("GoblinBrute").at(2, 1))
@@ -353,7 +353,7 @@ fn a_shove_across_open_floor_staggers_a_wind_up_and_leaves_it_open() {
 
 #[test]
 fn a_trip_shows_at_least_nine_in_ten_to_hit_a_goblin() {
-    let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+    let data = crate::assembly::content::load(&crate::testkit::data()).unwrap();
     let mut state = crate::state::tests::bare_state_with(data);
     let goblin = state
         .spawn(crate::spawn::Spawn::blueprint("Goblin").at(2, 1))
@@ -1148,7 +1148,7 @@ fn an_effect_rider_applies_its_effect_on_a_hit() {
 #[test]
 fn a_trip_leaves_the_target_reeling_until_its_time_runs_out() {
     let data = crate::testkit::data();
-    let blueprints = crate::blueprint::Blueprints::load(&data).unwrap();
+    let blueprints = crate::assembly::content::load(&data).unwrap();
     let mut state = crate::state::tests::bare_state_with(blueprints);
     see_everything(&mut state);
     let player = state.player;
@@ -1737,7 +1737,7 @@ fn a_creature_never_sweeps_its_own_side() {
 /// A bare room with the real content: the real player, who learns.
 fn real() -> GameState {
     let data = crate::testkit::data();
-    let blueprints = crate::blueprint::Blueprints::load(&data).unwrap();
+    let blueprints = crate::assembly::content::load(&data).unwrap();
     let mut state = crate::state::tests::bare_state_with(blueprints);
     see_everything(&mut state);
     state
@@ -2056,7 +2056,7 @@ fn a_style_close_to_inventing_shows_in_the_journal() {
         thought: state
             .blueprints
             .id("Lunge")
-            .and_then(|lunge| state.blueprints.thoughts().of_invention(lunge))
+            .and_then(|lunge| crate::base::thought::thoughts(&state.blueprints).of_invention(lunge))
             .map(str::to_string),
     };
     assert!(idea.thought.is_some());

@@ -100,8 +100,7 @@ pub(crate) fn check(
             }
         }
         (None, Some(name)) => {
-            let Some(recipe) = blueprints
-                .recipes()
+            let Some(recipe) = crate::base::craft::recipe_defs(blueprints)
                 .iter()
                 .find(|recipe| &recipe.name == name)
             else {
@@ -173,9 +172,7 @@ pub(crate) fn make(
     if let Some(name) = &def.blueprint {
         return state.spawn(Spawn::blueprint(name).at(at.0, at.1)).ok();
     }
-    let recipe = state
-        .blueprints
-        .recipes()
+    let recipe = crate::base::craft::recipe_defs(&state.blueprints)
         .iter()
         .find(|recipe| Some(&recipe.name) == def.recipe.as_ref())?
         .clone();
@@ -498,11 +495,9 @@ mod tests {
         if with_shiv {
             table.push(entry("Shiv", "common"));
         }
-        state.blueprints = state
-            .blueprints
-            .clone()
-            .with_rarities(rarities())
-            .with_crafting_unchecked(Crafting {
+        state.blueprints = crate::base::craft::with_crafting_unchecked(
+            state.blueprints.clone().with_rarities(rarities()),
+            Crafting {
                 stocks: Vec::new(),
                 properties: vec![
                     property("hard", vec![]),
@@ -530,29 +525,30 @@ mod tests {
                     skills: Vec::new(),
                     difficulty: 0,
                 }],
-            })
-            .with_unchecked(
-                "Staff",
-                vec![
-                    name("staff"),
-                    ComponentDef::Item,
-                    ComponentDef::Focus(Focus {
-                        school: School::Arcane,
-                        range: 0,
-                        power: 0,
-                        damage: 0,
-                    }),
-                ],
-            )
-            .with_unchecked("Cinder", material(&["hard", "hot"]))
-            .with_unchecked("Withy", material(&["flexible"]))
-            .with_dungeons(std::collections::BTreeMap::from([(
-                "Test".to_string(),
-                dungeon,
-            )]))
-            .expect("dungeon loads")
-            .with_finds(table)
-            .expect("table loads");
+            },
+        )
+        .with_unchecked(
+            "Staff",
+            vec![
+                name("staff"),
+                ComponentDef::Item,
+                ComponentDef::Focus(Focus {
+                    school: School::Arcane,
+                    range: 0,
+                    power: 0,
+                    damage: 0,
+                }),
+            ],
+        )
+        .with_unchecked("Cinder", material(&["hard", "hot"]))
+        .with_unchecked("Withy", material(&["flexible"]))
+        .with_dungeons(std::collections::BTreeMap::from([(
+            "Test".to_string(),
+            dungeon,
+        )]))
+        .expect("dungeon loads")
+        .with_finds(table)
+        .expect("table loads");
         state
     }
 
@@ -605,8 +601,7 @@ mod tests {
         let mut seen = 0;
         for def in blueprints.finds().iter().filter(|def| def.recipe.is_some()) {
             let name = def.recipe.as_deref().unwrap_or_default();
-            let recipe = blueprints
-                .recipes()
+            let recipe = crate::base::craft::recipe_defs(&blueprints)
                 .iter()
                 .find(|recipe| recipe.name == name)
                 .expect("a checked recipe");

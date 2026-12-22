@@ -65,7 +65,7 @@ mod tests {
     /// A state on a bottom floor of the first dungeon (or floor 1 when `bottom` is false), in its
     /// first phase, with that phase's first guardian standing in view beside the player.
     fn guarded(bottom: bool) -> (GameState, String) {
-        let blueprints = crate::Blueprints::load(&crate::testkit::data()).unwrap();
+        let blueprints = crate::assembly::content::load(&crate::testkit::data()).unwrap();
         let mut state = GameState::bare(1, blueprints).unwrap();
         let dungeon_key = state.blueprints.first_dungeon().unwrap().to_string();
         let dungeon = state.blueprints.dungeon(&dungeon_key).unwrap().clone();
@@ -98,7 +98,7 @@ mod tests {
         assert!(state.kept.met_guardians.contains(&guardian));
         let mut record = crate::legacy::record(&state, "Ana");
         record.brought_home = vec!["Idol".into()];
-        let blueprints = crate::Blueprints::load(&crate::testkit::data()).unwrap();
+        let blueprints = crate::assembly::content::load(&crate::testkit::data()).unwrap();
         let next = GameState::new_in_lineage(1, blueprints, None, &[record]).unwrap();
         assert!(next.kept.met_guardians.contains(&guardian));
         assert!(next.kept.known_relics.contains("Idol"));

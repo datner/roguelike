@@ -943,7 +943,7 @@ fn sources(blueprints: &Blueprints, name: &str) -> Vec<String> {
             }
         }
     }
-    for discovery in blueprints.discoveries() {
+    for discovery in crate::base::discovery::discoveries(blueprints) {
         if matches!(discovery.grants, crate::discovery::Granted::Blueprint { id: granted, .. } if granted == id)
         {
             let needs: Vec<String> = discovery
