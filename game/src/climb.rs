@@ -40,12 +40,6 @@ fn refusal(state: &GameState, actor: Entity) -> Option<ReasonId> {
     (!below).then(|| reasons.own(NO_FLOOR_BELOW))
 }
 
-impl From<ClimbDown> for crate::command::Command {
-    fn from(verb: ClimbDown) -> Self {
-        crate::command::Command::ClimbDown(verb, None)
-    }
-}
-
 /// `ClimbDown`'s rules: everything but the Do is the verb's own.
 pub(crate) struct ClimbDownRules;
 

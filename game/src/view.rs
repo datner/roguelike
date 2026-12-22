@@ -8,8 +8,8 @@ use crate::cell::Rgb;
 use crate::combat::{Dice, strike};
 use crate::entity::{
     Ammo, Appearance, Armor, Body, Equippable, Health, Launcher, Lesson, Light, Name, Note,
-    PartKind, Projectile, Quiver, Scroll, Shape, Skills, SpawnSeq, Speed, Spell, Stats, Style,
-    Throwable, Weapon,
+    PartKind, Projectile, Quiver, Scroll, Shape, Skills, Speed, Spell, Stats, Style, Throwable,
+    Weapon,
 };
 use crate::equipment::equipped;
 use crate::holding;
@@ -56,21 +56,6 @@ pub fn underfoot(state: &GameState) -> Underfoot {
 }
 
 pub use crate::base::view::ItemRef;
-
-impl ItemRef {
-    pub(crate) fn of(reads: Reads<'_>, item: Entity) -> Option<Self> {
-        reads.part::<SpawnSeq>(item).map(|seq| Self(*seq))
-    }
-
-    /// The entity among `candidates` this refers to.
-    pub(crate) fn find(self, reads: Reads<'_>, candidates: &[Entity]) -> Option<Entity> {
-        candidates.iter().copied().find(|&item| {
-            reads
-                .part::<SpawnSeq>(item)
-                .is_some_and(|seq| *seq == self.0)
-        })
-    }
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ItemView {

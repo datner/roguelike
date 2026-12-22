@@ -404,35 +404,10 @@ pub(crate) fn open(state: &mut GameState, creature: Entity) -> Entity {
 // `spell`, `strike`, `damage` or `action` is touched: a case that needed it
 // would be a missing hook.
 
-use crate::action::{Action, Asked, On, Verb};
+use crate::action::{Action, Asked, On};
 use crate::cost;
 
-/// Marks food that has been eaten. `Eat`'s Do leaves the food in the world,
-/// so `Done<Eat>` still reaches it (a despawned entity has no holders).
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Eaten;
-
-/// The one verb a new kind of action takes: a type and its `impl Verb`, with
-/// a `Command` variant (`add-command`). `actor` eats `food`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Eat {
-    pub actor: Entity,
-    pub food: Entity,
-}
-
-impl Verb for Eat {
-    const NAME: &'static str = "Eat";
-    type Ask = ();
-    type Result = ();
-
-    fn actor(&self) -> Entity {
-        self.actor
-    }
-
-    fn participants(&self) -> [Option<Entity>; 2] {
-        [Some(self.actor), Some(self.food)]
-    }
-}
+pub(crate) use crate::base::testkit_verbs::{Eat, Eaten, Pass, Resist};
 
 impl Eat {
     pub(crate) fn on(&self, _state: &GameState) -> On {
@@ -450,42 +425,6 @@ crate::action::rules_with_act!(
     EatRules for Eat, |v, r, _action| {
     r.give(v.food, Eaten)
 });
-
-impl From<Eat> for crate::command::Command {
-    fn from(verb: Eat) -> Self {
-        crate::command::Command::Eat(verb, None)
-    }
-}
-
-/// What `Consider<Resist>` asks: the chance, out of 10 000, that it passes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Pass {
-    pub pass_bp: u32,
-}
-
-/// A check: `who` resists `against`. Its Do rolls (one draw on the combat
-/// stream, as a Consider may not draw) and reports whether it passed, so a
-/// part on `Done<Resist>` answers either way.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Resist {
-    pub who: Entity,
-    pub against: Entity,
-}
-
-impl Verb for Resist {
-    const NAME: &'static str = "Resist";
-    type Ask = Pass;
-    /// Whether it passed.
-    type Result = bool;
-
-    fn actor(&self) -> Entity {
-        self.who
-    }
-
-    fn participants(&self) -> [Option<Entity>; 2] {
-        [Some(self.who), Some(self.against)]
-    }
-}
 
 /// `Resist`'s rules: everything but the Do is the verb's own.
 pub(crate) struct ResistRules;
@@ -531,12 +470,6 @@ impl crate::action::Rules<Resist> for ResistRules {
             .combat
             .random_range(0..crate::effect::BASIS_POINTS)
             < u64::from(asked.ask.pass_bp)
-    }
-}
-
-impl From<Resist> for crate::command::Command {
-    fn from(verb: Resist) -> Self {
-        crate::command::Command::Resist(verb, None)
     }
 }
 

@@ -10,7 +10,6 @@ use crate::ammo;
 use crate::base::resolve::{Mutate, Resolve};
 use crate::cell::Rgb;
 use crate::combat::{Dice, Outcome, fire_strike, throw_strike};
-use crate::command::Command;
 use crate::cost;
 use crate::effect::BASIS_POINTS;
 use crate::entity::{Appearance, Dead, EquippedOn, FlightLook, Found, Health, Position, Throwable};
@@ -609,12 +608,6 @@ impl Rules<Land> for LandRules {
     }
 }
 
-impl From<Land> for Command {
-    fn from(verb: Land) -> Self {
-        Command::Land(verb, None)
-    }
-}
-
 /// The skills a shot or throw of `ready` uses, as its `Strike` will; none for
 /// one that cannot leave the hand.
 fn shot_skills(state: &GameState, ready: Option<Ready>) -> Vec<crate::skill::SkillId> {
@@ -630,24 +623,12 @@ fn shot_skills(state: &GameState, ready: Option<Ready>) -> Vec<crate::skill::Ski
 
 pub(crate) use crate::base::ranged::{Fire, Land, Throw};
 
-impl From<Throw> for Command {
-    fn from(verb: Throw) -> Self {
-        Command::Throw(verb, None)
-    }
-}
-
-impl From<Fire> for Command {
-    fn from(verb: Fire) -> Self {
-        Command::Fire(verb, None)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::cell::Rgb;
     use crate::combat;
-    use crate::command::{Move, Wait};
+    use crate::command::{Command, Move, Wait};
     use crate::entity::{AmmoKind, Armor, DamageTypeId, OnHit, OnHitEntry, Stat};
     use crate::fx::take_fx;
     use crate::input::PlayerAction;

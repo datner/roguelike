@@ -17,6 +17,7 @@ use crate::base::movement::Move;
 use crate::base::movement::Wait;
 
 pub(crate) mod bracket;
+mod froms;
 #[cfg(test)]
 pub(crate) mod tests;
 
@@ -141,9 +142,9 @@ pub(crate) enum Command {
     /// Test verbs (`testkit`, the proof that a new verb is contained): a
     /// creature eats; a creature resists another.
     #[cfg(test)]
-    Eat(crate::testkit::Eat, Option<Cause>),
+    Eat(crate::base::testkit_verbs::Eat, Option<Cause>),
     #[cfg(test)]
-    Resist(crate::testkit::Resist, Option<Cause>),
+    Resist(crate::base::testkit_verbs::Resist, Option<Cause>),
     Ride(verbs::Ride, Option<Cause>),
     Recharge(verbs::Recharge, Option<Cause>),
     Study(verbs::Study, Option<Cause>),

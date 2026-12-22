@@ -1,21 +1,9 @@
 # file count slice: orphan impls outside base/ and base test paths to a non-base module, per file
 # (game-split 13a; orphan_counts game/src). Each row's slice closes it; `+` when a file needs two.
-game/src/assembly/attack.rs 1 13d
-game/src/assembly/movement.rs 2 13d
 game/src/assembly/new.rs 1 13e
 game/src/assembly/populate.rs 1 13e
 game/src/assembly/route.rs 1 13e
-game/src/cache.rs 1 13b+13d
-game/src/climb.rs 1 13b+13d
-game/src/damage.rs 1 13d
-game/src/effect.rs 1 13d
-game/src/opportunity.rs 1 13d
-game/src/ranged.rs 3 13d
-game/src/spawn.rs 1 13d
-game/src/spell/mod.rs 2 13d
-game/src/strike.rs 1 13d
-game/src/testkit.rs 3 13d+13f
-game/src/view.rs 1 13d
+game/src/testkit.rs 2 13f
 game/src/base/blueprints.rs 8 13f
 game/src/base/camp/building.rs 3 13f
 game/src/base/camp/check.rs 6 13f
@@ -23,7 +11,6 @@ game/src/base/camp/lots.rs 1 13f
 game/src/base/camp/mod.rs 2 13f
 game/src/base/camp/site.rs 18 13f
 game/src/base/camp/wear.rs 1 13f
-game/src/base/command/mod.rs 2 13f
 game/src/base/command/tests.rs 39 13f
 game/src/base/craft.rs 96 13f
 game/src/base/damage_type.rs 2 13f

@@ -11,7 +11,7 @@ use crate::action::{Action, Asked, Cause, Exit, How, On, Reach, Rules};
 use crate::base::resolve::{Mutate, Resolve};
 use crate::blueprint::Blueprints;
 use crate::combat::{self, BlowMods, Odds, Outcome};
-use crate::command::{Command, DamageCause};
+use crate::command::DamageCause;
 use crate::damage::Damage;
 use crate::effect::BASIS_POINTS;
 use crate::entity::{Position, Reaches};
@@ -324,12 +324,6 @@ pub(crate) fn run_resolve(
     match r.state().turn.exit::<Strike>(id)? {
         Exit::Did(struck) => Some(struck),
         Exit::Refused(_) | Exit::Interrupted => None,
-    }
-}
-
-impl From<Strike> for Command {
-    fn from(verb: Strike) -> Self {
-        Command::Strike(verb, None)
     }
 }
 

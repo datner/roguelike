@@ -14,12 +14,6 @@ use crate::state::GameState;
 
 pub(crate) use crate::base::cache::Forfeit;
 
-impl From<Forfeit> for crate::command::Command {
-    fn from(verb: Forfeit) -> Self {
-        crate::command::Command::Forfeit(verb, None)
-    }
-}
-
 /// `Forfeit`'s rules: everything but the Do is the verb's own.
 pub(crate) struct ForfeitRules;
 

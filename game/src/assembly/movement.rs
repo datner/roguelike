@@ -358,18 +358,6 @@ impl Rules<Move> for MoveRules {
 
 rules_with_act!(WaitRules for Wait, |_v, _r, _action| {});
 
-impl From<Move> for Command {
-    fn from(verb: Move) -> Self {
-        Command::Move(verb, None)
-    }
-}
-
-impl From<Wait> for Command {
-    fn from(verb: Wait) -> Self {
-        Command::Wait(verb, None)
-    }
-}
-
 /// `try_move` through the applier's capability.
 fn try_move_resolve(
     r: &mut Resolve<'_>,

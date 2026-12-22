@@ -11,8 +11,6 @@ use crate::spell;
 use crate::state::GameState;
 use crate::verbs::Ride;
 
-use crate::command::Command;
-
 pub(crate) use crate::base::attack::Attack;
 
 pub(crate) struct AttackRules;
@@ -34,12 +32,6 @@ impl Rules<Attack> for AttackRules {
     fn ask(_verb: &Attack, _state: &GameState) {}
     fn act(v: Attack, r: &mut Resolve<'_>, action: &Action, _asked: Asked<()>) {
         attack_resolve(r, action, v.attacker, v.target)
-    }
-}
-
-impl From<Attack> for Command {
-    fn from(verb: Attack) -> Self {
-        Command::Attack(verb, None)
     }
 }
 

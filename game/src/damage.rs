@@ -8,7 +8,7 @@ use hecs::Entity;
 
 use crate::action::{Action, Asked, On, Rules};
 use crate::base::resolve::{Mutate, Resolve};
-use crate::command::{Command, DamageCause};
+use crate::command::DamageCause;
 use crate::entity::{Armor, DamageTypes, Health, Ripples};
 use crate::fx::{self, Fx};
 use crate::grammar::{Subject, capitalize};
@@ -154,12 +154,6 @@ impl Rules<Damage> for DamageRules {
 
         crate::health::hurt(r, target, cause, dealt);
         dealt
-    }
-}
-
-impl From<Damage> for Command {
-    fn from(verb: Damage) -> Self {
-        Command::Damage(verb, None)
     }
 }
 

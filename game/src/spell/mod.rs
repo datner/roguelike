@@ -181,12 +181,6 @@ impl Rules<Cast> for CastRules {
     }
 }
 
-impl From<Cast> for Command {
-    fn from(verb: Cast) -> Self {
-        Command::Cast(verb, None)
-    }
-}
-
 /// `Pay`'s rules: the Consider is the verb's own, the Do is here.
 pub(crate) struct PayRules;
 
@@ -253,12 +247,6 @@ impl Rules<Pay> for PayRules {
             .into(),
         };
         r.push(command);
-    }
-}
-
-impl From<Pay> for Command {
-    fn from(verb: Pay) -> Self {
-        Command::Pay(verb, None)
     }
 }
 

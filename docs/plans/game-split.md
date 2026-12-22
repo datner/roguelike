@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 11
+open_slices: 10
 ---
 
 # Plan: game-split
@@ -956,7 +956,7 @@ Writes: `game/src/strike.rs`, `game/src/base/strike.rs`, `game/src/assembly/atta
 
 Done when: `Verb` has no `on`, `cost` or `ask`; no `impl Verb`, `impl Strike`, `impl Dice`, `impl BlowMods` or `impl ExploreItems` is left outside base; test counts are unchanged; `scripts/check.sh units` passes with `orphans.tsv` lowered; `scripts/check.sh --changed` is green; committed.
 
-### 13d. Conversions, test verbs and plain moves into base — open (development)
+### 13d. Conversions, test verbs and plain moves into base — done (development)
 
 Needs: 13c
 

@@ -12,7 +12,7 @@ use hecs::Entity;
 use crate::action::{Action, Any, Asked, Attempt, Cause, Commit, On, Reach, Rules, Verb, VerbId};
 use crate::base::resolve::{Mutate, Resolve};
 use crate::combat::{Dice, Outcome};
-use crate::command::{Command, Move};
+use crate::command::Move;
 use crate::entity::{Dead, Does, Dozing, Fleeing, Held, Opportunist, Position, Timed};
 use crate::event::{EventRegistry, Side};
 use crate::grammar::Subject;
@@ -388,12 +388,6 @@ impl Rules<FreeBlow> for FreeBlowRules {
             crate::effect::unbalance_resolve(r, mover);
         }
         Some(struck)
-    }
-}
-
-impl From<FreeBlow> for Command {
-    fn from(verb: FreeBlow) -> Self {
-        Command::FreeBlow(verb, None)
     }
 }
 

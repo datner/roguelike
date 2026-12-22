@@ -26,7 +26,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/aim/tests.rs` (~300) — (no module doc).
 - [module] `game/src/ammo.rs` (~400) — Ammunition handling (ADR 0013): which launcher is wielded, nocking an arrow, and the quiver. A nocked arrow is the only thing in its launcher's `Inventory`; a quiver's arrows are its `Inventory`, so both stay inert and are saved and despawned with their holder.
 - [module] `game/src/area.rs` (~200) — Which tiles a spell's `Shape` covers (ADR 0014): pure functions of the map, the caster's tile and the aimed tile, so a cast and its preview cover the same ground. Walls block. Tiles come nearest the centre first (ties by row, then column), which is also the order an area is animated in.
-- [module] `game/src/assembly/attack.rs` (~200) — (no module doc).
+- [module] `game/src/assembly/attack.rs` (~100) — (no module doc).
 - [module] `game/src/assembly/death.rs` (~100) — (no module doc).
 - [module] `game/src/assembly/mod.rs` (~100) — The assembly: routing, `GameState`'s constructors and the render, which name every system.
 - [module] `game/src/assembly/movement.rs` (~500) — (no module doc).
@@ -57,6 +57,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/climb.rs` (~100) — The climb payload. The rules that refuse and resolve the climb stay in `climb`, which re-exports this.
 - [module] `game/src/base/combat.rs` (~200) — How a blow resolved, as a value. The blow's rules stay in `combat`, which re-exports this.
 - [module] `game/src/base/command/bracket.rs` (~500) — The bracket (ADR 0037) and the drain. The match from `Command` to its verb's rules is the assembly's and arrives as a `Routing` (game-split, Cutting the giant).
+- [module] `game/src/base/command/froms.rs` (~100) — Each verb payload's one conversion into `Command`. They live beside `Command` (the orphan rule keeps them in the crate that owns it) and are one-line constructors: a verb pushed bare has no cause yet.
 - [module] `game/src/base/command/mod.rs` (~300) — `Command` and `apply_commands`: the only place the world is mutated during play (ADR 0002).
 - [module] `game/src/base/command/tests.rs` (~1100) — (no module doc).
 - [module] `game/src/base/components.rs` (~200) — The entity components core names: plain data, no rules. The rules over them stay in `entity`, which re-exports these.
@@ -68,7 +69,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/discovery.rs` (~700) — Discovery (ADR 0018): combinations of skills that, once reached, inspire the learner with something new. Listed in `data/discoveries.ron`; checked only after a use with stakes, so a lesson never inspires.
 - [module] `game/src/base/dive.rs` (~100) — Where the player is: the place a dive put them.
 - [module] `game/src/base/dungeon.rs` (~2100) — Dungeons (docs/plans/dives.md): `data/dungeons/<Name>.ron`, one per themed dungeon: what it is called, what you hear arriving, how its floors are generated and what lives on them. Loaded and checked with the blueprints, so a missing name fails at load, never on a floor.
-- [module] `game/src/base/effect.rs` (~100) — Changes to an effect's duration, as a value. Applying one stays in `effect`.
+- [module] `game/src/base/effect.rs` (~100) — Changes to an effect's duration, as a value, and the arithmetic applying one.
 - [module] `game/src/base/entity.rs` (~1700) — Components: plain data stored in the hecs world. Behaviour lives in event handlers (see `event`) and in the command applier, never here.
 - [module] `game/src/base/equipment.rs` (~400) — Equipping items on body parts (Qud-style anatomy). An equipped item is in its owner's `Attachments` with `EquippedOn(part)`, so its parts take part in the owner's events; a carried one is in `Inventory` and inert.
 - [module] `game/src/base/event.rs` (~600) — Synchronous, typed event dispatch.
@@ -131,6 +132,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/telling/tell.rs` (~1800) — The planner and the realiser (docs/plans/telling.md, Decisions): a speaker picks an angle the facts support, the planner lays out the facts under its pulls, and the realiser words each (fact, role) with a fragment and joins them. It joins, it does not write: every word comes from a fragment or a connective.
 - [module] `game/src/base/telling/traces.rs` (~800) — A floor's traces (docs/plans/telling.md, A floor's arrival is observed): what a visitor notices of each family living on a floor, worded per family in `data/telling/traces/` and told on arrival by the visitor under an `Arrival` angle. `traces/_.ron` words any family that has no file of its own, naming nothing.
 - [module] `game/src/base/telling/words.rs` (~1000) — The content of telling (docs/plans/telling.md, Decisions): angles (`angles.ron`), the fragments that word each fact in each role (`fragments/<Key>.ron`), the connectives that join a clause to its sentence (`connectives.ron`) and which fact can cause which (`causes.ron`), all under `data/telling/`, checked when they load.
+- [module] `game/src/base/testkit_verbs.rs` (~100) — The test-only verbs `Command::Eat` and `Resist` carry: payloads and their `Verb` data, so the closed list names nothing outside `base`. Their rules (`EatRules`, `ResistRules`) stay in `testkit`.
 - [module] `game/src/base/thought.rs` (~200) — Thoughts (docs/plans/growth-felt.md): the character's own words for what a half-formed idea still lacks, one per skill requirement of a discovery and one per style invention. Listed in `data/thoughts.ron`, their own data because how a thing reads is its own concern (`game/CLAUDE.md`, One concern per part). A thought points at its requirement and never names it, load checks that each exists, `explain::words_keep_their_rules` the words.
 - [module] `game/src/base/tiles.rs` (~200) — Sprites (ADR 0023): `data/tiles.ron` names cells of an atlas image, one or more frames each, and which sprite each terrain uses; an `Appearance` names its sprite. Loaded and checked with the blueprints, so a missing name fails at load, never in play. Drawing them, and the clock that turns frames, is a frontend's.
 - [module] `game/src/base/time.rs` (~200) — Game time (ADR 0006): the global `Tick` clock and the timer queue.
@@ -151,7 +153,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/combat/odds_tests.rs` (~700) — (no module doc).
 - [module] `game/src/combat/tests.rs` (~500) — (no module doc).
 - [module] `game/src/craft.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
-- [module] `game/src/damage.rs` (~300) — The `Damage` verb: what a blow, a shot, a spell, an effect or a fall does to a creature's health (ADR 0037). Its Consider is where parts shape the damage (armor), its Do subtracts health through `health::take` (which queues `Die` at 0), and its Done is where parts answer what was dealt (on-hit effects).
+- [module] `game/src/damage.rs` (~200) — The `Damage` verb: what a blow, a shot, a spell, an effect or a fall does to a creature's health (ADR 0037). Its Consider is where parts shape the damage (armor), its Do subtracts health through `health::take` (which queues `Die` at 0), and its Done is where parts answer what was dealt (on-hit effects).
 - [module] `game/src/discovery.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
 - [module] `game/src/dive.rs` (~1800) — Dives (docs/plans/dives.md): going down the stairs to a new floor. A floor exists only while you are on it: going down builds the next one from its own seed and forgets this one, keeping only you, what you hold, your effects and your summons.
 - [module] `game/src/dungeon.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).

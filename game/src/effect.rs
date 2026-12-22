@@ -21,32 +21,7 @@ use crate::state::{GameState, Reads};
 use crate::time::{Tick, Timer};
 use crate::verbs::{ApplyEffect, BleedTick, ExpireEffect, ModifyDuration};
 
-/// 10 000 basis points = 100%.
-pub const BASIS_POINTS: u64 = 10_000;
-
-pub use crate::base::effect::DurationChange;
-
-impl DurationChange {
-    /// The new total duration of `timed` when this change is applied at `now`.
-    pub fn apply(self, timed: Timed, now: Tick) -> u64 {
-        match self {
-            DurationChange::ScaleTotal(bp) => scale(timed.duration, bp),
-            DurationChange::ScaleRemaining(bp) => {
-                let elapsed = now.since(timed.start).min(timed.duration);
-                elapsed + scale(timed.duration - elapsed, bp)
-            }
-            DurationChange::AddTicks(ticks) if ticks >= 0 => {
-                timed.duration.saturating_add(ticks.unsigned_abs())
-            }
-            DurationChange::AddTicks(ticks) => timed.duration.saturating_sub(ticks.unsigned_abs()),
-        }
-    }
-}
-
-fn scale(ticks: u64, bp: u32) -> u64 {
-    let scaled = u128::from(ticks) * u128::from(bp) / u128::from(BASIS_POINTS);
-    u64::try_from(scaled).unwrap_or(u64::MAX)
-}
+pub use crate::base::effect::{BASIS_POINTS, DurationChange};
 
 /// Makes `creature` an opening: queues the `OffBalance` effect on it. The one
 /// place the openings made by the ground, a shove and a deflected blow share;
