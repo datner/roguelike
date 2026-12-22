@@ -56,7 +56,7 @@ pub fn load(path: &Path, blueprints: Blueprints) -> Result<Loaded, String> {
         .unwrap_or_default();
     save::from_ron(&text, blueprints)
         .map(|mut state| {
-            state.set_camp_layout(camp);
+            game::camp::set_layout(&mut state, camp);
             Loaded::Saved(Box::new(state))
         })
         .map_err(|err| match err {

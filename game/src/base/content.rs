@@ -208,6 +208,11 @@ impl Content {
             .and_then(|table| table.downcast_ref::<T>())
     }
 
+    /// Stores `value` by its type, replacing any earlier one.
+    pub fn insert<T: Any + Send + Sync>(&mut self, value: T) {
+        self.tables.insert(TypeId::of::<T>(), Arc::new(value));
+    }
+
     pub fn require<T: Table>(&self) -> Result<&T, BlueprintError> {
         self.get::<T>().ok_or(BlueprintError::Missing(T::NAME))
     }

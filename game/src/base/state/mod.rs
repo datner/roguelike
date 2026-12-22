@@ -205,11 +205,9 @@ pub struct GameState {
     /// never read by the simulation, never saved (ADR 0022).
     #[serde(skip)]
     pub(crate) fx: Vec<crate::base::fx::Fx>,
-    /// What the lineage has grown at camp (docs/specs/camp-generation.md, The stored camp),
-    /// which a homecoming builds the camp floor from. Never saved: the lineage file keeps it,
-    /// and a loaded game takes it from there (`set_camp_layout`).
+    /// What the lineage gives a game, by type (`CampLayout`); never saved.
     #[serde(skip)]
-    pub(crate) camp_layout: crate::base::camp::CampLayout,
+    pub(crate) given: crate::base::content::Content,
 }
 
 /// The player field's skipped default: the save envelope sets the real one.
@@ -228,11 +226,6 @@ impl GameState {
             lit: &self.memory.lit,
             player: self.player,
         }
-    }
-
-    /// The camp a loaded game comes home to: the lineage file's, since a save never carries it.
-    pub fn set_camp_layout(&mut self, layout: crate::base::camp::CampLayout) {
-        self.camp_layout = layout;
     }
 
     /// How the character is referred to when told about (docs/plans/telling.md), chosen
@@ -305,7 +298,7 @@ impl GameState {
             vaults: Vec::new(),
             halls: Vec::new(),
             fx: Vec::new(),
-            camp_layout: crate::base::camp::CampLayout::default(),
+            given: crate::base::content::Content::default(),
         }
     }
 

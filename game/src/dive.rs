@@ -876,7 +876,7 @@ pub(crate) fn ascend(state: &mut GameState, actor: Entity) {
     let on_rope = state
         .part::<Position>(actor)
         .is_some_and(|at| state.map.get(at.x, at.y) == Some(&crate::map::Tile::Rope));
-    let floor = camp_floor(state.seed, &camp, &state.camp_layout);
+    let floor = camp_floor(state.seed, &camp, &crate::camp::layout(state));
     enter(state, floor, Place::Camp);
     state.kept.first_dive_fixed = false;
     state.log.push(if on_rope {

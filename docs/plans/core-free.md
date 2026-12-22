@@ -118,7 +118,7 @@ Writes: `game/src/base/command/bracket.rs`, `game/src/base/skill_book.rs`, `game
 
 Done when: `scripts/systems.py --core` lists no use from `base/skill_book.rs`, `base/turn.rs` or `base/equipment.rs`, `cargo test -p game` passes with no assertion changed, the check is green, the slice is marked done and committed.
 
-### 5. The camp layout leaves the state — open (development)
+### 5. The camp layout leaves the state — done (development)
 
 Needs: 2
 Task: T141

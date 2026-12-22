@@ -125,7 +125,7 @@ impl GameState {
             let mut state =
                 Self::with_map(seed, rngs, start.map, Position { x, y }, blueprints, origin)?;
             state.place = crate::dive::Place::Camp;
-            state.camp_layout = layout.clone();
+            crate::camp::set_layout(&mut state, layout.clone());
             return Ok(state);
         }
         let dungeon = blueprints

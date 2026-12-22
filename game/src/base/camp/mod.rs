@@ -32,6 +32,17 @@ pub fn seed(world_seed: u64, cycle: u64, household: layout::HouseholdId) -> Pcg6
     Pcg64::new(u128::from(seed), crate::rng::stream::CAMP)
 }
 
+/// Gives a game the camp its lineage has grown (docs/specs/camp-generation.md, The stored camp),
+/// which a homecoming builds the camp floor from.
+pub fn set_layout(state: &mut crate::base::state::GameState, layout: CampLayout) {
+    state.given.insert(layout);
+}
+
+/// The camp the game was given, or an ungrown one.
+pub fn layout(state: &crate::base::state::GameState) -> CampLayout {
+    state.given.get::<CampLayout>().cloned().unwrap_or_default()
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     pub(crate) use super::site::tests::test_camp;
