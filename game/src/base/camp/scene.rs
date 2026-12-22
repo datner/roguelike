@@ -62,7 +62,9 @@ pub(crate) fn fix(state: &crate::base::state::GameState) -> Option<&FirstDive> {
     if !state.kept.first_dive_fixed {
         return None;
     }
-    state.blueprints.camp()?.first_dive.as_ref()
+    crate::base::camp::camp(&state.blueprints)?
+        .first_dive
+        .as_ref()
 }
 
 /// The words of the game's own reason `name`, from `data/reasons.ron`.

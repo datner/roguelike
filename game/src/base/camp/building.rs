@@ -126,6 +126,28 @@ pub struct Settlement {
     pub households: Vec<Household>,
 }
 
+/// The camp's buildings and households (`data/camp/`); empty for content
+/// without.
+pub fn settlement(blueprints: &Blueprints) -> &Settlement {
+    static NONE: Settlement = Settlement {
+        buildings: BTreeMap::new(),
+        households: Vec::new(),
+    };
+    blueprints.table::<Settlement>().unwrap_or(&NONE)
+}
+
+/// The assembly's load step for the settlement: checked against the
+/// furniture, then kept.
+pub(crate) fn install(
+    blueprints: &mut Blueprints,
+    content: &Content,
+) -> Result<(), BlueprintError> {
+    let settlement = content.require::<Settlement>()?.clone();
+    check(&settlement, blueprints)?;
+    blueprints.insert_table(settlement);
+    Ok(())
+}
+
 impl Table for Settlement {
     const NAME: &'static str = "camp catalogue";
 

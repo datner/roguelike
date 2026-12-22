@@ -402,9 +402,10 @@ fn a_cornered_archer_fights() {
 
 #[test]
 fn a_placed_archer_has_arrows() {
-    let data = crate::assembly::content::load(&crate::testkit::data())
-        .unwrap()
-        .with_camp(None);
+    let data = crate::camp::with_camp(
+        crate::assembly::content::load(&crate::testkit::data()).unwrap(),
+        None,
+    );
     let mut state = GameState::new(3, data).unwrap();
     // The Castle's goblins are thinned (docs/plans/dungeon-identity.md): the Caves keep the archer.
     let phase = state.phase.clone();

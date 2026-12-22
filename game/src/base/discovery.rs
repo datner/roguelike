@@ -93,7 +93,7 @@ pub(crate) fn check(
 ) -> Result<(), BlueprintError> {
     let defs = content.require::<DiscoveryDefs>()?.0.clone();
     *blueprints = with_discoveries(std::mem::take(blueprints), defs)?;
-    let phases = blueprints.phases();
+    let phases = crate::base::phase::list(blueprints);
     for discovery in discoveries(blueprints) {
         if let Some(key) = discovery
             .phase
@@ -417,9 +417,7 @@ pub fn ideas(state: &GameState) -> Vec<IdeaView> {
             let (met, missing): (Vec<_>, Vec<_>) =
                 d.requires.iter().partition(|&&req| met(state, player, req));
             let phase = d.phase.as_ref().map(|key| {
-                let name = state
-                    .blueprints
-                    .phases()
+                let name = crate::base::phase::list(&state.blueprints)
                     .iter()
                     .find(|phase| &phase.key == key)
                     .map_or_else(|| key.clone(), |phase| phase.name.clone());

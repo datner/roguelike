@@ -4,6 +4,7 @@ use hecs::Entity;
 use serde::Deserialize;
 
 use crate::base::blueprint::BlueprintError;
+use crate::base::blueprints::Blueprints;
 use crate::base::damage_type::{DamageTypeId, DamageTypes};
 use crate::base::dive::Place;
 use crate::base::state::GameState;
@@ -47,6 +48,54 @@ pub struct Phase {
     /// (docs/plans/sound.md, The air is the phase's). Sound only.
     #[serde(default)]
     pub air: Option<String>,
+}
+
+/// The phases the world turns through, in order (`data/phases.ron`); empty
+/// for content without.
+pub fn list(blueprints: &Blueprints) -> &[Phase] {
+    blueprints.table::<Vec<Phase>>().map_or(&[], Vec::as_slice)
+}
+
+/// The assembly's load step for phases: checked, then kept. Before the
+/// dungeons, which name phases.
+pub(crate) fn install(
+    blueprints: &mut Blueprints,
+    content: &crate::base::content::Content,
+) -> Result<(), BlueprintError> {
+    let phases = content.require::<Vec<Phase>>()?.clone();
+    *blueprints = with_phases(std::mem::take(blueprints), phases)?;
+    Ok(())
+}
+
+/// `blueprints` with `phases`: a phase's attunement must be a skill there
+/// is, and every phase a style thrives in one listed.
+pub fn with_phases(
+    mut blueprints: Blueprints,
+    phases: Vec<Phase>,
+) -> Result<Blueprints, BlueprintError> {
+    for phase in &phases {
+        if let Some(skill) = &phase.attunement
+            && blueprints.skills().id(skill).is_none()
+        {
+            return Err(BlueprintError::BadPhases(format!(
+                "{:?}'s attunement {skill:?} is no skill",
+                phase.key
+            )));
+        }
+    }
+    let known = |key: &String| phases.iter().any(|phase| &phase.key == key);
+    for (_, blueprint) in blueprints.all() {
+        for (key, _) in blueprint.style.iter().flat_map(|style| &style.thrives) {
+            if !known(key) {
+                return Err(BlueprintError::BadPhases(format!(
+                    "{:?} thrives in no phase {key:?}",
+                    blueprint.name
+                )));
+            }
+        }
+    }
+    blueprints.insert_table(phases);
+    Ok(blueprints)
 }
 
 /// What hangs in a phase's air, for the frontend to draw. Look only: no rule
@@ -225,9 +274,7 @@ fn sat_at(palette: Palette, state: &GameState) -> u32 {
     let Place::Floor { dungeon, floor, .. } = &state.place else {
         return top;
     };
-    let floors = state
-        .blueprints
-        .dungeon(dungeon)
+    let floors = crate::base::dungeon::dungeon(&state.blueprints, dungeon)
         .map_or(1, |dungeon| dungeon.floors);
     if floors <= 1 {
         return palette.sat;
@@ -376,9 +423,7 @@ pub(crate) fn current(state: &GameState) -> Option<&Phase> {
         Place::Floor { phase, .. } => phase,
         Place::Camp => &state.phase,
     };
-    state
-        .blueprints
-        .phases()
+    crate::base::phase::list(&state.blueprints)
         .iter()
         .find(|phase| &phase.key == key)
 }
@@ -404,7 +449,7 @@ pub(crate) fn leaned(state: &GameState, amount: i32, types: DamageTypes) -> i32 
 /// back to where it was. Nobody picks a phase: it turns on coming home
 /// (`dive::ascend`) and across the gap between lives (`legacy::build_ruins`).
 pub(crate) fn turn(state: &mut GameState, places: usize) -> Option<String> {
-    let phases = state.blueprints.phases();
+    let phases = crate::base::phase::list(&state.blueprints);
     let here = phases.iter().position(|phase| phase.key == state.phase)?;
     let next = phases.get((here + places) % phases.len())?;
     if next.key == state.phase {
@@ -436,9 +481,7 @@ pub struct PhaseView {
 /// Every phase in order, the choices for which to wait for, each with why
 /// it can't be chosen if it can't.
 pub fn phases(state: &GameState) -> Vec<PhaseView> {
-    state
-        .blueprints
-        .phases()
+    crate::base::phase::list(&state.blueprints)
         .iter()
         .map(|phase| {
             let (guardian, relic) = bottom(state, &phase.key);
@@ -451,9 +494,7 @@ pub fn phases(state: &GameState) -> Vec<PhaseView> {
                 }),
                 rules: phase.rules.clone(),
                 opposite: phase.opposite.as_ref().map(|key| {
-                    state
-                        .blueprints
-                        .phases()
+                    crate::base::phase::list(&state.blueprints)
                         .iter()
                         .find(|other| &other.key == key)
                         .map_or_else(|| key.clone(), |other| other.name.clone())
@@ -469,10 +510,8 @@ pub fn phases(state: &GameState) -> Vec<PhaseView> {
 /// dungeons hold the same pair per phase, so the first dungeon speaks for both. A guardian is
 /// known once met; a relic once any life brought it home (`known_relics` or this life's).
 fn bottom(state: &GameState, phase: &str) -> (Option<String>, Option<String>) {
-    let Some(dungeon) = state
-        .blueprints
-        .first_dungeon()
-        .and_then(|key| state.blueprints.dungeon(key))
+    let Some(dungeon) = crate::base::dungeon::first(&state.blueprints)
+        .and_then(|key| crate::base::dungeon::dungeon(&state.blueprints, key))
     else {
         return (None, None);
     };
@@ -551,8 +590,10 @@ pub(crate) mod tests {
     }
 
     fn at_camp() -> GameState {
-        let blueprints = crate::base::state::tests::test_blueprints()
-            .with_camp(Some(crate::base::camp::tests::test_camp()));
+        let blueprints = crate::base::camp::with_camp(
+            crate::base::state::tests::test_blueprints(),
+            Some(crate::base::camp::tests::test_camp()),
+        );
         GameState::new(9, blueprints).unwrap()
     }
 
@@ -599,10 +640,11 @@ pub(crate) mod tests {
         };
         let mut phases = test_phases();
         phases[0].weather = Some(dust);
-        let blueprints = crate::base::state::tests::test_blueprints()
-            .with_phases(phases)
-            .unwrap()
-            .with_camp(Some(crate::base::camp::tests::test_camp()));
+        let blueprints = crate::base::camp::with_camp(
+            crate::base::phase::with_phases(crate::base::state::tests::test_blueprints(), phases)
+                .unwrap(),
+            Some(crate::base::camp::tests::test_camp()),
+        );
         let mut state = GameState::new(9, blueprints).unwrap();
         assert_eq!(weather(&state), Some(dust));
         turn(&mut state, 1);
@@ -613,10 +655,11 @@ pub(crate) mod tests {
     fn air_is_the_current_phases_and_a_phase_without_has_none() {
         let mut phases = test_phases();
         phases[0].air = Some("room".into());
-        let blueprints = crate::base::state::tests::test_blueprints()
-            .with_phases(phases)
-            .unwrap()
-            .with_camp(Some(crate::base::camp::tests::test_camp()));
+        let blueprints = crate::base::camp::with_camp(
+            crate::base::phase::with_phases(crate::base::state::tests::test_blueprints(), phases)
+                .unwrap(),
+            Some(crate::base::camp::tests::test_camp()),
+        );
         let mut state = GameState::new(9, blueprints).unwrap();
         assert_eq!(air(&state), Some("room"));
         turn(&mut state, 1);
@@ -849,9 +892,7 @@ pub(crate) mod tests {
                 .into_iter()
                 .find(|idea| idea.name == "Ember-hardened")
                 .unwrap();
-            let embers = state
-                .blueprints
-                .phases()
+            let embers = crate::base::phase::list(&state.blueprints)
                 .iter()
                 .find(|p| p.key == "Embers")
                 .map(|p| p.name.clone())
@@ -870,7 +911,8 @@ pub(crate) mod tests {
     fn a_phase_naming_an_unknown_attunement_fails_to_load() {
         let mut phases = test_phases();
         phases[1].attunement = Some("Lava attunement".into());
-        let loaded = crate::base::state::tests::test_blueprints().with_phases(phases);
+        let loaded =
+            crate::base::phase::with_phases(crate::base::state::tests::test_blueprints(), phases);
         assert!(matches!(loaded, Err(BlueprintError::BadPhases(why)) if why.contains("Lava")));
     }
 
@@ -881,8 +923,12 @@ pub(crate) mod tests {
         let blueprints = crate::testkit::blueprints();
         let mut state = GameState::bare(9, blueprints).unwrap();
         let key = state.phase.clone();
-        let dungeon_key = state.blueprints.first_dungeon().unwrap().to_string();
-        let dungeon = state.blueprints.dungeon(&dungeon_key).unwrap().clone();
+        let dungeon_key = crate::base::dungeon::first(&state.blueprints)
+            .unwrap()
+            .to_string();
+        let dungeon = crate::base::dungeon::dungeon(&state.blueprints, &dungeon_key)
+            .unwrap()
+            .clone();
         let guardian = dungeon.bottom_guardians(&key)[0].to_string();
         let relic = dungeon.bottom_relics(&key)[0].to_string();
         let chosen = |state: &GameState| phases(state).into_iter().find(|p| p.chosen).unwrap();
@@ -909,10 +955,10 @@ pub(crate) mod tests {
                 .and_then(|rest| rest.chars().next())
                 .is_some_and(char::is_uppercase)
         };
-        for phase in blueprints.phases() {
+        for phase in crate::base::phase::list(&blueprints) {
             assert!(folk(&phase.name), "phase {:?}", phase.name);
         }
-        for (key, dungeon) in blueprints.dungeons() {
+        for (key, dungeon) in crate::base::dungeon::all(&blueprints) {
             assert!(folk(&dungeon.name), "dungeon {key}: {:?}", dungeon.name);
         }
     }
@@ -925,9 +971,9 @@ pub(crate) mod tests {
             sat_at_top: Some(100),
             ..Palette::default()
         };
-        let blueprints = crate::base::state::tests::test_blueprints()
-            .with_phases(phases)
-            .unwrap();
+        let blueprints =
+            crate::base::phase::with_phases(crate::base::state::tests::test_blueprints(), phases)
+                .unwrap();
         let mut state = crate::base::state::tests::bare_state_with(blueprints);
         assert_eq!(palette(&state).sat, 100, "camp is the top");
         let floors = crate::base::dungeon::tests::test_dungeon().floors;

@@ -109,8 +109,7 @@ pub fn measure(
                 build.after.unwrap_or_default()
             ));
         }
-        let landing = blueprints
-            .dungeon(&dive.dungeon)
+        let landing = game::dungeon::dungeon(blueprints, &dive.dungeon)
             .ok_or_else(|| format!("dive {:?}: no dungeon {:?}", dive.name, dive.dungeon))?
             .way_back(1);
         let dressed = grow(build, &start, landing);

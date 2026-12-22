@@ -200,7 +200,7 @@ mod tests {
     #[test]
     fn origins_start_at_their_own_health() {
         let blueprints = data();
-        for origin in blueprints.origins() {
+        for origin in crate::origin::defs(&blueprints) {
             let declared = blueprints
                 .get(&origin.blueprint)
                 .unwrap()

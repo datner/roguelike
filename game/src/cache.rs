@@ -117,24 +117,26 @@ mod tests {
             name: name.into(),
             odds,
         };
-        crate::state::tests::test_blueprints()
-            .with_unchecked(
-                "Trinket",
-                vec![
-                    crate::blueprint::ComponentDef::Name(Name("trinket".into())),
-                    crate::blueprint::ComponentDef::Item,
-                ],
-            )
-            .with_rarities(
-                Rarities::new(vec![r("rare", 5), r("uncommon", 20), r("common", 75)])
-                    .expect("odds sum"),
-            )
-            .with_finds(vec![
+        crate::find::with_finds(
+            crate::state::tests::test_blueprints()
+                .with_unchecked(
+                    "Trinket",
+                    vec![
+                        crate::blueprint::ComponentDef::Name(Name("trinket".into())),
+                        crate::blueprint::ComponentDef::Item,
+                    ],
+                )
+                .with_rarities(
+                    Rarities::new(vec![r("rare", 5), r("uncommon", 20), r("common", 75)])
+                        .expect("odds sum"),
+                ),
+            vec![
                 entry("Shiv", "blade"),
                 entry("Trinket", "charm"),
                 entry("LeatherArmor", "tool"),
-            ])
-            .expect("table loads")
+            ],
+        )
+        .expect("table loads")
     }
 
     fn offered(tag: &str) -> Thing {

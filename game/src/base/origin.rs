@@ -45,6 +45,39 @@ impl crate::content::Table for Vec<OriginDef> {
     }
 }
 
+/// Every origin, in menu order; the first is the default. Empty for
+/// content without.
+pub fn defs(blueprints: &Blueprints) -> &[OriginDef] {
+    blueprints
+        .table::<Vec<OriginDef>>()
+        .map_or(&[], Vec::as_slice)
+}
+
+/// The origin `key`, if content has it.
+pub fn def<'a>(blueprints: &'a Blueprints, key: &str) -> Option<&'a OriginDef> {
+    defs(blueprints).iter().find(|origin| origin.key == key)
+}
+
+/// The assembly's load step for origins: each checked, then kept.
+pub(crate) fn install(
+    blueprints: &mut Blueprints,
+    content: &crate::base::content::Content,
+) -> Result<(), BlueprintError> {
+    let origins = content.require::<Vec<OriginDef>>()?.clone();
+    *blueprints = with_origins(std::mem::take(blueprints), origins)?;
+    Ok(())
+}
+
+/// `blueprints` with `origins`, each checked (`check`).
+pub fn with_origins(
+    mut blueprints: Blueprints,
+    origins: Vec<OriginDef>,
+) -> Result<Blueprints, BlueprintError> {
+    check(&origins, &blueprints)?;
+    blueprints.insert_table(origins);
+    Ok(blueprints)
+}
+
 /// Why `origins` can't be played with `blueprints`, if they can't.
 pub(crate) fn check(origins: &[OriginDef], blueprints: &Blueprints) -> Result<(), BlueprintError> {
     let bad = |key: &str, why: String| BlueprintError::BadOrigins(format!("{key:?} {why}"));
@@ -106,8 +139,7 @@ pub fn origins(blueprints: &Blueprints) -> Vec<OriginView> {
             .filter_map(|&id| Some(blueprints.by_id(id)?.noun()?.to_string()))
             .collect()
     };
-    blueprints
-        .origins()
+    crate::base::origin::defs(blueprints)
         .iter()
         .map(|def| {
             let mut starts_with = Vec::new();
@@ -165,43 +197,40 @@ pub fn origins(blueprints: &Blueprints) -> Vec<OriginView> {
         .collect()
 }
 
-impl GameState {
-    /// The player as `origin` (a key; `None` for the first) makes them, at
-    /// `at`: its blueprint, then its styles. Content without origins (tests'
-    /// blueprints) starts from `Player` itself. No RNG is drawn, so the
-    /// world around them is the same whatever the origin.
-    pub(crate) fn spawn_player(
-        &mut self,
-        origin: Option<&str>,
-        at: Position,
-    ) -> Result<Entity, BlueprintError> {
-        let def = match origin {
-            Some(key) => Some(
-                self.blueprints
-                    .origin(key)
-                    .cloned()
-                    .ok_or_else(|| BlueprintError::UnknownOrigin(key.to_string()))?,
-            ),
-            None => self.blueprints.origins().first().cloned(),
-        };
-        let Some(def) = def else {
-            return self.spawn(Spawn::blueprint("Player").with(at));
-        };
-        let player = self.spawn(
-            Spawn::blueprint(&def.blueprint)
-                .with(at)
-                .with(Origin(def.key.clone())),
-        )?;
-        for style in &def.styles {
-            let spawn = Spawn::blueprint(style);
-            self.spawn(if def.follow.as_ref() == Some(style) {
-                spawn.attached_to(player)
-            } else {
-                spawn.carried_by(player)
-            })?;
-        }
-        Ok(player)
+/// The player as `origin` (a key; `None` for the first) makes them, at
+/// `at`: its blueprint, then its styles. Content without origins (tests'
+/// blueprints) starts from `Player` itself. No RNG is drawn, so the
+/// world around them is the same whatever the origin.
+pub(crate) fn spawn_player(
+    state: &mut GameState,
+    origin: Option<&str>,
+    at: Position,
+) -> Result<Entity, BlueprintError> {
+    let def = match origin {
+        Some(key) => Some(
+            self::def(&state.blueprints, key)
+                .cloned()
+                .ok_or_else(|| BlueprintError::UnknownOrigin(key.to_string()))?,
+        ),
+        None => defs(&state.blueprints).first().cloned(),
+    };
+    let Some(def) = def else {
+        return state.spawn(Spawn::blueprint("Player").with(at));
+    };
+    let player = state.spawn(
+        Spawn::blueprint(&def.blueprint)
+            .with(at)
+            .with(Origin(def.key.clone())),
+    )?;
+    for style in &def.styles {
+        let spawn = Spawn::blueprint(style);
+        state.spawn(if def.follow.as_ref() == Some(style) {
+            spawn.attached_to(player)
+        } else {
+            spawn.carried_by(player)
+        })?;
     }
+    Ok(player)
 }
 
 #[cfg(test)]
@@ -223,7 +252,10 @@ mod tests {
     #[test]
     fn the_shipped_origins_load_and_the_first_is_the_default() {
         let blueprints = crate::testkit::blueprints();
-        let first = blueprints.origins().first().unwrap().clone();
+        let first = crate::base::origin::defs(&blueprints)
+            .first()
+            .unwrap()
+            .clone();
         let state = GameState::new(3, blueprints).unwrap();
         assert_eq!(
             *state.reads().part::<Origin>(state.player).unwrap(),
@@ -235,9 +267,7 @@ mod tests {
     fn bad_origins_fail_at_load_with_their_reason() {
         let blueprints = test_blueprints();
         let refused = |origins: Vec<OriginDef>| {
-            blueprints
-                .clone()
-                .with_origins(origins)
+            crate::base::origin::with_origins(blueprints.clone(), origins)
                 .unwrap_err()
                 .to_string()
         };
@@ -270,13 +300,13 @@ mod tests {
     /// The shipped content plus "Bare": the bare `Player`, knowing fencing
     /// and bow dancing and following fencing.
     fn with_bare() -> Blueprints {
-        let blueprints = crate::testkit::blueprints().with_camp(None);
-        let mut origins = blueprints.origins().to_vec();
+        let blueprints = crate::base::camp::with_camp(crate::testkit::blueprints(), None);
+        let mut origins = crate::base::origin::defs(&blueprints).to_vec();
         let mut bare = origin("Bare", "Player");
         bare.styles = vec!["Fencing".into(), "BowDancing".into()];
         bare.follow = Some("Fencing".into());
         origins.push(bare);
-        blueprints.with_origins(origins).unwrap()
+        crate::base::origin::with_origins(blueprints, origins).unwrap()
     }
 
     fn style_names(state: &GameState, styles: Vec<Entity>) -> Vec<String> {
@@ -407,7 +437,7 @@ mod tests {
             list.sort();
             list
         };
-        for origin in blueprints.origins() {
+        for origin in crate::base::origin::defs(&blueprints) {
             let state = room_as(&origin.key);
             let declared = blueprints.get(&origin.blueprint).unwrap();
             let key = &origin.key;

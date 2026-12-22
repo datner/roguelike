@@ -18,4 +18,4 @@ pub use record::{
     Weighed,
 };
 pub use tell::{Line, Stumble, Telling, Told, say, tell};
-pub use words::{Occasion, Words};
+pub use words::{Occasion, Words, telling};

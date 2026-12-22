@@ -818,8 +818,8 @@ pub struct Source {
 /// styles' inventions. XP is what it takes beyond its origin's skills.
 pub fn cost(blueprints: &Blueprints, build: &Build, level: Level) -> Cost {
     let origin = match &build.origin {
-        Some(key) => blueprints.origin(key),
-        None => blueprints.origins().first(),
+        Some(key) => crate::origin::def(blueprints, key),
+        None => crate::origin::defs(blueprints).first(),
     };
     let start = origin
         .and_then(|origin| blueprints.get(&origin.blueprint))
@@ -888,8 +888,7 @@ fn sources(blueprints: &Blueprints, name: &str) -> Vec<String> {
             .map_or_else(String::new, |def| def.name.clone())
     };
     let mut from = Vec::new();
-    let origins: Vec<&str> = blueprints
-        .origins()
+    let origins: Vec<&str> = crate::origin::defs(blueprints)
         .iter()
         .filter(|origin| {
             let starts_with = blueprints.get(&origin.blueprint).is_some_and(|player| {
@@ -908,7 +907,7 @@ fn sources(blueprints: &Blueprints, name: &str) -> Vec<String> {
         let finds = blueprints.items().len();
         from.push(format!("found lying about, 1 in {finds} finds"));
     }
-    for (_, dungeon) in blueprints.dungeons() {
+    for (_, dungeon) in crate::dungeon::all(blueprints) {
         for member in dungeon.encounters.iter().flat_map(|group| &group.members) {
             if let Some(creature) = blueprints.get(&member.blueprint)
                 && creature.equipment.contains(&id)

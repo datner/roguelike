@@ -32,9 +32,7 @@ fn refusal(state: &GameState, actor: Entity) -> Option<ReasonId> {
     }
     let below = match &state.place {
         Place::Camp => false,
-        Place::Floor { dungeon, floor, .. } => state
-            .blueprints
-            .dungeon(dungeon)
+        Place::Floor { dungeon, floor, .. } => crate::dungeon::dungeon(&state.blueprints, dungeon)
             .is_some_and(|found| !found.is_bottom(*floor)),
     };
     (!below).then(|| reasons.own(NO_FLOOR_BELOW))
@@ -182,7 +180,11 @@ mod tests {
     fn on_the_bottom_there_is_no_floor_below() {
         let (mut state, rope) = beside_a_chasm();
         let bottom = match &state.place {
-            Place::Floor { dungeon, .. } => state.blueprints.dungeon(dungeon).unwrap().floors,
+            Place::Floor { dungeon, .. } => {
+                crate::dungeon::dungeon(&state.blueprints, dungeon)
+                    .unwrap()
+                    .floors
+            }
             Place::Camp => unreachable!(),
         };
         if let Place::Floor { floor, .. } = &mut state.place {

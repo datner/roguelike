@@ -343,14 +343,14 @@ impl Session {
         let Mode::Scene(playing) = self.mode else {
             return None;
         };
-        let scene = self.state.blueprints.camp()?.scene()?;
+        let scene = game::camp::camp(&self.state.blueprints)?.scene()?;
         Some((scene, playing.beat))
     }
 
     /// Starts at the camp scene's first beat, if it has one: for a lineage's
     /// first character, arriving (`title::start`).
     pub(crate) fn open_scene(&mut self) {
-        let camp = self.state.blueprints.camp();
+        let camp = game::camp::camp(&self.state.blueprints);
         if camp.and_then(|camp| camp.scene()).is_some() {
             self.mode = Mode::Scene(Playing { beat: 0 });
         }

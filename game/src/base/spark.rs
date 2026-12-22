@@ -90,7 +90,7 @@ pub(crate) fn check(
 ) -> Result<(), BlueprintError> {
     let table = content.require::<SparkTable>()?.clone();
     *blueprints = with_sparks(std::mem::take(blueprints), table)?;
-    let phases = blueprints.phases();
+    let phases = crate::base::phase::list(blueprints);
     if let Some(key) = sparks(blueprints)
         .values()
         .flatten()

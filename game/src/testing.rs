@@ -531,11 +531,10 @@ pub fn mirrored_deep(state: &mut GameState, floor: u32) -> bool {
     else {
         return false;
     };
-    let mut dungeons: std::collections::BTreeMap<String, crate::dungeon::Dungeon> = state
-        .blueprints
-        .dungeons()
-        .map(|(key, found)| (key.to_string(), found.clone()))
-        .collect();
+    let mut dungeons: std::collections::BTreeMap<String, crate::dungeon::Dungeon> =
+        crate::dungeon::all(&state.blueprints)
+            .map(|(key, found)| (key.to_string(), found.clone()))
+            .collect();
     let Some(found) = dungeons.get_mut(&dungeon) else {
         return false;
     };
@@ -549,7 +548,7 @@ pub fn mirrored_deep(state: &mut GameState, floor: u32) -> bool {
     ]);
     found.figures = crate::dungeon::Amount::Curve(vec![(4, 0), (5, 1), (9, 5)]);
     found.approach_stairs = 7;
-    let Ok(blueprints) = state.blueprints.clone().with_dungeons(dungeons) else {
+    let Ok(blueprints) = crate::dungeon::with_dungeons(state.blueprints.clone(), dungeons) else {
         return false;
     };
     state.blueprints = blueprints;

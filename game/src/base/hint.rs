@@ -58,6 +58,31 @@ pub struct Hint {
 #[derive(Debug, Clone, Default)]
 pub struct Hints(Vec<Hint>);
 
+/// What to tell a newcomer the first time a thing happens
+/// (`data/hints.ron`); none for content without.
+pub fn hints(blueprints: &crate::base::blueprints::Blueprints) -> &Hints {
+    static NONE: Hints = Hints(Vec::new());
+    blueprints.table::<Hints>().unwrap_or(&NONE)
+}
+
+/// `blueprints` with `hints` as their table.
+pub fn with_hints(
+    mut blueprints: crate::base::blueprints::Blueprints,
+    hints: Hints,
+) -> crate::base::blueprints::Blueprints {
+    blueprints.insert_table(hints);
+    blueprints
+}
+
+/// The assembly's load step for hints (already checked by `Hints::new`).
+pub(crate) fn install(
+    blueprints: &mut crate::base::blueprints::Blueprints,
+    content: &crate::content::Content,
+) -> Result<(), BlueprintError> {
+    blueprints.insert_table(content.require::<Hints>()?.clone());
+    Ok(())
+}
+
 /// `hints.ron`; content without one has no hints.
 impl crate::content::Table for Hints {
     const NAME: &'static str = "hints";
@@ -105,9 +130,7 @@ impl Hints {
 /// Whether a hint for `trigger` is still unseen: a caller whose check costs a scan asks first,
 /// so a seen hint costs nothing per turn.
 pub(crate) fn pending(state: &GameState, trigger: Trigger) -> bool {
-    state
-        .blueprints
-        .hints()
+    crate::base::hint::hints(&state.blueprints)
         .all()
         .iter()
         .any(|hint| hint.trigger == trigger && !state.kept.hints.contains(&hint.key))
@@ -129,9 +152,7 @@ pub(crate) fn fire_in(r: &mut Resolve<'_>, trigger: Trigger) {
 
 /// The (key, text) of each hint of `trigger` not yet seen, in blueprint order.
 pub(crate) fn fresh(state: &GameState, trigger: Trigger) -> Vec<(String, String)> {
-    state
-        .blueprints
-        .hints()
+    crate::base::hint::hints(&state.blueprints)
         .all()
         .iter()
         .filter(|hint| hint.trigger == trigger && !state.kept.hints.contains(&hint.key))
@@ -172,7 +193,7 @@ pub(crate) fn own(triggers: &[Trigger]) -> Hints {
 /// Gives `state` the test's own hints for `triggers`.
 #[cfg(test)]
 pub(crate) fn teach(state: &mut GameState, triggers: &[Trigger]) {
-    state.blueprints = state.blueprints.clone().with_hints(own(triggers));
+    state.blueprints = crate::base::hint::with_hints(state.blueprints.clone(), own(triggers));
 }
 
 /// How many times the test's own hint for `trigger` is in the log.
@@ -378,7 +399,7 @@ mod tests {
     #[test]
     fn a_lineages_next_character_starts_having_seen_what_the_last_one_did() {
         let data = crate::testkit::blueprints();
-        let blueprints = data.with_hints(own(&[Trigger::ArrivalHome]));
+        let blueprints = crate::base::hint::with_hints(data, own(&[Trigger::ArrivalHome]));
         let mut first = GameState::new_in_lineage(1, blueprints.clone(), None, &[]).unwrap();
         fire(&mut first, Trigger::ArrivalHome);
         let record = crate::legacy::record(&first, "Ana");
@@ -416,7 +437,7 @@ mod tests {
     #[test]
     fn the_hints_seen_survive_a_save_and_load() {
         let data = crate::testkit::blueprints();
-        let blueprints = data.with_hints(own(&[Trigger::Workbench]));
+        let blueprints = crate::base::hint::with_hints(data, own(&[Trigger::Workbench]));
         let mut state = bare_state_with(blueprints.clone());
         fire(&mut state, Trigger::Workbench);
         let text = crate::save::to_ron(&state).unwrap();
@@ -444,14 +465,14 @@ mod tests {
         let data = crate::testkit::blueprints();
         for trigger in ALL {
             assert!(
-                data.hints()
+                crate::base::hint::hints(&data)
                     .all()
                     .iter()
                     .any(|hint| hint.trigger == trigger),
                 "no hint for {trigger:?}"
             );
         }
-        for hint in data.hints().all() {
+        for hint in crate::base::hint::hints(&data).all() {
             assert!(hint.text.ends_with('.'), "{:?} is not a sentence", hint.key);
             assert_eq!(hint.text.matches('.').count(), 1, "{:?} runs on", hint.key);
         }

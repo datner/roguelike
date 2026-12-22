@@ -785,6 +785,29 @@ impl Words {
     }
 }
 
+/// The words told text is built from; empty for content without any,
+/// which then tells nothing.
+pub fn telling(blueprints: &crate::base::blueprints::Blueprints) -> &Words {
+    static NONE: std::sync::LazyLock<Words> = std::sync::LazyLock::new(Words::default);
+    blueprints.table::<Words>().unwrap_or(&NONE)
+}
+
+/// The assembly's load step for telling: the traces checked against the
+/// blueprints (a family's file is a blueprint's, and `_.ron` names no
+/// creature that lives in a dungeon, so after the dungeons), then kept.
+pub(crate) fn install(
+    blueprints: &mut crate::base::blueprints::Blueprints,
+    content: &Content,
+) -> Result<(), BlueprintError> {
+    let words = content.require::<Words>()?.clone();
+    words
+        .traces
+        .check_names(blueprints)
+        .map_err(BlueprintError::BadTelling)?;
+    blueprints.insert_table(words);
+    Ok(())
+}
+
 impl Table for Words {
     const NAME: &'static str = "telling";
 

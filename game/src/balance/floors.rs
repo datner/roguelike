@@ -174,9 +174,7 @@ pub fn dive_death(
 fn wait_for(state: &mut GameState, phase: &str) -> Result<(), String> {
     state.lift_first_dive();
     // The bot sets the sky it measures; a person's phase turns on coming home.
-    if !state
-        .blueprints
-        .phases()
+    if !crate::phase::list(&state.blueprints)
         .iter()
         .any(|known| known.key == phase)
     {
@@ -191,7 +189,7 @@ fn wait_for(state: &mut GameState, phase: &str) -> Result<(), String> {
 pub(crate) fn enter(state: &mut GameState, dungeon: &str) -> Result<(), String> {
     // The bot is no newcomer: the first dive's fix is for a person's first character.
     state.lift_first_dive();
-    let Some(entrance) = state.blueprints.camp().and_then(|camp| {
+    let Some(entrance) = crate::camp::camp(&state.blueprints).and_then(|camp| {
         camp.entrances
             .iter()
             .find(|(_, key)| key == dungeon)
@@ -1040,9 +1038,7 @@ fn below_half(state: &GameState) -> bool {
 
 fn at_the_bottom(state: &GameState) -> bool {
     match &state.place {
-        Place::Floor { dungeon, floor, .. } => state
-            .blueprints
-            .dungeon(dungeon)
+        Place::Floor { dungeon, floor, .. } => crate::dungeon::dungeon(&state.blueprints, dungeon)
             .is_some_and(|found| found.is_bottom(*floor)),
         Place::Camp => false,
     }
@@ -1536,8 +1532,7 @@ mod tests {
 
     #[test]
     fn camp_is_explored_to_every_entrance() {
-        let entrances: Vec<String> = data()
-            .camp()
+        let entrances: Vec<String> = crate::camp::camp(&data())
             .map(|camp| camp.entrances.iter().map(|(_, key)| key.clone()).collect())
             .unwrap_or_default();
         for seed in 1..=5 {
@@ -1676,7 +1671,9 @@ mod tests {
         let Place::Floor { dungeon, phase, .. } = state.place.clone() else {
             panic!("on a floor");
         };
-        let bottom = state.blueprints.dungeon(&dungeon).unwrap().floors;
+        let bottom = crate::dungeon::dungeon(&state.blueprints, &dungeon)
+            .unwrap()
+            .floors;
         state.place = Place::Floor {
             dungeon,
             phase,

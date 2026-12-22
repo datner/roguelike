@@ -457,7 +457,7 @@ pub(crate) fn read_raw(text: &str, blueprints: Blueprints) -> Result<GameState, 
     }
     let save: SaveOwned = ron::from_str(text).map_err(LoadError::Parse)?;
     if let crate::base::dive::Place::Floor { dungeon, .. } = &save.state.place
-        && blueprints.dungeon(dungeon).is_none()
+        && crate::base::dungeon::dungeon(&blueprints, dungeon).is_none()
     {
         return Err(LoadError::UnknownDungeon(dungeon.clone()));
     }
@@ -877,7 +877,7 @@ mod tests {
     /// A new game on the caves' first floor: the shipped content without
     /// its camp, so there is something to fight and save.
     fn new_game(seed: u64) -> GameState {
-        GameState::new(seed, data_blueprints().with_camp(None)).unwrap()
+        GameState::new(seed, crate::base::camp::with_camp(data_blueprints(), None)).unwrap()
     }
 
     fn reload(state: &GameState, blueprints: Blueprints) -> GameState {
@@ -887,7 +887,10 @@ mod tests {
     #[test]
     fn select_iterates_in_spawn_order_after_a_reload() {
         let state = new_game(7);
-        let loaded = reload(&state, data_blueprints().with_camp(None));
+        let loaded = reload(
+            &state,
+            crate::base::camp::with_camp(data_blueprints(), None),
+        );
         let order = |state: &GameState| -> Vec<(u64, hecs::Entity)> {
             state
                 .select::<(&crate::entity::SpawnSeq, hecs::Entity)>()
@@ -920,7 +923,10 @@ mod tests {
                 },
             )],
         }];
-        let back = reload(&state, data_blueprints().with_camp(None));
+        let back = reload(
+            &state,
+            crate::base::camp::with_camp(data_blueprints(), None),
+        );
         assert_eq!(back.vaults, state.vaults);
     }
 
@@ -931,7 +937,10 @@ mod tests {
             .part::<crate::entity::Position>(state.player)
             .expect("the player has a position");
         state.map.set(at.x, at.y, crate::map::Tile::Rope);
-        let loaded = reload(&state, data_blueprints().with_camp(None));
+        let loaded = reload(
+            &state,
+            crate::base::camp::with_camp(data_blueprints(), None),
+        );
         assert_eq!(loaded.map, state.map);
     }
 
@@ -1056,7 +1065,10 @@ mod tests {
         state.run(crate::base::command::Command::UpdateFov);
         let player = state.player;
         state.give(player, RestBudget { left: 7 });
-        let loaded = reload(&state, data_blueprints().with_camp(None));
+        let loaded = reload(
+            &state,
+            crate::base::camp::with_camp(data_blueprints(), None),
+        );
         let budget = *loaded.part::<RestBudget>(loaded.player).unwrap();
         assert_eq!(budget, RestBudget { left: 7 });
         assert!(
@@ -1817,7 +1829,10 @@ mod tests {
         state.run(crate::base::command::Command::UpdateFov);
         let player = state.player;
         state.give(player, crate::entity::Home { x: 3, y: 4 });
-        let loaded = reload(&state, data_blueprints().with_camp(None));
+        let loaded = reload(
+            &state,
+            crate::base::camp::with_camp(data_blueprints(), None),
+        );
         assert_eq!(
             *loaded.part::<crate::entity::Home>(loaded.player).unwrap(),
             crate::entity::Home { x: 3, y: 4 }
@@ -1836,7 +1851,10 @@ mod tests {
         };
         state.give(player, fleeing);
         state.give(player, crate::entity::Steadied);
-        let loaded = reload(&state, data_blueprints().with_camp(None));
+        let loaded = reload(
+            &state,
+            crate::base::camp::with_camp(data_blueprints(), None),
+        );
         assert_eq!(
             *loaded
                 .part::<crate::entity::Fleeing>(loaded.player)

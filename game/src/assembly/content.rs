@@ -9,7 +9,11 @@ use std::path::Path;
 use crate::base::blueprint::BlueprintError;
 use crate::base::blueprints::Blueprints;
 use crate::base::content::{Content, Dir, Loader};
-use crate::base::{craft, discovery, explain, spark, thought, vault};
+use crate::base::telling::words as telling;
+use crate::base::{
+    camp, craft, discovery, dungeon, explain, find, hint, legacy, origin, phase, spark, thought,
+    vault,
+};
 use crate::damage_type::DamageTypeTable;
 
 /// Loads the game's content from `data`: the core's tables, then every
@@ -99,23 +103,23 @@ type Check = fn(&mut Blueprints, &Content) -> Result<(), BlueprintError>;
 /// Each reads only what comes before it: thoughts need the discoveries,
 /// crafting the discoveries' and sparks' recipe grants, the finds the
 /// recipes.
-const CHECKS: [Check; 6] = [
+const CHECKS: [Check; 15] = [
+    origin::install,
+    phase::install,
+    dungeon::install,
+    vault::install,
+    legacy::install,
+    hint::install,
     discovery::check,
     spark::check,
     thought::check,
     explain::check,
     craft::check,
-    finds,
+    find::install,
+    camp::install_camp,
+    camp::install_settlement,
+    telling::install,
 ];
-
-/// The find table, checked against the recipes (`find::check`).
-fn finds(blueprints: &mut Blueprints, content: &Content) -> Result<(), BlueprintError> {
-    let finds = content
-        .require::<Vec<crate::base::find::FindDef>>()?
-        .clone();
-    *blueprints = std::mem::take(blueprints).with_finds(finds)?;
-    Ok(())
-}
 
 /// Builds from a full `Content` (`loader()`): the core resolves, then each
 /// auxiliary check runs in `CHECKS`' order, under the damage-type table

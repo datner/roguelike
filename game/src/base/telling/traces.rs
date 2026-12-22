@@ -207,7 +207,7 @@ impl Traces {
                 ));
             }
         }
-        for (_, dungeon) in blueprints.dungeons() {
+        for (_, dungeon) in crate::base::dungeon::all(blueprints) {
             for encounter in &dungeon.encounters {
                 for member in encounter.lineup() {
                     if let Some(noun) = blueprints.get(member).and_then(|b| b.noun()) {
@@ -757,8 +757,7 @@ mod tests {
 
         // A family's trace that says its noun is marked so; `_.ron` never says one.
         let blueprints = crate::testkit::blueprints();
-        let (name, noun) = blueprints
-            .dungeons()
+        let (name, noun) = crate::base::dungeon::all(&blueprints)
             .flat_map(|(_, d)| d.encounters.iter().flat_map(|e| e.lineup()))
             .find_map(|m| Some((m.to_string(), blueprints.get(m)?.noun()?.to_string())))
             .unwrap();

@@ -342,7 +342,11 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
     let mut lines: Vec<String> = state
         .part::<crate::telling::Epitaph>(thing)
         .map(|epitaph| {
-            crate::base::telling::epitaph::tell(&epitaph, state.blueprints.telling()).text()
+            crate::base::telling::epitaph::tell(
+                &epitaph,
+                crate::telling::telling(&state.blueprints),
+            )
+            .text()
         })
         .filter(|text| !text.is_empty())
         .into_iter()

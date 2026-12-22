@@ -364,12 +364,10 @@ pub(crate) fn test_blueprints() -> Blueprints {
         crate::skill::tests::book(),
     )
     .and_then(|blueprints| {
-        blueprints
-            .with_phases(crate::phase::tests::test_phases())?
-            .with_dungeons(BTreeMap::from([(
-                "Test".to_string(),
-                crate::dungeon::tests::test_dungeon(),
-            )]))
+        crate::base::dungeon::with_dungeons(
+            crate::base::phase::with_phases(blueprints, crate::phase::tests::test_phases())?,
+            BTreeMap::from([("Test".to_string(), crate::dungeon::tests::test_dungeon())]),
+        )
     })
     .expect("test blueprints resolve")
 }
@@ -482,10 +480,10 @@ fn a_floor_logs_the_place_and_its_traces_in_one_line_the_same_each_time() {
         let mut state = GameState::bare(seed, data).unwrap();
         // Camp is where a game starts; stand the player on the first dungeon's first floor
         // and fill it, as `dive::descend` does.
-        let dungeon = state.blueprints.first_dungeon().unwrap().to_string();
-        let arrival = state
-            .blueprints
-            .dungeon(&dungeon)
+        let dungeon = crate::base::dungeon::first(&state.blueprints)
+            .unwrap()
+            .to_string();
+        let arrival = crate::base::dungeon::dungeon(&state.blueprints, &dungeon)
             .unwrap()
             .arrival
             .at(1)
@@ -884,7 +882,7 @@ fn a_telegraphed_tile_keeps_the_telegraphs_colour() {
 fn graded_state(palette: crate::phase::Palette) -> GameState {
     let mut phases = crate::phase::tests::test_phases();
     phases[0].palette = palette;
-    let blueprints = test_blueprints().with_phases(phases).unwrap();
+    let blueprints = crate::base::phase::with_phases(test_blueprints(), phases).unwrap();
     bare_state_with(blueprints)
 }
 

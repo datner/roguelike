@@ -90,7 +90,7 @@ fn config() -> ProptestConfig {
 
 /// The test content, loaded once; games start on the first floor, not camp.
 fn blueprints() -> Blueprints {
-    crate::testkit::blueprints().with_camp(None)
+    crate::camp::with_camp(crate::testkit::blueprints(), None)
 }
 
 fn pick<T: Clone>(list: &[T], index: usize) -> Option<T> {
@@ -586,9 +586,9 @@ proptest! {
     #[test]
     fn every_find_says_what_it_does(seed in 0..10_000u64) {
         let mut state = new_game(seed);
-        let table = state.blueprints.finds().to_vec();
-        let dungeons: Vec<String> = state.blueprints.dungeons().map(|(key, _)| key.to_string()).collect();
-        let phases: Vec<String> = state.blueprints.phases().iter().map(|p| p.key.clone()).collect();
+        let table = crate::base::find::finds(&state.blueprints).to_vec();
+        let dungeons: Vec<String> = crate::base::dungeon::all(&state.blueprints).map(|(key, _)| key.to_string()).collect();
+        let phases: Vec<String> = crate::base::phase::list(&state.blueprints).iter().map(|p| p.key.clone()).collect();
         for def in &table {
             for dungeon in &dungeons {
                 for phase in &phases {

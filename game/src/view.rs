@@ -47,7 +47,7 @@ pub fn underfoot(state: &GameState) -> Underfoot {
         ),
         entrance: at_camp
             && at
-                .zip(state.blueprints.camp())
+                .zip(crate::camp::camp(&state.blueprints))
                 .is_some_and(|(at, camp)| camp.entrance_at(at).is_some()),
         item: !crate::command::floor_items_under(state, state.player).is_empty(),
         hostile_in_view: !crate::ai::intents(state).is_empty(),
@@ -479,7 +479,7 @@ pub fn character_sheet(state: &GameState) -> CharacterSheet {
         speed: state.part::<Speed>(player).map_or(0, |speed| speed.0),
         origin: state
             .part::<crate::entity::Origin>(player)
-            .and_then(|origin| state.blueprints.origin(&origin.0))
+            .and_then(|origin| crate::origin::def(&state.blueprints, &origin.0))
             .map(|origin| origin.name.clone()),
     }
 }

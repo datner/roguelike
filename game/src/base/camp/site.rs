@@ -101,6 +101,30 @@ fn bad(why: impl Into<String>) -> BlueprintError {
 #[derive(Debug, Clone)]
 pub(crate) struct CampFile(Option<CampDef>);
 
+/// The camp (`data/camp.ron`): where a new game starts and dives end;
+/// without one, a new game starts on the first dungeon's first floor.
+pub fn camp(blueprints: &Blueprints) -> Option<&Camp> {
+    blueprints.table::<Option<Camp>>()?.as_ref()
+}
+
+/// `blueprints` with `camp` as their camp, unchecked: for tests and the
+/// assembly's step.
+pub fn with_camp(mut blueprints: Blueprints, camp: Option<Camp>) -> Blueprints {
+    blueprints.insert_table(camp);
+    blueprints
+}
+
+/// The assembly's load step for the camp: checked against the dungeons
+/// (`load`), then kept.
+pub(crate) fn install(
+    blueprints: &mut Blueprints,
+    content: &crate::base::content::Content,
+) -> Result<(), BlueprintError> {
+    let camp = load(content.require::<CampFile>()?, blueprints)?;
+    *blueprints = with_camp(std::mem::take(blueprints), camp);
+    Ok(())
+}
+
 impl crate::content::Table for CampFile {
     const NAME: &'static str = "camp";
 
@@ -141,15 +165,14 @@ fn parse(def: CampDef, blueprints: &Blueprints) -> Result<Camp, BlueprintError> 
         return Err(bad("every row of the layout must be as long as the first"));
     }
     for dungeon in def.entrances.values() {
-        if blueprints.dungeon(dungeon).is_none() {
+        if crate::base::dungeon::dungeon(blueprints, dungeon).is_none() {
             return Err(bad(format!(
                 "an entrance leads into unknown dungeon {dungeon:?}"
             )));
         }
     }
     if let Some(fixed) = &def.first_dive {
-        if !blueprints
-            .phases()
+        if !crate::base::phase::list(blueprints)
             .iter()
             .any(|phase| phase.key == fixed.phase)
         {
@@ -218,7 +241,7 @@ fn parse(def: CampDef, blueprints: &Blueprints) -> Result<Camp, BlueprintError> 
         }
     }
     let arrival = arrival.ok_or_else(|| bad("the layout has no @"))?;
-    let keep = blueprints.legacy().keep;
+    let keep = crate::base::legacy::legacy(blueprints).keep;
     if ruins.len() < keep {
         return Err(bad(format!(
             "a lineage keeps {keep} lives, so the layout needs {keep} ruin spots (x)"
@@ -365,9 +388,7 @@ pub(crate) mod tests {
     ) -> crate::base::state::GameState {
         let mut state =
             crate::base::state::GameState::new_in_lineage(3, blueprints, None, records).unwrap();
-        let (x, y) = state
-            .blueprints
-            .camp()
+        let (x, y) = crate::base::camp::camp(&state.blueprints)
             .and_then(|camp| camp.entrances.iter().find(|(_, d)| d == dungeon))
             .map(|(at, _)| *at)
             .expect("the camp has that entrance");
@@ -383,12 +404,10 @@ pub(crate) mod tests {
     fn a_first_character_is_held_to_the_first_dive_until_they_come_home() {
         use crate::input::PlayerAction;
         let blueprints = shipped();
-        let fixed = blueprints
-            .camp()
+        let fixed = crate::base::camp::camp(&blueprints)
             .and_then(|camp| camp.first_dive.clone())
             .expect("the shipped camp fixes the first dive");
-        let other = blueprints
-            .camp()
+        let other = crate::base::camp::camp(&blueprints)
             .and_then(|camp| camp.entrances.iter().find(|(_, d)| *d != fixed.dungeon))
             .map(|(_, d)| d.clone())
             .expect("another entrance");
@@ -419,8 +438,7 @@ pub(crate) mod tests {
         use crate::input::PlayerAction;
         let blueprints = shipped();
         let fixed = crate::testkit::first_dive(&blueprints);
-        let text = blueprints
-            .hints()
+        let text = crate::base::hint::hints(&blueprints)
             .all()
             .iter()
             .find(|hint| hint.trigger == crate::base::hint::Trigger::FirstSign)
@@ -440,9 +458,7 @@ pub(crate) mod tests {
             let crate::base::dive::Place::Floor { floor, .. } = state.place else {
                 panic!("left the dive before the sign");
             };
-            let landing = state
-                .blueprints
-                .dungeon(&fixed.dungeon)
+            let landing = crate::base::dungeon::dungeon(&state.blueprints, &fixed.dungeon)
                 .is_some_and(|dungeon| dungeon.is_landing(floor));
             assert!(!landing, "no sign above the first landing");
             let stairs = (0..state.map.height)
@@ -490,9 +506,7 @@ pub(crate) mod tests {
         let fixed = crate::testkit::first_dive(&blueprints);
         let state = crate::base::state::GameState::new_in_lineage(seed, blueprints, None, records);
         let mut state = state.unwrap();
-        let entrance = state
-            .blueprints
-            .camp()
+        let entrance = crate::base::camp::camp(&state.blueprints)
             .and_then(|camp| camp.entrances.iter().find(|(_, d)| *d == fixed.dungeon))
             .map(|(at, _)| *at)
             .expect("the camp has that entrance");
@@ -510,9 +524,7 @@ pub(crate) mod tests {
             let crate::base::dive::Place::Floor { floor, .. } = state.place else {
                 panic!("left the dive before the landing");
             };
-            if state
-                .blueprints
-                .dungeon(&fixed.dungeon)
+            if crate::base::dungeon::dungeon(&state.blueprints, &fixed.dungeon)
                 .is_some_and(|dungeon| dungeon.is_landing(floor))
             {
                 return (keys, went_round);
@@ -586,8 +598,7 @@ pub(crate) mod tests {
     #[test]
     fn a_rope_climbs_home() {
         use crate::input::PlayerAction;
-        let fixed = shipped()
-            .camp()
+        let fixed = crate::base::camp::camp(&shipped())
             .and_then(|camp| camp.first_dive.clone())
             .expect("the shipped camp fixes the first dive");
         let mut state = at_entrance(shipped(), &fixed.dungeon, &[]);
@@ -640,7 +651,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_first_character_meets_the_one_armed_man_and_a_later_one_does_not() {
-        let camp = shipped().camp().cloned().unwrap();
+        let camp = crate::base::camp::camp(&shipped()).cloned().unwrap();
         let scene = camp.scene().expect("the shipped camp has his scene");
         let said: Vec<String> = scene.beats.iter().map(|b| b.text().to_string()).collect();
         let first = crate::base::state::GameState::new_in_lineage(3, shipped(), None, &[]).unwrap();
@@ -663,7 +674,7 @@ pub(crate) mod tests {
 
     #[test]
     fn the_shipped_scene_walks_from_where_he_stands_to_where_he_leaves() {
-        let camp = shipped().camp().cloned().unwrap();
+        let camp = crate::base::camp::camp(&shipped()).cloned().unwrap();
         let scene = camp.scene().expect("the shipped camp has his scene");
         assert_eq!(scene.path.first(), Some(&scene.stands));
         assert_eq!(scene.path.last(), Some(&scene.leaves_to));
@@ -722,9 +733,13 @@ pub(crate) mod tests {
     #[test]
     fn content_without_a_first_dive_refuses_nothing() {
         let blueprints = shipped();
-        let mut camp = blueprints.camp().cloned().unwrap();
+        let mut camp = crate::base::camp::camp(&blueprints).cloned().unwrap();
         camp.first_dive = None;
-        let state = at_entrance(blueprints.with_camp(Some(camp)), "Castle", &[]);
+        let state = at_entrance(
+            crate::base::camp::with_camp(blueprints, Some(camp)),
+            "Castle",
+            &[],
+        );
         assert!(crate::dive::fixed_entrance_refusal(&state, state.player).is_none());
     }
 
@@ -752,7 +767,7 @@ pub(crate) mod tests {
     fn the_shipped_camp_loads() {
         let data = crate::testkit::data();
         let blueprints = crate::testkit::load(&data).unwrap();
-        let camp = blueprints.camp().expect("a camp ships");
+        let camp = crate::base::camp::camp(&blueprints).expect("a camp ships");
         assert!(camp.entrances.iter().any(|(_, dungeon)| dungeon == "Caves"));
     }
 }

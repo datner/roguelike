@@ -3,7 +3,7 @@ title: core-free
 permalink: roguelike/plans/core-free
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: core-free
@@ -153,7 +153,7 @@ Writes: `game/src/base/blueprints.rs`, `game/src/base/content.rs`, `game/src/ass
 
 Done when: `scripts/systems.py --core` lists no use from `base/blueprints.rs` or `base/content.rs` of craft, discovery, spark, thought or explain, every test loading `data/` passes (`cargo test -p game`, `cargo test -p front`), the check is green, the slice is marked done and committed.
 
-### 7. Tables: the world's tables — open (development)
+### 7. Tables: the world's tables — done (development)
 
 Needs: 6
 Task: T143

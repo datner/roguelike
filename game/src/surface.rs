@@ -24,9 +24,7 @@ pub(crate) fn of_place(state: &crate::state::GameState) -> (u64, Walls) {
     match &state.place {
         Place::Camp => (
             0,
-            state
-                .blueprints
-                .camp()
+            crate::camp::camp(&state.blueprints)
                 .map(|camp| camp.walls)
                 .unwrap_or_default(),
         ),
@@ -37,9 +35,7 @@ pub(crate) fn of_place(state: &crate::state::GameState) -> (u64, Walls) {
             ..
         } => (
             u64::from(*dive) * 1000 + u64::from(*floor),
-            state
-                .blueprints
-                .dungeon(dungeon)
+            crate::dungeon::dungeon(&state.blueprints, dungeon)
                 .and_then(|d| d.walls.at(*floor).copied())
                 .unwrap_or_default(),
         ),

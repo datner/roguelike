@@ -37,9 +37,7 @@ pub enum PlaceView {
 /// The current place by the names content gives it.
 pub fn place_view(state: &GameState) -> PlaceView {
     let phase_name = |key: &str| {
-        state
-            .blueprints
-            .phases()
+        crate::phase::list(&state.blueprints)
             .iter()
             .find(|phase| phase.key == key)
             .map_or_else(|| key.to_string(), |phase| phase.name.clone())
@@ -54,7 +52,7 @@ pub fn place_view(state: &GameState) -> PlaceView {
             floor,
             ..
         } => {
-            let found = state.blueprints.dungeon(dungeon);
+            let found = crate::dungeon::dungeon(&state.blueprints, dungeon);
             PlaceView::Floor {
                 dungeon: found.map_or_else(|| dungeon.clone(), |found| found.name.clone()),
                 floor: *floor,
@@ -696,9 +694,7 @@ fn bring_home(state: &mut GameState) {
             let noun = state
                 .part::<crate::entity::Name>(item)
                 .map_or_else(|| made.clone(), |name| name.0.clone());
-            let phase = state
-                .blueprints
-                .phases()
+            let phase = crate::phase::list(&state.blueprints)
                 .iter()
                 .find(|phase| phase.key == relic)
                 .map_or_else(|| relic.clone(), |phase| phase.name.clone());
@@ -751,7 +747,7 @@ pub(crate) fn fixed_entrance_refusal(state: &GameState, actor: Entity) -> Option
         return None;
     }
     let at = state.part::<Position>(actor)?;
-    let entrance = state.blueprints.camp()?.entrance_at((at.x, at.y))?;
+    let entrance = crate::camp::camp(&state.blueprints)?.entrance_at((at.x, at.y))?;
     (entrance != fixed.dungeon).then(|| crate::camp::words(state, crate::reason::WAY_SHUT))
 }
 
@@ -782,9 +778,7 @@ pub(crate) fn descend_to(state: &mut GameState, actor: Entity, start: u32) {
     let (dungeon, phase, dive, floor) = match &state.place {
         Place::Camp => {
             let at = state.part::<Position>(actor).map(|pos| (pos.x, pos.y));
-            let entrance = state
-                .blueprints
-                .camp()
+            let entrance = crate::camp::camp(&state.blueprints)
                 .zip(at)
                 .and_then(|(camp, at)| camp.entrance_at(at))
                 .map(str::to_string);
@@ -812,7 +806,7 @@ pub(crate) fn descend_to(state: &mut GameState, actor: Entity, start: u32) {
 /// Builds floor `floor` of `dungeon` and moves the player there, as the
 /// stairs do.
 pub(crate) fn go(state: &mut GameState, dungeon: String, phase: String, dive: u32, floor: u32) {
-    let Some(found) = state.blueprints.dungeon(&dungeon) else {
+    let Some(found) = crate::dungeon::dungeon(&state.blueprints, &dungeon) else {
         state.log.push("The stairs lead nowhere.");
         return;
     };
@@ -825,7 +819,7 @@ pub(crate) fn go(state: &mut GameState, dungeon: String, phase: String, dive: u3
         dive,
         floor,
         Some(&Stamp {
-            vaults: state.blueprints.vaults(),
+            vaults: crate::vault::vaults(&state.blueprints),
             rarities: state.blueprints.rarities(),
             first: state.kept.first_dive_fixed,
         }),
@@ -869,7 +863,7 @@ pub(crate) fn ascend(state: &mut GameState, actor: Entity) {
     if actor != state.player {
         return;
     }
-    let Some(camp) = state.blueprints.camp().cloned() else {
+    let Some(camp) = crate::camp::camp(&state.blueprints).cloned() else {
         state.log.push("There is nowhere to climb back to.");
         return;
     };
@@ -903,14 +897,16 @@ pub(crate) fn ascend(state: &mut GameState, actor: Entity) {
 /// play reaches this.
 pub(crate) fn to_bottom(state: &mut GameState) -> bool {
     let phase = state.phase.clone();
-    let Some((key, floor, guardians)) = state.blueprints.dungeons().find_map(|(key, found)| {
-        let guardians: Vec<String> = found
-            .bottom_guardians(&phase)
-            .into_iter()
-            .map(str::to_string)
-            .collect();
-        (!guardians.is_empty()).then(|| (key.to_string(), found.floors, guardians))
-    }) else {
+    let Some((key, floor, guardians)) =
+        crate::dungeon::all(&state.blueprints).find_map(|(key, found)| {
+            let guardians: Vec<String> = found
+                .bottom_guardians(&phase)
+                .into_iter()
+                .map(str::to_string)
+                .collect();
+            (!guardians.is_empty()).then(|| (key.to_string(), found.floors, guardians))
+        })
+    else {
         return false;
     };
     state.lift_first_dive();
@@ -1519,7 +1515,8 @@ mod tests {
     }
 
     fn at_camp() -> GameState {
-        let blueprints = test_blueprints().with_camp(Some(crate::camp::tests::test_camp()));
+        let blueprints =
+            crate::camp::with_camp(test_blueprints(), Some(crate::camp::tests::test_camp()));
         GameState::new(9, blueprints).unwrap()
     }
 
@@ -1587,13 +1584,14 @@ mod tests {
     #[test]
     fn coming_home_from_a_dive_that_reached_no_landing_leaves_the_phase() {
         // The plain test dungeon makes floor 1 a landing; this one does not.
-        let blueprints = test_blueprints()
-            .with_dungeons(std::collections::BTreeMap::from([(
-                "Test".to_string(),
-                deep(),
-            )]))
-            .unwrap()
-            .with_camp(Some(crate::camp::tests::test_camp()));
+        let blueprints = crate::camp::with_camp(
+            crate::dungeon::with_dungeons(
+                test_blueprints(),
+                std::collections::BTreeMap::from([("Test".to_string(), deep())]),
+            )
+            .unwrap(),
+            Some(crate::camp::tests::test_camp()),
+        );
         let mut state = GameState::new(9, blueprints).unwrap();
         walk_to_the_entrance(&mut state);
         take_turn(&mut state, PlayerAction::Descend);
@@ -1654,7 +1652,8 @@ mod tests {
             "nothing on a floor sees it"
         );
         let text = crate::save::to_ron(&state).unwrap();
-        let blueprints = test_blueprints().with_camp(Some(crate::camp::tests::test_camp()));
+        let blueprints =
+            crate::camp::with_camp(test_blueprints(), Some(crate::camp::tests::test_camp()));
         let mut state = crate::save::from_ron(&text, blueprints).unwrap();
         crate::testkit::to_stairs_up(&mut state);
         take_turn(&mut state, PlayerAction::Ascend);
@@ -1686,7 +1685,8 @@ mod tests {
         crate::testkit::to_stairs_up(&mut state);
         take_turn(&mut state, PlayerAction::Ascend);
         let text = crate::save::to_ron(&state).unwrap();
-        let blueprints = test_blueprints().with_camp(Some(crate::camp::tests::test_camp()));
+        let blueprints =
+            crate::camp::with_camp(test_blueprints(), Some(crate::camp::tests::test_camp()));
         let loaded = crate::save::from_ron(&text, blueprints).unwrap();
         assert_eq!(loaded.place, Place::Camp);
         assert_eq!(loaded.dives, 1);
@@ -1699,13 +1699,14 @@ mod tests {
             phases: vec!["Embers".into()],
             ..crate::dungeon::Encounter::of(&[("Goblin", 1)], 3)
         });
-        let blueprints = test_blueprints()
-            .with_dungeons(std::collections::BTreeMap::from([(
-                "Test".to_string(),
-                dungeon,
-            )]))
-            .unwrap()
-            .with_camp(Some(crate::camp::tests::test_camp()));
+        let blueprints = crate::camp::with_camp(
+            crate::dungeon::with_dungeons(
+                test_blueprints(),
+                std::collections::BTreeMap::from([("Test".to_string(), dungeon)]),
+            )
+            .unwrap(),
+            Some(crate::camp::tests::test_camp()),
+        );
         GameState::new(9, blueprints).unwrap()
     }
 

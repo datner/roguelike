@@ -116,7 +116,7 @@ impl GameState {
         origin: Option<&str>,
         layout: &crate::camp::CampLayout,
     ) -> Result<Self, BlueprintError> {
-        if let Some(camp) = blueprints.camp() {
+        if let Some(camp) = crate::camp::camp(&blueprints) {
             let start = crate::dive::start(seed, camp, layout);
             let mut rngs = Rngs::new(seed, 0);
             rngs.map = start.map_stream;
@@ -128,16 +128,13 @@ impl GameState {
             crate::camp::set_layout(&mut state, layout.clone());
             return Ok(state);
         }
-        let dungeon = blueprints
-            .first_dungeon()
+        let dungeon = crate::dungeon::first(&blueprints)
             .ok_or(BlueprintError::NoDungeon)?
             .to_string();
-        let found = blueprints
-            .dungeon(&dungeon)
+        let found = crate::dungeon::dungeon(&blueprints, &dungeon)
             .ok_or(BlueprintError::NoDungeon)?
             .clone();
-        let phase = blueprints
-            .phases()
+        let phase = crate::phase::list(&blueprints)
             .first()
             .map(|phase| phase.key.clone())
             .unwrap_or_default();
@@ -149,7 +146,7 @@ impl GameState {
             1,
             1,
             Some(&crate::base::vault::Stamp {
-                vaults: blueprints.vaults(),
+                vaults: crate::vault::vaults(&blueprints),
                 rarities: blueprints.rarities(),
                 first: false,
             }),
@@ -180,13 +177,14 @@ impl GameState {
         origin: Option<&str>,
     ) -> Result<Self, BlueprintError> {
         // The first dungeon until the caller says where this is.
-        let first_phase = blueprints
-            .phases()
+        let first_phase = crate::phase::list(&blueprints)
             .first()
             .map(|phase| phase.key.clone())
             .unwrap_or_default();
         let place = crate::dive::Place::Floor {
-            dungeon: blueprints.first_dungeon().unwrap_or_default().to_string(),
+            dungeon: crate::dungeon::first(&blueprints)
+                .unwrap_or_default()
+                .to_string(),
             phase: first_phase.clone(),
             dive: 1,
             floor: 1,
@@ -202,7 +200,7 @@ impl GameState {
             crate::assembly::route::ROUTING,
         );
         state.log.push(format!("Seed: {seed}"));
-        state.player = state.spawn_player(origin, player_at)?;
+        state.player = crate::base::origin::spawn_player(&mut state, origin, player_at)?;
         state.give(state.player, crate::telling::Ledger::default());
         state.stock_quivers()?;
         crate::fov::update(&mut state);

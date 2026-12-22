@@ -1858,8 +1858,7 @@ mod tests {
             recipes: Vec::new(),
             ..shipped
         };
-        let knows_one = blueprints
-            .origins()
+        let knows_one = crate::base::origin::defs(&blueprints)
             .iter()
             .filter_map(|origin| blueprints.get(&origin.blueprint))
             .any(|b| {

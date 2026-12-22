@@ -505,11 +505,7 @@ mod tests {
         };
         assert!(fallen[0].starts_with("hero"), "{fallen:?}");
         let heir = start(&setup, "heir", None, game::Pronoun::They).unwrap();
-        let ruin = heir
-            .session
-            .state()
-            .blueprints
-            .camp()
+        let ruin = game::camp::camp(&heir.session.state().blueprints)
             .map(|camp| camp.ruins[0])
             .unwrap();
         let state = heir.session.state();

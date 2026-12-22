@@ -89,8 +89,7 @@ pub(crate) fn seeds(few: u64, all: u64) -> std::ops::Range<u64> {
 
 /// The shipped camp's fixed first dive, which the tests of the one-armed man's vaults share.
 pub(crate) fn first_dive(blueprints: &crate::blueprint::Blueprints) -> crate::camp::FirstDive {
-    blueprints
-        .camp()
+    crate::camp::camp(blueprints)
         .and_then(|camp| camp.first_dive.clone())
         .expect("the shipped camp fixes the first dive")
 }

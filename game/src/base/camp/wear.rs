@@ -186,7 +186,9 @@ mod tests {
     /// A layout with one household whose door opens on the first cell of the first lot.
     fn settled_camp() -> (Camp, CampLayout) {
         let blueprints = crate::testkit::blueprints();
-        let camp = blueprints.camp().expect("a camp ships").clone();
+        let camp = crate::base::camp::camp(&blueprints)
+            .expect("a camp ships")
+            .clone();
         let mut layout = CampLayout::empty(camp.map.width, camp.map.height);
         let mut rng = super::super::seed(1, 0, 0);
         super::super::lots::first_cut(&camp, &mut layout, &mut rng);

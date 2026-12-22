@@ -408,7 +408,7 @@ fn new_here(
     floor: u32,
     family: &str,
 ) -> bool {
-    let traces = &blueprints.telling().traces;
+    let traces = &crate::base::telling::telling(blueprints).traces;
     floor > 1
         && !dungeon
             .encounters
@@ -440,7 +440,7 @@ pub(crate) fn of_arrival(state: &GameState) -> Facts {
         return Facts::default();
     };
     let blueprints = &state.blueprints;
-    let traces = &blueprints.telling().traces;
+    let traces = &crate::base::telling::telling(blueprints).traces;
     let player = state.player;
     let sighted = state
         .part::<Sighted>(player)
@@ -465,9 +465,9 @@ pub(crate) fn of_arrival(state: &GameState) -> Facts {
                     name: family.to_string(),
                     count: 0,
                     dozing: 0,
-                    new: blueprints.dungeon(dungeon).is_some_and(|dungeon| {
-                        new_here(blueprints, dungeon, phase, *floor, family)
-                    }),
+                    new: crate::base::dungeon::dungeon(blueprints, dungeon).is_some_and(
+                        |dungeon| new_here(blueprints, dungeon, phase, *floor, family),
+                    ),
                     known: noun.is_some_and(|noun| sighted.iter().any(|s| s == noun)),
                 });
                 families.len() - 1

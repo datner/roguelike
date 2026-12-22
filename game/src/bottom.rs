@@ -17,7 +17,7 @@ pub(crate) fn look(state: &GameState) -> Vec<String> {
     let Some(phase) = crate::phase::current(state).map(|phase| phase.key.clone()) else {
         return Vec::new();
     };
-    let Some(dungeon) = state.blueprints.dungeon(&dungeon) else {
+    let Some(dungeon) = crate::dungeon::dungeon(&state.blueprints, &dungeon) else {
         return Vec::new();
     };
     if !dungeon.is_bottom(floor) {
@@ -67,9 +67,13 @@ mod tests {
     fn guarded(bottom: bool) -> (GameState, String) {
         let blueprints = crate::assembly::content::load(&crate::testkit::data()).unwrap();
         let mut state = GameState::bare(1, blueprints).unwrap();
-        let dungeon_key = state.blueprints.first_dungeon().unwrap().to_string();
-        let dungeon = state.blueprints.dungeon(&dungeon_key).unwrap().clone();
-        let phase = state.blueprints.phases()[0].key.clone();
+        let dungeon_key = crate::dungeon::first(&state.blueprints)
+            .unwrap()
+            .to_string();
+        let dungeon = crate::dungeon::dungeon(&state.blueprints, &dungeon_key)
+            .unwrap()
+            .clone();
+        let phase = crate::phase::list(&state.blueprints)[0].key.clone();
         let guardian = dungeon.bottom_guardians(&phase)[0].to_string();
         let floor = if bottom {
             (1..).find(|&f| dungeon.is_bottom(f)).unwrap()

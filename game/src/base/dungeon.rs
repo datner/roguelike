@@ -542,6 +542,54 @@ impl crate::content::Table for BTreeMap<String, Dungeon> {
     }
 }
 
+/// The dungeons (`data/dungeons/`), by file stem; empty for content without.
+fn table(blueprints: &Blueprints) -> &BTreeMap<String, Dungeon> {
+    static NONE: BTreeMap<String, Dungeon> = BTreeMap::new();
+    blueprints
+        .table::<BTreeMap<String, Dungeon>>()
+        .unwrap_or(&NONE)
+}
+
+/// The dungeon `key`, if content has it.
+pub fn dungeon<'a>(blueprints: &'a Blueprints, key: &str) -> Option<&'a Dungeon> {
+    table(blueprints).get(key)
+}
+
+/// Every dungeon, by key.
+pub fn all(blueprints: &Blueprints) -> impl Iterator<Item = (&str, &Dungeon)> {
+    table(blueprints)
+        .iter()
+        .map(|(key, dungeon)| (key.as_str(), dungeon))
+}
+
+/// The dungeon a new game starts in, until there is a camp: the first by name.
+pub fn first(blueprints: &Blueprints) -> Option<&str> {
+    table(blueprints).keys().next().map(String::as_str)
+}
+
+/// The assembly's load step for dungeons: each checked against the
+/// blueprints and the phases (so after the phases), then kept.
+pub(crate) fn install(
+    blueprints: &mut Blueprints,
+    content: &crate::base::content::Content,
+) -> Result<(), BlueprintError> {
+    let dungeons = content.require::<BTreeMap<String, Dungeon>>()?.clone();
+    *blueprints = with_dungeons(std::mem::take(blueprints), dungeons)?;
+    Ok(())
+}
+
+/// `blueprints` with `dungeons`, each checked (`check`).
+pub fn with_dungeons(
+    mut blueprints: Blueprints,
+    dungeons: BTreeMap<String, Dungeon>,
+) -> Result<Blueprints, BlueprintError> {
+    for (key, dungeon) in &dungeons {
+        check(key, dungeon, &blueprints)?;
+    }
+    blueprints.insert_table(dungeons);
+    Ok(blueprints)
+}
+
 /// Every blueprint a dungeon names exists, and its cave can be generated.
 pub(crate) fn check(
     key: &str,
@@ -589,7 +637,10 @@ pub(crate) fn check(
         .chain(dungeon.items.iter().flat_map(|scatter| &scatter.phases))
         .chain(dungeon.fixtures.iter().flat_map(|fixture| &fixture.phases));
     for phase in named {
-        if !blueprints.phases().iter().any(|known| &known.key == phase) {
+        if !crate::base::phase::list(blueprints)
+            .iter()
+            .any(|known| &known.key == phase)
+        {
             return Err(bad(format!("unknown phase {phase:?}")));
         }
     }
@@ -625,7 +676,7 @@ fn check_floors_change(dungeon: &Dungeon, blueprints: &Blueprints) -> Result<(),
     if dungeon.encounters.is_empty() {
         return Ok(());
     }
-    for phase in blueprints.phases() {
+    for phase in crate::base::phase::list(blueprints) {
         let kinds = |floor: u32| {
             dungeon
                 .encounters
@@ -667,7 +718,7 @@ fn check_bottoms(dungeon: &Dungeon, blueprints: &Blueprints) -> Result<(), Strin
             .get(name)
             .is_some_and(|found| found.components.iter().any(part))
     };
-    for phase in blueprints.phases() {
+    for phase in crate::base::phase::list(blueprints) {
         let guardians = dungeon.bottom_guardians(&phase.key);
         if guardians.len() != 1 {
             return Err(format!(
@@ -968,7 +1019,7 @@ pub(crate) mod tests {
     #[test]
     fn every_floor_of_the_caves_changes_its_kinds() {
         let blueprints = crate::testkit::blueprints();
-        let caves = blueprints.dungeon("Caves").expect("the caves ship");
+        let caves = crate::base::dungeon::dungeon(&blueprints, "Caves").expect("the caves ship");
         check_floors_change(caves, &blueprints).unwrap();
     }
 
@@ -1045,10 +1096,11 @@ pub(crate) mod tests {
     fn the_shipped_dungeons_load() {
         let data = crate::testkit::data();
         let blueprints = crate::testkit::load(&data).unwrap();
-        let caves = blueprints.dungeon("Caves").expect("the caves ship");
+        let caves = crate::base::dungeon::dungeon(&blueprints, "Caves").expect("the caves ship");
         assert!(!caves.name.is_empty());
         assert!(!caves.encounters.is_empty());
-        let castle = blueprints.dungeon("Castle").expect("the castle ships");
+        let castle =
+            crate::base::dungeon::dungeon(&blueprints, "Castle").expect("the castle ships");
         assert!(matches!(castle.generator, Generator::Rooms(_)));
     }
 
@@ -1056,16 +1108,20 @@ pub(crate) mod tests {
     fn a_dungeon_naming_an_unknown_creature_fails_at_load() {
         let mut dungeon = test_dungeon();
         dungeon.encounters[0].members[0].blueprint = "Dragon".into();
-        let loaded = crate::base::state::tests::test_blueprints()
-            .with_dungeons(BTreeMap::from([("Lair".to_string(), dungeon)]));
+        let loaded = crate::base::dungeon::with_dungeons(
+            crate::base::state::tests::test_blueprints(),
+            BTreeMap::from([("Lair".to_string(), dungeon)]),
+        );
         assert!(matches!(
             loaded,
             Err(BlueprintError::BadDungeon { dungeon, why }) if dungeon == "Lair" && why.contains("Dragon")
         ));
         let mut dungeon = test_dungeon();
         dungeon.items[0].blueprint = Some("Grail".into());
-        let loaded = crate::base::state::tests::test_blueprints()
-            .with_dungeons(BTreeMap::from([("Lair".to_string(), dungeon)]));
+        let loaded = crate::base::dungeon::with_dungeons(
+            crate::base::state::tests::test_blueprints(),
+            BTreeMap::from([("Lair".to_string(), dungeon)]),
+        );
         assert!(
             matches!(loaded, Err(BlueprintError::BadDungeon { why, .. }) if why.contains("Grail"))
         );
@@ -1091,8 +1147,10 @@ pub(crate) mod tests {
     }
 
     fn load(dungeon: Dungeon) -> Result<Blueprints, BlueprintError> {
-        crate::base::state::tests::test_blueprints()
-            .with_dungeons(BTreeMap::from([("Lair".to_string(), dungeon)]))
+        crate::base::dungeon::with_dungeons(
+            crate::base::state::tests::test_blueprints(),
+            BTreeMap::from([("Lair".to_string(), dungeon)]),
+        )
     }
 
     fn count_named(state: &crate::base::state::GameState, noun: &str) -> usize {
@@ -1112,9 +1170,11 @@ pub(crate) mod tests {
                 items: vec![],
                 ..test_dungeon()
             });
-            let blueprints = crate::base::state::tests::test_blueprints()
-                .with_dungeons(BTreeMap::from([("Test".to_string(), dungeon)]))
-                .unwrap();
+            let blueprints = crate::base::dungeon::with_dungeons(
+                crate::base::state::tests::test_blueprints(),
+                BTreeMap::from([("Test".to_string(), dungeon)]),
+            )
+            .unwrap();
             let state = crate::base::state::GameState::new(5, blueprints).unwrap();
             let on_bottom = floors == 1;
             assert_eq!(
@@ -1197,8 +1257,8 @@ pub(crate) mod tests {
         let blueprints = crate::testkit::blueprints();
         let items = blueprints.items();
         let mut seen = 0;
-        for (_, dungeon) in blueprints.dungeons() {
-            for phase in blueprints.phases() {
+        for (_, dungeon) in crate::base::dungeon::all(&blueprints) {
+            for phase in crate::base::phase::list(&blueprints) {
                 for name in dungeon.bottom_relics(&phase.key) {
                     seen += 1;
                     let id = blueprints.id(name).expect("relic is a blueprint");
@@ -1290,7 +1350,7 @@ pub(crate) mod tests {
         let data = crate::testkit::blueprints();
         let mut state = crate::base::state::GameState::new(5, data).unwrap();
         state.phase = phase.into();
-        let camp = state.blueprints.camp().unwrap();
+        let camp = crate::base::camp::camp(&state.blueprints).unwrap();
         let (x, y) = camp.entrances.iter().find(|(_, d)| d == "Caves").unwrap().0;
         let player = state.player;
         *state.parts::<&mut Position>(player).unwrap() = Position { x, y };
@@ -1308,9 +1368,11 @@ pub(crate) mod tests {
             items: Vec::new(),
             ..test_dungeon()
         };
-        let blueprints = crate::base::state::tests::test_blueprints()
-            .with_dungeons(BTreeMap::from([("Test".to_string(), dungeon)]))
-            .unwrap();
+        let blueprints = crate::base::dungeon::with_dungeons(
+            crate::base::state::tests::test_blueprints(),
+            BTreeMap::from([("Test".to_string(), dungeon)]),
+        )
+        .unwrap();
         crate::base::state::GameState::new(seed, blueprints).unwrap()
     }
 
@@ -1470,9 +1532,11 @@ pub(crate) mod tests {
             fixtures,
             ..test_dungeon()
         };
-        let blueprints = crate::base::state::tests::test_blueprints()
-            .with_dungeons(BTreeMap::from([("Test".to_string(), dungeon)]))
-            .unwrap();
+        let blueprints = crate::base::dungeon::with_dungeons(
+            crate::base::state::tests::test_blueprints(),
+            BTreeMap::from([("Test".to_string(), dungeon)]),
+        )
+        .unwrap();
         crate::base::state::GameState::new(seed, blueprints).unwrap()
     }
 
@@ -1619,8 +1683,10 @@ pub(crate) mod tests {
             fixtures: vec![fixture("Brazier", Spot::Clear, 1)],
             ..test_dungeon()
         };
-        let loaded = crate::base::state::tests::test_blueprints()
-            .with_dungeons(BTreeMap::from([("Lair".to_string(), dungeon)]));
+        let loaded = crate::base::dungeon::with_dungeons(
+            crate::base::state::tests::test_blueprints(),
+            BTreeMap::from([("Lair".to_string(), dungeon)]),
+        );
         assert!(
             matches!(loaded, Err(BlueprintError::BadDungeon { why, .. }) if why.contains("Brazier"))
         );
@@ -1709,9 +1775,11 @@ pub(crate) mod tests {
     fn every_group_finds_room_on_every_data_floor() {
         use crate::base::entity::Position;
         let data = crate::testkit::blueprints();
-        let phases: Vec<String> = data.phases().iter().map(|p| p.key.clone()).collect();
-        let dungeons: Vec<(String, Dungeon)> = data
-            .dungeons()
+        let phases: Vec<String> = crate::base::phase::list(&data)
+            .iter()
+            .map(|p| p.key.clone())
+            .collect();
+        let dungeons: Vec<(String, Dungeon)> = crate::base::dungeon::all(&data)
             .map(|(key, dungeon)| (key.to_string(), dungeon.clone()))
             .collect();
         for (key, dungeon) in &dungeons {
@@ -1728,7 +1796,7 @@ pub(crate) mod tests {
                             1,
                             floor,
                             Some(&crate::base::vault::Stamp {
-                                vaults: state.blueprints.vaults(),
+                                vaults: crate::base::vault::vaults(&state.blueprints),
                                 rarities: state.blueprints.rarities(),
                                 first: false,
                             }),
@@ -1832,8 +1900,10 @@ pub(crate) mod tests {
     fn an_empty_group_fails_at_load() {
         let mut dungeon = test_dungeon();
         dungeon.encounters[0].members.clear();
-        let loaded = crate::base::state::tests::test_blueprints()
-            .with_dungeons(BTreeMap::from([("Lair".to_string(), dungeon)]));
+        let loaded = crate::base::dungeon::with_dungeons(
+            crate::base::state::tests::test_blueprints(),
+            BTreeMap::from([("Lair".to_string(), dungeon)]),
+        );
         assert!(matches!(
             loaded,
             Err(BlueprintError::BadDungeon { why, .. }) if why.contains("member")

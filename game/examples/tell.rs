@@ -375,7 +375,7 @@ fn main() {
                 std::process::exit(1);
             }
         };
-        proof(&blueprints, blueprints.telling());
+        proof(&blueprints, game::telling::telling(&blueprints));
         return;
     }
     let count = std::env::args()

@@ -11,13 +11,8 @@
 //! is checked and turned into a `BlueprintId` at load, so a typo fails
 //! loading instead of surfacing mid-game.
 
-use crate::base::camp::{self, Camp};
-use crate::base::dungeon::{self, Dungeon};
 use crate::base::fov;
-use crate::base::origin::OriginDef;
-use crate::base::phase::Phase;
 use crate::base::tiles::Tiles;
-use crate::base::vault;
 use std::collections::BTreeMap;
 use std::mem::discriminant;
 
@@ -235,35 +230,10 @@ pub struct Blueprints {
     tables: crate::content::Content,
     /// Sprites (`data/tiles.ron`, ADR 0023).
     tiles: Tiles,
-    /// The dungeons (`data/dungeons/`), by file stem: how their floors are
-    /// generated and filled, so a floor can be made mid-game and after a
-    /// load.
-    dungeons: BTreeMap<String, Dungeon>,
-    /// Where a new game starts and dives end (`data/camp.ron`); without
-    /// one, a new game starts on the first dungeon's first floor.
-    camp: Option<Camp>,
-    /// The buildings and households the camp grows from (`data/camp/`).
-    settlement: camp::Settlement,
-    /// The phases the world turns through, in order (`data/phases.ron`).
-    phases: Vec<Phase>,
-    /// What a character can start as, in menu order (`data/origins.ron`).
-    origins: Vec<OriginDef>,
-    /// How many lives a lineage keeps and what time leaves of them
-    /// (`data/legacy.ron`).
-    legacy: crate::base::legacy::Legacy,
-    /// What told text is built from (`data/telling/`, docs/plans/telling.md); empty for content
-    /// without any, which then tells nothing.
-    telling: crate::base::telling::Words,
     /// Why an action may be refused (`data/reasons.ron`, ADR 0037).
     reasons: crate::base::reasons::Reasons,
-    /// What to tell a newcomer the first time a thing happens (`data/hints.ron`).
-    hints: crate::base::hint::Hints,
     /// The rarities a rolled thing's odds come from (`data/rarity.ron`, docs/plans/vaults.md).
     rarities: crate::rarity::Rarities,
-    /// Handmade layouts stamped into floors (`data/vaults/`, docs/plans/vaults.md).
-    vaults: BTreeMap<String, vault::Vault>,
-    /// Everything that can lie about (`data/finds.ron`, docs/plans/finds.md).
-    finds: Vec<crate::base::find::FindDef>,
     /// What an action can be (`data/means.ron`, ADR 0037).
     means: crate::base::means_table::MeansTable,
     /// What damages can be (`data/damage.ron`, ADR 0037).
@@ -420,33 +390,14 @@ impl Blueprints {
                 content.require::<SkillBook>()?.clone(),
             )?
             .with_tiles(content.require::<Tiles>()?.clone())?
-            .with_origins(content.require::<Vec<OriginDef>>()?.clone())?
-            .with_phases(content.require::<Vec<Phase>>()?.clone())?
-            .with_dungeons(content.require::<BTreeMap<String, Dungeon>>()?.clone())?
             .with_rarities(content.require::<crate::rarity::Rarities>()?.clone())
-            .with_vaults(content.require::<BTreeMap<String, vault::Vault>>()?.clone())?
-            .with_legacy(content.require::<crate::base::legacy::Legacy>()?.clone())?
             .with_reasons(content.require::<crate::base::reasons::Reasons>()?.clone())
-            .with_hints(content.require::<crate::base::hint::Hints>()?.clone())
             .with_means(
                 content
                     .require::<crate::base::means_table::MeansTable>()?
                     .clone(),
             )?
             .checked_lays()
-            .and_then(|blueprints| {
-                blueprints.with_telling(content.require::<crate::base::telling::Words>()?.clone())
-            })
-            .and_then(|blueprints| {
-                let camp = camp::load(
-                    content.require::<crate::base::camp::CampFile>()?,
-                    &blueprints,
-                )?;
-                Ok(blueprints.with_camp(camp))
-            })
-            .and_then(|blueprints| {
-                blueprints.with_settlement(content.require::<camp::Settlement>()?.clone())
-            })
         })?
         .with_damage_types(damage.clone())
     }
@@ -637,18 +588,8 @@ impl Blueprints {
             skills,
             tables: crate::content::Content::default(),
             tiles: Tiles::default(),
-            dungeons: BTreeMap::new(),
-            camp: None,
-            phases: Vec::new(),
-            origins: Vec::new(),
-            legacy: crate::base::legacy::Legacy::default(),
-            telling: crate::base::telling::Words::default(),
             reasons: crate::base::reasons::Reasons::default(),
-            hints: crate::base::hint::Hints::default(),
             rarities: crate::rarity::Rarities::default(),
-            vaults: BTreeMap::new(),
-            settlement: camp::Settlement::default(),
-            finds: Vec::new(),
             means: crate::base::means_table::MeansTable::default(),
             damage_types: crate::damage_type::DamageTypeTable::default(),
         })
@@ -710,33 +651,9 @@ impl Blueprints {
         self
     }
 
-    /// Ruins are built from `AbandonedCamp`, so keeping lives needs it.
-    pub fn with_legacy(
-        mut self,
-        legacy: crate::base::legacy::Legacy,
-    ) -> Result<Self, BlueprintError> {
-        crate::base::legacy::check(&legacy)?;
-        if legacy.keep > 0 && self.id("AbandonedCamp").is_none() {
-            return Err(BlueprintError::BadLegacy(
-                "lives are kept, so there must be an AbandonedCamp blueprint".into(),
-            ));
-        }
-        self.legacy = legacy;
-        Ok(self)
-    }
-
-    pub fn legacy(&self) -> &crate::base::legacy::Legacy {
-        &self.legacy
-    }
-
     /// Takes the reasons a refusal can give (checked by `reason::read`).
     pub(crate) fn with_reasons(mut self, reasons: crate::base::reasons::Reasons) -> Self {
         self.reasons = reasons;
-        self
-    }
-
-    pub fn with_hints(mut self, hints: crate::base::hint::Hints) -> Self {
-        self.hints = hints;
         self
     }
 
@@ -747,10 +664,6 @@ impl Blueprints {
 
     pub fn rarities(&self) -> &crate::rarity::Rarities {
         &self.rarities
-    }
-
-    pub fn hints(&self) -> &crate::base::hint::Hints {
-        &self.hints
     }
 
     pub(crate) fn reasons(&self) -> &crate::base::reasons::Reasons {
@@ -820,28 +733,9 @@ impl Blueprints {
         &self.damage_types
     }
 
-    /// Takes telling's words, checking the traces against the blueprints: a family's file is
-    /// a blueprint's, and `_.ron` names no creature that lives in a dungeon.
-    fn with_telling(
-        mut self,
-        telling: crate::base::telling::Words,
-    ) -> Result<Self, BlueprintError> {
-        telling
-            .traces
-            .check_names(&self)
-            .map_err(BlueprintError::BadTelling)?;
-        self.telling = telling;
-        Ok(self)
-    }
-
     /// The blueprint `name` inherits from.
     pub fn parent(&self, name: &str) -> Option<&str> {
         self.get(name)?.inherits.as_deref()
-    }
-
-    /// The words told text is built from.
-    pub fn telling(&self) -> &crate::base::telling::Words {
-        &self.telling
     }
 
     /// Every skill there is.
@@ -874,143 +768,11 @@ impl Blueprints {
         &self.tiles
     }
 
-    /// Every find-table entry is checked (`find::check`), so set after the rarities, dungeons
-    /// and crafting.
-    pub fn with_finds(
-        mut self,
-        finds: Vec<crate::base::find::FindDef>,
-    ) -> Result<Self, BlueprintError> {
-        for (at, def) in finds.iter().enumerate() {
-            crate::base::find::check(at, def, &self)?;
-        }
-        self.finds = finds;
-        Ok(self)
-    }
-
-    /// The find table, in `data/finds.ron`'s order; empty when content has none.
-    pub fn finds(&self) -> &[crate::base::find::FindDef] {
-        &self.finds
-    }
-
-    /// Every vault is checked against these blueprints, dungeons and rarities
-    /// (`vault::check`), so set after them.
-    pub fn with_vaults(
-        mut self,
-        vaults: BTreeMap<String, vault::Vault>,
-    ) -> Result<Self, BlueprintError> {
-        for (key, vault) in &vaults {
-            vault::check(key, vault, &self)?;
-        }
-        self.vaults = vaults;
-        Ok(self)
-    }
-
-    pub fn vaults(&self) -> &BTreeMap<String, vault::Vault> {
-        &self.vaults
-    }
-
-    /// Every dungeon is checked against these blueprints
-    /// (`dungeon::check`).
-    pub fn with_dungeons(
-        mut self,
-        dungeons: BTreeMap<String, Dungeon>,
-    ) -> Result<Self, BlueprintError> {
-        for (key, dungeon) in &dungeons {
-            dungeon::check(key, dungeon, &self)?;
-        }
-        self.dungeons = dungeons;
-        Ok(self)
-    }
-
-    /// Set before the dungeons, which name phases.
-    /// A phase's attunement must be a skill there is.
-    pub fn with_phases(mut self, phases: Vec<Phase>) -> Result<Self, BlueprintError> {
-        for phase in &phases {
-            if let Some(skill) = &phase.attunement
-                && self.skills.id(skill).is_none()
-            {
-                return Err(BlueprintError::BadPhases(format!(
-                    "{:?}'s attunement {skill:?} is no skill",
-                    phase.key
-                )));
-            }
-        }
-        let known = |key: &String| phases.iter().any(|phase| &phase.key == key);
-        let bad = |why: String| Err(BlueprintError::BadPhases(why));
-        for blueprint in &self.resolved {
-            for (key, _) in blueprint.style.iter().flat_map(|style| &style.thrives) {
-                if !known(key) {
-                    return bad(format!("{:?} thrives in no phase {key:?}", blueprint.name));
-                }
-            }
-        }
-        self.phases = phases;
-        Ok(self)
-    }
-
-    pub fn phases(&self) -> &[Phase] {
-        &self.phases
-    }
-
-    /// These blueprints with `origins`, each checked (`origin::check`).
-    pub fn with_origins(mut self, origins: Vec<OriginDef>) -> Result<Self, BlueprintError> {
-        crate::base::origin::check(&origins, &self)?;
-        self.origins = origins;
-        Ok(self)
-    }
-
-    /// Every origin, in menu order; the first is the default.
-    pub fn origins(&self) -> &[OriginDef] {
-        &self.origins
-    }
-
-    pub fn origin(&self, key: &str) -> Option<&OriginDef> {
-        self.origins.iter().find(|origin| origin.key == key)
-    }
-
-    /// The camp, checked against these blueprints' dungeons already.
-    /// The camp's buildings and households, checked against these blueprints' furniture.
-    pub fn with_settlement(mut self, settlement: camp::Settlement) -> Result<Self, BlueprintError> {
-        camp::check(&settlement, &self)?;
-        self.settlement = settlement;
-        Ok(self)
-    }
-
-    pub fn settlement(&self) -> &camp::Settlement {
-        &self.settlement
-    }
-
-    pub fn with_camp(mut self, camp: Option<Camp>) -> Self {
-        self.camp = camp;
-        self
-    }
-
-    pub fn camp(&self) -> Option<&Camp> {
-        self.camp.as_ref()
-    }
-
-    pub fn dungeon(&self, key: &str) -> Option<&Dungeon> {
-        self.dungeons.get(key)
-    }
-
-    /// Every dungeon, by key.
-    pub fn dungeons(&self) -> impl Iterator<Item = (&str, &Dungeon)> {
-        self.dungeons
-            .iter()
-            .map(|(key, dungeon)| (key.as_str(), dungeon))
-    }
-
     /// Every blueprint, in id (name) order.
     pub(crate) fn all(&self) -> impl Iterator<Item = (BlueprintId, &ResolvedBlueprint)> {
         (0..)
             .zip(&self.resolved)
             .map(|(id, blueprint)| (BlueprintId(id), blueprint))
-    }
-
-    /// The dungeon a new game starts in, until there is a camp: the first
-    /// by name.
-    pub fn first_dungeon(&self) -> Option<&str> {
-        self.dungeons.keys().next().map(String::as_str)
     }
 
     pub fn id(&self, name: &str) -> Option<BlueprintId> {

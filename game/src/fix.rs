@@ -20,7 +20,7 @@ pub(crate) fn refusal(state: &GameState, actor: Entity, item: Entity) -> Option<
     let Place::Floor { dungeon, floor, .. } = &state.place else {
         return Some("A hold is fixed on a way-landing below.");
     };
-    let Some(found) = state.blueprints.dungeon(dungeon) else {
+    let Some(found) = crate::dungeon::dungeon(&state.blueprints, dungeon) else {
         return Some("A hold is fixed on a way-landing below.");
     };
     let at = state.part::<Position>(actor)?;
@@ -81,9 +81,7 @@ pub fn entrance(state: &GameState) -> Option<String> {
         return None;
     }
     let at = state.part::<Position>(state.player)?;
-    state
-        .blueprints
-        .camp()?
+    crate::camp::camp(&state.blueprints)?
         .entrance_at((at.x, at.y))
         .map(str::to_string)
 }
@@ -102,9 +100,7 @@ mod tests {
     }
 
     fn to_caves_entrance(state: &mut GameState) {
-        let (x, y) = state
-            .blueprints
-            .camp()
+        let (x, y) = crate::camp::camp(&state.blueprints)
             .unwrap()
             .entrances
             .iter()

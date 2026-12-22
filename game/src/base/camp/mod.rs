@@ -16,13 +16,14 @@ pub mod wear;
 
 use rand_pcg::Pcg64;
 
-pub(crate) use building::check;
-pub use building::{Building, Door, Feature, Household, Piece, Settlement};
+pub(crate) use building::install as install_settlement;
+pub use building::{Building, Door, Feature, Household, Piece, Settlement, settlement};
 pub use layout::{CampLayout, CellSet, LotId};
 pub use scene::{Beat, FirstDive, Scene};
 pub(crate) use scene::{fix, words};
-pub use site::Camp;
-pub(crate) use site::{CampFile, load};
+pub(crate) use site::CampFile;
+pub(crate) use site::install as install_camp;
+pub use site::{Camp, camp, with_camp};
 
 /// The stream one camp operation draws from: placing household `household` in homecoming cycle
 /// `cycle` (docs/specs/camp-generation.md, Determinism). Each operation seeds its own, so placing
@@ -52,7 +53,9 @@ pub(crate) mod tests {
     #[test]
     fn an_empty_layout_round_trips_the_lineage_file() {
         let blueprints = crate::testkit::blueprints();
-        let site = &blueprints.camp().expect("a camp ships").map;
+        let site = &crate::base::camp::camp(&blueprints)
+            .expect("a camp ships")
+            .map;
         let lineage = crate::base::legacy::Lineage {
             camp: super::CampLayout::empty(site.width, site.height),
             ..Default::default()
@@ -73,7 +76,10 @@ pub(crate) mod tests {
     #[test]
     fn a_fresh_lineages_camp_floor_is_the_site() {
         let blueprints = crate::testkit::blueprints();
-        let site = blueprints.camp().expect("a camp ships").map.clone();
+        let site = crate::base::camp::camp(&blueprints)
+            .expect("a camp ships")
+            .map
+            .clone();
         let lineage = crate::base::legacy::Lineage {
             camp: super::CampLayout::empty(site.width, site.height),
             ..Default::default()

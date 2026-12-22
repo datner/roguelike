@@ -72,6 +72,36 @@ impl crate::content::Table for Vec<FindDef> {
     }
 }
 
+/// The find table, in `data/finds.ron`'s order; empty when content has none.
+pub fn finds(blueprints: &Blueprints) -> &[FindDef] {
+    blueprints
+        .table::<Vec<FindDef>>()
+        .map_or(&[], Vec::as_slice)
+}
+
+/// The assembly's load step for finds: each checked (so after the rarities,
+/// dungeons and crafting), then kept.
+pub(crate) fn install(
+    blueprints: &mut Blueprints,
+    content: &crate::base::content::Content,
+) -> Result<(), BlueprintError> {
+    let table = content.require::<Vec<FindDef>>()?.clone();
+    *blueprints = with_finds(std::mem::take(blueprints), table)?;
+    Ok(())
+}
+
+/// `blueprints` with `table` as their finds, each checked.
+pub fn with_finds(
+    mut blueprints: Blueprints,
+    table: Vec<FindDef>,
+) -> Result<Blueprints, BlueprintError> {
+    for (at, def) in table.iter().enumerate() {
+        check(at, def, &blueprints)?;
+    }
+    blueprints.insert_table(table);
+    Ok(blueprints)
+}
+
 /// Every rule an entry must keep, so a roll never fails during play.
 pub(crate) fn check(
     at: usize,
@@ -125,7 +155,7 @@ pub(crate) fn check(
         ));
     }
     for dungeon in &def.dungeons {
-        if blueprints.dungeon(dungeon).is_none() {
+        if crate::base::dungeon::dungeon(blueprints, dungeon).is_none() {
             return Err(bad(format!("names unknown dungeon {dungeon:?}")));
         }
     }
@@ -156,7 +186,7 @@ pub(crate) fn roll(
     rng: &mut Pcg64,
 ) -> Option<FindDef> {
     let at = pick(blueprints, here, least, tags, None, rng)?;
-    blueprints.finds().get(at).cloned()
+    crate::base::find::finds(blueprints).get(at).cloned()
 }
 
 /// Makes what `def` names at `at`: a blueprint entry is spawned as it is; a recipe entry draws
@@ -176,9 +206,7 @@ pub(crate) fn make(
         .iter()
         .find(|recipe| Some(&recipe.name) == def.recipe.as_ref())?
         .clone();
-    let materials = state
-        .blueprints
-        .dungeon(&here.dungeon)?
+    let materials = crate::base::dungeon::dungeon(&state.blueprints, &here.dungeon)?
         .materials(&here.phase, &state.blueprints);
     let mut chosen = Vec::with_capacity(recipe.slots.len());
     for slot in &recipe.slots {
@@ -224,7 +252,9 @@ pub(crate) fn found(
             skip,
             &mut state.rngs.spawn,
         )?;
-        let def = state.blueprints.finds().get(index)?.clone();
+        let def = crate::base::find::finds(&state.blueprints)
+            .get(index)?
+            .clone();
         if let Some(made) = make(state, &def, here, at) {
             return Some(made);
         }
@@ -251,8 +281,7 @@ fn pick(
         Some(name) => Some(place(name)?),
         None => None,
     };
-    let entries: Vec<(String, u32, usize)> = blueprints
-        .finds()
+    let entries: Vec<(String, u32, usize)> = crate::base::find::finds(blueprints)
         .iter()
         .enumerate()
         .filter(|(at, _)| Some(*at) != skip)
@@ -319,9 +348,10 @@ mod tests {
     }
 
     fn with(table: Vec<FindDef>) -> Result<Blueprints, BlueprintError> {
-        crate::base::state::tests::test_blueprints()
-            .with_rarities(rarities())
-            .with_finds(table)
+        crate::base::find::with_finds(
+            crate::base::state::tests::test_blueprints().with_rarities(rarities()),
+            table,
+        )
     }
 
     fn here() -> Here {
@@ -439,8 +469,7 @@ mod tests {
     #[test]
     fn the_shipped_table_lists_every_item() {
         let blueprints = crate::testkit::blueprints();
-        let listed: BTreeSet<_> = blueprints
-            .finds()
+        let listed: BTreeSet<_> = crate::base::find::finds(&blueprints)
             .iter()
             .filter_map(|def| blueprints.id(def.blueprint.as_deref()?))
             .collect();
@@ -495,59 +524,60 @@ mod tests {
         if with_shiv {
             table.push(entry("Shiv", "common"));
         }
-        state.blueprints = crate::base::craft::with_crafting_unchecked(
-            state.blueprints.clone().with_rarities(rarities()),
-            Crafting {
-                stocks: Vec::new(),
-                properties: vec![
-                    property("hard", vec![]),
-                    property("flexible", vec![]),
-                    property("hot", vec![Give::School(School::Pyromancy)]),
-                ],
-                recipes: vec![RecipeDef {
-                    name: "Staff".into(),
-                    makes: "Staff".into(),
-                    shapes: None,
-                    named_by: None,
-                    field: false,
-                    slots: vec![
-                        Slot {
-                            role: "core".into(),
-                            stocks: vec!["chunk".into()],
-                            needs: vec!["hard".into()],
-                        },
-                        Slot {
-                            role: "haft".into(),
-                            stocks: vec!["chunk".into()],
-                            needs: vec!["flexible".into()],
-                        },
+        state.blueprints = crate::base::find::with_finds(
+            crate::base::dungeon::with_dungeons(
+                crate::base::craft::with_crafting_unchecked(
+                    state.blueprints.clone().with_rarities(rarities()),
+                    Crafting {
+                        stocks: Vec::new(),
+                        properties: vec![
+                            property("hard", vec![]),
+                            property("flexible", vec![]),
+                            property("hot", vec![Give::School(School::Pyromancy)]),
+                        ],
+                        recipes: vec![RecipeDef {
+                            name: "Staff".into(),
+                            makes: "Staff".into(),
+                            shapes: None,
+                            named_by: None,
+                            field: false,
+                            slots: vec![
+                                Slot {
+                                    role: "core".into(),
+                                    stocks: vec!["chunk".into()],
+                                    needs: vec!["hard".into()],
+                                },
+                                Slot {
+                                    role: "haft".into(),
+                                    stocks: vec!["chunk".into()],
+                                    needs: vec!["flexible".into()],
+                                },
+                            ],
+                            skills: Vec::new(),
+                            difficulty: 0,
+                        }],
+                    },
+                )
+                .with_unchecked(
+                    "Staff",
+                    vec![
+                        name("staff"),
+                        ComponentDef::Item,
+                        ComponentDef::Focus(Focus {
+                            school: School::Arcane,
+                            range: 0,
+                            power: 0,
+                            damage: 0,
+                        }),
                     ],
-                    skills: Vec::new(),
-                    difficulty: 0,
-                }],
-            },
+                )
+                .with_unchecked("Cinder", material(&["hard", "hot"]))
+                .with_unchecked("Withy", material(&["flexible"])),
+                std::collections::BTreeMap::from([("Test".to_string(), dungeon)]),
+            )
+            .expect("dungeon loads"),
+            table,
         )
-        .with_unchecked(
-            "Staff",
-            vec![
-                name("staff"),
-                ComponentDef::Item,
-                ComponentDef::Focus(Focus {
-                    school: School::Arcane,
-                    range: 0,
-                    power: 0,
-                    damage: 0,
-                }),
-            ],
-        )
-        .with_unchecked("Cinder", material(&["hard", "hot"]))
-        .with_unchecked("Withy", material(&["flexible"]))
-        .with_dungeons(std::collections::BTreeMap::from([(
-            "Test".to_string(),
-            dungeon,
-        )]))
-        .expect("dungeon loads")
-        .with_finds(table)
         .expect("table loads");
         state
     }
@@ -599,7 +629,10 @@ mod tests {
     fn a_signature_find_taken_apart_teaches_its_recipe() {
         let blueprints = crate::testkit::blueprints();
         let mut seen = 0;
-        for def in blueprints.finds().iter().filter(|def| def.recipe.is_some()) {
+        for def in crate::base::find::finds(&blueprints)
+            .iter()
+            .filter(|def| def.recipe.is_some())
+        {
             let name = def.recipe.as_deref().unwrap_or_default();
             let recipe = crate::base::craft::recipe_defs(&blueprints)
                 .iter()

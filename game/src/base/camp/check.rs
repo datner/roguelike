@@ -247,8 +247,7 @@ mod tests {
     use super::*;
 
     fn camp() -> Camp {
-        crate::testkit::blueprints()
-            .camp()
+        crate::base::camp::camp(&crate::testkit::blueprints())
             .expect("a camp ships")
             .clone()
     }
@@ -305,7 +304,9 @@ mod tests {
         seed: u64,
         plot: &Plot,
     ) -> Option<(Shell, Clearance)> {
-        let building = blueprints.settlement().buildings.get(kind)?;
+        let building = crate::base::camp::settlement(blueprints)
+            .buildings
+            .get(kind)?;
         let clearance = Clearance::of(building, blueprints);
         let ground = plot.ground();
         let mut rng = super::super::seed(seed, 0, 0);
@@ -321,7 +322,11 @@ mod tests {
     fn every_shipped_building_passes_its_checks_over_many_seeds() {
         let plot = plot();
         let blueprints = crate::testkit::blueprints();
-        let kinds: Vec<String> = blueprints.settlement().buildings.keys().cloned().collect();
+        let kinds: Vec<String> = crate::base::camp::settlement(&blueprints)
+            .buildings
+            .keys()
+            .cloned()
+            .collect();
         assert!(!kinds.is_empty());
         for kind in &kinds {
             let mut kept = 0;

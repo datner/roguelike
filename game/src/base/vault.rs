@@ -96,6 +96,38 @@ pub(crate) fn mark(ch: char) -> Mark {
     }
 }
 
+/// Handmade layouts stamped into floors (`data/vaults/`,
+/// docs/plans/vaults.md); none for content without.
+pub fn vaults(blueprints: &Blueprints) -> &BTreeMap<String, Vault> {
+    static NONE: BTreeMap<String, Vault> = BTreeMap::new();
+    blueprints
+        .table::<BTreeMap<String, Vault>>()
+        .unwrap_or(&NONE)
+}
+
+/// The assembly's load step for vaults: checked against the blueprints,
+/// dungeons and rarities (so after them), then kept.
+pub(crate) fn install(
+    blueprints: &mut Blueprints,
+    content: &crate::base::content::Content,
+) -> Result<(), BlueprintError> {
+    let table = content.require::<BTreeMap<String, Vault>>()?.clone();
+    *blueprints = with_vaults(std::mem::take(blueprints), table)?;
+    Ok(())
+}
+
+/// `blueprints` with `table` as their vaults, each checked.
+pub fn with_vaults(
+    mut blueprints: Blueprints,
+    table: BTreeMap<String, Vault>,
+) -> Result<Blueprints, BlueprintError> {
+    for (key, vault) in &table {
+        check(key, vault, &blueprints)?;
+    }
+    blueprints.insert_table(table);
+    Ok(blueprints)
+}
+
 /// Every rule a vault must keep, in the order they are reported.
 pub(crate) fn check(
     key: &str,
@@ -169,7 +201,7 @@ pub(crate) fn check(
         return Err(bad("weight must be above 0".into()));
     }
     for dungeon in &vault.dungeons {
-        if blueprints.dungeon(dungeon).is_none() {
+        if crate::base::dungeon::dungeon(blueprints, dungeon).is_none() {
             return Err(bad(format!("names unknown dungeon {dungeon:?}")));
         }
     }
@@ -816,11 +848,15 @@ mod tests {
         let mut vault = room(Site::Aside);
         vault.dungeons = vec!["Test".into()];
         vault.floors = (2, 2);
-        let blueprints = test_blueprints()
-            .with_dungeons(BTreeMap::from([("Test".to_string(), dungeon())]))
-            .unwrap()
-            .with_vaults(BTreeMap::from([("Test".to_string(), vault)]))
-            .unwrap();
+        let blueprints = crate::base::vault::with_vaults(
+            crate::base::dungeon::with_dungeons(
+                test_blueprints(),
+                BTreeMap::from([("Test".to_string(), dungeon())]),
+            )
+            .unwrap(),
+            BTreeMap::from([("Test".to_string(), vault)]),
+        )
+        .unwrap();
         let mut checked = false;
         for seed in 0..20 {
             let mut state = crate::base::state::GameState::new(seed, blueprints.clone()).unwrap();
@@ -946,7 +982,7 @@ mod tests {
     /// holds its tile and has arrows, and a floor never comes up empty.
     #[test]
     fn the_castles_vaults_lay_and_populate_on_seeds_1_to_20() {
-        let data = crate::testkit::blueprints().with_camp(None);
+        let data = crate::base::camp::with_camp(crate::testkit::blueprints(), None);
         let mut laid = BTreeMap::<String, usize>::new();
         let mut archers = 0;
         for seed in 1..=20u64 {
@@ -1003,9 +1039,9 @@ mod tests {
     fn his_vaults_fit_every_first_dive() {
         let blueprints = crate::testkit::blueprints();
         let fixed = crate::testkit::first_dive(&blueprints);
-        let dungeon = blueprints.dungeon(&fixed.dungeon).unwrap();
+        let dungeon = crate::base::dungeon::dungeon(&blueprints, &fixed.dungeon).unwrap();
         let stamp = Stamp {
-            vaults: blueprints.vaults(),
+            vaults: crate::base::vault::vaults(&blueprints),
             rarities: blueprints.rarities(),
             first: true,
         };

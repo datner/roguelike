@@ -101,8 +101,7 @@ impl Palette {
     fn load(key: &str) -> Self {
         let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/data");
         let blueprints = game::assembly::content::load(&data).expect("data");
-        let phase = blueprints
-            .phases()
+        let phase = game::phase::list(&blueprints)
             .iter()
             .find(|phase| phase.key == key)
             .unwrap_or_else(|| panic!("phase {key:?}"));

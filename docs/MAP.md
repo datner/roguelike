@@ -43,7 +43,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/attack.rs` (~100) — The bump payload. The rules that run its blows stay in `assembly::attack`, which re-exports this.
 - [module] `game/src/base/blow.rs` (~200) — How a blow resolved, as a value: its dice, odds, mods and outcome.
 - [module] `game/src/base/blueprint.rs` (~100) — The blueprint vocabulary core names: an id into the loaded set. The loader and the tables stay in `blueprint`, which re-exports this.
-- [module] `game/src/base/blueprints.rs` (~2000) — Data-driven entity definitions, loaded from `data/entities/*.ron`. A blueprint's name is its file stem. Inheritance is resolved once at load time, so spawning never walks the parent chain.
+- [module] `game/src/base/blueprints.rs` (~1800) — Data-driven entity definitions, loaded from `data/entities/*.ron`. A blueprint's name is its file stem. Inheritance is resolved once at load time, so spawning never walks the parent chain.
 - [module] `game/src/base/cache.rs` (~100) — The cache verbs' payloads. The rules that offer and take finds stay in `cache`, which re-exports these.
 - [module] `game/src/base/camp/building.rs` (~400) — Buildings and households as data (docs/specs/camp-generation.md, Data; ADR 0042): the catalogue the camp's generator builds from. Read from `data/camp/buildings/*.ron` and `data/camp/households.ron`, checked once against the blueprints at load, so a bad legend or a household that names a building nobody drew fails the load, never a placement.
 - [module] `game/src/base/camp/check.rs` (~500) — The checks of docs/specs/camp-generation.md (The checks), each a function returning `Result<(), Fault>`: run on every generated household before it is kept and by the tests over many seeds. A failure rejects a placement, never ships one. Checks 1, 2, 4, 5 and 6 judge one building as it is generated (a `Shell`, which still knows its core, pieces and gate); 3 and 9 judge what stands.
@@ -71,14 +71,14 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/damage_type.rs` (~600) — How a blow or a spell harms (ADR 0012, 0037): a damage type is an entry in `data/damage.ron`, so a new one (psychic) is data, not code. Names in data and saves, `DamageTypeId`s at runtime (as skills, ADR 0017).
 - [module] `game/src/base/discovery.rs` (~700) — Discovery (ADR 0018): combinations of skills that, once reached, inspire the learner with something new. Listed in `data/discoveries.ron`; checked only after a use with stakes, so a lesson never inspires.
 - [module] `game/src/base/dive.rs` (~100) — Where the player is: the place a dive put them.
-- [module] `game/src/base/dungeon.rs` (~2000) — Dungeons (docs/plans/dives.md): `data/dungeons/<Name>.ron`, one per themed dungeon: what it is called, what you hear arriving, how its floors are generated and what lives on them. Loaded and checked with the blueprints, so a missing name fails at load, never on a floor.
+- [module] `game/src/base/dungeon.rs` (~2100) — Dungeons (docs/plans/dives.md): `data/dungeons/<Name>.ron`, one per themed dungeon: what it is called, what you hear arriving, how its floors are generated and what lives on them. Loaded and checked with the blueprints, so a missing name fails at load, never on a floor.
 - [module] `game/src/base/effect.rs` (~100) — Changes to an effect's duration, as a value, and the arithmetic applying one.
 - [module] `game/src/base/entity.rs` (~1700) — Components: plain data stored in the hecs world. Behaviour lives in event handlers (see `event`) and in the command applier, never here.
 - [module] `game/src/base/equipment.rs` (~400) — Equipping items on body parts (Qud-style anatomy). An equipped item is in its owner's `Attachments` with `EquippedOn(part)`, so its parts take part in the owner's events; a carried one is in `Inventory` and inert.
 - [module] `game/src/base/event.rs` (~600) — Synchronous, typed event dispatch.
 - [module] `game/src/base/explain.rs` (~500) — Explanations (docs/plans/self-explaining.md): what each skill, proficiency, style and principle does, in their own data because they have no one home (skills in `skills.ron`, blueprints, `Does` in code). Load checks structure only (everything has one, nothing else does, none empty); the rules of voice are `words_keep_their_rules`, a test.
 - [module] `game/src/base/explore.rs` (~100) — What auto-explore does, a player setting saved with the game.
-- [module] `game/src/base/find.rs` (~600) — The find table (docs/plans/finds.md, Decisions): everything that can lie about, one entry each, rolled by rarity through `rarity::roll`. A floor's unnamed scatter asks it "what is found here"; a cache and a guardian's hoard will ask the same question.
+- [module] `game/src/base/find.rs` (~700) — The find table (docs/plans/finds.md, Decisions): everything that can lie about, one entry each, rolled by rarity through `rarity::roll`. A floor's unnamed scatter asks it "what is found here"; a cache and a guardian's hoard will ask the same question.
 - [module] `game/src/base/floor.rs` (~100) — What is laid on this floor, as saved.
 - [module] `game/src/base/fov.rs` (~100) — What perception reads. The rules that compute it stay in `fov`, which re-exports this (ADR 0038).
 - [module] `game/src/base/fx.rs` (~200) — What a turn showed, as values. The rules that fill a `Fx` stay in `fx`.
@@ -144,7 +144,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/time.rs` (~200) — Game time (ADR 0006): the global `Tick` clock and the timer queue.
 - [module] `game/src/base/turn.rs` (~500) — Actions and their bracket (ADR 0037): every action anything takes runs as an **Consider** (`Consider<V>`, a question parts may refuse or rewrite), a **Do** (`Verb::act`, the one mutation) and a **Done** (`Done<V>`, then `Done<Any>`, a notification with the action's `Exit`). The bracket itself is `command::bracket`; this module is what it is made of, and nothing here mutates the world.
 - [module] `game/src/base/turn/tests.rs` (~500) — (no module doc).
-- [module] `game/src/base/vault.rs` (~1000) — Vaults (docs/plans/vaults.md): `data/vaults/<Key>.ron`, one handmade layout each, with the creatures and things it lays. Checked at load with the blueprints, so a bad layout fails there, never on a floor.
+- [module] `game/src/base/vault.rs` (~1100) — Vaults (docs/plans/vaults.md): `data/vaults/<Key>.ron`, one handmade layout each, with the creatures and things it lays. Checked at load with the blueprints, so a bad layout fails there, never on a floor.
 - [module] `game/src/base/verbs.rs` (~600) — The plain verbs: each non-combat action that asks its parts nothing yet (ADR 0037), so each is a struct, its participants, its price and a Do that calls the one function that mutates. `Move` and `Wait` live in `command.rs`; a verb with something to ask or to report gets its own module (`add-command`).
 - [module] `game/src/base/view.rs` (~100) — (no module doc).
 - [module] `game/src/base/worth.rs` (~100) — What a find is worth (docs/plans/prosperity.md): the part that makes a thing a valuable rather than junk. A find has it only if it passes one of the three uses (feed the camp, show it, trade it out); the surface-common has none, and junk is fine.
@@ -251,7 +251,7 @@ Layer 10: shared frontend logic, no drawing
 - [module] `front/src/session/tests.rs` (~1600) — (no module doc).
 - [module] `front/src/targeting.rs` (~500) — Throwing, casting and looking from the keyboard: a small list to pick what to throw or cast, then a cursor to pick where, and the look cursor. Pure state; what a shot would do comes from `game::aim`, what looking reveals from `game::inspect`, never worked out here.
 - [module] `front/src/text.rs` (~1400) — Text the player reads in panels, as rows of segments a frontend styles: the character sheet, the equipment list, an item's name. Built once here so every frontend says the same thing.
-- [module] `front/src/title.rs` (~600) — Between games: performing the title menu's file actions, starting a character's game (their save, or a new one) and saving it on the way out. Frontends show the messages these return.
+- [module] `front/src/title.rs` (~500) — Between games: performing the title menu's file actions, starting a character's game (their save, or a new one) and saving it on the way out. Frontends show the messages these return.
 
 ## gui
 

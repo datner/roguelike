@@ -56,9 +56,7 @@ impl GameState {
         else {
             // A lineage's first character meets the one-armed man once.
             let first = self.kept.first_dive_fixed;
-            let lines = self
-                .blueprints
-                .camp()
+            let lines = crate::camp::camp(&self.blueprints)
                 .map(|camp| camp.arrival_lines(first))
                 .unwrap_or_default();
             for line in lines {
@@ -67,7 +65,7 @@ impl GameState {
             return Ok(());
         };
         let (floor, phase, dive, dungeon_key) = (*floor, phase.clone(), *dive, dungeon.clone());
-        let Some(dungeon) = self.blueprints.dungeon(&dungeon_key).cloned() else {
+        let Some(dungeon) = crate::dungeon::dungeon(&self.blueprints, &dungeon_key).cloned() else {
             return Ok(());
         };
         self.place_vault_things(&dungeon_key, &phase, floor)?;
@@ -178,7 +176,7 @@ impl GameState {
             .filter(|scatter| scatter.blueprint.is_none())
             .map(|scatter| scatter.on_floor(floor))
             .sum();
-        if self.blueprints.finds().is_empty() {
+        if crate::find::finds(&self.blueprints).is_empty() {
             self.scatter_items(self.blueprints.items(), any, from)?;
         } else {
             let here = crate::find::Here {
@@ -268,7 +266,7 @@ impl GameState {
         // turn's own `UpdateFov` finds the same.
         crate::fov::update(self);
         let facts = crate::telling::facts::of_arrival(self);
-        let words = self.blueprints.telling();
+        let words = crate::telling::telling(&self.blueprints);
         let ground =
             crate::telling::traces::tell_ground(words, &facts, rng.random_range(0..u64::MAX));
         let told =

@@ -50,6 +50,42 @@ pub struct Gap {
     pub turn: (u32, u32),
 }
 
+/// How many lives a lineage keeps and what time leaves of them
+/// (`data/legacy.ron`); none kept for content without.
+pub fn legacy(blueprints: &crate::base::blueprints::Blueprints) -> &Legacy {
+    static NONE: Legacy = Legacy {
+        keep: 0,
+        gaps: Vec::new(),
+    };
+    blueprints.table::<Legacy>().unwrap_or(&NONE)
+}
+
+/// The assembly's load step for legacy: ruins are built from
+/// `AbandonedCamp`, so keeping lives needs it.
+pub(crate) fn install(
+    blueprints: &mut crate::base::blueprints::Blueprints,
+    content: &crate::content::Content,
+) -> Result<(), BlueprintError> {
+    let legacy = content.require::<Legacy>()?.clone();
+    *blueprints = with_legacy(std::mem::take(blueprints), legacy)?;
+    Ok(())
+}
+
+/// `blueprints` with `legacy`, checked.
+pub fn with_legacy(
+    mut blueprints: crate::base::blueprints::Blueprints,
+    legacy: Legacy,
+) -> Result<crate::base::blueprints::Blueprints, BlueprintError> {
+    check(&legacy)?;
+    if legacy.keep > 0 && blueprints.id("AbandonedCamp").is_none() {
+        return Err(BlueprintError::BadLegacy(
+            "lives are kept, so there must be an AbandonedCamp blueprint".into(),
+        ));
+    }
+    blueprints.insert_table(legacy);
+    Ok(blueprints)
+}
+
 /// `legacy.ron`; content without one keeps no lives.
 impl crate::content::Table for Legacy {
     const NAME: &'static str = "legacy";
@@ -291,8 +327,7 @@ const BEST: usize = 3;
 /// say. A name the content no longer has is shown as it was recorded.
 pub fn summary(blueprints: &crate::base::blueprints::Blueprints, record: &Record) -> LifeView {
     let origin = record.origin.as_ref().map(|key| {
-        blueprints
-            .origins()
+        crate::base::origin::defs(blueprints)
             .iter()
             .find(|origin| &origin.key == key)
             .map_or_else(|| key.clone(), |origin| origin.name.clone())
@@ -300,8 +335,7 @@ pub fn summary(blueprints: &crate::base::blueprints::Blueprints, record: &Record
     let place = match &record.place {
         Place::Camp => "camp".to_string(),
         Place::Floor { dungeon, floor, .. } => {
-            let name = blueprints
-                .dungeon(dungeon)
+            let name = crate::base::dungeon::dungeon(blueprints, dungeon)
                 .map_or(dungeon.as_str(), |found| found.name.as_str());
             format!("{name}, floor {floor}")
         }
@@ -341,11 +375,10 @@ fn telling_of(
     let Ending::Died { by } = &record.ending else {
         return None;
     };
-    let words = blueprints.telling();
+    let words = crate::base::telling::telling(blueprints);
     let dungeon = match &record.place {
         Place::Floor { dungeon, .. } => Some(
-            blueprints
-                .dungeon(dungeon)
+            crate::base::dungeon::dungeon(blueprints, dungeon)
                 .map_or(dungeon.clone(), |found| found.name.clone()),
         ),
         Place::Camp => None,
@@ -428,8 +461,7 @@ fn life_of(
     }
     let dungeon = match &record.place {
         Place::Floor { dungeon, .. } => Some(
-            blueprints
-                .dungeon(dungeon)
+            crate::base::dungeon::dungeon(blueprints, dungeon)
                 .map_or(dungeon.clone(), |found| found.name.clone()),
         ),
         Place::Camp => None,
@@ -442,7 +474,7 @@ fn life_of(
     let mut narrator = Speaker::narrator_with(record.bar.clone(), record.recent.clone());
     crate::base::telling::tell::used(&mut narrator, account);
     let telling = tell(
-        blueprints.telling(),
+        crate::base::telling::telling(blueprints),
         Occasion::Life,
         &about,
         &facts,
@@ -494,13 +526,13 @@ pub fn add(records: &mut Vec<Record>, record: Record, legacy: &Legacy) {
 /// and then each item in order, so the same seed and records give the same
 /// ruins.
 pub(crate) fn build_ruins(state: &mut GameState, records: &[Record]) -> Result<(), BlueprintError> {
-    let Some(camp) = state.blueprints.camp().cloned() else {
+    let Some(camp) = crate::base::camp::camp(&state.blueprints).cloned() else {
         return Ok(());
     };
     if state.place != Place::Camp {
         return Ok(());
     }
-    let legacy = state.blueprints.legacy().clone();
+    let legacy = crate::base::legacy::legacy(&state.blueprints).clone();
 
     // Only here, once, at creation: never part of a running game's `Rngs`.
     let mut rng = Pcg64::new(u128::from(state.seed), crate::rng::stream::LEGACY);
@@ -646,7 +678,7 @@ pub fn epitaph(
     gap: usize,
     ago: &str,
 ) -> Option<Epitaph> {
-    let words = blueprints.telling();
+    let words = crate::base::telling::telling(blueprints);
     if words.tempers.is_empty() {
         return None;
     }
@@ -663,8 +695,7 @@ pub fn epitaph(
         Place::Floor { dungeon, .. } => (
             Know::Only(CAMP_KNOWS.to_vec()),
             Some(
-                blueprints
-                    .dungeon(dungeon)
+                crate::base::dungeon::dungeon(blueprints, dungeon)
                     .map_or_else(|| dungeon.clone(), |found| found.name.clone()),
             ),
         ),
@@ -702,8 +733,7 @@ fn of_life(
         facts.add(Fact::Hearsay, 30);
     }
     if let Some(origin) = &record.origin {
-        let name = blueprints
-            .origins()
+        let name = crate::base::origin::defs(blueprints)
             .iter()
             .find(|found| &found.key == origin)
             .map_or_else(|| origin.clone(), |found| found.name.clone());
@@ -1091,7 +1121,7 @@ mod tests {
             keep: 3,
             gaps: vec![gap.clone()],
         };
-        let blueprints = data().with_legacy(legacy).unwrap();
+        let blueprints = crate::base::legacy::with_legacy(data(), legacy).unwrap();
         let state = GameState::new_in_lineage(
             seed,
             blueprints,
@@ -1099,9 +1129,7 @@ mod tests {
             &[life("Ana", &[], &[])],
         )
         .unwrap();
-        state
-            .blueprints
-            .phases()
+        crate::base::phase::list(&state.blueprints)
             .iter()
             .position(|phase| phase.key == state.phase)
             .unwrap()
@@ -1109,8 +1137,8 @@ mod tests {
 
     #[test]
     fn the_gap_turns_the_phase_by_a_roll_within_its_range_on_each_gap() {
-        let shipped = data().legacy().clone();
-        let round = data().phases().len();
+        let shipped = crate::base::legacy::legacy(&data()).clone();
+        let round = crate::base::phase::list(&data()).len();
         for gap in &shipped.gaps {
             let (least, most) = (gap.turn.0 as usize, gap.turn.1 as usize);
             let mut seen = std::collections::BTreeSet::new();
@@ -1134,17 +1162,23 @@ mod tests {
     #[test]
     fn a_first_life_has_no_gap_behind_it_and_the_phase_stays() {
         let state = new_game(4, &[]);
-        assert_eq!(state.phase, state.blueprints.phases()[0].key);
+        assert_eq!(
+            state.phase,
+            crate::base::phase::list(&state.blueprints)[0].key
+        );
     }
 
     #[test]
     fn a_backwards_turn_range_is_refused() {
-        let mut gap = data().legacy().gaps[0].clone();
+        let mut gap = crate::base::legacy::legacy(&data()).gaps[0].clone();
         gap.turn = (3, 1);
-        let loaded = data().with_legacy(Legacy {
-            keep: 1,
-            gaps: vec![gap],
-        });
+        let loaded = crate::base::legacy::with_legacy(
+            data(),
+            Legacy {
+                keep: 1,
+                gaps: vec![gap],
+            },
+        );
         assert!(matches!(loaded, Err(BlueprintError::BadLegacy(why)) if why.contains("backwards")));
     }
 
@@ -1162,7 +1196,7 @@ mod tests {
     #[test]
     fn ruins_stand_at_the_spot_nearest_the_fire_and_say_how_long_ago() {
         let state = new_game(4, &[life("Ana", &[], &[])]);
-        let spot = state.blueprints.camp().unwrap().ruins[0];
+        let spot = crate::base::camp::camp(&state.blueprints).unwrap().ruins[0];
         assert_eq!(
             ruins(&state),
             [("AbandonedCamp".to_string(), spot.0, spot.1)]
@@ -1174,9 +1208,7 @@ mod tests {
             .find(|(_, made)| made.0 == "AbandonedCamp")
             .map(|(note, _)| note.0.clone())
             .unwrap();
-        let gaps: Vec<String> = state
-            .blueprints
-            .legacy()
+        let gaps: Vec<String> = crate::base::legacy::legacy(&state.blueprints)
             .gaps
             .iter()
             .map(|gap| format!("An abandoned camp, left {} ago.", gap.name))
@@ -1193,7 +1225,7 @@ mod tests {
         let mut tempers = std::collections::BTreeSet::new();
         for seed in 0..20 {
             let state = new_game(seed, &records);
-            let spot = state.blueprints.camp().unwrap().ruins[0];
+            let spot = crate::base::camp::camp(&state.blueprints).unwrap().ruins[0];
             let epitaph = state
                 .reads()
                 .select::<&crate::telling::Epitaph>()
@@ -1201,8 +1233,11 @@ mod tests {
                 .next()
                 .cloned()
                 .unwrap();
-            let text =
-                crate::base::telling::epitaph::tell(&epitaph, state.blueprints.telling()).text();
+            let text = crate::base::telling::epitaph::tell(
+                &epitaph,
+                crate::base::telling::telling(&state.blueprints),
+            )
+            .text();
             let seen = crate::lore::inspect(&state, spot).unwrap();
             assert_eq!(seen.lines.first(), Some(&text), "the epitaph comes first");
             assert!(seen.lines.len() >= 2, "and the note after it: {seen:?}");
@@ -1257,11 +1292,11 @@ mod tests {
             discoveries: vec!["Footwork".into(), "Fencing".into()],
             ..life("Ana", &[], &[])
         };
-        let gaps = data().legacy().gaps.clone();
+        let gaps = crate::base::legacy::legacy(&data()).gaps.clone();
         let (mut journals, mut pages) = (0, 0);
         for seed in 0..60 {
             let state = new_game(seed, std::slice::from_ref(&known));
-            let spot = state.blueprints.camp().unwrap().ruins[0];
+            let spot = crate::base::camp::camp(&state.blueprints).unwrap().ruins[0];
             let gap = state
                 .reads()
                 .select::<(&Note, &Position)>()
@@ -1423,7 +1458,7 @@ mod tests {
     fn older_ruins_are_never_better_kept() {
         let full = ["Torch"; 30];
         let records = [life("New", &full, &[]), life("Old", &full, &[])];
-        let spots = data().camp().unwrap().ruins.clone();
+        let spots = crate::base::camp::camp(&data()).unwrap().ruins.clone();
         let near = |state: &GameState, spot: (i32, i32)| {
             ruins(state)
                 .iter()
@@ -1441,7 +1476,7 @@ mod tests {
                     .iter()
                     .find(|(_, at)| (at.x, at.y) == spot)
                     .and_then(|(note, _)| {
-                        let gaps = &state.blueprints.legacy().gaps;
+                        let gaps = &crate::base::legacy::legacy(&state.blueprints).gaps;
                         gaps.iter().position(|gap| note.0.contains(&gap.name))
                     })
                     .unwrap()
@@ -1495,7 +1530,7 @@ mod tests {
                     name: name.into(),
                     ..one.clone()
                 },
-                state.blueprints.legacy(),
+                crate::base::legacy::legacy(&state.blueprints),
             );
         }
         let names: Vec<&str> = records.iter().map(|r| r.name.as_str()).collect();
@@ -1608,7 +1643,9 @@ mod tests {
     }
 
     fn worded_skill(blueprints: &Blueprints) -> String {
-        blueprints.telling().skills[0].name.clone()
+        crate::base::telling::telling(blueprints).skills[0]
+            .name
+            .clone()
     }
 
     /// The life tells what the account left out, and no fact twice.
@@ -1702,8 +1739,7 @@ mod tests {
         }
         assert!(ornamented > 0, "no life line took an ornament");
         // Told under a bar that holds every ornament, neither takes one.
-        let all: Vec<Option<String>> = blueprints
-            .telling()
+        let all: Vec<Option<String>> = crate::base::telling::telling(&blueprints)
             .ornaments
             .iter()
             .map(|o| Some(o.id.clone()))
@@ -1771,11 +1807,14 @@ mod epitaph_tests {
     fn an_epitaph_for_a_life_that_died_below_states_no_fact_from_below() {
         let blueprints = data();
         let life = died_below();
-        let gaps = blueprints.legacy().gaps.clone();
+        let gaps = crate::base::legacy::legacy(&blueprints).gaps.clone();
         for world in 0..200 {
             let gap = usize::try_from(world).unwrap() % gaps.len();
             let epitaph = epitaph(&blueprints, &life, world, gap, &gaps[gap].name).unwrap();
-            let telling = crate::base::telling::epitaph::tell(&epitaph, blueprints.telling());
+            let telling = crate::base::telling::epitaph::tell(
+                &epitaph,
+                crate::base::telling::telling(&blueprints),
+            );
             assert!(!telling.lines.is_empty(), "told nothing: {epitaph:?}");
             for key in told(&telling) {
                 assert!(
@@ -1821,7 +1860,7 @@ mod epitaph_tests {
     #[test]
     fn two_tempers_given_the_same_record_choose_different_angles_more_often_than_not() {
         let blueprints = data();
-        let words = leaning(blueprints.telling());
+        let words = leaning(crate::base::telling::telling(&blueprints));
         let facts = of_life(&blueprints, &died_below(), 1, "years");
         let about = About {
             name: "Ana".into(),
@@ -1845,7 +1884,7 @@ mod epitaph_tests {
     #[test]
     fn tics_obey_the_ornament_budget() {
         let blueprints = data();
-        let words = blueprints.telling();
+        let words = crate::base::telling::telling(&blueprints);
         let facts = of_life(&blueprints, &died_below(), 1, "years");
         let life = died_below();
         let mut used = 0;

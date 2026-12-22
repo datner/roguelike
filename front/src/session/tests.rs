@@ -833,9 +833,7 @@ fn resting_unhurt_says_so_and_spends_no_time() {
 #[test]
 fn on_a_floor_the_status_shows_the_rest_budget() {
     let data = crate::tests::data();
-    let blueprints = game::assembly::content::load(&data)
-        .unwrap()
-        .with_camp(None);
+    let blueprints = game::camp::with_camp(game::assembly::content::load(&data).unwrap(), None);
     let state = GameState::new(3, blueprints).unwrap();
     // 125% of the player's 22 health.
     let status = Session::new(state, "hero").status();
@@ -1342,12 +1340,12 @@ fn a_first_life_needs_no_wiki() {
     // The fixtures' camp fixes nothing (so the shots and flows of other tests are free):
     // fix the first dive here, as the shipped camp does.
     let blueprints = game::assembly::content::load(&crate::tests::data()).unwrap();
-    let mut camp = blueprints.camp().cloned().unwrap();
+    let mut camp = game::camp::camp(&blueprints).cloned().unwrap();
     camp.first_dive = Some(game::camp::FirstDive {
         phase: "Stillness".into(),
         dungeon: "Caves".into(),
     });
-    let blueprints = blueprints.with_camp(Some(camp));
+    let blueprints = game::camp::with_camp(blueprints, Some(camp));
     let state = GameState::new_in_lineage(3, blueprints, None, &[]).unwrap();
     let mut session = Session::new(state, "hero");
     let lines = |session: &Session| -> Vec<String> {

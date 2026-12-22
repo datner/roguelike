@@ -246,7 +246,11 @@ pub fn bury(dir: &Path, character: &str, state: &GameState) -> Result<(), String
         Err((false, message)) => return Err(message),
     };
     let record = legacy::record(state, character);
-    legacy::add(&mut lineage.records, record, state.blueprints.legacy());
+    legacy::add(
+        &mut lineage.records,
+        record,
+        game::legacy::legacy(&state.blueprints),
+    );
     let text = legacy::to_ron(&lineage).map_err(|err| format!("cannot record a life: {err}"))?;
     let file = dir.join(format!("{LINEAGE}.ron"));
     write_atomic(&file, text.as_bytes())
@@ -423,7 +427,7 @@ mod tests {
     fn burying_removes_the_save_and_keeps_the_newest_lives() {
         let dir = temp_dir("bury");
         let state = state();
-        assert_eq!(state.blueprints.legacy().keep, 3);
+        assert_eq!(game::legacy::legacy(&state.blueprints).keep, 3);
         for name in ["a", "b", "c", "d"] {
             let save = path(&dir, name).unwrap();
             fs::write(&save, "save").unwrap();

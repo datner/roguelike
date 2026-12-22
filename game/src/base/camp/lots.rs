@@ -241,8 +241,7 @@ mod tests {
     use super::*;
 
     fn camp() -> Camp {
-        crate::testkit::blueprints()
-            .camp()
+        crate::base::camp::camp(&crate::testkit::blueprints())
             .expect("a camp ships")
             .clone()
     }
