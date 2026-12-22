@@ -154,7 +154,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/combat/odds_tests.rs` (~700) — (no module doc).
 - [module] `game/src/combat/tests.rs` (~500) — (no module doc).
 - [module] `game/src/craft.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
-- [module] `game/src/damage.rs` (~200) — The `Damage` verb: what a blow, a shot, a spell, an effect or a fall does to a creature's health (ADR 0037). Its Consider is where parts shape the damage (armor), its Do subtracts health through `health::take` (which queues `Die` at 0), and its Done is where parts answer what was dealt (on-hit effects).
+- [module] `game/src/damage.rs` (~300) — The `Damage` verb: what a blow, a shot, a spell, an effect or a fall does to a creature's health (ADR 0037). Its Consider is where parts shape the damage (armor), its Do subtracts health through `health::take` (which queues `Die` at 0), and its Done is where parts answer what was dealt (on-hit effects).
 - [module] `game/src/discovery.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
 - [module] `game/src/dive.rs` (~1800) — Dives (docs/plans/dives.md): going down the stairs to a new floor. A floor exists only while you are on it: going down builds the next one from its own seed and forgets this one, keeping only you, what you hold, your effects and your summons.
 - [module] `game/src/dungeon.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).

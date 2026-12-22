@@ -92,7 +92,12 @@ impl Rules<Damage> for DamageRules {
         } = cause
             && let Some(health) = r.reads().part::<Health>(target).map(|health| *health)
         {
-            fx::strike_resolve(r, attacker, target, fx::weigh(dealt, health, graze, opened));
+            fx::strike_resolve(
+                r,
+                attacker,
+                target,
+                fx::weigh(dealt, health.max, graze, opened),
+            );
         }
         // Anything aimed at it counts, not a bleed or a fall. The effect
         // carries its tile, so a killing blow still ripples.
@@ -107,7 +112,7 @@ impl Rules<Damage> for DamageRules {
                 .is_some_and(|it| it.has::<Ripples>())
             && let Some(health) = r.reads().part::<Health>(target).map(|health| *health)
         {
-            let weight = fx::weigh(dealt, health, graze, opened);
+            let weight = fx::weigh(dealt, health.max, graze, opened);
             fx::at_resolve(r, target, |at| Fx::Ripple { at, weight });
         }
         if dealt == 0 {

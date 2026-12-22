@@ -78,7 +78,7 @@ Writes: `game/src/health.rs`, `game/src/assembly/route.rs`, `game/src/effect.rs`
 
 Done when: `scripts/systems.py --system health` lists no `out skill_book`, `cargo test -p game` passes, the check is green, the slice is marked done and committed.
 
-### 4. A blow's weight reads max health, not Health — open (mechanical)
+### 4. A blow's weight reads max health, not Health — done (mechanical)
 
 Needs: 1
 Scout: `scripts/item.sh --range weigh game/src/fx.rs`, `rg -n "weigh\(" game/src`, `rg -n "Health" game/src/fx.rs`

@@ -6,14 +6,14 @@ pub use crate::base::fx::{
 use hecs::Entity;
 
 use crate::base::resolve::Mutate;
-use crate::entity::{Health, Position, SpawnSeq};
+use crate::entity::{Position, SpawnSeq};
 use crate::state::GameState;
 
-/// The weight of a blow that dealt `dealt` to something with `health` before
-/// it. A graze or a blow armor took everything from is `Light`; one that spent
-/// an opening or took `HEAVY_FROM_PCT` of full health is `Heavy`.
-pub(crate) fn weigh(dealt: i32, health: Health, graze: bool, opened: bool) -> Weight {
-    let max = health.max.max(1);
+/// The weight of a blow that dealt `dealt` to something whose maximum health
+/// was `max`. A graze or a blow armor took everything from is `Light`; one
+/// that spent an opening or took `HEAVY_FROM_PCT` of full health is `Heavy`.
+pub(crate) fn weigh(dealt: i32, max: i32, graze: bool, opened: bool) -> Weight {
+    let max = max.max(1);
     let share = |pct: i32| i64::from(dealt) * 100 >= i64::from(pct) * i64::from(max);
     if graze || dealt <= 0 {
         Weight::Light
@@ -253,6 +253,7 @@ mod tests {
     use super::*;
     use crate::command::Command;
     use crate::command::Move;
+    use crate::entity::Health;
     use crate::input::Dir;
     use crate::state::tests::bare_state;
     use crate::testkit::{last_log, thing};
@@ -281,26 +282,26 @@ mod tests {
     #[test]
     fn a_blow_is_light_under_fifteen_percent_of_full_health_and_heavy_from_forty() {
         // Full health is the struck's maximum, so a wounded one changes nothing.
-        let at_full = |dealt| weigh(dealt, health(100, 100), false, false);
+        let at_full = |dealt| weigh(dealt, health(100, 100).max, false, false);
         assert_eq!(at_full(14), Weight::Light);
         assert_eq!(at_full(15), Weight::Solid);
         assert_eq!(at_full(39), Weight::Solid);
         assert_eq!(at_full(40), Weight::Heavy);
-        let wounded = |dealt| weigh(dealt, health(30, 100), false, false);
+        let wounded = |dealt| weigh(dealt, health(30, 100).max, false, false);
         assert_eq!(wounded(14), Weight::Light, "the same blow, a wounded foe");
         assert_eq!(wounded(39), Weight::Solid);
     }
 
     #[test]
     fn a_graze_or_a_blocked_blow_is_light_however_much_it_carried() {
-        assert_eq!(weigh(90, health(100, 100), true, false), Weight::Light);
-        assert_eq!(weigh(0, health(100, 100), false, false), Weight::Light);
+        assert_eq!(weigh(90, health(100, 100).max, true, false), Weight::Light);
+        assert_eq!(weigh(0, health(100, 100).max, false, false), Weight::Light);
     }
 
     #[test]
     fn a_spent_opening_is_heavy() {
-        assert_eq!(weigh(5, health(100, 100), false, true), Weight::Heavy);
-        assert_eq!(weigh(5, health(100, 100), false, false), Weight::Light);
+        assert_eq!(weigh(5, health(100, 100).max, false, true), Weight::Heavy);
+        assert_eq!(weigh(5, health(100, 100).max, false, false), Weight::Light);
     }
 
     #[test]
