@@ -4,7 +4,10 @@
 use hecs::Entity;
 
 use crate::base::damage_type::DamageTypes;
+use crate::base::entity::{Spends, Weapon};
+use crate::base::equipment::equipped;
 use crate::base::skill::SkillId;
+use crate::base::state::Reads;
 
 /// How `attacker` hits in melee: the dice and the stat bonus added to them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -138,4 +141,51 @@ pub(crate) struct BlowMods {
     /// Percent more damage when the target is an opening, if more than the
     /// opening's own (`Spends`, ADR 0036).
     pub spends: u32,
+}
+
+impl BlowMods {
+    /// A plain bump's mods: none, but what the wielded weapon spends (the first
+    /// worn `Weapon`, as `blow_strike` picks it). A weapon's `Spends` is for a
+    /// bump only; a technique's blow carries its own.
+    pub(crate) fn bump(reads: Reads<'_>, attacker: Entity) -> Self {
+        let mut worn = equipped(reads, attacker);
+        worn.sort_by_key(|&(_, part)| part);
+        let spends = worn
+            .into_iter()
+            .find(|&(item, _)| reads.part::<Weapon>(item).is_some())
+            .and_then(|(weapon, _)| reads.part::<Spends>(weapon).map(|spends| spends.0))
+            .unwrap_or(0);
+        Self {
+            spends,
+            ..Self::default()
+        }
+    }
+
+    /// `amount` of damage after `damage_pct`; never negative.
+    pub(crate) fn scale(&self, amount: i32) -> i32 {
+        (amount * (100 + self.damage_pct) / 100).max(0)
+    }
+}
+
+/// Percent more damage an aimed shot does, as well as its hit chance.
+pub(crate) const AIMED_PCT: i32 = 50;
+
+impl Dice {
+    /// Lowest and highest damage before armor; never negative.
+    pub fn range(self) -> (i32, i32) {
+        let max = self.max.max(self.min);
+        (
+            self.aim_damage((self.min + self.bonus).max(0)),
+            self.aim_damage((max + self.bonus).max(0)),
+        )
+    }
+
+    /// `amount` with an aimed shot's `AIMED_PCT` more.
+    pub(crate) fn aim_damage(self, amount: i32) -> i32 {
+        if self.aimed {
+            amount * (100 + AIMED_PCT) / 100
+        } else {
+            amount
+        }
+    }
 }

@@ -7,10 +7,8 @@ game/src/assembly/populate.rs 1 13e
 game/src/assembly/route.rs 1 13e
 game/src/cache.rs 1 13b+13d
 game/src/climb.rs 1 13b+13d
-game/src/combat.rs 2 13c
 game/src/damage.rs 1 13c+13d
 game/src/effect.rs 1 13d
-game/src/explore.rs 1 13c
 game/src/opportunity.rs 1 13d
 game/src/ranged.rs 3 13c+13d
 game/src/spawn.rs 1 13d

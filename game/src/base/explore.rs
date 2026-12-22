@@ -13,3 +13,13 @@ pub enum ExploreItems {
     /// Pick them up (a turn) and keep going.
     PickUp,
 }
+
+impl ExploreItems {
+    pub(crate) fn next(self) -> Self {
+        match self {
+            ExploreItems::Find => ExploreItems::Stop,
+            ExploreItems::Stop => ExploreItems::PickUp,
+            ExploreItems::PickUp => ExploreItems::Find,
+        }
+    }
+}

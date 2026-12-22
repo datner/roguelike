@@ -14,10 +14,10 @@ use crate::damage::Damage;
 use crate::effect::BASIS_POINTS;
 use crate::entity::{
     Armor, Block, Braced, DamageTypes, Deflect, Footwork, Graze, Health, Launcher, OnHit,
-    Projectile, Spends, Stat, Stats, Throwable, Weapon,
+    Projectile, Stat, Stats, Throwable,
 };
 #[cfg(test)]
-use crate::entity::{DamageTypeId, Melee};
+use crate::entity::{DamageTypeId, Melee, Spends, Weapon};
 use crate::equipment::equipped;
 use crate::event::{Ctx, EventRegistry, Side};
 use crate::fx::{self, Fx};
@@ -166,26 +166,6 @@ fn armor_reduces_damage(
 
 pub(crate) use crate::base::combat::{BlowMods, CERTAIN, Dice, Odds, Outcome};
 
-impl Dice {
-    /// Lowest and highest damage before armor; never negative.
-    pub fn range(self) -> (i32, i32) {
-        let max = self.max.max(self.min);
-        (
-            self.aim_damage((self.min + self.bonus).max(0)),
-            self.aim_damage((max + self.bonus).max(0)),
-        )
-    }
-
-    /// `amount` with an aimed shot's `AIMED_PCT` more.
-    fn aim_damage(self, amount: i32) -> i32 {
-        if self.aimed {
-            amount * (100 + AIMED_PCT) / 100
-        } else {
-            amount
-        }
-    }
-}
-
 /// The equipped `Weapon` on the lowest-numbered body part, else natural
 /// `Melee` (a Strength, blunt weapon); `None` if `attacker` has neither. The
 /// wielder's `Stats` modifier for the weapon's stat, plus the damage bonus of
@@ -219,30 +199,6 @@ pub(crate) fn blow_strike(
     let mut strike = skilled(reads, skills, attacker, strike, &used);
     strike.accuracy += mods.accuracy;
     Some((strike, used))
-}
-
-impl BlowMods {
-    /// A plain bump's mods: none, but what the wielded weapon spends (the first
-    /// worn `Weapon`, as `blow_strike` picks it). A weapon's `Spends` is for a
-    /// bump only; a technique's blow carries its own.
-    pub(crate) fn bump(reads: Reads<'_>, attacker: Entity) -> Self {
-        let mut worn = equipped(reads, attacker);
-        worn.sort_by_key(|&(_, part)| part);
-        let spends = worn
-            .into_iter()
-            .find(|&(item, _)| reads.part::<Weapon>(item).is_some())
-            .and_then(|(weapon, _)| reads.part::<Spends>(weapon).map(|spends| spends.0))
-            .unwrap_or(0);
-        Self {
-            spends,
-            ..Self::default()
-        }
-    }
-
-    /// `amount` of damage after `damage_pct`; never negative.
-    pub(crate) fn scale(&self, amount: i32) -> i32 {
-        (amount * (100 + self.damage_pct) / 100).max(0)
-    }
 }
 
 /// One blow from `attacker` at `target`, `via` a technique if one strikes it:
@@ -363,7 +319,6 @@ const FALLOFF_BP: i32 = 500;
 const SNAP_BP: i32 = 2_000;
 /// Added to an aimed shot's hit chance, and its damage in percent: a draw held.
 pub(crate) const AIMED_BP: i32 = 2_000;
-pub(crate) const AIMED_PCT: i32 = 50;
 const MAX_HIT_BP: i32 = 9_500;
 /// How often a miss grazes, for a weapon without its own `Graze`.
 pub(crate) const DEFAULT_GRAZE_BP: u32 = 3_000;

@@ -13,16 +13,6 @@ use crate::time::take_turn;
 
 pub use crate::base::explore::ExploreItems;
 
-impl ExploreItems {
-    fn next(self) -> Self {
-        match self {
-            ExploreItems::Find => ExploreItems::Stop,
-            ExploreItems::Stop => ExploreItems::PickUp,
-            ExploreItems::PickUp => ExploreItems::Find,
-        }
-    }
-}
-
 /// Switches `state.explore_items` to the next setting and says so. Takes no
 /// time.
 pub fn cycle_explore_items(state: &mut GameState) {

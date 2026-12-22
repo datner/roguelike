@@ -55,7 +55,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/camp/wear.rs` (~300) — The wear field (docs/specs/camp-generation.md, Paths: a wear field): the ground people have trodden. Every homecoming cycle each standing door walks to the inn and to its nearest entrance by the cheapest way, where worn ground is cheaper, so new paths join old ones; every cell walked gains wear, and every cell loses a little each cycle and more across a gap, so unused paths grass over. Lanes are never drawn: they show only where a walk wears them.
 - [module] `game/src/base/cell.rs` (~100) — The rendering seam's output (ADR 0001): one glyph and its colours per screen cell.
 - [module] `game/src/base/climb.rs` (~100) — The climb payload. The rules that refuse and resolve the climb stay in `climb`, which re-exports this.
-- [module] `game/src/base/combat.rs` (~100) — How a blow resolved, as a value. The blow's rules stay in `combat`, which re-exports this.
+- [module] `game/src/base/combat.rs` (~200) — How a blow resolved, as a value. The blow's rules stay in `combat`, which re-exports this.
 - [module] `game/src/base/command/bracket.rs` (~500) — The bracket (ADR 0037) and the drain. The match from `Command` to its verb's rules is the assembly's and arrives as a `Routing` (game-split, Cutting the giant).
 - [module] `game/src/base/command/mod.rs` (~300) — `Command` and `apply_commands`: the only place the world is mutated during play (ADR 0002).
 - [module] `game/src/base/command/tests.rs` (~1100) — (no module doc).
@@ -147,7 +147,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/camera.rs` (~100) — Which part of the zone a viewport shows (ADR 0009). The only place that converts between screen tiles and world tiles.
 - [module] `game/src/camp/mod.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
 - [module] `game/src/climb.rs` (~200) — The knotted rope (docs/plans/finds.md): an item with `Descends`, used beside a chasm, is used up and its user climbs down to the next floor, arriving where the stairs down arrive (`dive::descend`).
-- [module] `game/src/combat.rs` (~900) — Combat handlers, odds and rolls: what `Strike` (`strike.rs`) asks and rolls, shared by the Do and the side-effect-free preview (`odds`).
+- [module] `game/src/combat.rs` (~800) — Combat handlers, odds and rolls: what `Strike` (`strike.rs`) asks and rolls, shared by the Do and the side-effect-free preview (`odds`).
 - [module] `game/src/combat/odds_tests.rs` (~700) — (no module doc).
 - [module] `game/src/combat/tests.rs` (~500) — (no module doc).
 - [module] `game/src/craft.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
