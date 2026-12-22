@@ -123,6 +123,8 @@ Done when: `scripts/systems.py --system telling` lists no `out legacy`, `cargo t
 ### 7. Layers recorded — open (development)
 
 Needs: 2, 3, 4, 5, 6
+Scout: `rg -n "cycles" scripts/check.sh`, `rg -n "three cycles|Measured hierarchy" docs/briefs/system-hierarchy.md`
+Writes: `scripts/check.sh`, `docs/briefs/system-hierarchy.md`, `docs/plans/untangle.md`
 
 - Run `scripts/systems.py`. If a cycle remains, list its edges in the hand-back and stop: the plan missed it.
 - Set `--cycles 0` in `scripts/check.sh`.
