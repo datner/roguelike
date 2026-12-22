@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 12
+open_slices: 11
 ---
 
 # Plan: game-split
@@ -939,7 +939,7 @@ Writes: `game/src/base/action.rs`, `game/src/base/turn.rs`, `game/src/base/verbs
 
 Done when: `impl Verb for Forfeit` and `for ClimbDown` live in base; test counts are unchanged; `scripts/check.sh units` passes with `orphans.tsv` lowered; `scripts/check.sh --changed` is green; committed.
 
-### 13c. Verbs with rules in their Consider — open (development)
+### 13c. Verbs with rules in their Consider — done (development)
 
 Needs: 13b
 

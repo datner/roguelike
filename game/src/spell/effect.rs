@@ -1,6 +1,6 @@
 use hecs::Entity;
 
-use crate::action::{Action, ActionId, Asked, Cause, How, On, Reach, Rules, Verb};
+use crate::action::{Action, ActionId, Asked, Cause, How, On, Reach, Rules};
 use crate::area;
 use crate::base::resolve::Resolve;
 use crate::cell::Rgb;
@@ -225,27 +225,7 @@ pub(crate) fn blast_cover(
     (tiles, caught)
 }
 
-/// A rune bursting at `at` for `caster`: the same as an area cast centred on
-/// the rune. A cone or beam has no direction left, so it bursts on the rune's
-/// tile alone.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Burst {
-    pub caster: Entity,
-    pub at: (i32, i32),
-    pub blast: Blast,
-    /// A rune says so in the log; a broken tool was already told by its landing.
-    pub rune: bool,
-}
-
-impl Verb for Burst {
-    const NAME: &'static str = "Burst";
-    type Ask = ();
-    type Result = ();
-
-    fn actor(&self) -> Entity {
-        self.caster
-    }
-}
+pub(crate) use crate::base::spell::Burst;
 
 /// `Burst`'s rules: the Consider is the verb's own, the Do is here.
 pub(crate) struct BurstRules;

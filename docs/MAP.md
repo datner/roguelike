@@ -108,7 +108,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/spark.rs` (~300) — What a spark brings (docs/plans/sparks.md, Decisions): a spark entry is a grant and its requirements, listed per domain in `data/sparks.ron` and on the `Sparks` part of creatures, items, styles and spells. A grant goes through discovery's granting, so a technique or style arrives exactly as a discovered one does.
 - [module] `game/src/base/spawn.rs` (~100) — `Spawn`: what to create and where it goes (ADR 0008). The rules that register and place it stay in `spawn`, which re-exports these.
 - [module] `game/src/base/spawning.rs` (~100) — Spawning a blueprint's own parts and what it holds, into a bare `World`. They sit in `base` so their holding calls do (no function outside `base` takes `&mut World` for holding); the type stays in `blueprint` until 11b (`scripts/cut-edges.tsv`).
-- [module] `game/src/base/spell.rs` (~100) — What a cast costs and the price-taking payload, as values. The rules that price a cast and take it stay in `spell`, which re-exports these.
+- [module] `game/src/base/spell.rs` (~200) — What a cast costs and the price-taking payload, as values. The rules that price a cast and take it stay in `spell`, which re-exports these.
 - [module] `game/src/base/state/log.rs` (~500) — The message log: one line type, so a line's text, why, kind and mark can never drift apart. Only the texts are saved.
 - [module] `game/src/base/state/mod.rs` (~300) — `GameState`, the message log, and `render_view`, which turns what the player knows into a `Grid<Cell>`.
 - [module] `game/src/base/state/mutation.rs` (~200) — Changing the world: `Spawn` creates, the checked helpers change.
@@ -190,7 +190,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/spark.rs` (~100) — What a spark brings, as rules over base's vocabulary. The vocabulary and the table resolution stay in `base::spark`.
 - [module] `game/src/spawn.rs` (~100) — `Spawn`: what to create and where it goes, handed to `GameState::spawn`, the only way entities are made (ADR 0008). Placement and holding are described here once instead of patched on after each spawn.
 - [module] `game/src/spell/complex_tests.rs` (~300) — (no module doc).
-- [module] `game/src/spell/effect.rs` (~400) — (no module doc).
+- [module] `game/src/spell/effect.rs` (~300) — (no module doc).
 - [module] `game/src/spell/footprint.rs` (~300) — (no module doc).
 - [module] `game/src/spell/handlers.rs` (~200) — (no module doc).
 - [module] `game/src/spell/mod.rs` (~400) — Spells (ADR 0014): what makes a cast possible and what it costs lives in the caster's disciplines, what it does lives in the spell. A cast is the `Cast` verb (ADR 0037): a discipline claims, prices or refuses it in `Consider<Cast>`, and `Pay` takes that price, so a discipline is a part with a handler and `cast` never learns which resources exist.

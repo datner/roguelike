@@ -1,7 +1,7 @@
 //! What a cast costs and the price-taking payload, as values. The rules that
 //! price a cast and take it stay in `spell`, which re-exports these.
 
-use crate::base::entity::{Mana, Pool, PoolRates, School, Stat};
+use crate::base::entity::{Blast, Mana, Pool, PoolRates, School, Stat};
 use hecs::Entity;
 
 use crate::base::action::{On, Verb};
@@ -33,6 +33,28 @@ impl Verb for Cast {
 
     fn participants(&self) -> [Option<Entity>; 2] {
         [Some(self.actor), Some(self.spell)]
+    }
+}
+
+/// A rune bursting at `at` for `caster`: the same as an area cast centred on
+/// the rune. A cone or beam has no direction left, so it bursts on the rune's
+/// tile alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Burst {
+    pub caster: Entity,
+    pub at: (i32, i32),
+    pub blast: Blast,
+    /// A rune says so in the log; a broken tool was already told by its landing.
+    pub rune: bool,
+}
+
+impl Verb for Burst {
+    const NAME: &'static str = "Burst";
+    type Ask = ();
+    type Result = ();
+
+    fn actor(&self) -> Entity {
+        self.caster
     }
 }
 
