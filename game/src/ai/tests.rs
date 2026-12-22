@@ -406,7 +406,7 @@ fn a_placed_archer_has_arrows() {
         crate::assembly::content::load(&crate::testkit::data()).unwrap(),
         None,
     );
-    let mut state = GameState::new(3, data).unwrap();
+    let mut state = crate::start::new(3, data).unwrap();
     // The Castle's goblins are thinned (docs/plans/dungeon-identity.md): the Caves keep the archer.
     let phase = state.phase.clone();
     crate::dive::go(&mut state, "Caves".into(), phase, 1, 3);
@@ -1767,7 +1767,7 @@ fn with_no_light_the_player_sees_only_their_dark_sight_and_lit_tiles() {
 #[test]
 fn the_duelists_talisman_lights_steady_and_white_with_the_off_hand_free() {
     let data = crate::assembly::content::load(&crate::testkit::data()).unwrap();
-    let mut state = GameState::new_as(7, data, Some("Duelist")).unwrap();
+    let mut state = crate::start::new_as(7, data, Some("Duelist")).unwrap();
     let (light, steady) = crate::fov::held(state.reads(), state.player).expect("a light");
     assert!(steady, "no flame: it never flickers");
     let crate::Rgb(r, g, b) = light.tint;

@@ -84,7 +84,7 @@ pub(crate) mod tests {
             camp: super::CampLayout::empty(site.width, site.height),
             ..Default::default()
         };
-        let state = crate::base::state::GameState::new_of(3, blueprints, None, &lineage).unwrap();
+        let state = crate::start::new_of(3, blueprints, None, &lineage).unwrap();
         assert_eq!(state.place, crate::base::dive::Place::Camp);
         assert_eq!(state.map, site);
         assert_eq!((site.width, site.height), (160, 60));

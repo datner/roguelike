@@ -211,7 +211,7 @@ mod tests {
                     _ => None,
                 })
                 .unwrap();
-            let state = GameState::new_as(1, data(), Some(&origin.key)).unwrap();
+            let state = crate::start::new_as(1, data(), Some(&origin.key)).unwrap();
             // A starting Toughness level raises the declared health too.
             let max = declared
                 + from_toughness(

@@ -834,7 +834,7 @@ fn resting_unhurt_says_so_and_spends_no_time() {
 fn on_a_floor_the_status_shows_the_rest_budget() {
     let data = crate::tests::data();
     let blueprints = game::camp::with_camp(game::assembly::content::load(&data).unwrap(), None);
-    let state = GameState::new(3, blueprints).unwrap();
+    let state = game::start::new(3, blueprints).unwrap();
     // 125% of the player's 22 health.
     let status = Session::new(state, "hero").status();
     assert!(status.contains("    Rest 27    Turn 0"), "{status}");
@@ -1346,7 +1346,7 @@ fn a_first_life_needs_no_wiki() {
         dungeon: "Caves".into(),
     });
     let blueprints = game::camp::with_camp(blueprints, Some(camp));
-    let state = GameState::new_in_lineage(3, blueprints, None, &[]).unwrap();
+    let state = game::start::new_in_lineage(3, blueprints, None, &[]).unwrap();
     let mut session = Session::new(state, "hero");
     let lines = |session: &Session| -> Vec<String> {
         session

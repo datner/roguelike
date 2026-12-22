@@ -608,7 +608,7 @@ pub(crate) mod tests {
             crate::base::state::tests::test_blueprints(),
             Some(crate::base::camp::tests::test_camp()),
         );
-        GameState::new(9, blueprints).unwrap()
+        crate::start::new(9, blueprints).unwrap()
     }
 
     #[test]
@@ -659,7 +659,7 @@ pub(crate) mod tests {
                 .unwrap(),
             Some(crate::base::camp::tests::test_camp()),
         );
-        let mut state = GameState::new(9, blueprints).unwrap();
+        let mut state = crate::start::new(9, blueprints).unwrap();
         assert_eq!(weather(&state), Some(dust));
         turn(&mut state, 1);
         assert_eq!(weather(&state), None);
@@ -674,7 +674,7 @@ pub(crate) mod tests {
                 .unwrap(),
             Some(crate::base::camp::tests::test_camp()),
         );
-        let mut state = GameState::new(9, blueprints).unwrap();
+        let mut state = crate::start::new(9, blueprints).unwrap();
         assert_eq!(air(&state), Some("room"));
         turn(&mut state, 1);
         assert_eq!(air(&state), None);
@@ -935,7 +935,7 @@ pub(crate) mod tests {
     #[test]
     fn a_bottom_names_its_guardian_once_met_and_its_relic_once_home() {
         let blueprints = crate::testkit::blueprints();
-        let mut state = GameState::bare(9, blueprints).unwrap();
+        let mut state = crate::start::bare(9, blueprints).unwrap();
         let key = state.phase.clone();
         let dungeon_key = crate::base::dungeon::first(&state.blueprints)
             .unwrap()

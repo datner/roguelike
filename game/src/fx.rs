@@ -490,8 +490,8 @@ mod tests {
     #[test]
     fn the_shortcut_stands_the_player_beside_a_guardian() {
         let blueprints = crate::assembly::content::load(&crate::testkit::data()).unwrap();
-        let mut state = crate::state::GameState::new(7, blueprints).unwrap();
-        assert!(state.to_bottom());
+        let mut state = crate::start::new(7, blueprints).unwrap();
+        assert!(crate::start::to_bottom(&mut state));
         let player = player_at(&state).unwrap();
         let ripples = state
             .select::<&crate::entity::Position>()

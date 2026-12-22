@@ -268,7 +268,7 @@ mod tests {
             .first()
             .unwrap()
             .clone();
-        let state = GameState::new(3, blueprints).unwrap();
+        let state = crate::start::new(3, blueprints).unwrap();
         assert_eq!(
             *state.reads().part::<Origin>(state.player).unwrap(),
             Origin(first.key)
@@ -334,8 +334,8 @@ mod tests {
 
     #[test]
     fn an_origin_decides_the_kit_and_styles_and_nothing_else() {
-        let wanderer = GameState::new_as(5, with_bare(), None).unwrap();
-        let bare = GameState::new_as(5, with_bare(), Some("Bare")).unwrap();
+        let wanderer = crate::start::new_as(5, with_bare(), None).unwrap();
+        let bare = crate::start::new_as(5, with_bare(), Some("Bare")).unwrap();
         assert_eq!(
             *bare.reads().part::<Origin>(bare.player).unwrap(),
             Origin("Bare".into())
@@ -405,7 +405,7 @@ mod tests {
 
     /// The bare test room with the player at (1, 1), starting as `origin`.
     fn room_as(origin: &str) -> GameState {
-        GameState::with_map(
+        crate::start::with_map(
             1,
             crate::rng::Rngs::new(1, 1),
             crate::map::tests::room(),
@@ -529,7 +529,7 @@ mod tests {
     #[test]
     fn a_save_keeps_the_origin() {
         let blueprints = with_bare();
-        let state = GameState::new_as(5, blueprints.clone(), Some("Bare")).unwrap();
+        let state = crate::start::new_as(5, blueprints.clone(), Some("Bare")).unwrap();
         let loaded =
             crate::save::from_ron(&crate::save::to_ron(&state).unwrap(), blueprints).unwrap();
         assert_eq!(
@@ -540,7 +540,7 @@ mod tests {
 
     #[test]
     fn an_unknown_origin_is_refused() {
-        let err = GameState::new_as(1, test_blueprints(), Some("Nobody")).err();
+        let err = crate::start::new_as(1, test_blueprints(), Some("Nobody")).err();
         assert_eq!(
             err.map(|err| err.to_string()).as_deref(),
             Some("no origin \"Nobody\"")

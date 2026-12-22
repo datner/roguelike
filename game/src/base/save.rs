@@ -872,7 +872,7 @@ mod tests {
     /// A new game on the caves' first floor: the shipped content without
     /// its camp, so there is something to fight and save.
     fn new_game(seed: u64) -> GameState {
-        GameState::new(seed, crate::base::camp::with_camp(data_blueprints(), None)).unwrap()
+        crate::start::new(seed, crate::base::camp::with_camp(data_blueprints(), None)).unwrap()
     }
 
     fn reload(state: &GameState, blueprints: Blueprints) -> GameState {

@@ -3,7 +3,7 @@ permalink: roguelike/plans/core-lift
 title: core-lift
 type: plan
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: core-lift
@@ -122,7 +122,7 @@ Writes: `game/src/base/{dungeon,find,origin,phase,spark,vault}.rs`, their reader
 
 Done when: the probe's game lib `orphan` group has no E0117; `cargo test -p game` passes with the count unchanged and saves load (the save tests pass unchanged); `scripts/check.sh --changed` is green; committed.
 
-### 4. Starting a game leaves `GameState` — open (development)
+### 4. Starting a game leaves `GameState` — done (development)
 
 Needs: 1
 Task: T148

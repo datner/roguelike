@@ -173,7 +173,6 @@ impl GameState {
 #[cfg(test)]
 mod tests {
     use crate::base::spawn::Spawn;
-    use crate::base::state::GameState;
     use crate::save::parts_of;
 
     /// What `GameState::spawn` gives a creature, a laid thing and a player: the bundles their
@@ -181,7 +180,7 @@ mod tests {
     #[test]
     fn a_spawn_carries_the_same_parts_as_before_bundles() {
         let mut state =
-            GameState::new_as(1, crate::testkit::blueprints(), Some("Duelist")).unwrap();
+            crate::start::new_as(1, crate::testkit::blueprints(), Some("Duelist")).unwrap();
         let player = state.player;
         state.now = state.now.after(500);
         let goblin = state.spawn(Spawn::blueprint("Goblin").at(2, 1)).unwrap();

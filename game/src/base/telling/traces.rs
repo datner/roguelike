@@ -537,7 +537,6 @@ fn realise(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::base::state::GameState;
     use crate::base::state::tests::test_blueprints;
     use crate::telling::facts::{Family, arrival, of_arrival};
     use crate::telling::samples;
@@ -728,7 +727,7 @@ mod tests {
 
     #[test]
     fn of_arrival_and_the_telling_draw_from_no_stream_but_their_seed() {
-        let state = GameState::new(7, test_blueprints()).unwrap();
+        let state = crate::start::new(7, test_blueprints()).unwrap();
         let rngs = state.rngs.clone();
         let facts = of_arrival(&state);
         assert_eq!(state.rngs, rngs);

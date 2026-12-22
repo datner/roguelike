@@ -1187,7 +1187,7 @@ pub(crate) mod tests {
                 BTreeMap::from([("Test".to_string(), dungeon)]),
             )
             .unwrap();
-            let state = crate::base::state::GameState::new(5, blueprints).unwrap();
+            let state = crate::start::new(5, blueprints).unwrap();
             let on_bottom = floors == 1;
             assert_eq!(
                 count_named(&state, "goblin shaman"),
@@ -1360,7 +1360,7 @@ pub(crate) mod tests {
     fn caves_in(phase: &str) -> crate::base::state::GameState {
         use crate::base::entity::Position;
         let data = crate::testkit::blueprints();
-        let mut state = crate::base::state::GameState::new(5, data).unwrap();
+        let mut state = crate::start::new(5, data).unwrap();
         state.phase = phase.into();
         let camp = crate::base::camp::camp(&state.blueprints).unwrap();
         let (x, y) = camp.entrances.iter().find(|(_, d)| d == "Caves").unwrap().0;
@@ -1385,7 +1385,7 @@ pub(crate) mod tests {
             BTreeMap::from([("Test".to_string(), dungeon)]),
         )
         .unwrap();
-        crate::base::state::GameState::new(seed, blueprints).unwrap()
+        crate::start::new(seed, blueprints).unwrap()
     }
 
     fn goblin_tiles(state: &crate::base::state::GameState) -> Vec<(i32, i32)> {
@@ -1549,7 +1549,7 @@ pub(crate) mod tests {
             BTreeMap::from([("Test".to_string(), dungeon)]),
         )
         .unwrap();
-        crate::base::state::GameState::new(seed, blueprints).unwrap()
+        crate::start::new(seed, blueprints).unwrap()
     }
 
     fn named_at(state: &crate::base::state::GameState, name: &str) -> Vec<(i32, i32)> {
@@ -1750,7 +1750,7 @@ pub(crate) mod tests {
         };
         for seed in 0..5 {
             state.rngs = crate::rng::Rngs::new(seed, seed);
-            state.place(&encounter, (1, 1), 0).unwrap();
+            crate::start::place(&mut state, &encounter, (1, 1), 0).unwrap();
         }
         let beside = Spot::Door.candidates(&state.map);
         let goblins = goblin_tiles(&state);
@@ -1769,7 +1769,7 @@ pub(crate) mod tests {
         let mut state = room_state(0);
         let encounter = Encounter::of(&[("Goblin", 1)], 1);
         for _ in 0..4 {
-            assert!(state.place(&encounter, (1, 1), 8).unwrap());
+            assert!(crate::start::place(&mut state, &encounter, (1, 1), 8).unwrap());
         }
         let goblins = goblin_tiles(&state);
         assert_eq!(goblins.len(), 4);
@@ -1798,8 +1798,7 @@ pub(crate) mod tests {
             for phase in &phases {
                 for floor in 1..=dungeon.floors {
                     for seed in crate::testkit::seeds(1, 3) {
-                        let mut state =
-                            crate::base::state::GameState::new(seed, data.clone()).unwrap();
+                        let mut state = crate::start::new(seed, data.clone()).unwrap();
                         let built = crate::dive::build(
                             seed,
                             dungeon,
@@ -1834,7 +1833,7 @@ pub(crate) mod tests {
                             dive: 1,
                             floor,
                         };
-                        state.place_vault_things(key, phase, floor).unwrap();
+                        crate::start::place_vault_things(&mut state, key, phase, floor).unwrap();
                         for encounter in dungeon
                             .encounters
                             .iter()
@@ -1842,7 +1841,13 @@ pub(crate) mod tests {
                         {
                             for n in 0..encounter.on_floor(floor) {
                                 assert!(
-                                    state.place(encounter, (x, y), dungeon.spacing).unwrap(),
+                                    crate::start::place(
+                                        &mut state,
+                                        encounter,
+                                        (x, y),
+                                        dungeon.spacing
+                                    )
+                                    .unwrap(),
                                     "{key} {phase} floor {floor} seed {seed}: group {n} of {:?} has no room",
                                     encounter.lineup().collect::<Vec<_>>()
                                 );
@@ -1858,8 +1863,8 @@ pub(crate) mod tests {
     fn group_spacing_stops_when_there_is_no_room() {
         let mut state = room_state(0);
         let encounter = Encounter::of(&[("Goblin", 1)], 1);
-        assert!(state.place(&encounter, (1, 1), 40).unwrap());
-        assert!(!state.place(&encounter, (1, 1), 40).unwrap());
+        assert!(crate::start::place(&mut state, &encounter, (1, 1), 40).unwrap());
+        assert!(!crate::start::place(&mut state, &encounter, (1, 1), 40).unwrap());
         assert_eq!(goblin_tiles(&state).len(), 1);
     }
 
@@ -1868,7 +1873,7 @@ pub(crate) mod tests {
         let encounter = Encounter::of(&[("Goblin", 1)], 1);
         for seed in 0..5 {
             let mut state = room_state(seed);
-            let occupied = state.occupied();
+            let occupied = crate::start::occupied(&state);
             let mut rng = state.rngs.spawn.clone();
             let expected = crate::map::choose_spawn_position(
                 &state.map,
@@ -1877,7 +1882,7 @@ pub(crate) mod tests {
                 crate::base::state::CREATURE_MIN_DISTANCE,
                 &mut rng,
             );
-            state.place(&encounter, (1, 1), 0).unwrap();
+            crate::start::place(&mut state, &encounter, (1, 1), 0).unwrap();
             assert_eq!(goblin_tiles(&state), vec![expected.unwrap()], "seed {seed}");
         }
     }
@@ -1962,7 +1967,7 @@ pub(crate) mod tests {
         use crate::base::components::Natural;
         use crate::base::damage_type::{Armor, DamageTypeId, DamageTypes};
         let data = crate::testkit::blueprints();
-        let mut state = crate::base::state::GameState::new(5, data).unwrap();
+        let mut state = crate::start::new(5, data).unwrap();
         for (native, element) in [
             ("EmberImp", DamageTypeId::FIRE),
             ("RimeWisp", DamageTypeId::COLD),

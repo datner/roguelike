@@ -853,7 +853,7 @@ pub(crate) fn go(state: &mut GameState, dungeon: String, phase: String, dive: u3
         state.kept.reached_landing = true;
         crate::hint::fire(state, crate::hint::Trigger::WayLanding);
     }
-    if let Err(err) = state.populate() {
+    if let Err(err) = crate::start::populate(state) {
         state.log.push(format!("The floor is empty: {err}."));
     }
 }
@@ -886,7 +886,7 @@ pub(crate) fn ascend(state: &mut GameState, actor: Entity) {
         state.log.push(air);
     }
     crate::hint::fire(state, crate::hint::Trigger::ArrivalHome);
-    if let Err(err) = state.populate() {
+    if let Err(err) = crate::start::populate(state) {
         state.log.push(format!("The camp is empty: {err}."));
     }
 }
@@ -965,7 +965,7 @@ mod tests {
 
     /// A new game whose content can build floors, standing on the stairs.
     fn at_the_stairs(seed: u64) -> GameState {
-        let mut state = GameState::new(seed, test_blueprints()).unwrap();
+        let mut state = crate::start::new(seed, test_blueprints()).unwrap();
         let stairs = stairs_down(&state);
         let player = state.player;
         *state.parts::<&mut Position>(player).unwrap() = Position {
@@ -1517,7 +1517,7 @@ mod tests {
     fn at_camp() -> GameState {
         let blueprints =
             crate::camp::with_camp(test_blueprints(), Some(crate::camp::tests::test_camp()));
-        GameState::new(9, blueprints).unwrap()
+        crate::start::new(9, blueprints).unwrap()
     }
 
     fn walk_to_the_entrance(state: &mut GameState) {
@@ -1592,7 +1592,7 @@ mod tests {
             .unwrap(),
             Some(crate::camp::tests::test_camp()),
         );
-        let mut state = GameState::new(9, blueprints).unwrap();
+        let mut state = crate::start::new(9, blueprints).unwrap();
         walk_to_the_entrance(&mut state);
         take_turn(&mut state, PlayerAction::Descend);
         assert!(!state.kept.reached_landing, "floor 1 is no landing");
@@ -1707,7 +1707,7 @@ mod tests {
             .unwrap(),
             Some(crate::camp::tests::test_camp()),
         );
-        GameState::new(9, blueprints).unwrap()
+        crate::start::new(9, blueprints).unwrap()
     }
 
     fn goblins(state: &GameState) -> usize {

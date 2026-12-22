@@ -78,6 +78,7 @@ pub(crate) mod spark;
 pub mod spawn;
 pub mod spell;
 pub mod sprint;
+pub mod start;
 mod strike;
 pub mod style;
 pub mod surface;

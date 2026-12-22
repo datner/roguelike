@@ -493,7 +493,7 @@ fn with_motion_off_a_death_is_not_played() {
 fn ground_scene() -> (game::GameState, Layout, game::Layers, (i32, i32)) {
     let setup = setup("ground");
     let blueprints = game::assembly::content::load(&setup.data_dir).unwrap();
-    let mut state = game::GameState::new(3, blueprints).unwrap();
+    let mut state = game::start::new(3, blueprints).unwrap();
     let layout = Layout::new(egui::Rect::from_min_size(
         egui::Pos2::ZERO,
         egui::vec2(1000.0, 700.0),

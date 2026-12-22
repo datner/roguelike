@@ -15,7 +15,7 @@ pub fn read(
             dungeon.clone(),
         ));
     }
-    state.events = crate::assembly::event_registry();
+    state.events = crate::start::event_registry();
     state.routing = crate::assembly::route::ROUTING;
     Ok(state)
 }

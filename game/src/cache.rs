@@ -152,7 +152,7 @@ mod tests {
 
     /// A floor with nothing on it but the player and `caches` caches of three.
     fn cache_floor(caches: usize) -> GameState {
-        let mut state = GameState::new(3, blueprints()).expect("a new game");
+        let mut state = crate::start::new(3, blueprints()).expect("a new game");
         let others: Vec<Entity> = state
             .reads()
             .select::<Entity>()
@@ -185,7 +185,7 @@ mod tests {
                 }
             })
             .collect();
-        state.populate().expect("populates");
+        crate::start::populate(&mut state).expect("populates");
         state
     }
 

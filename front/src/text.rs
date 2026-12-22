@@ -1355,7 +1355,7 @@ mod tests {
 
         let data = crate::tests::data();
         let blueprints = game::camp::with_camp(game::assembly::content::load(&data).unwrap(), None);
-        let floor = GameState::new(3, blueprints).unwrap();
+        let floor = game::start::new(3, blueprints).unwrap();
         assert_eq!(
             flat(&status(&floor)),
             "The Castle, floor 1 of 12    Phase the Stillness    Rest 27    Turn 0"

@@ -156,7 +156,7 @@ pub fn dive_death(
     seed: u64,
     frozen: bool,
 ) -> Result<(DiveRun, Option<DeathView>), String> {
-    let mut state = GameState::new_as(seed, blueprints.clone(), build.origin.as_deref())
+    let mut state = crate::start::new_as(seed, blueprints.clone(), build.origin.as_deref())
         .map_err(|err| format!("{}: {err}", build.name))?;
     dress(&mut state, build, level)?;
     if frozen {
@@ -1125,7 +1125,7 @@ mod tests {
 
     /// The game as `dive` leaves it on the first floor, before playing.
     fn on_the_first_floor(build: &Build, seed: u64) -> GameState {
-        let mut state = GameState::new_as(seed, data(), build.origin.as_deref()).unwrap();
+        let mut state = crate::start::new_as(seed, data(), build.origin.as_deref()).unwrap();
         dress(&mut state, build, Level::Start).unwrap();
         state.explore_items = ExploreItems::PickUp;
         enter(&mut state, "Caves").unwrap();
@@ -1537,7 +1537,7 @@ mod tests {
             .unwrap_or_default();
         for seed in 1..=5 {
             for dungeon in &entrances {
-                let mut state = GameState::new_as(seed, data(), None).unwrap();
+                let mut state = crate::start::new_as(seed, data(), None).unwrap();
                 assert_eq!(enter(&mut state, dungeon), Ok(()), "seed {seed}, {dungeon}");
             }
         }

@@ -169,9 +169,9 @@ pub fn bottom(setup: &Setup) -> Result<Game, String> {
     })?;
     let seed = setup.seed.unwrap_or_else(random_seed);
     // The duelist: the first origin keeps shoving the guardian about.
-    let mut state = GameState::new_as(seed, blueprints, Some("Duelist"))
+    let mut state = game::start::new_as(seed, blueprints, Some("Duelist"))
         .map_err(|err| format!("Failed to start a game: {err}"))?;
-    if !state.to_bottom() {
+    if !game::start::to_bottom(&mut state) {
         return Err("No bottom with a guardian to go to.".to_string());
     }
     Ok(Game {
@@ -250,7 +250,7 @@ fn load_or_new(
             // A lineage this build can't read leaves no ruins; it is kept
             // until the next ending replaces it.
             let lineage = saves::lineage(&setup.saves_dir).unwrap_or_default();
-            GameState::new_of(seed, *blueprints, origin, &lineage)
+            game::start::new_of(seed, *blueprints, origin, &lineage)
                 .map(|mut state| {
                     state.set_pronoun(pronoun);
                     (state, lineage.records.is_empty())

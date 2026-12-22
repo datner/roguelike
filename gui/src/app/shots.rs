@@ -262,7 +262,7 @@ fn legacy_scene(name: &str) -> Option<Harness<'static, App>> {
     }
     let setup = setup(&format!("shot-{name}"));
     let blueprints = game::assembly::content::load(&setup.data_dir).unwrap();
-    let mut state = game::GameState::new(3, blueprints).unwrap();
+    let mut state = game::start::new(3, blueprints).unwrap();
     state.now = game::Tick(81_200);
     std::fs::create_dir_all(&setup.saves_dir).unwrap();
     if name == "death" {
@@ -478,7 +478,7 @@ fn craft_scene(name: &str) -> Option<Harness<'static, App>> {
     }
     let setup = setup(&format!("shot-{name}"));
     let blueprints = game::assembly::content::load(&setup.data_dir).unwrap();
-    let mut state = game::GameState::new(3, blueprints).unwrap();
+    let mut state = game::start::new(3, blueprints).unwrap();
     let pack: &[&str] = if name == "inventory" {
         // A pack with a row in every section (docs/plans/pack.md): stacks,
         // gear to take apart, reading, a tool and materials.
@@ -533,7 +533,7 @@ fn log_scene(name: &str) -> Option<Harness<'static, App>> {
     }
     let setup = setup(&format!("shot-{name}"));
     let blueprints = game::assembly::content::load(&setup.data_dir).unwrap();
-    let mut state = game::GameState::new(3, blueprints).unwrap();
+    let mut state = game::start::new(3, blueprints).unwrap();
     for n in 1..=12 {
         state.log.push(format!("The goblin hits you, number {n}."));
     }
@@ -598,7 +598,7 @@ fn sleeper_scene(name: &str) -> Option<Harness<'static, App>> {
     }
     let setup = setup("shot-sleepers");
     let blueprints = game::assembly::content::load(&setup.data_dir).unwrap();
-    let mut state = game::GameState::new(3, blueprints).unwrap();
+    let mut state = game::start::new(3, blueprints).unwrap();
     game::testing::sleeping_group(&mut state, "Goblin", 3, 5, 3);
     std::fs::create_dir_all(&setup.saves_dir).unwrap();
     let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
@@ -614,7 +614,7 @@ fn sleeper_scene(name: &str) -> Option<Harness<'static, App>> {
 fn camp_scene() -> Harness<'static, App> {
     let setup = setup("shot-camp");
     let blueprints = game::assembly::content::load(&setup.data_dir).unwrap();
-    let mut state = game::GameState::new(3, blueprints).unwrap();
+    let mut state = game::start::new(3, blueprints).unwrap();
     for y in 0..state.map.height {
         for x in 0..state.map.width {
             state.memory.seen.set(x, y, true);
@@ -635,7 +635,7 @@ fn intents_scene(name: &str) -> Option<Harness<'static, App>> {
     }
     let setup = setup("shot-intents");
     let blueprints = game::assembly::content::load(&setup.data_dir).unwrap();
-    let mut state = game::GameState::new(3, blueprints).unwrap();
+    let mut state = game::start::new(3, blueprints).unwrap();
     // The archer on the row east, the shaman up a diagonal, so the two tinted
     // lines stay apart. Which diagonal is open depends on the camp's layout.
     let archer = game::testing::hostile_along(&mut state, "GoblinArcher", (1, 0), 6).is_some();
@@ -965,7 +965,7 @@ fn slide_sheet() -> RgbaImage {
 /// A game on seed 3, walked out of camp and down to the first floor.
 pub(super) fn first_floor(setup: &front::title::Setup) -> game::GameState {
     let blueprints = game::assembly::content::load(&setup.data_dir).unwrap();
-    let mut state = game::GameState::new(3, blueprints).unwrap();
+    let mut state = game::start::new(3, blueprints).unwrap();
     // Along the clearing's row 4 to the Caves' entrance (data/camp.ron), then down.
     let path = [(game::Dir::N, 2), (game::Dir::E, 22), (game::Dir::N, 1)];
     for (dir, times) in path {
@@ -1659,7 +1659,7 @@ fn sconce_sheet() -> RgbaImage {
     set_clock(Some(Instant::now()));
     let setup = setup("shot-sconce");
     let blueprints = game::assembly::content::load(&setup.data_dir).unwrap();
-    let mut state = game::GameState::new(3, blueprints).unwrap();
+    let mut state = game::start::new(3, blueprints).unwrap();
     // Along the clearing's row 4 to the castle's entrance (data/camp.ron), then down.
     let path = [
         (game::Dir::N, 2),

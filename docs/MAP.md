@@ -29,10 +29,8 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/assembly/attack.rs` (~100) — (no module doc).
 - [module] `game/src/assembly/content.rs` (~100) — The list of every content table and the order the auxiliary tables are checked in: the assembly names every system, so the core loads its own tables and leaves the rest here (ADR 0042, superseding note; docs/plans/core-free.md, Decisions).
 - [module] `game/src/assembly/death.rs` (~100) — (no module doc).
-- [module] `game/src/assembly/mod.rs` (~100) — The assembly: routing, `GameState`'s constructors and the render, which name every system.
+- [module] `game/src/assembly/mod.rs` (~100) — The assembly: routing and the render, which name every system.
 - [module] `game/src/assembly/movement.rs` (~500) — (no module doc).
-- [module] `game/src/assembly/new.rs` (~200) — `GameState`'s constructors, which name the systems; core's `empty` takes the registrations.
-- [module] `game/src/assembly/populate.rs` (~500) — Filling a floor from the dungeon's spawn table and its vaults.
 - [module] `game/src/assembly/render.rs` (~300) — What the player sees of the world.
 - [module] `game/src/assembly/route.rs` (~300) — The routing: the exhaustive `match` from each `Command` to its verb's rules, so a new variant is a compile error here (game-split, Cutting the giant).
 - [module] `game/src/assembly/route/tests.rs` (~100) — (no module doc).
@@ -207,6 +205,8 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/spell/resources.rs` (~100) — (no module doc).
 - [module] `game/src/spell/tests.rs` (~1300) — (no module doc).
 - [module] `game/src/sprint.rs` (~200) — Sprinting (docs/plans/fights.md): a toggle that makes a step cost half the energy and a point of stamina, and rules out attacking. Fleeing a foe as fast as you never works under the energy model; sprinting makes it a choice that runs out. A creature with `SprintAi` sprints while it chases from afar (the spirit wolf's charge).
+- [module] `game/src/start.rs` (~200) — Starting a game: the named starts, which name the systems; core's `GameState::empty` takes the registrations. Free functions over core's API, since a rule is no inherent method of a core type.
+- [module] `game/src/start/populate.rs` (~500) — Filling a floor from the dungeon's spawn table and its vaults.
 - [module] `game/src/strike.rs` (~300) — The `Strike` verb: one attack at one creature (ADR 0037). Its Consider is where parts shape the odds (`combat::Odds`), its Do rolls how it lands and the crit, pays the opening and pushes `Damage`, and its Done is where parts answer how it landed (a riposte on a perfect dodge). A bump, and a technique's blow, run one each through `combat::blow`.
 - [module] `game/src/strike/tests.rs` (~200) — (no module doc).
 - [module] `game/src/style.rs` (~1000) — Styles' rules (ADR 0019): the reactions a followed style sets off in a fight, the holding of a line, and the skills panel's view. The data, and the checks that read only it and what is in hand, are in `base::style`.

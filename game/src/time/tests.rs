@@ -290,7 +290,7 @@ fn a_self_feeding_loop_within_one_step_still_hits_the_cap() {
 }
 
 fn play(seed: u64, script: &[InputEvent]) -> GameState {
-    let mut state = GameState::new(seed, test_blueprints()).unwrap();
+    let mut state = crate::start::new(seed, test_blueprints()).unwrap();
     advance(&mut state);
     for &input in script {
         let action = match input {

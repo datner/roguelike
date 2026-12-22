@@ -871,7 +871,7 @@ mod tests {
         .unwrap();
         let mut checked = false;
         for seed in 0..20 {
-            let mut state = crate::base::state::GameState::new(seed, blueprints.clone()).unwrap();
+            let mut state = crate::start::new(seed, blueprints.clone()).unwrap();
             let stairs = stairs_of(&state.map).unwrap();
             let player = state.player;
             *state.parts::<&mut Position>(player).unwrap() = Position {
@@ -997,7 +997,7 @@ mod tests {
         let mut archers = 0;
         for seed in 1..=20u64 {
             for floor in [2u32, 3, 5, 8] {
-                let mut state = crate::base::state::GameState::new(seed, data.clone()).unwrap();
+                let mut state = crate::start::new(seed, data.clone()).unwrap();
                 state.vaults.clear();
                 crate::dive::go(&mut state, "Castle".into(), "Stillness".into(), 1, floor);
                 assert!(

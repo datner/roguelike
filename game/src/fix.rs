@@ -96,7 +96,7 @@ mod tests {
     use crate::view::ItemRef;
 
     fn state() -> GameState {
-        GameState::new(7, blueprints()).unwrap()
+        crate::start::new(7, blueprints()).unwrap()
     }
 
     fn to_caves_entrance(state: &mut GameState) {
@@ -197,7 +197,7 @@ mod tests {
     fn a_hold_dies_with_its_character() {
         let (mut state, hold) = on_a_landing();
         use_item(&mut state, hold);
-        let next = GameState::new_in_lineage(8, blueprints(), None, &[]).unwrap();
+        let next = crate::start::new_in_lineage(8, blueprints(), None, &[]).unwrap();
         assert!(next.kept.held.is_empty());
         assert_eq!(starts(&next, "Caves"), vec![1]);
     }

@@ -32,6 +32,6 @@ pub(crate) mod tests {
     /// `state`, starting as another origin (`data/origins.ron`).
     pub fn state_as(origin: &str) -> GameState {
         let blueprints = game::assembly::content::load(&data()).unwrap();
-        GameState::new_as(3, blueprints, Some(origin)).unwrap()
+        game::start::new_as(3, blueprints, Some(origin)).unwrap()
     }
 }

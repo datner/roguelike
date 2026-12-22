@@ -4,8 +4,8 @@
 
 use std::fmt::Write as _;
 
+use game::Blueprints;
 use game::balance::{self, Level};
-use game::{Blueprints, GameState};
 
 use crate::{Bench, SUSTAINED, jobs};
 
@@ -23,7 +23,7 @@ pub struct Rated {
 
 /// Every hostile blueprint rated, by rating (ties by name).
 pub fn measure(blueprints: &Blueprints, bench: &Bench) -> Result<Vec<Rated>, String> {
-    let state = GameState::new(0, blueprints.clone()).map_err(|err| err.to_string())?;
+    let state = game::start::new(0, blueprints.clone()).map_err(|err| err.to_string())?;
     let mut rated = game::rating::ratings(&state);
     rated.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
     let starts: Vec<_> = bench

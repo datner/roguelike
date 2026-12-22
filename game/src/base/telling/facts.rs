@@ -950,7 +950,7 @@ mod tests {
     /// A floor of the test caves and its goblins (the test content has no traces, so each
     /// blueprint is its own family).
     fn arrived() -> (GameState, Vec<hecs::Entity>) {
-        let state = GameState::new(5, crate::base::state::tests::test_blueprints()).unwrap();
+        let state = crate::start::new(5, crate::base::state::tests::test_blueprints()).unwrap();
         let goblins: Vec<hecs::Entity> = state
             .select::<(hecs::Entity, &crate::entity::Made)>()
             .iter()

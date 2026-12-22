@@ -66,7 +66,7 @@ mod tests {
     /// first phase, with that phase's first guardian standing in view beside the player.
     fn guarded(bottom: bool) -> (GameState, String) {
         let blueprints = crate::assembly::content::load(&crate::testkit::data()).unwrap();
-        let mut state = GameState::bare(1, blueprints).unwrap();
+        let mut state = crate::start::bare(1, blueprints).unwrap();
         let dungeon_key = crate::dungeon::first(&state.blueprints)
             .unwrap()
             .to_string();
@@ -103,7 +103,7 @@ mod tests {
         let mut record = crate::legacy::record(&state, "Ana");
         record.brought_home = vec!["Idol".into()];
         let blueprints = crate::assembly::content::load(&crate::testkit::data()).unwrap();
-        let next = GameState::new_in_lineage(1, blueprints, None, &[record]).unwrap();
+        let next = crate::start::new_in_lineage(1, blueprints, None, &[record]).unwrap();
         assert!(next.kept.met_guardians.contains(&guardian));
         assert!(next.kept.known_relics.contains("Idol"));
         assert!(next.kept.brought_home.is_empty());

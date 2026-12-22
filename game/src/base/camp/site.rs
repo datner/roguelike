@@ -384,8 +384,7 @@ pub(crate) mod tests {
         dungeon: &str,
         records: &[crate::base::legacy::Record],
     ) -> crate::base::state::GameState {
-        let mut state =
-            crate::base::state::GameState::new_in_lineage(3, blueprints, None, records).unwrap();
+        let mut state = crate::start::new_in_lineage(3, blueprints, None, records).unwrap();
         let (x, y) = crate::base::camp::camp(&state.blueprints)
             .and_then(|camp| camp.entrances.iter().find(|(_, d)| d == dungeon))
             .map(|(at, _)| *at)
@@ -502,7 +501,7 @@ pub(crate) mod tests {
         use crate::input::PlayerAction;
         let blueprints = shipped();
         let fixed = crate::testkit::first_dive(&blueprints);
-        let state = crate::base::state::GameState::new_in_lineage(seed, blueprints, None, records);
+        let state = crate::start::new_in_lineage(seed, blueprints, None, records);
         let mut state = state.unwrap();
         let entrance = crate::base::camp::camp(&state.blueprints)
             .and_then(|camp| camp.entrances.iter().find(|(_, d)| *d == fixed.dungeon))
@@ -582,7 +581,7 @@ pub(crate) mod tests {
             }
             assert_eq!(round, Some(true), "round the arm's footprint (seed {seed})");
         }
-        let first = crate::base::state::GameState::new_in_lineage(0, shipped(), None, &[]).unwrap();
+        let first = crate::start::new_in_lineage(0, shipped(), None, &[]).unwrap();
         let records = [crate::base::legacy::record(&first, "Old")];
         for seed in crate::testkit::sweep() {
             let (held, _) = dive_to_landing(seed, &records, keys[0]);
@@ -624,7 +623,7 @@ pub(crate) mod tests {
     #[test]
     fn a_later_character_of_the_lineage_is_never_held() {
         let blueprints = shipped();
-        let first = crate::base::state::GameState::new(3, shipped()).unwrap();
+        let first = crate::start::new(3, shipped()).unwrap();
         let record = crate::base::legacy::record(&first, "Before");
         let state = at_entrance(blueprints, "Castle", std::slice::from_ref(&record));
         assert!(fix(&state).is_none());
@@ -652,19 +651,14 @@ pub(crate) mod tests {
         let camp = crate::base::camp::camp(&shipped()).cloned().unwrap();
         let scene = camp.scene().expect("the shipped camp has his scene");
         let said: Vec<String> = scene.beats.iter().map(|b| b.text().to_string()).collect();
-        let first = crate::base::state::GameState::new_in_lineage(3, shipped(), None, &[]).unwrap();
+        let first = crate::start::new_in_lineage(3, shipped(), None, &[]).unwrap();
         let log = opening(&first);
         assert!(log.starts_with(&said), "{log:?}");
         assert!(!log.contains(&camp.arrival_line), "{log:?}");
 
         let record = crate::base::legacy::record(&first, "Before");
-        let later = crate::base::state::GameState::new_in_lineage(
-            3,
-            shipped(),
-            None,
-            std::slice::from_ref(&record),
-        )
-        .unwrap();
+        let later = crate::start::new_in_lineage(3, shipped(), None, std::slice::from_ref(&record))
+            .unwrap();
         let log = opening(&later);
         assert_eq!(log.first(), Some(&camp.arrival_line), "{log:?}");
         assert!(said.iter().all(|line| !log.contains(line)), "{log:?}");

@@ -146,7 +146,7 @@ mod tests {
         // Without the camp: a floor larger than the view, so the camera
         // follows the player.
         let blueprints = crate::base::camp::with_camp(crate::testkit::load(&data).unwrap(), None);
-        let mut state = crate::base::state::GameState::new(3, blueprints).unwrap();
+        let mut state = crate::start::new(3, blueprints).unwrap();
         let tiles = state.blueprints.tiles().clone();
         let view = crate::state::render_view(&state, 40, 20);
         let centre = view.get(20, 10).unwrap();

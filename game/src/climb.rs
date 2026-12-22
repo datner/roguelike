@@ -109,7 +109,7 @@ mod tests {
     /// A real first floor (so there is one below), a chasm east of the player
     /// and a rope in the pack.
     fn beside_a_chasm() -> (GameState, Entity) {
-        let mut state = GameState::new(9, test_blueprints()).unwrap();
+        let mut state = crate::start::new(9, test_blueprints()).unwrap();
         let at = *state.part::<Position>(state.player).unwrap();
         state.map.set(at.x + 1, at.y, Tile::Chasm);
         let rope = rope(&mut state);

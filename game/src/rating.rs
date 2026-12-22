@@ -91,7 +91,7 @@ mod tests {
 
     fn state() -> GameState {
         let blueprints = crate::testkit::blueprints();
-        GameState::new(1, blueprints).unwrap()
+        crate::start::new(1, blueprints).unwrap()
     }
 
     fn spawn(state: &mut GameState, name: &str, at: (i32, i32)) -> Entity {

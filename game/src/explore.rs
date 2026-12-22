@@ -967,7 +967,7 @@ mod tests {
         println!("seed steps tail walk seen unfound stairs | again: steps seen unfound");
         for seed in 1..=10u64 {
             let mut state =
-                GameState::new_as(seed, blueprints.clone(), Some("PitFighter")).unwrap();
+                crate::start::new_as(seed, blueprints.clone(), Some("PitFighter")).unwrap();
             state.explore_items = ExploreItems::Find;
             crate::balance::floors::enter(&mut state, "Caves").unwrap();
             let creatures: Vec<Entity> = state

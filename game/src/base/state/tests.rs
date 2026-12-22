@@ -381,7 +381,7 @@ pub(crate) fn bare_state() -> GameState {
 
 /// `bare_state` with other content, such as the real `data/`.
 pub(crate) fn bare_state_with(blueprints: Blueprints) -> GameState {
-    GameState::with_map(
+    crate::start::with_map(
         1,
         Rngs::new(1, 1),
         room(),
@@ -395,7 +395,7 @@ pub(crate) fn bare_state_with(blueprints: Blueprints) -> GameState {
 /// `bare_state` with `seed`'s RNG streams.
 pub(crate) fn bare_state_seeded(seed: u64) -> GameState {
     let rngs = Rngs::new(seed, seed);
-    GameState::with_map(
+    crate::start::with_map(
         seed,
         rngs,
         room(),
@@ -423,7 +423,7 @@ fn goblins(state: &GameState) -> Vec<(Position, Vec<Entity>)> {
 #[test]
 fn new_spawns_armored_goblins_on_floor_away_from_the_player() {
     for seed in 0..5 {
-        let state = GameState::new(seed, test_blueprints()).unwrap();
+        let state = crate::start::new(seed, test_blueprints()).unwrap();
         let player = player_position(&state);
         let goblins = goblins(&state);
         let expected = crate::dungeon::tests::test_dungeon().encounters[0].on_floor(1);
@@ -440,7 +440,7 @@ fn new_spawns_armored_goblins_on_floor_away_from_the_player() {
 #[test]
 fn new_scatters_unfound_items_and_places_a_reachable_exit() {
     for seed in 0..5 {
-        let state = GameState::new(seed, test_blueprints()).unwrap();
+        let state = crate::start::new(seed, test_blueprints()).unwrap();
         let player = player_position(&state);
         let items: Vec<Position> = state
             .world
@@ -466,8 +466,8 @@ fn new_scatters_unfound_items_and_places_a_reachable_exit() {
             .count();
         assert_eq!(exits, 1, "seed {seed}");
     }
-    let a = GameState::new(9, test_blueprints()).unwrap();
-    let b = GameState::new(9, test_blueprints()).unwrap();
+    let a = crate::start::new(9, test_blueprints()).unwrap();
+    let b = crate::start::new(9, test_blueprints()).unwrap();
     assert_eq!(a.map, b.map);
 }
 
@@ -477,7 +477,7 @@ fn new_scatters_unfound_items_and_places_a_reachable_exit() {
 fn a_floor_logs_the_place_and_its_traces_in_one_line_the_same_each_time() {
     let enter = |seed| {
         let data = crate::testkit::blueprints();
-        let mut state = GameState::bare(seed, data).unwrap();
+        let mut state = crate::start::bare(seed, data).unwrap();
         // Camp is where a game starts; stand the player on the first dungeon's first floor
         // and fill it, as `dive::descend` does.
         let dungeon = crate::base::dungeon::first(&state.blueprints)
@@ -495,7 +495,7 @@ fn a_floor_logs_the_place_and_its_traces_in_one_line_the_same_each_time() {
             dive: 1,
             floor: 1,
         };
-        state.populate().unwrap();
+        crate::start::populate(&mut state).unwrap();
 
         let line = crate::testkit::last_log(&state).to_string();
         (line, arrival, state.rngs.clone())
@@ -512,7 +512,7 @@ fn a_floor_logs_the_place_and_its_traces_in_one_line_the_same_each_time() {
 
 #[test]
 fn the_player_starts_nearest_the_centre_and_the_stairs_up_stand_beside_the_stairs_down() {
-    let state = GameState::bare(3, test_blueprints()).unwrap();
+    let state = crate::start::bare(3, test_blueprints()).unwrap();
     let start = player_position(&state);
     let (cx, cy) = (state.map.width / 2, state.map.height / 2);
     let dist = |x: i32, y: i32| (x - cx).pow(2) + (y - cy).pow(2);
@@ -567,8 +567,8 @@ fn combat_rolls(state: &mut GameState) -> Vec<i32> {
 
 #[test]
 fn same_seed_yields_identical_map_spawns_and_combat_rolls() {
-    let mut a = GameState::new(9, test_blueprints()).unwrap();
-    let mut b = GameState::new(9, test_blueprints()).unwrap();
+    let mut a = crate::start::new(9, test_blueprints()).unwrap();
+    let mut b = crate::start::new(9, test_blueprints()).unwrap();
     assert_eq!(a.map, b.map);
     assert_eq!(positions(&a), positions(&b));
     assert_eq!(combat_rolls(&mut a), combat_rolls(&mut b));
@@ -576,11 +576,11 @@ fn same_seed_yields_identical_map_spawns_and_combat_rolls() {
 
 #[test]
 fn an_extra_spawn_draw_leaves_map_and_combat_streams_alone() {
-    let mut fresh = GameState::new(9, test_blueprints()).unwrap();
+    let mut fresh = crate::start::new(9, test_blueprints()).unwrap();
 
-    let mut perturbed = GameState::bare(9, test_blueprints()).unwrap();
+    let mut perturbed = crate::start::bare(9, test_blueprints()).unwrap();
     perturbed.rngs.spawn.next_u64();
-    perturbed.populate().unwrap();
+    crate::start::populate(&mut perturbed).unwrap();
 
     assert_eq!(perturbed.map, fresh.map);
     assert_eq!(perturbed.rngs.map, fresh.rngs.map);
@@ -591,7 +591,7 @@ fn an_extra_spawn_draw_leaves_map_and_combat_streams_alone() {
 #[test]
 fn spawns_avoid_walls_the_player_and_each_other() {
     for seed in 0..10 {
-        let state = GameState::new(seed, test_blueprints()).unwrap();
+        let state = crate::start::new(seed, test_blueprints()).unwrap();
         let tiles: Vec<Position> = positions(&state).into_iter().map(|(p, _)| p).collect();
         for (i, pos) in tiles.iter().enumerate() {
             assert!(Tile::is_open(state.map.get(pos.x, pos.y)), "seed {seed}");
@@ -605,7 +605,7 @@ fn spawns_avoid_walls_the_player_and_each_other() {
 
 #[test]
 fn missing_player_blueprint_is_an_error() {
-    assert!(GameState::bare(1, Blueprints::default()).is_err());
+    assert!(crate::start::bare(1, Blueprints::default()).is_err());
 }
 
 #[test]
@@ -789,7 +789,7 @@ fn item_memory_is_only_updated_by_seeing_the_tile() {
 
 #[test]
 fn the_view_is_the_viewport_size_and_centred_on_the_player() {
-    let state = GameState::bare(3, test_blueprints()).unwrap();
+    let state = crate::start::bare(3, test_blueprints()).unwrap();
     let view = render_view(&state, 41, 21);
     assert_eq!((view.width, view.height), (41, 21));
     assert_eq!(view.get(20, 10).map(|cell| cell.glyph), Some('@'));
@@ -956,7 +956,7 @@ fn open_tiles(state: &GameState) -> Vec<(i32, i32)> {
 
 /// `GameState::new`'s floor with nothing but the player on it.
 fn emptied_floor() -> GameState {
-    let mut state = GameState::new(3, test_blueprints()).unwrap();
+    let mut state = crate::start::new(3, test_blueprints()).unwrap();
     let others: Vec<_> = state
         .world
         .iter()
@@ -988,7 +988,7 @@ fn a_placed_vaults_things_stand_where_it_put_them() {
             },
         )],
     }];
-    state.populate().unwrap();
+    crate::start::populate(&mut state).unwrap();
     let found = state
         .world
         .query::<(&Position, &crate::entity::Name)>()
@@ -1010,7 +1010,7 @@ fn no_encounter_stands_in_a_vault() {
         footprint: footprint.clone(),
         things: Vec::new(),
     }];
-    state.populate().unwrap();
+    crate::start::populate(&mut state).unwrap();
     let player = state.player;
     let others: Vec<_> = state
         .world

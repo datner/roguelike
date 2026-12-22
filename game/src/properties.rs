@@ -208,7 +208,7 @@ fn play(
 }
 
 fn new_game(seed: u64) -> GameState {
-    GameState::new(seed, blueprints()).unwrap()
+    crate::start::new(seed, blueprints()).unwrap()
 }
 
 /// What must hold after any turn.

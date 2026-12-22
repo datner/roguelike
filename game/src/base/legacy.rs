@@ -849,7 +849,7 @@ mod tests {
 
     fn pit_fighter() -> GameState {
         let data = crate::testkit::blueprints();
-        GameState::new_as(1, data, Some("PitFighter")).unwrap()
+        crate::start::new_as(1, data, Some("PitFighter")).unwrap()
     }
 
     #[test]
@@ -1112,7 +1112,7 @@ mod tests {
     }
 
     fn new_game(seed: u64, records: &[Record]) -> GameState {
-        GameState::new_in_lineage(seed, data(), Some("PitFighter"), records).unwrap()
+        crate::start::new_in_lineage(seed, data(), Some("PitFighter"), records).unwrap()
     }
 
     /// Where the phase wheel stands after a life's gap, as places past the first phase.
@@ -1122,7 +1122,7 @@ mod tests {
             gaps: vec![gap.clone()],
         };
         let blueprints = crate::base::legacy::with_legacy(data(), legacy).unwrap();
-        let state = GameState::new_in_lineage(
+        let state = crate::start::new_in_lineage(
             seed,
             blueprints,
             Some("PitFighter"),
@@ -1782,7 +1782,7 @@ mod epitaph_tests {
 
     /// A life that died below, with a rich death's facts, as the lineage keeps it.
     fn died_below() -> Record {
-        let state = GameState::new_as(1, data(), Some("Wanderer")).unwrap();
+        let state = crate::start::new_as(1, data(), Some("Wanderer")).unwrap();
         Record {
             place: Place::Floor {
                 dungeon: "Caves".into(),

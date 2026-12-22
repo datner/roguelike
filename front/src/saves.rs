@@ -298,7 +298,7 @@ mod tests {
     }
 
     fn state() -> GameState {
-        GameState::new(3, blueprints()).unwrap()
+        game::start::new(3, blueprints()).unwrap()
     }
 
     /// A fresh, empty directory under the system temp dir.

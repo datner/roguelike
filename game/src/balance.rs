@@ -489,7 +489,7 @@ fn arena(blueprints: &Blueprints, build: &Build, seed: u64) -> Result<GameState,
         map.set(width - 1, y, Tile::Wall);
     }
     let (x, y) = START;
-    GameState::with_map(
+    crate::start::with_map(
         seed,
         Rngs::new(seed, seed),
         map,
@@ -542,7 +542,7 @@ fn dress(state: &mut GameState, build: &Build, level: Level) -> Result<(), Strin
                 return Err(format!("{}: {name} does not fit", build.name));
             }
         }
-        state.stock_quivers().map_err(|err| err.to_string())?;
+        crate::start::stock_quivers(state).map_err(|err| err.to_string())?;
     }
 
     for name in &build.techniques {
@@ -617,7 +617,7 @@ fn place(state: &mut GameState, scenario: &Scenario) -> Result<Vec<Entity>, Stri
             let doll = state
                 .spawn(Spawn::blueprint(name).at(x + dx, y + dy))
                 .map_err(err)?;
-            state.stock_quivers_of(doll, DOLL_ARROWS).map_err(err)?;
+            crate::start::stock_quivers_of(state, doll, DOLL_ARROWS).map_err(err)?;
             Ok(doll)
         })
         .collect()

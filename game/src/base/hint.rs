@@ -400,18 +400,22 @@ mod tests {
     fn a_lineages_next_character_starts_having_seen_what_the_last_one_did() {
         let data = crate::testkit::blueprints();
         let blueprints = crate::base::hint::with_hints(data, own(&[Trigger::ArrivalHome]));
-        let mut first = GameState::new_in_lineage(1, blueprints.clone(), None, &[]).unwrap();
+        let mut first = crate::start::new_in_lineage(1, blueprints.clone(), None, &[]).unwrap();
         fire(&mut first, Trigger::ArrivalHome);
         let record = crate::legacy::record(&first, "Ana");
         assert_eq!(record.hints, ["ArrivalHome"]);
 
-        let mut second =
-            GameState::new_in_lineage(2, blueprints.clone(), None, std::slice::from_ref(&record))
-                .unwrap();
+        let mut second = crate::start::new_in_lineage(
+            2,
+            blueprints.clone(),
+            None,
+            std::slice::from_ref(&record),
+        )
+        .unwrap();
         fire(&mut second, Trigger::ArrivalHome);
         assert_eq!(shown(&second, Trigger::ArrivalHome), 0);
 
-        let mut stranger = GameState::new_in_lineage(3, blueprints, None, &[]).unwrap();
+        let mut stranger = crate::start::new_in_lineage(3, blueprints, None, &[]).unwrap();
         fire(&mut stranger, Trigger::ArrivalHome);
         assert_eq!(shown(&stranger, Trigger::ArrivalHome), 1);
     }
