@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
+use crate::base::blow::{CERTAIN, Dice, Odds, Outcome};
 use crate::base::blueprint::BlueprintError;
-use crate::base::combat::{CERTAIN, Dice, Odds, Outcome};
 use crate::base::components::{Name, School, Spell, SpellDamage};
 use crate::base::damage_type::DamageTypeId;
 use crate::base::entity::{

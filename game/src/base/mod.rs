@@ -4,6 +4,7 @@
 
 pub(crate) mod action;
 pub(crate) mod attack;
+pub mod blow;
 pub(crate) mod blueprint;
 pub(crate) mod blueprints;
 pub(crate) mod cache;

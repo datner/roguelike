@@ -4,7 +4,7 @@
 
 use hecs::Entity;
 
-use crate::base::combat::Dice;
+use crate::base::blow::Dice;
 use crate::base::components::{Melee, Natural, Stat};
 use crate::base::damage_type::{DamageTypeId, DamageTypes};
 use crate::base::entity::{Body, BodyPart, Equippable, EquippedOn, PartKind, Weapon};

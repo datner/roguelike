@@ -51,7 +51,7 @@ Writes: `scripts/systems.py`, `scripts/check.sh`, `.pi/extensions/project-check.
 
 Done when: both runs exit as stated, `scripts/check.sh --changed` is green and runs `cycles`, the slice is marked done and committed.
 
-### 2. Blow vocabulary out of combat — open (mechanical)
+### 2. Blow vocabulary out of combat — done (mechanical)
 
 Needs: 1
 Scout: `scripts/item.sh --range Dice Odds BlowMods Outcome CERTAIN game/src/base/combat.rs`, `rg -n "base::combat::" game/src`, `rg -n "mod combat;|pub mod combat" game/src/base/mod.rs`

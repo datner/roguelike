@@ -4,7 +4,7 @@
 use hecs::Entity;
 
 use crate::base::action::{Reach, Verb};
-use crate::base::combat::{Dice, Odds, Outcome};
+use crate::base::blow::{Dice, Odds, Outcome};
 use crate::base::means::MeansId;
 use crate::base::skill::Launch;
 

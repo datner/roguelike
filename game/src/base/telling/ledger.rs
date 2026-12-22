@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::base::resolve::Resolve;
 
-use crate::base::combat::Outcome;
+use crate::base::blow::Outcome;
 use crate::base::command::DamageCause;
 use crate::base::components::{Dead, Name};
 use crate::base::entity::{Ammo, Giver, Launcher, Position, SpawnSeq};

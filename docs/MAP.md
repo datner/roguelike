@@ -40,6 +40,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/balance/floors.rs` (~1700) — The floor bot (docs/plans/floor-bot.md): a build played through real dungeon floors, from camp down the stairs, exploring and fighting what it meets with its policy until it dies or reaches the depth asked for. It is the naive player of the GDD's Fights: it never retreats or rests on purpose, so what it reports is what bumping gets you.
 - [module] `game/src/base/action.rs` (~200) — The action vocabulary core names: what a verb acts on, how it finds it, and who refused it. The action record and the rules over these stay in `action`, which re-exports them.
 - [module] `game/src/base/attack.rs` (~100) — The bump payload. The rules that run its blows stay in `assembly::attack`, which re-exports this.
+- [module] `game/src/base/blow.rs` (~200) — How a blow resolved, as a value: its dice, odds, mods and outcome.
 - [module] `game/src/base/blueprint.rs` (~100) — The blueprint vocabulary core names: an id into the loaded set. The loader and the tables stay in `blueprint`, which re-exports this.
 - [module] `game/src/base/blueprints.rs` (~2400) — Data-driven entity definitions, loaded from `data/entities/*.ron`. A blueprint's name is its file stem. Inheritance is resolved once at load time, so spawning never walks the parent chain.
 - [module] `game/src/base/cache.rs` (~100) — The cache verbs' payloads. The rules that offer and take finds stay in `cache`, which re-exports these.
@@ -55,7 +56,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/camp/wear.rs` (~300) — The wear field (docs/specs/camp-generation.md, Paths: a wear field): the ground people have trodden. Every homecoming cycle each standing door walks to the inn and to its nearest entrance by the cheapest way, where worn ground is cheaper, so new paths join old ones; every cell walked gains wear, and every cell loses a little each cycle and more across a gap, so unused paths grass over. Lanes are never drawn: they show only where a walk wears them.
 - [module] `game/src/base/cell.rs` (~100) — The rendering seam's output (ADR 0001): one glyph and its colours per screen cell.
 - [module] `game/src/base/climb.rs` (~100) — The climb payload. The rules that refuse and resolve the climb stay in `climb`, which re-exports this.
-- [module] `game/src/base/combat.rs` (~200) — How a blow resolved, as a value. The blow's rules stay in `combat`, which re-exports this.
+- [module] `game/src/base/combat.rs` (~100) — The path is kept for callers; the vocabulary lives in `blow`.
 - [module] `game/src/base/command/bracket.rs` (~500) — The bracket (ADR 0037) and the drain. The match from `Command` to its verb's rules is the assembly's and arrives as a `Routing` (game-split, Cutting the giant).
 - [module] `game/src/base/command/froms.rs` (~100) — Each verb payload's one conversion into `Command`. They live beside `Command` (the orphan rule keeps them in the crate that owns it) and are one-line constructors: a verb pushed bare has no cause yet.
 - [module] `game/src/base/command/mod.rs` (~300) — `Command` and `apply_commands`: the only place the world is mutated during play (ADR 0002).

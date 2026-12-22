@@ -1,6 +1,6 @@
 use hecs::Entity;
 
-use crate::base::combat::{BlowMods, Dice};
+use crate::base::blow::{BlowMods, Dice};
 use crate::base::command::Command;
 use crate::base::components::Stats;
 use crate::base::entity::{
