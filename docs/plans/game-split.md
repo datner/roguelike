@@ -890,26 +890,33 @@ Tier after these decisions: development.
 
 Done when: `scripts/units.sh` passes, its `base_paths` reading `lib.rs`'s inline modules (item 0); `scripts/modgraph.sh game --leaving base` prints nothing; `cut-edges.tsv` has no `base` line; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 13a. Count the orphan impls — open (development)
+### 13a. Count the orphan impls — open (mechanical)
 
 Needs: 11l
 
 T95's second attempt (2026-12-22) lifted `base` and hit about 30 orphan-rule errors in `game`. The edge ratchet never counted these: inside one crate an `impl` on another module's type is no edge, so `cut-edges.tsv` was empty while the lift was still blocked. Its WIP is the branch `wip/t95-lift` (`45b5d076`, from `a2e708c5`). It holds a `game-core/` that builds alone, with `froms.rs` and `GameState::{run, run_timer, run_step_command}` in it. Slices 13b to 13f read it as a reference. Nobody rebases it.
 
-Scout: `scripts/units.sh` (`base_paths`, the `cut-edges` check), `git switch --detach wip/t95-lift && cargo check -p game 2>&1 | rg -c 'E0116|E0117|E0118|E0119|E0210'` (then switch back)
+Scout: `scripts/item.sh --range base_paths scripts/units.sh`, `scripts/item.sh --range world_counts scripts/units.sh`, `scripts/item.sh --range world_uses scripts/units.sh` (the three functions this copies), `sgconfig.yml` (ast-grep's project config, from slice 6)
 
-Writes: `scripts/units.sh`, `scripts/orphans.tsv` (new: `file`, `count`, `slice`), a failing fixture beside the existing ones, `docs/plans/game-split.md` (this slice's Progress)
+Writes: `scripts/units.sh`, `scripts/orphans.tsv` (new: `file count slice`, space-separated like `world-uses`), `scripts/fixtures/orphans/` (`actual.txt`, `ok.tsv`, `fail-*.tsv`), `docs/plans/game-split.md` (this slice's Progress)
 
-- The `units` step lists every `impl` block outside `game/src/base/` that the orphan rule would refuse once `base` is its own crate:
-  - an inherent `impl T` where `T` is defined in `base/`;
-  - an `impl Trait for T` where both `Trait` and `T` are defined in `base/` or are foreign (`From`, `Default`, serde's traits).
-  - `impl Rules<X> for XRules` is legal: `XRules` is local to `game`.
-  - Take the defined names from `base/`'s `struct`, `enum`, `trait` and `type` lines. A name defined both in and outside `base/` counts as `base`'s only where the impl's file imports it from `base`.
-- The same step counts `base/`'s `#[cfg(test)]` and `testing` code that names a module outside `base/` (`crate::testkit`, `crate::testing`, `crate::assembly`, system modules). `cut-edges.tsv` skips test code. After the lift that code is a dev-dependency cycle.
-- Write both counts to `scripts/orphans.tsv` (one row per file, with the slice from 13b to 13f that closes it). The ratchet works the way `world-uses` does: a file not listed fails, and so does a count above or below its row.
-- Check the list against the branch: every error `cargo check -p game` gives on `wip/t95-lift` must match a row. A row with no error there is a false positive: fix the matcher, don't list it. If the text match can't be made to agree, block with the mismatches.
+This writes a ratchet like the ones beside it. The matcher is given exactly here, and the branch's compiler errors are the answer key. Mismatches that a rule below doesn't settle are a block (trip one tier up). The builder never solves them.
 
-Done when: `scripts/orphans.tsv` lists every orphan impl and every base test path to a non-base module, and agrees with `wip/t95-lift`'s errors (the counts are in Progress); the new fixture fails and `scripts/check.sh units` passes; `scripts/check.sh --changed` is green; committed.
+- **`orphan_counts SRC`**, beside `world_counts`, prints `file count` for each file outside `SRC/base/` that has any of these:
+  - **Base names:** the identifiers on `pub(crate)`/`pub` `struct`, `enum`, `trait` and `type` lines under `SRC/base/`.
+  - **Local names:** the same lines in the impl's own file outside base. A local name is never counted, even when base has the same name.
+  - **Count an inherent impl:** a line matching `^impl(<…>)? NAME(<…>)? \{` where `NAME` is a base name and not a local name.
+  - **Count a trait impl:** a line matching `^impl(<…>)? TRAIT(<…>)? for NAME(<…>)? \{` where `NAME` is a base name, not a local name, and `TRAIT` is a base name or is not defined anywhere under `SRC` (`From`, `Default`, serde's).
+  - Use ast-grep (`sg run -p 'impl $T { $$$ }'` and `'impl $TR for $T { $$$ }'`, `--json`) or the awk above, whichever matches the branch.
+- **`base_test_paths SRC`** is `base_paths` with the test filter inverted. It prints only the `crate::<module>::` hits that `base_paths` skips: `tests.rs`, `tests/`, `#[cfg(test)]` modules and items. Add `testkit` and `testing` to its module list. Its rows count per file into the same `orphan_counts` output.
+- **`orphans DIR_OR_TSV [ACTUAL_FILE]`** is `world_uses` with the words changed. A file not listed fails, and so does a count above or below its row, or a listed file now at zero.
+- Fixtures follow `scripts/fixtures/world-uses/`: one passing case, plus one failing case each for unlisted, over and under. Add them to `--test`.
+- **Fill `scripts/orphans.tsv`** from `orphan_counts game/src`. The `slice` column: `impl Verb` and their `XRules`-only files take 13b or 13c (13b if no body names a module outside base); `From … for Command` takes 13d; `impl GameState` takes 13e; test rows take 13f; `Strike`, `Dice` and `ExploreItems` take 13c.
+- **Check against the branch:** `git worktree add /tmp/t95 wip/t95-lift`, then `cargo check -p game --message-format short 2>&1 | rg 'E0116|E0117|E0118|E0119|E0210|E0433|E0425'` there, then `git worktree remove /tmp/t95`. Every orphan error's file must have a non-test row in `orphans.tsv`. Every non-test row's file must have an error.
+  - A row with no error: drop its name from base names only if it is defined outside base too and the file imports the outside one.
+  - Any other mismatch: block with the list.
+
+Done when: `scripts/orphans.tsv` lists every orphan impl and every base test path to a non-base module, and agrees with `wip/t95-lift`'s errors (the counts are in Progress); `scripts/units.sh --test` passes with the new fixtures, and `scripts/check.sh units` passes; `scripts/check.sh --changed` is green; committed.
 
 ### 13b. `Verb` keeps only data — open (development)
 
@@ -940,7 +947,7 @@ Writes: `game/src/strike.rs`, `game/src/base/strike.rs`, `game/src/assembly/atta
 - For each of `Strike`, `Attack`, `Perform`, `Land`, `Throw`, `Fire`, `Burst`, `Cast`, `Move`, `Wait` and `Damage`: move `impl Verb` (data only) into base beside the payload.
   - A base-only `on`, `cost` or `ask` body becomes an inherent method in base, as in 13b.
   - A body that calls a rule moves into the verb's `XRules` method in its system file. Examples: `Strike::ask` calls `combat::base_odds`, `Move::cost` calls `ai::opens_a_door`, `phase::grown` and `sprint::can_step`, and `Damage::ask` calls `phase::leaned`.
-- The inherent `impl Strike` (`strike.rs:27`, `:275`), `impl Dice` (`combat.rs:169`) and `impl ExploreItems` (`explore.rs:16`) follow the Shape decision. A constructor or accessor that reads only base moves into base (`Strike::of`, `flown`, `means_in` if so). A method that calls a rule becomes a free function in its module, and its callers change from `strike.land(r, ..)` to `strike::land(strike, r, ..)`. `land` and `deal` are rules.
+- The inherent `impl Strike` (`strike.rs:27`, `:275`), `impl Dice` (`combat.rs:169`) and `impl ExploreItems` (`explore.rs:16`) follow the Shape decision. A constructor or accessor that reads only base moves into base (`Strike::of`, `flown`, `means_in` if so). A method that calls a rule becomes a free function in its module, and its callers change from `strike.land(r, ..)` to `strike::land(strike, r, ..)`. `land` and `deal` are rules. Rewrite the callers with ast-grep (`sg run -p '$S.land($$$A)' -r 'strike::land($S, $$$A)'`, scoped to the files `rust_lsp_references` lists), then let the compiler catch anything it missed.
 - One commit per file group (strike, ranged, spell, movement, damage, the rest), each lowering `orphans.tsv`. If this goes over the budget, block after a commit with the groups left. The ratchet keeps what landed.
 
 Done when: no `impl Verb`, `impl Strike`, `impl Dice` or `impl ExploreItems` is left outside base; test counts are unchanged; `scripts/check.sh units` passes with `orphans.tsv` lowered; `scripts/check.sh --changed` is green; committed.
@@ -970,7 +977,8 @@ Writes: `game/src/assembly/new.rs`, `game/src/assembly/populate.rs`, `game/src/a
 
 - `with_map`'s mechanism (an empty state plus `Routing` plus the event registry) becomes a core constructor that takes the assembly's `event_registry` result and `ROUTING` as arguments, beside `GameState::empty`.
 - The named starts (`new`, `new_as`, `new_in_lineage`, `new_of`, `lineage_and_camp`, `bare`, `bare_as`, `bare_in`, `with_map`, `to_bottom`) become free functions in a new `game::start` module. They pick the camp, the lineage and the origin, which are rules. Callers write `game::start::new(seed, blueprints)`. Delete the dead `lineage_and_camp`, `bare_as` and `bare_in` if they have no callers.
-  Why: a re-export can't keep the `GameState::new` path, and an extension trait would hide which crate starts a game. The frontends' 13 sites are a one-time rewrite.
+  Why: a re-export can't keep the `GameState::new` path, and an extension trait would hide which crate starts a game.
+  How: an LSP rename can't do this. Rename changes an identifier, and here the qualifier changes (`GameState::new` to `start::new`). Use one ast-grep rule per name (`sg run -p 'GameState::new($$$A)' -r 'start::new($$$A)' -U`), add the `use` each file needs, and let `cargo check` catch any misses. The call shape stays the same, so the rewrite holds its shape. No site needs hand edits.
 - `populate.rs`'s methods (`populate`, `stock_quivers*`, `place_*`, `scatter_*`, `settle`, …) become free functions over `&mut Building` (Part access: a world under construction is built only through `Building`). A primitive that `Building` lacks is a block. Never add a `pub` mutator on `GameState`.
 - `run`, `run_timer` and `run_step_command` move into `base/state/` and route through `state.routing`. The branch shows they need nothing else.
 - `core-api.txt`: the constructor lines change. List them in the commit message; no widening otherwise.
