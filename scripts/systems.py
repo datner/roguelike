@@ -19,6 +19,8 @@ Usage (from the repo root; system python, no packages):
   scripts/systems.py --split-kernel  each kernel file is a system of its own (k:state,
                                   k:command, ...), none on top: what the kernel needs
   scripts/systems.py --types      only a TSV: each base type, its home, its file, who names it
+  scripts/systems.py --uses       only a TSV of every resolved non-test use in game/src:
+                                  user file, line, symbol, defining file
 """
 
 import collections
@@ -190,6 +192,20 @@ def test_lines(text):
     return out
 
 
+def raw_uses():
+    """Every resolved use outside test code, as (user file, 1-based line, symbol, def file)."""
+    tests = {}
+    for p, line, sym, at in resolved(None):
+        if sym.endswith("/") or "/tests/" in p or p.endswith(("tests.rs", "_tests.rs")):
+            continue
+        if p not in tests:
+            tests[p] = test_lines(open(p, encoding="utf-8").read()) if os.path.exists(p) else set()
+        if line in tests[p]:
+            continue
+        name = sym.split(" ")[-1].rstrip("#.()").replace("#", "::")[-80:]
+        print(f"{os.path.relpath(p, SRC)}\t{line + 1}\t{name}\t{os.path.relpath(at, SRC)}")
+
+
 def load():
     files = {}
     for d, _, names in os.walk(SRC):
@@ -283,6 +299,9 @@ def sccs(graph):
 
 
 def main():
+    if "--uses" in sys.argv:
+        raw_uses()
+        return
     home, dup, uses, lines = load()
     users = collections.defaultdict(set)  # type -> systems naming it (not its home)
     fanout = collections.defaultdict(set)
