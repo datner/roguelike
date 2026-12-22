@@ -3,7 +3,7 @@ permalink: roguelike/plans/core-lift
 title: core-lift
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: core-lift

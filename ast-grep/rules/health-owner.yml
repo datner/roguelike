@@ -10,6 +10,7 @@ files: [game/src/**/*.rs]
 ignores:
   - game/src/base/health.rs
   - game/src/**/tests.rs
+  - game/src/assembly/tests/**
   - game/src/**/*_tests.rs
   - game/src/testkit.rs
   - game/src/testing.rs

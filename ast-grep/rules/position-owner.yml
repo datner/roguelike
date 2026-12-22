@@ -11,6 +11,7 @@ files: [game/src/**/*.rs]
 ignores:
   - game/src/assembly/movement.rs
   - game/src/**/tests.rs
+  - game/src/assembly/tests/**
   - game/src/**/*_tests.rs
   - game/src/testkit.rs
   - game/src/testing.rs

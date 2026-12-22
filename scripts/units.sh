@@ -146,7 +146,7 @@ world_counts() {
   # One `file` line per field read (a `.world` followed by a word character or `(` is another
   # name or a method), tallied per file; base's own reads are not counted.
   { rg -N --no-ignore --hidden -g '*.rs' -o -r '' --with-filename --field-match-separator '\t' -P '\.world(?![A-Za-z0-9_(])' "$src" 2>/dev/null || true; } |
-    cut -f1 | { rg -vF "$src/base/" || true; } | sort | uniq -c |
+    cut -f1 | { rg -vF -e "$src/base/" -e "$src/assembly/tests/" || true; } | sort | uniq -c |
     while read -r n f; do echo "$f $n"; done
 }
 
