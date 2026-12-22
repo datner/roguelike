@@ -16,5 +16,6 @@ mod state;
 mod state_mutation;
 mod tiles;
 mod turn;
+mod verbs;
 mod worth;
 pub(crate) mod zone;
