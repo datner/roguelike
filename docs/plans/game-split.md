@@ -977,6 +977,7 @@ Done when: no `impl From<_> for Command` is left outside base and `Command` name
 ### 13e. Starting a game is the assembly's functions — open (development)
 
 Needs: 13d
+Task: T134
 
 This applies the Shape decision to `GameState`'s constructors. The Cutting-the-giant decision already says the constructor "takes the assembly's populate and event-registration functions".
 
@@ -1009,6 +1010,7 @@ Progress (development agent with the owner, 2026-12-22, outside tsk): **partly d
 ### 13f. Base test paths by script — open (mechanical)
 
 Needs: 13a
+Task: T135
 
 13a's test rows are 628 `crate::<module>::` paths in base test code. 170 name `testkit`, `testing` or `assembly`, and those are 13g's. The other ~460 go through modules outside base that only re-export base (`crate::entity::`, `time`, `blueprint`, `verbs`, …). Most of those resolve into base and are a path rewrite, as 11k did for base's non-test code. A script does it, and the compiler decides which ones.
 
@@ -1038,6 +1040,7 @@ Done when: no base test path to a module whose item lives in base is left (a che
 ### 13g. Base tests stop naming the game — open (development)
 
 Needs: 13e, 13f
+Task: T136
 
 What 13f leaves: about 40 base files, about 164 `testkit::` uses, the paths 13f counted as resolving outside base, and a few `assembly` and system paths (`assembly::route::ROUTING`, `assembly::movement::MoveRules`, `ai::path_step`, `technique::techniques`).
 
