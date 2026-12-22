@@ -15,6 +15,9 @@ Usage (from the repo root; system python, no packages):
   scripts/systems.py --history D  also replay the last D days of feat/fix commits
   scripts/systems.py --all        every symbol in game/src, not only base's types
   scripts/systems.py --cycles N   print the cycle ratchet line and exit 1 above N
+  scripts/systems.py --core       only a TSV of core-set files (scripts/core.txt) naming
+                                  files outside the set: user file, symbol, defining file
+  scripts/systems.py --core-max N print only the core ratchet line and exit 1 above N
   scripts/systems.py --system S   also list every type S names and every user of S's types
   scripts/systems.py --split-kernel  each kernel file is a system of its own (k:state,
                                   k:command, ...), none on top: what the kernel needs
@@ -193,7 +196,7 @@ def test_lines(text):
 
 
 def raw_uses():
-    """Every resolved use outside test code, as (user file, 1-based line, symbol, def file)."""
+    """Yield every resolved use outside test code as (user file, line, symbol, def file) TSV."""
     tests = {}
     for p, line, sym, at in resolved(None):
         if sym.endswith("/") or "/tests/" in p or p.endswith(("tests.rs", "_tests.rs")):
@@ -203,7 +206,7 @@ def raw_uses():
         if line in tests[p]:
             continue
         name = sym.split(" ")[-1].rstrip("#.()").replace("#", "::")[-80:]
-        print(f"{os.path.relpath(p, SRC)}\t{line + 1}\t{name}\t{os.path.relpath(at, SRC)}")
+        yield f"{os.path.relpath(p, SRC)}\t{line + 1}\t{name}\t{os.path.relpath(at, SRC)}"
 
 
 def load():
@@ -300,7 +303,25 @@ def sccs(graph):
 
 def main():
     if "--uses" in sys.argv:
-        raw_uses()
+        for row in raw_uses():
+            print(row)
+        return
+    if "--core" in sys.argv or "--core-max" in sys.argv:
+        core = {line.strip() for line in open("scripts/core.txt", encoding="utf-8")
+                if line.strip() and not line.lstrip().startswith("#")}
+        seen = set()
+        for row in raw_uses():
+            user, _, sym, at = row.split("\t")
+            if user in core and at not in core and not at.startswith(".."):
+                seen.add((user, sym, at))
+        n = len(seen)
+        if "--core-max" in sys.argv:
+            allowed = int(sys.argv[sys.argv.index("--core-max") + 1])
+            print(f"core: {n} uses (allowed {allowed})")
+            sys.exit(1 if n > allowed else 0)
+        for user, sym, at in sorted(seen):
+            print(f"{user}\t{sym}\t{at}")
+        print(f"core: {n} uses")
         return
     home, dup, uses, lines = load()
     users = collections.defaultdict(set)  # type -> systems naming it (not its home)

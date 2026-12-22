@@ -3,7 +3,7 @@ title: core-free
 permalink: roguelike/plans/core-free
 type: plan
 status: open
-open_slices: 8
+open_slices: 7
 ---
 
 # Plan: core-free
@@ -50,7 +50,7 @@ After this plan `scripts/systems.py --core` prints 0 uses, and `check.sh` keeps 
 
 ## Slices
 
-### 1. The core ratchet — open (mechanical)
+### 1. The core ratchet — done (mechanical)
 
 Needs: none
 Task: T137
