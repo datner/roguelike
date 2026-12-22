@@ -1,6 +1,9 @@
 //! The rendering seam's input (ADR 0001): frontends translate raw keys into `InputEvent`.
 
-use crate::base::view::ItemRef;
+use hecs::Entity;
+
+use crate::base::entity::SpawnSeq;
+use crate::base::state::Reads;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Dir {
@@ -98,6 +101,27 @@ pub enum InputEvent {
     /// Take the stairs up: `PlayerAction::Ascend`.
     Ascend,
     Quit,
+}
+
+/// A frontend's handle on an item: its `SpawnSeq`, which is unique, stable
+/// across saves, and says nothing about hecs ids. Public, since a made-up
+/// one is harmless: `take_turn` only resolves refs to items the player holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct ItemRef(pub SpawnSeq);
+
+impl ItemRef {
+    pub(crate) fn of(reads: Reads<'_>, item: Entity) -> Option<Self> {
+        reads.part::<SpawnSeq>(item).map(|seq| Self(*seq))
+    }
+
+    /// The entity among `candidates` this refers to.
+    pub(crate) fn find(self, reads: Reads<'_>, candidates: &[Entity]) -> Option<Entity> {
+        candidates.iter().copied().find(|&item| {
+            reads
+                .part::<SpawnSeq>(item)
+                .is_some_and(|seq| *seq == self.0)
+        })
+    }
 }
 
 /// What the player chose to do with their turn: the actions among

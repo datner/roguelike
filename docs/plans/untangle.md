@@ -91,7 +91,7 @@ Writes: `game/src/fx.rs`, `game/src/damage.rs`
 
 Done when: `scripts/systems.py --system fx` lists no `out health`, `cargo test -p game` passes, the check is green, the slice is marked done and committed.
 
-### 5. ItemRef moves into input — open (mechanical)
+### 5. ItemRef moves into input — done (mechanical)
 
 Needs: 1
 Scout: `scripts/item.sh --range ItemRef game/src/base/view.rs`, `rg -n "view::ItemRef|view::\{[^}]*ItemRef" game/src front/src`

@@ -1,8 +1,3 @@
-use hecs::Entity;
-
-use crate::base::entity::SpawnSeq;
-use crate::base::state::Reads;
-
 /// How the player died (docs/plans/legibility.md): the chain, not just the
 /// last blow.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,23 +22,4 @@ pub struct DeathView {
     pub facts: crate::base::telling::Facts,
 }
 
-/// A frontend's handle on an item: its `SpawnSeq`, which is unique, stable
-/// across saves, and says nothing about hecs ids. Public, since a made-up
-/// one is harmless: `take_turn` only resolves refs to items the player holds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub struct ItemRef(pub SpawnSeq);
-
-impl ItemRef {
-    pub(crate) fn of(reads: Reads<'_>, item: Entity) -> Option<Self> {
-        reads.part::<SpawnSeq>(item).map(|seq| Self(*seq))
-    }
-
-    /// The entity among `candidates` this refers to.
-    pub(crate) fn find(self, reads: Reads<'_>, candidates: &[Entity]) -> Option<Entity> {
-        candidates.iter().copied().find(|&item| {
-            reads
-                .part::<SpawnSeq>(item)
-                .is_some_and(|seq| *seq == self.0)
-        })
-    }
-}
+pub use crate::base::input::ItemRef;

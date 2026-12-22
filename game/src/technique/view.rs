@@ -2,10 +2,10 @@
 
 use hecs::Entity;
 
+use crate::base::input::ItemRef;
 use crate::cost::TICKS_PER_TURN;
 use crate::entity::{Recharging, Technique};
 use crate::state::GameState;
-use crate::view::ItemRef;
 
 use super::ready::inspect;
 use super::{StyleChange, TechniqueView, bonus_applies, continues, known, name, steps_of};

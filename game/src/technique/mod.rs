@@ -59,6 +59,7 @@ pub use view::techniques;
 
 #[cfg(test)]
 use crate::{
+    base::input::ItemRef,
     combat::{self, BlowMods},
     command::Command,
     cost::TICKS_PER_TURN,
@@ -70,7 +71,6 @@ use crate::{
     ranged,
     skill::{self, Domain, SkillId},
     spell,
-    view::ItemRef,
 };
 
 #[cfg(test)]
