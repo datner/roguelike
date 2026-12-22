@@ -146,7 +146,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/cache.rs` (~300) — The cache (docs/plans/finds.md): a vault that offers three finds and lets the player keep one. Each is an item with `Offered(group)`; picking one up (`command::pick_up`) pushes `Forfeit`, which loses the others of its group that still lie on the floor.
 - [module] `game/src/camera.rs` (~100) — Which part of the zone a viewport shows (ADR 0009). The only place that converts between screen tiles and world tiles.
 - [module] `game/src/camp/mod.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
-- [module] `game/src/climb.rs` (~300) — The knotted rope (docs/plans/finds.md): an item with `Descends`, used beside a chasm, is used up and its user climbs down to the next floor, arriving where the stairs down arrive (`dive::descend`).
+- [module] `game/src/climb.rs` (~200) — The knotted rope (docs/plans/finds.md): an item with `Descends`, used beside a chasm, is used up and its user climbs down to the next floor, arriving where the stairs down arrive (`dive::descend`).
 - [module] `game/src/combat.rs` (~900) — Combat handlers, odds and rolls: what `Strike` (`strike.rs`) asks and rolls, shared by the Do and the side-effect-free preview (`odds`).
 - [module] `game/src/combat/odds_tests.rs` (~700) — (no module doc).
 - [module] `game/src/combat/tests.rs` (~500) — (no module doc).

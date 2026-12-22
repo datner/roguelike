@@ -5,8 +5,8 @@ game/src/assembly/movement.rs 4 13c+13d
 game/src/assembly/new.rs 1 13e
 game/src/assembly/populate.rs 1 13e
 game/src/assembly/route.rs 1 13e
-game/src/cache.rs 2 13b+13d
-game/src/climb.rs 2 13b+13d
+game/src/cache.rs 1 13b+13d
+game/src/climb.rs 1 13b+13d
 game/src/combat.rs 2 13c
 game/src/damage.rs 2 13c+13d
 game/src/effect.rs 1 13d
