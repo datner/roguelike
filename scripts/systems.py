@@ -13,6 +13,7 @@ newer, about 20 s): a word in a comment or a same-named enum variant does not co
 Usage (from the repo root; system python, no packages):
   scripts/systems.py              fan-in table, type reach, the knot, its edges
   scripts/systems.py --history D  also replay the last D days of feat/fix commits
+  scripts/systems.py --all        every symbol in game/src, not only base's types
   scripts/systems.py --system S   also list every type S names and every user of S's types
 """
 
@@ -127,6 +128,10 @@ def resolved(defs):
     # rust-analyzer writes paths relative to the workspace root or to the crate; take both.
     def norm(p):
         return p if p.startswith(SRC) else os.path.join("game", p)
+    if defs is None:
+        # Every symbol: its home is the file that defines it.
+        where = {s: norm(p) for p, l, c, s, d in occs if d}
+        return [(norm(p), l, s, where[s]) for p, l, c, s, d in occs if not d and s in where]
     named = {s: defs[(norm(p), l, c)] for p, l, c, s, d in occs if d and (norm(p), l, c) in defs}
     return [(norm(p), l, named[s]) for p, l, c, s, d in occs if not d and s in named]
 
@@ -186,10 +191,24 @@ def load():
         home.pop(n, None)
     uses = collections.defaultdict(set)
     lines = collections.Counter()
-    for p, line, name in resolved(defs):
-        # files holds only the non-test text, so a use past its end is in a test module.
-        if p in files and name in home and line <= files[p][1].count("\n"):
-            uses[files[p][0]].add(name)
+    if "--all" in sys.argv:
+        # Every resolved symbol (functions, methods, consts, traits, types) in all of
+        # game/src, homed by the system of the file defining it: what a crate cut sees.
+        home = {}
+        for p, line, sym, at in resolved(None):
+            # A module path (`use base::x`) is not a dependency on what it holds.
+            if sym.endswith("/"):
+                continue
+            if p in files and at in files and line <= files[p][1].count("\n"):
+                name = sym.split(" ")[-1].rstrip("#.()").replace("#", "::")[-60:]
+                home[name] = files[at][0]
+                uses[files[p][0]].add(name)
+        dup = set()
+    else:
+        for p, line, name in resolved(defs):
+            # files holds only the non-test text, so a use past its end is in a test module.
+            if p in files and name in home and line <= files[p][1].count("\n"):
+                uses[files[p][0]].add(name)
     for _, (s, t) in files.items():
         lines[s] += t.count("\n")
     return home, dup, uses, lines
