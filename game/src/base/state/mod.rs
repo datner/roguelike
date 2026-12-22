@@ -81,7 +81,7 @@ impl Memory {
 /// What the lineage keeps: carried into each `legacy::Record` at a life's end and seeded back
 /// from past records at the start, so one field says it is the lineage's, not the simulation's.
 #[derive(Default, serde::Serialize, serde::Deserialize)]
-pub(crate) struct Kept {
+pub struct Kept {
     /// The keys of the hints this character, and the lineage before them, has been
     /// shown (`hint.rs`). Saved, and written into the `Record`.
     pub(crate) hints: std::collections::BTreeSet<String>,
@@ -213,6 +213,65 @@ pub struct GameState {
 /// The player field's skipped default: the save envelope sets the real one.
 fn dangling() -> Entity {
     Entity::DANGLING
+}
+
+/// Read accessors for the fields `game` reads across the crate edge. The fields stay
+/// `pub(crate)`: writing them is `Beside`'s or the kernel's.
+impl GameState {
+    /// The player's entity.
+    pub fn player(&self) -> Entity {
+        self.player
+    }
+
+    /// The actions the turn being resolved has caused.
+    pub fn turn(&self) -> &crate::base::turn::Turn {
+        &self.turn
+    }
+
+    /// What the lineage keeps.
+    pub fn kept(&self) -> &Kept {
+        &self.kept
+    }
+
+    /// What last hurt the player: what, how much, whether a fall, whether a bleed.
+    pub fn last_hurt(&self) -> &Option<(String, i32, bool, bool)> {
+        &self.last_hurt
+    }
+
+    /// Whether a turn of rest is being taken.
+    pub fn resting(&self) -> bool {
+        self.resting
+    }
+
+    /// The turn the last rest ended.
+    pub fn last_rest(&self) -> Option<u64> {
+        self.last_rest
+    }
+
+    /// How the player died, once they have.
+    pub fn death(&self) -> &Option<view::DeathView> {
+        &self.death
+    }
+
+    /// The vaults stamped on this floor.
+    pub fn vaults(&self) -> &Vec<crate::base::floor::Placed> {
+        &self.vaults
+    }
+
+    /// The halls dug on this floor.
+    pub fn halls(&self) -> &Vec<Vec<(i32, i32)>> {
+        &self.halls
+    }
+
+    /// Effects since the frontend last took them.
+    pub fn fx(&self) -> &Vec<crate::base::fx::Fx> {
+        &self.fx
+    }
+
+    /// What the lineage gives a game, by type.
+    pub fn given(&self) -> &crate::base::content::Content {
+        &self.given
+    }
 }
 
 impl GameState {

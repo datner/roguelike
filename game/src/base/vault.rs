@@ -262,7 +262,7 @@ pub(crate) fn applies(vault: &Vault, dungeon_key: &str, floor: u32, phase: &str)
 /// the hint fires on it and a frontend points its notice there (`Fx::Sign`).
 pub(crate) fn sign_seen(state: &crate::base::state::GameState) -> Option<(i32, i32)> {
     state
-        .vaults
+        .vaults()
         .iter()
         .filter(|placed| placed.key == FIRST_DIVE[1])
         .flat_map(|placed| placed.things.iter())

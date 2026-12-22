@@ -83,6 +83,10 @@ pub(crate) struct Beside<'a> {
     pub last_hurt: &'a mut Option<(String, i32, bool, bool)>,
     pub game_over: &'a mut bool,
     pub death: &'a mut Option<view::DeathView>,
+    pub resting: &'a mut bool,
+    pub last_rest: &'a mut Option<u64>,
+    pub lit_everywhere: &'a mut bool,
+    pub given: &'a mut crate::base::content::Content,
 }
 
 impl GameState {
@@ -103,6 +107,10 @@ impl GameState {
             last_hurt: &mut self.last_hurt,
             game_over: &mut self.game_over,
             death: &mut self.death,
+            resting: &mut self.resting,
+            last_rest: &mut self.last_rest,
+            lit_everywhere: &mut self.lit_everywhere,
+            given: &mut self.given,
         }
     }
 }

@@ -7,7 +7,7 @@ use crate::base::state::GameState;
 /// Health still to regain on this floor, for the status line; `None` for a
 /// creature that doesn't regenerate.
 pub fn budget(state: &GameState) -> Option<u32> {
-    let player = state.player;
+    let player = state.player();
     if !state
         .entity(player)
         .is_some_and(|view| view.has::<Regeneration>())

@@ -15,8 +15,8 @@ use crate::view::{carried, castable, held};
 /// Whether the wait key draws instead: a ready launcher, a hostile in view,
 /// and the player not already drawn.
 fn waiting_draws(state: &GameState) -> bool {
-    crate::ranged::ready_fire(state, state.player).is_ok()
-        && !crate::ranged::drawn(state, state.player)
+    crate::ranged::ready_fire(state, state.player()).is_ok()
+        && !crate::ranged::drawn(state, state.player())
         && !crate::ai::sighted(state).is_empty()
 }
 
@@ -38,7 +38,7 @@ fn find_or(
 /// The command `action` asks of the player, or `None` with the reason
 /// logged when it names something the player does not have or know.
 pub(crate) fn command(state: &mut GameState, action: PlayerAction) -> Option<Command> {
-    let player = state.player;
+    let player = state.player();
     let command = match action {
         PlayerAction::Move(dir) => Command::from(Move { actor: player, dir }),
         // Holding still with a bow is aiming (docs/plans/ranged.md): the wait key

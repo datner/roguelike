@@ -198,7 +198,7 @@ pub(crate) fn fired(
 }
 
 fn in_view(state: &GameState, actor: Entity, at: (i32, i32)) -> bool {
-    actor != state.player
+    actor != state.player()
         || state
             .memory
             .visible

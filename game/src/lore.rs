@@ -26,7 +26,7 @@ const ARMOR_FROM: u32 = 3;
 /// for the first time teaches Beast lore. Novelty, not stakes: it never
 /// inspires a discovery.
 pub(crate) fn sight(r: &mut Resolve<'_>) {
-    let player = r.state().player;
+    let player = r.state().player();
     let Some(beast_lore) = r
         .state()
         .blueprints
@@ -116,7 +116,7 @@ pub(crate) fn first_cast_resolve(
     let Some(core) = r.state().blueprints.skills().core() else {
         return;
     };
-    if caster != r.state().player
+    if caster != r.state().player()
         || !r
             .state()
             .entity(caster)
@@ -137,7 +137,7 @@ pub(crate) fn first_cast_resolve(
     }
     attuned.0.push(name);
     attuned.0.sort();
-    let player = r.state().player;
+    let player = r.state().player();
     r.give(caster, attuned);
     crate::skill::gain_on(r, caster, &[(core.arcana, FIRST_CAST_XP)], player);
 }
@@ -145,7 +145,7 @@ pub(crate) fn first_cast_resolve(
 /// The spells `creature` knows, as far as the player's Arcana reads them.
 fn spells_known(state: &GameState, creature: Entity) -> Vec<String> {
     let level = state.blueprints.skills().core().map_or(0, |core| {
-        skill::level(skill::xp(state.reads(), state.player, core.arcana))
+        skill::level(skill::xp(state.reads(), state.player(), core.arcana))
     });
     if level < SPELLS_FROM {
         return Vec::new();
@@ -253,7 +253,7 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
         .map(|(entity, _, health)| (entity, *health));
     if let Some((creature, health)) = creature {
         let level = state.blueprints.skills().core().map_or(0, |core| {
-            skill::level(skill::xp(state.reads(), state.player, core.beast_lore))
+            skill::level(skill::xp(state.reads(), state.player(), core.beast_lore))
         });
         // What its look shows needs no lore: a note says what is seen, as a thing's does
         // (docs/plans/first-hour.md: what took the one-armed man's arm).
@@ -268,10 +268,10 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
             lines.push("It does not move while you watch it.".to_string());
         }
         // You always know your own health.
-        if creature == state.player || level >= HEALTH_FROM {
+        if creature == state.player() || level >= HEALTH_FROM {
             lines.push(format!("health {}/{}", health.current, health.max));
         }
-        if creature != state.player && level >= ARMOR_FROM {
+        if creature != state.player() && level >= ARMOR_FROM {
             let armor = total_armor(state.reads(), creature);
             let table = state.blueprints.damage_types();
             let kinds: Vec<String> = table
@@ -288,17 +288,17 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
                 format!("armor: {}", kinds.join(", "))
             });
         }
-        if creature != state.player && level < HEALTH_FROM {
+        if creature != state.player() && level < HEALTH_FROM {
             lines.push("you know too little of its kind".to_string());
         }
-        if creature != state.player {
+        if creature != state.player() {
             lines.extend(spells_known(state, creature));
         }
         // Seen, not learned: what the creature is doing now needs no lore.
         if !crate::effect::openings(state.reads(), creature, state.now).is_empty() {
             lines.push("off balance".to_string());
         }
-        if creature == state.player {
+        if creature == state.player() {
             lines.extend(effect_forecast(state, creature));
         }
         return Some(Inspection {
@@ -403,7 +403,7 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
 /// Where the look cursor can jump: every other creature in view, nearest
 /// first (ties by row, then column), then the player's own tile.
 pub fn look_targets(state: &GameState) -> Vec<(i32, i32)> {
-    let Some(me) = state.part::<Position>(state.player).map(|p| (p.x, p.y)) else {
+    let Some(me) = state.part::<Position>(state.player()).map(|p| (p.x, p.y)) else {
         return Vec::new();
     };
     let mut tiles: Vec<(i32, i32)> = state
@@ -411,7 +411,7 @@ pub fn look_targets(state: &GameState) -> Vec<(i32, i32)> {
         .without::<&Dead>()
         .iter()
         .filter(|&(entity, pos, _)| {
-            entity != state.player
+            entity != state.player()
                 && state.memory.visible.get(pos.x, pos.y) == Some(&true)
                 && !crate::fov::hidden_in_grass(state, *pos)
         })

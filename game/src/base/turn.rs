@@ -82,7 +82,7 @@ impl Action {
 /// cause, exit and result. Cleared when both queues drain; never saved. A
 /// cause that must outlive the turn (who poisoned you) is data on what lasts.
 #[derive(Debug, Default)]
-pub(crate) struct Turn {
+pub struct Turn {
     entries: Vec<Entry>,
 }
 

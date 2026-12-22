@@ -230,7 +230,7 @@ pub(crate) fn drawn(state: &GameState, actor: Entity) -> bool {
 
 /// Whether the player's draw holds, for the status line.
 pub fn player_drawn(state: &GameState) -> bool {
-    drawn(state, state.player)
+    drawn(state, state.player())
 }
 
 rules_with_act!(DrawRules for Draw, |v, r, _action| {
@@ -316,7 +316,7 @@ pub(crate) fn check_range(
     if distance(from, at) > range {
         return Err("That is out of range.".to_string());
     }
-    if actor == state.player
+    if actor == state.player()
         && !state
             .memory
             .visible
@@ -581,7 +581,7 @@ impl Rules<Land> for LandRules {
         let struck = verb.target.is_some_and(|target| {
             matches!(
                 r.state()
-                    .turn
+                    .turn()
                     .latest_exit::<Strike>(action.cause, |strike| {
                         strike.actor == verb.shooter && strike.on == On::Creature(target)
                     }),

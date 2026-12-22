@@ -479,7 +479,7 @@ pub(crate) fn sources(state: &GameState) -> Vec<Source> {
         .map(|(who, at, _, seq)| (who, *at, *seq))
         .collect();
     // The phase's LightReach, the one place it is read.
-    let farther = crate::phase::rule(state, state.player, |rule| match rule {
+    let farther = crate::phase::rule(state, state.player(), |rule| match rule {
         crate::phase::Rule::LightReach(pct) => Some(pct),
         _ => None,
     });
@@ -487,7 +487,7 @@ pub(crate) fn sources(state: &GameState) -> Vec<Source> {
         let Some((mut light, steady)) = fov::held(state.reads(), who) else {
             continue;
         };
-        let held_by_player = who == state.player;
+        let held_by_player = who == state.player();
         if held_by_player {
             light.radius = i32::try_from(crate::phase::grown(i64::from(light.radius), farther))
                 .unwrap_or(light.radius);
@@ -525,7 +525,7 @@ pub(crate) fn douse(r: &mut Resolve<'_>, actor: Entity) {
     } else {
         r.give(item, crate::entity::Doused);
     }
-    if actor == r.state().player {
+    if actor == r.state().player() {
         let who = crate::grammar::Subject::of(r.reads(), actor);
         let what = crate::grammar::Subject::of(r.reads(), item);
         let verb = if doused { "light" } else { "douse" };
@@ -667,7 +667,7 @@ pub fn render_layers(state: &GameState, width: i32, height: i32, flicker: Flicke
         creatures: seen,
         mounted: crate::state::mounted(state, width, height),
         flames: flames(state, &view, flicker.colour(&palette)),
-        player: state.part::<SpawnSeq>(state.player).map(|who| *who),
+        player: state.part::<SpawnSeq>(state.player()).map(|who| *who),
     }
 }
 

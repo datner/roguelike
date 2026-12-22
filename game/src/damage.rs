@@ -135,7 +135,7 @@ impl Rules<Damage> for DamageRules {
         // effects on the victim fizzle: `Done<Damage>` fires after this Do.
         let _ = crate::health::take(r, target, dealt);
         let blocked = amount - dealt;
-        let to_player = target == r.state().player;
+        let to_player = target == r.state().player();
         if to_player {
             let bled = matches!(cause, DamageCause::Effect { effect }
                 if r.reads().entity(effect).is_some_and(|it| it.has::<crate::entity::Bleeding>()));

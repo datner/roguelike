@@ -2,6 +2,8 @@
 
 use hecs::Entity;
 
+use crate::base::resolve::Mutate;
+
 use rand_pcg::Pcg64;
 
 use crate::camp::{Camp, CampLayout};
@@ -598,7 +600,7 @@ fn reachable(map: &Map, from: (i32, i32), to: (i32, i32)) -> bool {
 
 /// Who goes with the player between floors: the player and their summons.
 fn travellers(state: &GameState) -> Vec<Entity> {
-    let player = state.player;
+    let player = state.player();
     let mut travellers = vec![player];
     travellers.extend(
         state
@@ -660,8 +662,9 @@ fn enter(state: &mut GameState, next: Floor, place: Place) {
     state.memory.remembered_items = Grid::new(width, height, None);
     state.explore_slivers = false;
     state.place = place;
-    state.vaults = next.vaults;
-    state.halls = next.halls;
+    let beside = state.beside();
+    *beside.vaults = next.vaults;
+    *beside.halls = next.halls;
 
     let arrival = next.arrival;
     let mut spots =
@@ -683,7 +686,7 @@ fn enter(state: &mut GameState, next: Floor, place: Place) {
 /// Records the relics the player holds as they come home (`GameState.kept.brought_home`), each
 /// blueprint once. A relic left on a floor or in camp never reaches it.
 fn bring_home(state: &mut GameState) {
-    let player = state.player;
+    let player = state.player();
     let mut held = crate::holding::attached(state.reads(), player);
     held.extend(crate::holding::carried(state.reads(), player));
     let found: Vec<(String, String, String)> = held
@@ -702,13 +705,13 @@ fn bring_home(state: &mut GameState) {
         })
         .collect();
     for (made, noun, phase) in found {
-        if state.kept.brought_home.contains(&made) {
+        if state.kept().brought_home.contains(&made) {
             continue;
         }
         state
             .log
             .push(format!("You bring the {noun} home from {phase}."));
-        state.kept.brought_home.push(made);
+        state.beside().kept.brought_home.push(made);
     }
 }
 
@@ -772,7 +775,7 @@ pub(crate) fn apply(state: &mut GameState, request: FloorEntry) {
 /// `descend`, starting a dive from camp on `start`: floor 1 or a landing the character holds
 /// in that dungeon (`fix::starts`). From a floor `start` is ignored.
 pub(crate) fn descend_to(state: &mut GameState, actor: Entity, start: u32) {
-    if actor != state.player {
+    if actor != state.player() {
         return;
     }
     let (dungeon, phase, dive, floor) = match &state.place {
@@ -821,7 +824,7 @@ pub(crate) fn go(state: &mut GameState, dungeon: String, phase: String, dive: u3
         Some(&Stamp {
             vaults: crate::vault::vaults(&state.blueprints),
             rarities: state.blueprints.rarities(),
-            first: state.kept.first_dive_fixed,
+            first: state.kept().first_dive_fixed,
         }),
     );
     let name = found.name.clone();
@@ -837,7 +840,7 @@ pub(crate) fn go(state: &mut GameState, dungeon: String, phase: String, dive: u3
         },
     );
     if floor == 1 {
-        state.kept.reached_landing = false;
+        state.beside().kept.reached_landing = false;
     }
     state.log.push(if floor == 1 {
         format!("You go down into {name}.")
@@ -850,7 +853,7 @@ pub(crate) fn go(state: &mut GameState, dungeon: String, phase: String, dive: u3
         state.log.push("Stairs lead back up to camp from here.");
     }
     if found.is_bottom(floor) || found.is_landing(floor) {
-        state.kept.reached_landing = true;
+        state.beside().kept.reached_landing = true;
         crate::hint::fire(state, crate::hint::Trigger::WayLanding);
     }
     if let Err(err) = crate::start::populate(state) {
@@ -860,7 +863,7 @@ pub(crate) fn go(state: &mut GameState, dungeon: String, phase: String, dive: u3
 /// `Command::Ascend` applier: back up to camp, which ends the dive; the
 /// floors below are gone. `reject_input` has checked for stairs up.
 pub(crate) fn ascend(state: &mut GameState, actor: Entity) {
-    if actor != state.player {
+    if actor != state.player() {
         return;
     }
     let Some(camp) = crate::camp::camp(&state.blueprints).cloned() else {
@@ -872,7 +875,7 @@ pub(crate) fn ascend(state: &mut GameState, actor: Entity) {
         .is_some_and(|at| state.map.get(at.x, at.y) == Some(&crate::map::Tile::Rope));
     let floor = camp_floor(state.seed, &camp, &crate::camp::layout(state));
     enter(state, floor, Place::Camp);
-    state.kept.first_dive_fixed = false;
+    state.beside().kept.first_dive_fixed = false;
     state.log.push(if on_rope {
         "You climb the rope back to camp."
     } else {
@@ -880,7 +883,7 @@ pub(crate) fn ascend(state: &mut GameState, actor: Entity) {
     });
     // Coming home from a way-landing turns the wheel one place; a dive that
     // reached none leaves the sky as it was.
-    if std::mem::take(&mut state.kept.reached_landing)
+    if std::mem::take(&mut state.beside().kept.reached_landing)
         && let Some(air) = crate::phase::turn(state, 1)
     {
         state.log.push(air);
@@ -941,7 +944,7 @@ pub(crate) fn to_bottom(state: &mut GameState) -> bool {
     let Some(at) = beside else {
         return false;
     };
-    let player = state.player;
+    let player = state.player();
     crate::command::place(state, player, at);
     crate::fov::update(state);
     true

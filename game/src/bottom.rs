@@ -28,7 +28,7 @@ pub(crate) fn look(state: &GameState) -> Vec<String> {
         .into_iter()
         .map(str::to_string)
         .collect();
-    let player = state.player;
+    let player = state.player();
     state
         .select::<(hecs::Entity, &Position, &Made)>()
         .without::<&Dead>()

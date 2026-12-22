@@ -19,10 +19,10 @@ pub fn step_warning(
     state: &crate::state::GameState,
     dir: crate::input::Dir,
 ) -> Option<&'static str> {
-    let at = *state.part::<crate::base::entity::Position>(state.player)?;
+    let at = *state.part::<crate::base::entity::Position>(state.player())?;
     let (dx, dy) = dir.delta();
     let to = (at.x + dx, at.y + dy);
-    if crate::command::fightable_at(state, state.player, to) {
+    if crate::command::fightable_at(state, state.player(), to) {
         return None;
     }
     if telegraphed(state).contains(&to) {

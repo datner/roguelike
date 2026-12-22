@@ -8,7 +8,7 @@
 use serde::Deserialize;
 
 use crate::base::blueprint::BlueprintError;
-use crate::base::resolve::Resolve;
+use crate::base::resolve::{Mutate, Resolve};
 use crate::base::state::{GameState, LineKind};
 
 /// What a hint explains the first time it happens.
@@ -133,14 +133,15 @@ pub(crate) fn pending(state: &GameState, trigger: Trigger) -> bool {
     crate::base::hint::hints(&state.blueprints)
         .all()
         .iter()
-        .any(|hint| hint.trigger == trigger && !state.kept.hints.contains(&hint.key))
+        .any(|hint| hint.trigger == trigger && !state.kept().hints.contains(&hint.key))
 }
 
 /// Logs each unseen hint of `trigger` and records its key. Only a verb's Do or a command's
 /// applier calls it.
 pub(crate) fn fire(state: &mut GameState, trigger: Trigger) {
     let fresh = fresh(state, trigger);
-    keep(&mut state.log, &mut state.kept, fresh);
+    let beside = state.beside();
+    keep(beside.log, beside.kept, fresh);
 }
 
 /// `fire` for a caller holding the mutation capability: the same two steps, narrow.
@@ -155,7 +156,7 @@ pub(crate) fn fresh(state: &GameState, trigger: Trigger) -> Vec<(String, String)
     crate::base::hint::hints(&state.blueprints)
         .all()
         .iter()
-        .filter(|hint| hint.trigger == trigger && !state.kept.hints.contains(&hint.key))
+        .filter(|hint| hint.trigger == trigger && !state.kept().hints.contains(&hint.key))
         .map(|hint| (hint.key.clone(), hint.text.clone()))
         .collect()
 }

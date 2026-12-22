@@ -22,7 +22,7 @@ pub(crate) fn sight(r: &mut Resolve<'_>) {
         hint_fire_in(r, HintTrigger::Telegraph);
     }
     if hint_pending(r.state(), HintTrigger::Outnumbered)
-        && combat::outnumbered(r.state(), r.state().player) > 0
+        && combat::outnumbered(r.state(), r.state().player()) > 0
     {
         hint_fire_in(r, HintTrigger::Outnumbered);
     }

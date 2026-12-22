@@ -113,7 +113,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/spawning.rs` (~100) — Spawning a blueprint's own parts and what it holds, into a bare `World`. They sit in `base` so their holding calls do (no function outside `base` takes `&mut World` for holding); the type stays in `blueprint` until 11b (`scripts/cut-edges.tsv`).
 - [module] `game/src/base/spell.rs` (~200) — What a cast costs and the price-taking payload, as values. The rules that price a cast and take it stay in `spell`, which re-exports these.
 - [module] `game/src/base/state/log.rs` (~500) — The message log: one line type, so a line's text, why, kind and mark can never drift apart. Only the texts are saved.
-- [module] `game/src/base/state/mod.rs` (~300) — `GameState`, the message log, and `render_view`, which turns what the player knows into a `Grid<Cell>`.
+- [module] `game/src/base/state/mod.rs` (~400) — `GameState`, the message log, and `render_view`, which turns what the player knows into a `Grid<Cell>`.
 - [module] `game/src/base/state/mutation.rs` (~300) — Changing the world: `Spawn` creates, the checked helpers change.
 - [module] `game/src/base/state/read.rs` (~100) — Reading parts (docs/plans/game-split.md, Part access): one entity asked for typed parts.
 - [module] `game/src/base/state/tests.rs` (~1000) — (no module doc).

@@ -45,7 +45,7 @@ pub(crate) fn unbalance(state: &mut GameState, creature: Entity) {
 
 /// `unbalance` through the applier's capability.
 pub(crate) fn unbalance_resolve(r: &mut Resolve<'_>, creature: Entity) {
-    if creature != r.state().player {
+    if creature != r.state().player() {
         let fresh = crate::hint::fresh(r.state(), crate::hint::Trigger::Opening);
         let beside = r.beside();
         crate::hint::keep(beside.log, beside.kept, fresh);

@@ -321,7 +321,7 @@ pub(crate) fn run_resolve(
 ) -> Option<Struck> {
     let id = r.next_action_id();
     crate::command::bracket_with_resolve::<_, StrikeRules>(r, strike, cause);
-    match r.state().turn.exit::<Strike>(id)? {
+    match r.state().turn().exit::<Strike>(id)? {
         Exit::Did(struck) => Some(struck),
         Exit::Refused(_) | Exit::Interrupted => None,
     }

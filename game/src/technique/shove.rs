@@ -74,7 +74,7 @@ fn shove(r: &mut Resolve<'_>, pusher: Entity, target: Entity, tiles: i32) {
         return;
     }
     r.beside().log.push(shoved.sentence("be", "shoved back"));
-    if target == r.state().player {
+    if target == r.state().player() {
         r.push(Command::FindItems(target));
     }
 }

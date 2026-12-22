@@ -408,10 +408,13 @@ fn unwatched_plan(state: &GameState, actor: Entity, me: Position, unwatched: Unw
     if in_view(&sight, actor) {
         return Plan::Watched;
     }
-    let Some(player) = state.part::<Position>(state.player).map(|p| *p) else {
+    let Some(player) = state.part::<Position>(state.player()).map(|p| *p) else {
         return Plan::Wait;
     };
-    if state.entity(state.player).is_some_and(|e| e.has::<Dead>()) {
+    if state
+        .entity(state.player())
+        .is_some_and(|e| e.has::<Dead>())
+    {
         return Plan::Wait;
     }
     if chebyshev(me, player) == 1 {
@@ -419,7 +422,7 @@ fn unwatched_plan(state: &GameState, actor: Entity, me: Position, unwatched: Unw
         return Dir::ALL
             .into_iter()
             .find(|dir| dir.delta() == toward)
-            .map_or(Plan::Wait, |dir| Plan::Bump(dir, state.player));
+            .map_or(Plan::Wait, |dir| Plan::Bump(dir, state.player()));
     }
     let way = reach(state, actor, me);
     let steps = way.dist.get(player.x, player.y).copied().unwrap_or(-1);

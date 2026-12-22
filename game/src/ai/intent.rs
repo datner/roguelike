@@ -209,7 +209,7 @@ pub fn intents(state: &GameState) -> Vec<Sighted> {
 
 /// `intents` with the creature each belongs to.
 pub(crate) fn sighted(state: &GameState) -> Vec<(Entity, Sighted)> {
-    let Some(player) = state.part::<Position>(state.player).map(|p| *p) else {
+    let Some(player) = state.part::<Position>(state.player()).map(|p| *p) else {
         return Vec::new();
     };
     let mut seen: Vec<(i32, SpawnSeq, Entity, Position)> = state

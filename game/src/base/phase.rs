@@ -540,14 +540,14 @@ fn bottom(state: &GameState, phase: &str) -> (Option<String>, Option<String>) {
     let guardian = dungeon
         .bottom_guardians(phase)
         .first()
-        .filter(|name| state.kept.met_guardians.contains(**name))
+        .filter(|name| state.kept().met_guardians.contains(**name))
         .map(|name| shown(name));
     let relic = dungeon
         .bottom_relics(phase)
         .first()
         .filter(|name| {
-            state.kept.known_relics.contains(**name)
-                || state.kept.brought_home.iter().any(|home| home == **name)
+            state.kept().known_relics.contains(**name)
+                || state.kept().brought_home.iter().any(|home| home == **name)
         })
         .map(|name| shown(name));
     (guardian, relic)

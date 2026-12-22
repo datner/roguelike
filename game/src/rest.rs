@@ -103,7 +103,7 @@ pub(crate) fn regenerate(r: &mut Resolve<'_>, entity: Entity) {
             },
         );
         repay(r, entity, healed);
-        if entity == r.state().player {
+        if entity == r.state().player() {
             let fresh = crate::hint::fresh(r.state(), crate::hint::Trigger::RestSpent);
             let beside = r.beside();
             crate::hint::keep(beside.log, beside.kept, fresh);
@@ -135,7 +135,7 @@ fn repay(r: &mut Resolve<'_>, entity: Entity, healed: u32) {
             r,
             entity,
             &[(core.recovery, repaid * RECOVERY_XP)],
-            r.state().player,
+            r.state().player(),
         );
     }
 }
@@ -185,7 +185,7 @@ pub(crate) fn arrive(state: &mut GameState, travellers: &[Entity]) {
 
 /// Why resting now would do nothing, or `None` if it would heal.
 pub fn rest_refusal(state: &GameState) -> Option<String> {
-    let player = state.player;
+    let player = state.player();
     if let Some(hostile) = visible_hostile(state) {
         return Some(Subject::of(state.reads(), hostile).sentence("be", "in view"));
     }
@@ -215,10 +215,12 @@ pub fn rest_step(state: &mut GameState) -> bool {
         state.log.push(reason);
         return false;
     }
-    state.resting = true;
+    *state.beside().resting = true;
     take_turn(state, PlayerAction::Wait);
-    state.resting = false;
-    state.last_rest = Some(state.now.turn());
+    let ended = state.now.turn();
+    let beside = state.beside();
+    *beside.resting = false;
+    *beside.last_rest = Some(ended);
     !state.game_over
 }
 

@@ -13,7 +13,7 @@ use crate::state::GameState;
 /// Arrows in the player's quiver at the start: a bow is no use without,
 /// and no RNG is drawn, so seeded worlds are unchanged by it.
 pub(crate) fn stock_quivers(state: &mut GameState) -> Result<(), BlueprintError> {
-    stock_quivers_of(state, state.player, crate::state::STARTING_ARROWS)
+    stock_quivers_of(state, state.player(), crate::state::STARTING_ARROWS)
 }
 
 fn quivers_of(state: &GameState, holder: hecs::Entity) -> Vec<hecs::Entity> {
@@ -44,7 +44,7 @@ pub(crate) fn stock_quivers_of(
 
 pub(crate) fn populate(state: &mut GameState) -> Result<(), BlueprintError> {
     let Some(from) = state
-        .part::<Position>(state.player)
+        .part::<Position>(state.player())
         .map(|pos| (pos.x, pos.y))
     else {
         return Ok(());
@@ -58,7 +58,7 @@ pub(crate) fn populate(state: &mut GameState) -> Result<(), BlueprintError> {
     } = &state.place
     else {
         // A lineage's first character meets the one-armed man once.
-        let first = state.kept.first_dive_fixed;
+        let first = state.kept().first_dive_fixed;
         let lines = crate::camp::camp(&state.blueprints)
             .map(|camp| camp.arrival_lines(first))
             .unwrap_or_default();
@@ -88,7 +88,7 @@ pub(crate) fn place_vault_things(
     floor: u32,
 ) -> Result<(), BlueprintError> {
     let things: Vec<_> = state
-        .vaults
+        .vaults()
         .iter()
         .enumerate()
         .flat_map(|(group, placed)| {
@@ -222,7 +222,7 @@ fn place_fixtures(
         let mut taken = occupied(state);
         taken.extend(
             state
-                .vaults
+                .vaults()
                 .iter()
                 .flat_map(|placed| placed.footprint.iter().copied()),
         );
@@ -294,7 +294,7 @@ fn spot_candidates(state: &GameState, spot: Spot) -> Vec<(i32, i32)> {
         return spot.candidates(&state.map);
     }
     let mut tiles: Vec<(i32, i32)> = state
-        .halls
+        .halls()
         .iter()
         .flatten()
         .copied()
@@ -321,7 +321,7 @@ pub(crate) fn place(
     // A vault is arranged by hand: no encounter stands in one (docs/plans/vaults.md).
     occupied.extend(
         state
-            .vaults
+            .vaults()
             .iter()
             .flat_map(|placed| placed.footprint.iter().copied()),
     );
@@ -417,7 +417,7 @@ fn creature_tiles(state: &GameState) -> Vec<(i32, i32)> {
     state
         .select::<(hecs::Entity, &Position, &crate::entity::Health)>()
         .iter()
-        .filter(|(entity, ..)| *entity != state.player)
+        .filter(|(entity, ..)| *entity != state.player())
         .map(|(_, pos, _)| (pos.x, pos.y))
         .collect()
 }

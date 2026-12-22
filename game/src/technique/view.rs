@@ -13,7 +13,7 @@ use super::{StyleChange, TechniqueView, bonus_applies, continues, known, name, s
 /// What the player knows, in the order they learned it. A form of two steps
 /// or more is one row: the next step while its chain is open, else the opener.
 pub fn techniques(state: &GameState) -> Vec<TechniqueView> {
-    known(state.reads(), state.player)
+    known(state.reads(), state.player())
         .iter()
         .filter_map(|&technique| {
             let combo = state
@@ -22,7 +22,7 @@ pub fn techniques(state: &GameState) -> Vec<TechniqueView> {
             // For a form: its steps, the opener whose recharge the row shows.
             let form = combo
                 .as_ref()
-                .map(|combo| steps_of(state.reads(), state.player, &combo.group))
+                .map(|combo| steps_of(state.reads(), state.player(), &combo.group))
                 .filter(|steps| steps.len() > 1);
             let mut recharging_of = technique;
             let mut step = None;
@@ -33,11 +33,14 @@ pub fn techniques(state: &GameState) -> Vec<TechniqueView> {
                 recharging_of = steps[0].1;
                 step = Some((combo.step, u32::try_from(steps.len()).unwrap_or(u32::MAX)));
             }
-            let (ready, blocked) = inspect(state, state.player, technique).ok()?;
+            let (ready, blocked) = inspect(state, state.player(), technique).ok()?;
             let recharge = if recharging_of == technique {
                 ready.recharge
             } else {
-                inspect(state, state.player, recharging_of).ok()?.0.recharge
+                inspect(state, state.player(), recharging_of)
+                    .ok()?
+                    .0
+                    .recharge
             };
             let left = state
                 .part::<Recharging>(recharging_of)
@@ -63,7 +66,7 @@ pub fn techniques(state: &GameState) -> Vec<TechniqueView> {
                     .map(|data| {
                         data.bonuses
                             .iter()
-                            .filter(|bonus| bonus_applies(state.reads(), state.player, bonus))
+                            .filter(|bonus| bonus_applies(state.reads(), state.player(), bonus))
                             .filter_map(|bonus| {
                                 let style = state.blueprints.skills().get(bonus.style)?;
                                 Some(StyleChange {
@@ -95,7 +98,7 @@ fn shown(state: &GameState, steps: &[(u32, Entity)]) -> Entity {
             state
                 .part::<Technique>(step)
                 .and_then(|data| data.combo.clone())
-                .is_some_and(|combo| continues(state.reads(), state.player, &combo).is_some())
+                .is_some_and(|combo| continues(state.reads(), state.player(), &combo).is_some())
         })
         .unwrap_or(&steps[0]);
     next.1

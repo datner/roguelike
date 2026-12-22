@@ -28,7 +28,7 @@ pub(crate) fn weigh(dealt: i32, max: i32, graze: bool, opened: bool) -> Weight {
 
 /// The effects since the last call, oldest first.
 pub fn take_fx(state: &mut GameState) -> Vec<Fx> {
-    std::mem::take(&mut state.fx)
+    std::mem::take(state.beside().fx)
 }
 
 pub(crate) use crate::base::fx::{at, at_resolve};
@@ -104,7 +104,9 @@ pub(crate) fn strike_resolve(
             reads.part::<Position>(target).map(|p| (p.x, p.y)),
             reads.part::<SpawnSeq>(attacker).map(|seq| *seq),
             reads.part::<SpawnSeq>(target).map(|seq| *seq),
-            reads.part::<Position>(r.state().player).map(|p| (p.x, p.y)),
+            reads
+                .part::<Position>(r.state().player())
+                .map(|p| (p.x, p.y)),
         )
     };
     let (Some(from), Some(at), Some(who), Some(whom)) = (from, at, who, whom) else {
@@ -155,9 +157,9 @@ pub(crate) fn died_resolve(r: &mut crate::base::resolve::Resolve<'_>, entity: En
     let Some(who) = state.part::<SpawnSeq>(entity).map(|who| *who) else {
         return;
     };
-    let player = crate::ranged::position(state, state.player);
+    let player = crate::ranged::position(state, state.player());
     let seen_here = seen(state, at);
-    let from = state.fx.iter().rev().find_map(|fx| match fx {
+    let from = state.fx().iter().rev().find_map(|fx| match fx {
         Fx::Strike {
             from, at: struck, ..
         } if *struck == at => Some(*from),
@@ -189,7 +191,7 @@ pub(crate) fn died_resolve(r: &mut crate::base::resolve::Resolve<'_>, entity: En
 /// sound is never the only carrier of a fact.
 pub(crate) fn tell_heard(state: &mut GameState, turn: std::ops::RangeFrom<usize>) {
     let heard: Vec<_> = state
-        .fx
+        .fx()
         .get(turn)
         .into_iter()
         .flatten()
@@ -205,7 +207,7 @@ pub(crate) fn tell_heard(state: &mut GameState, turn: std::ops::RangeFrom<usize>
     else {
         return;
     };
-    let Some(player) = crate::ranged::position(state, state.player) else {
+    let Some(player) = crate::ranged::position(state, state.player()) else {
         return;
     };
     let what = match kind {
@@ -240,12 +242,12 @@ fn bearing(from: (i32, i32), to: (i32, i32)) -> &'static str {
 /// The player's `SpawnSeq`: which effects are the player's own, so a frontend
 /// can play the player's blows before the creatures'.
 pub fn player(state: &GameState) -> Option<SpawnSeq> {
-    state.part::<SpawnSeq>(state.player).map(|who| *who)
+    state.part::<SpawnSeq>(state.player()).map(|who| *who)
 }
 
 /// The player's tile: where a frontend hears what the effects say from.
 pub fn player_at(state: &GameState) -> Option<(i32, i32)> {
-    crate::ranged::position(state, state.player)
+    crate::ranged::position(state, state.player())
 }
 
 #[cfg(test)]

@@ -160,7 +160,7 @@ pub fn dive_death(
         .map_err(|err| format!("{}: {err}", build.name))?;
     dress(&mut state, build, level)?;
     if frozen {
-        state.forget::<Learner>(state.player);
+        state.forget::<Learner>(state.player());
     }
     state.explore_items = ExploreItems::PickUp;
     if let Some(phase) = &dive.phase {
@@ -168,7 +168,7 @@ pub fn dive_death(
     }
     enter(&mut state, &dive.dungeon).map_err(|err| format!("{}: {err}", dive.name))?;
     let run = play(&mut state, build, dive.floors);
-    Ok((run, state.death.clone()))
+    Ok((run, state.death().clone()))
 }
 
 fn wait_for(state: &mut GameState, phase: &str) -> Result<(), String> {
@@ -198,7 +198,7 @@ pub(crate) fn enter(state: &mut GameState, dungeon: &str) -> Result<(), String> 
         return Err(format!("camp has no entrance to {dungeon:?}"));
     };
     for _ in 0..CAMP_STEPS {
-        if position(state, state.player) == Some(entrance) {
+        if position(state, state.player()) == Some(entrance) {
             take_turn(state, PlayerAction::Descend);
             return match state.place {
                 Place::Floor { .. } => Ok(()),
@@ -243,7 +243,7 @@ pub(super) fn play(state: &mut GameState, build: &Build, floors: u32) -> DiveRun
 /// One floor, played until the bot stands on the stairs down with nowhere
 /// left to explore (`None`), or dies or gets stuck.
 fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
-    let player = state.player;
+    let player = state.player();
     let start = state.now;
     let xp_before = xp(state);
     let sparks_before = sparks(state);
@@ -439,7 +439,7 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
 
 /// Makes the first of the build's recipes the player can now; whether it did.
 fn craft(state: &mut GameState, build: &Build) -> bool {
-    let player = state.player;
+    let player = state.player();
     let recipes = crate::base::craft::recipe_defs(&state.blueprints);
     let wanted: Vec<u32> = (0..)
         .zip(recipes)
@@ -462,7 +462,7 @@ fn craft(state: &mut GameState, build: &Build) -> bool {
 
 /// Materials the player carries.
 fn materials(state: &GameState) -> u32 {
-    let carried = crate::holding::carried(state.reads(), state.player);
+    let carried = crate::holding::carried(state.reads(), state.player());
     let count = carried
         .into_iter()
         .filter(|&thing| {
@@ -503,7 +503,7 @@ fn retreat(state: &mut GameState, build: &Build) -> bool {
 /// moves with at most two open neighbours, by a path that never passes next
 /// to a hostile. Whether it moved; `false` means fight as the naive bot.
 fn to_chokepoint(state: &mut GameState) -> bool {
-    let player = state.player;
+    let player = state.player();
     let Some(from) = position(state, player) else {
         return false;
     };
@@ -592,7 +592,7 @@ fn equip_better(state: &mut GameState, build: &Build) -> bool {
     if !build.tactics.contains(&Tactic::Equip) {
         return false;
     }
-    let player = state.player;
+    let player = state.player();
     let pack = crate::holding::carried(state.reads(), player);
     let pick = pack.into_iter().find(|&item| {
         let Ok((_, displaced)) = crate::equipment::plan_equip(state, player, item, None) else {
@@ -637,7 +637,7 @@ fn close(state: &mut GameState, build: &Build, target: Entity) -> bool {
     if !build.tactics.contains(&Tactic::Close) {
         return false;
     }
-    let player = state.player;
+    let player = state.player();
     let (Some(from), Some(foe)) = (position(state, player), position(state, target)) else {
         return false;
     };
@@ -697,7 +697,7 @@ fn flee(
     if !build.tactics.contains(&Tactic::Flee) {
         return None;
     }
-    let player = state.player;
+    let player = state.player();
     let (hp, max) = (health(state, player), max_health(state, player));
     if !*fleeing && hp * 100 > FLEE_AT * max {
         return None;
@@ -779,7 +779,7 @@ fn makes_an_opening(state: &GameState, act: &Act) -> bool {
     };
     let Some(technique) = named(
         state,
-        crate::technique::known(state.reads(), state.player),
+        crate::technique::known(state.reads(), state.player()),
         name,
     ) else {
         return false;
@@ -807,7 +807,7 @@ fn flee_step(
     seen_by: &[crate::map::Grid<bool>],
     clear: bool,
 ) -> Option<Dir> {
-    let player = state.player;
+    let player = state.player();
     let hidden = |at: (i32, i32)| {
         seen_by
             .iter()
@@ -877,7 +877,7 @@ pub const KEEP_AMMO: usize = 6;
 /// Missiles the player can still shoot: the nocked one, loose ones, and each quiver's.
 fn missiles(state: &GameState) -> usize {
     let reads = state.reads();
-    let player = state.player;
+    let player = state.player();
     let nocked = crate::ammo::wielded_launcher(reads, player)
         .and_then(|(launcher, _)| crate::ammo::nocked(reads, launcher))
         .is_some();
@@ -901,7 +901,7 @@ fn keeps_the_shot(state: &GameState, build: &Build, act: &Act, target: Entity) -
     if !build.tactics.contains(&Tactic::Ammo) || *act != Act::Fire {
         return false;
     }
-    let (Some(from), Some(at)) = (position(state, state.player), position(state, target)) else {
+    let (Some(from), Some(at)) = (position(state, state.player()), position(state, target)) else {
         return false;
     };
     crate::ranged::distance(from, at) <= 1
@@ -914,7 +914,7 @@ fn gather_missiles(state: &mut GameState, build: &Build) -> bool {
     if !build.tactics.contains(&Tactic::Ammo) {
         return false;
     }
-    let Some(from) = position(state, state.player) else {
+    let Some(from) = position(state, state.player()) else {
         return false;
     };
     let lying: Vec<(Entity, (i32, i32))> = state
@@ -959,7 +959,7 @@ fn act(state: &mut GameState, build: &Build, target: Entity) -> Option<String> {
         let mut kind = kind(state, act, target);
         let knocks_back = kind == "bump"
             && matches!(
-                crate::command::wielded_shape(state, state.player),
+                crate::command::wielded_shape(state, state.player()),
                 Some(crate::entity::Strikes::Back(_))
             );
         let before = position(state, target);
@@ -980,13 +980,13 @@ fn act(state: &mut GameState, build: &Build, target: Entity) -> Option<String> {
 fn kind(state: &GameState, act: &Act, target: Entity) -> String {
     match act {
         Act::Bump => {
-            let adjacent = position(state, state.player)
+            let adjacent = position(state, state.player())
                 .zip(position(state, target))
                 .is_some_and(|(from, at)| crate::ranged::distance(from, at) == 1);
             // Read from the weapon and who stands on its tiles, before the
             // bump: no counter in play.
-            let shaped =
-                adjacent && !crate::command::shaped_victims(state, state.player, target).is_empty();
+            let shaped = adjacent
+                && !crate::command::shaped_victims(state, state.player(), target).is_empty();
             match (adjacent, shaped) {
                 (false, _) => "approach",
                 (true, false) => "bump",
@@ -1003,7 +1003,7 @@ fn kind(state: &GameState, act: &Act, target: Entity) -> String {
 /// The nearest living enemy in the player's view, but those `ignored`; the
 /// first spawned on a tie.
 fn nearest_enemy(state: &GameState, ignored: &[Entity]) -> Option<Entity> {
-    let from = position(state, state.player)?;
+    let from = position(state, state.player())?;
     let mut query = state.select::<(Entity, &Position)>().without::<&Dead>();
     let mut enemies: Vec<(i32, crate::entity::SpawnSeq, Entity)> = query
         .iter()
@@ -1011,7 +1011,7 @@ fn nearest_enemy(state: &GameState, ignored: &[Entity]) -> Option<Entity> {
             !ignored.contains(&entity)
                 && state.memory.visible.get(pos.x, pos.y) == Some(&true)
                 && !crate::fov::hidden_in_grass(state, *pos)
-                && crate::side::enemies(state.reads(), state.player, entity)
+                && crate::side::enemies(state.reads(), state.player(), entity)
                 && crate::ai::threatens(
                     state,
                     entity,
@@ -1032,7 +1032,7 @@ fn nearest_enemy(state: &GameState, ignored: &[Entity]) -> Option<Entity> {
 
 fn below_half(state: &GameState) -> bool {
     state
-        .part::<crate::entity::Health>(state.player)
+        .part::<crate::entity::Health>(state.player())
         .is_some_and(|health| health.current * 2 < health.max)
 }
 
@@ -1045,7 +1045,7 @@ fn at_the_bottom(state: &GameState) -> bool {
 }
 
 fn on_stairs_down(state: &GameState) -> bool {
-    position(state, state.player)
+    position(state, state.player())
         .is_some_and(|(x, y)| state.map.get(x, y) == Some(&Tile::StairsDown))
 }
 
@@ -1056,12 +1056,12 @@ fn noun(state: &GameState, entity: Entity) -> Option<String> {
 /// Sparks the player's meter has fired so far.
 fn sparks(state: &GameState) -> u32 {
     state
-        .part::<crate::entity::Spark>(state.player)
+        .part::<crate::entity::Spark>(state.player())
         .map_or(0, |spark| spark.fired)
 }
 
 fn xp(state: &GameState) -> BTreeMap<String, u32> {
-    let Some(skills) = state.part::<Skills>(state.player) else {
+    let Some(skills) = state.part::<Skills>(state.player()) else {
         return BTreeMap::new();
     };
     let book = state.blueprints.skills();

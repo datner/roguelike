@@ -35,7 +35,7 @@ pub struct Underfoot {
 /// Where the player stands and what is around them; see `Underfoot`.
 pub fn underfoot(state: &GameState) -> Underfoot {
     let at = state
-        .part::<crate::entity::Position>(state.player)
+        .part::<crate::entity::Position>(state.player())
         .map(|pos| (pos.x, pos.y));
     let tile = at.and_then(|(x, y)| state.map.get(x, y));
     let at_camp = matches!(state.place, crate::dive::Place::Camp);
@@ -49,7 +49,7 @@ pub fn underfoot(state: &GameState) -> Underfoot {
             && at
                 .zip(crate::camp::camp(&state.blueprints))
                 .is_some_and(|(at, camp)| camp.entrance_at(at).is_some()),
-        item: !crate::command::floor_items_under(state, state.player).is_empty(),
+        item: !crate::command::floor_items_under(state, state.player()).is_empty(),
         hostile_in_view: !crate::ai::intents(state).is_empty(),
         at_camp,
     }
@@ -341,10 +341,10 @@ pub struct PartView {
 
 /// The player's body parts in anatomy order, equipped or empty.
 pub fn equipment_view(state: &GameState) -> Vec<PartView> {
-    let Some(body) = state.part::<Body>(state.player) else {
+    let Some(body) = state.part::<Body>(state.player()) else {
         return Vec::new();
     };
-    let worn = equipped(state.reads(), state.player);
+    let worn = equipped(state.reads(), state.player());
     (0..)
         .zip(&body.0)
         .map(|(index, part)| PartView {
@@ -394,7 +394,7 @@ pub use crate::base::view::DeathView;
 
 /// How the player died, once they have.
 pub fn death(state: &GameState) -> Option<&DeathView> {
-    state.death.as_ref()
+    state.death().as_ref()
 }
 
 /// The player's chance to hit with a blow, and why (docs/plans/legibility.md).
@@ -409,7 +409,7 @@ pub struct HitChance {
 /// The player's chance to land a blow on the creature at `at`, from the same
 /// odds the blow rolls; `None` if nothing there can be struck.
 pub fn hit_chance(state: &GameState, at: (i32, i32)) -> Option<HitChance> {
-    let player = state.player;
+    let player = state.player();
     let target = state
         .select::<(Entity, &crate::entity::Position, &crate::entity::Health)>()
         .without::<&crate::entity::Dead>()
@@ -437,11 +437,11 @@ pub fn damage_words(state: &GameState, types: crate::entity::DamageTypes) -> Str
 
 /// the player easier to hit (`combat::outnumbered`).
 pub fn outnumbered(state: &GameState) -> u32 {
-    crate::combat::outnumbered(state, state.player)
+    crate::combat::outnumbered(state, state.player())
 }
 
 pub fn character_sheet(state: &GameState) -> CharacterSheet {
-    let player = state.player;
+    let player = state.player();
     let (health, max_health) = state
         .part::<Health>(player)
         .map_or((0, 0), |h| (h.current, h.max));
@@ -486,7 +486,7 @@ pub fn character_sheet(state: &GameState) -> CharacterSheet {
 
 pub(crate) fn carried(state: &GameState) -> Vec<Entity> {
     // Known styles are carried too (ADR 0019), but they are not things.
-    holding::carried(state.reads(), state.player)
+    holding::carried(state.reads(), state.player())
         .into_iter()
         .filter(|&thing| {
             !state
@@ -500,7 +500,7 @@ pub(crate) fn carried(state: &GameState) -> Vec<Entity> {
 pub(crate) fn held(state: &GameState) -> Vec<Entity> {
     let mut held = carried(state);
     held.extend(
-        equipped(state.reads(), state.player)
+        equipped(state.reads(), state.player())
             .into_iter()
             .map(|(item, _)| item),
     );
@@ -509,7 +509,7 @@ pub(crate) fn held(state: &GameState) -> Vec<Entity> {
 
 /// The spells the player knows, in the order they were learned.
 pub(crate) fn known_spells(state: &GameState) -> Vec<Entity> {
-    holding::attached(state.reads(), state.player)
+    holding::attached(state.reads(), state.player())
         .into_iter()
         .filter(|&spell| {
             state
@@ -562,7 +562,7 @@ pub fn spells(state: &GameState) -> Vec<SpellView> {
     castable(state)
         .into_iter()
         .filter_map(|spell| {
-            let (ready, blocked) = spell::inspect_cast(state, state.player, spell).ok()?;
+            let (ready, blocked) = spell::inspect_cast(state, state.player(), spell).ok()?;
             Some(SpellView {
                 spell: ItemRef::of(state.reads(), spell)?,
                 name: state
@@ -611,7 +611,7 @@ pub struct SkillView {
 /// order. Weightless tags are left out.
 pub fn skills(state: &GameState) -> Vec<SkillView> {
     let book = state.blueprints.skills();
-    let Some(learned) = state.part::<Skills>(state.player) else {
+    let Some(learned) = state.part::<Skills>(state.player()) else {
         return Vec::new();
     };
     let mut views: Vec<(Domain, SkillId, SkillView)> = learned

@@ -297,7 +297,7 @@ pub(crate) fn bestow_resolve(r: &mut Resolve<'_>, learner: Entity, name: &str, g
             r.beside()
                 .log
                 .push_kind(format!("Inspiration. {message}"), LineKind::Growth);
-            if learner == r.state().player {
+            if learner == r.state().player() {
                 fire_resolve(r, crate::base::hint::Trigger::Discovery);
             }
             return;
@@ -316,7 +316,7 @@ pub(crate) fn bestow_resolve(r: &mut Resolve<'_>, learner: Entity, name: &str, g
     r.beside()
         .log
         .push_kind(format!("Inspiration. {message}"), LineKind::Growth);
-    if learner == r.state().player {
+    if learner == r.state().player() {
         fire_resolve(r, crate::base::hint::Trigger::Discovery);
         if r.reads()
             .entity(made)
@@ -331,7 +331,7 @@ pub(crate) fn bestow_resolve(r: &mut Resolve<'_>, learner: Entity, name: &str, g
 /// known, a style carried, a proficiency or technique attached. The one
 /// granting discoveries and sparks share.
 pub(crate) fn bestow(r: &mut Resolve<'_>, learner: Entity, name: &str, granted: Granted) {
-    let player = r.state().player;
+    let player = r.state().player();
     let (grants, carried) = match granted {
         Granted::Blueprint { id, carried } => (id, carried),
         Granted::Recipe(recipe) => {
@@ -397,7 +397,7 @@ pub struct IdeaView {
 /// The player's half-formed ideas, in file order, then what their followed
 /// styles are close to inventing.
 pub fn ideas(state: &GameState) -> Vec<IdeaView> {
-    let player = state.player;
+    let player = state.player();
     let discovered = made(state, player);
     let revealed = state
         .part::<Revealed>(player)

@@ -54,11 +54,11 @@ pub(crate) fn study(r: &mut Resolve<'_>, actor: Entity, item: Entity) {
         r.beside().log.push(note);
     }
     if let Some(lesson) = lesson {
-        skill::gain_on(r, actor, &lesson, r.state().player);
+        skill::gain_on(r, actor, &lesson, r.state().player());
     }
     if let Some(caps) = memoir {
         let gains = up_to(r.state(), actor, &caps);
-        skill::gain_on(r, actor, &gains, r.state().player);
+        skill::gain_on(r, actor, &gains, r.state().player());
     }
     for technique in teaches.into_iter().flatten() {
         learn(r, actor, technique);

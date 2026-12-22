@@ -178,23 +178,23 @@ fn ready(state: &GameState, shot: Shot) -> Result<Ready, String> {
             let item = item
                 .find(state.reads(), &held(state))
                 .ok_or_else(|| "You do not have that.".to_string())?;
-            let ready = ready_throw(state, state.player, item)?;
+            let ready = ready_throw(state, state.player(), item)?;
             (ready.range, Some(ready.strike), noun(state, item))
         }
         Shot::Fire => {
-            let ready = ready_fire(state, state.player)?;
+            let ready = ready_fire(state, state.player())?;
             (ready.range, Some(ready.strike), noun(state, ready.missile))
         }
         Shot::Cast(spell) => {
             let spell = spell
                 .find(state.reads(), &castable(state))
                 .ok_or_else(|| "You don't know that spell.".to_string())?;
-            let ready = ready_cast(state, state.player, spell)?;
+            let ready = ready_cast(state, state.player(), spell)?;
             (ready.range, ready.strike, noun(state, spell))
         }
         Shot::Technique(technique) => {
             let technique = find_technique(state, technique)?;
-            let ready = technique::ready(state, state.player, technique)
+            let ready = technique::ready(state, state.player(), technique)
                 .map_err(|why| why.words(state, technique))?;
             (ready.reach, Some(ready.strike), noun(state, technique))
         }
@@ -210,13 +210,13 @@ fn find_technique(state: &GameState, technique: ItemRef) -> Result<Entity, Strin
     technique
         .find(
             state.reads(),
-            &technique::known(state.reads(), state.player),
+            &technique::known(state.reads(), state.player()),
         )
         .ok_or_else(|| "You don't know that technique.".to_string())
 }
 
 fn origin(state: &GameState) -> Option<(i32, i32)> {
-    let at = state.part::<Position>(state.player)?;
+    let at = state.part::<Position>(state.player())?;
     Some((at.x, at.y))
 }
 
@@ -233,13 +233,13 @@ pub enum FireStep {
 }
 
 pub fn fire_step(state: &GameState) -> FireStep {
-    let Some((_, launcher)) = ammo::wielded_launcher(state.reads(), state.player) else {
+    let Some((_, launcher)) = ammo::wielded_launcher(state.reads(), state.player()) else {
         return FireStep::Cannot("You have nothing to fire.");
     };
-    if ready_fire(state, state.player).is_ok() {
+    if ready_fire(state, state.player()).is_ok() {
         return FireStep::Aim;
     }
-    match ammo::loose_ammo(state.reads(), state.player, launcher.ammo)
+    match ammo::loose_ammo(state.reads(), state.player(), launcher.ammo)
         .and_then(|a| ItemRef::of(state.reads(), a))
     {
         Some(arrow) => FireStep::Nock(arrow),
@@ -258,7 +258,7 @@ pub fn aim_targets(state: &GameState, shot: Shot) -> Vec<(i32, i32)> {
         .with::<&Health>()
         .without::<&Dead>()
         .iter()
-        .filter(|&(entity, _)| side::enemies(state.reads(), state.player, entity))
+        .filter(|&(entity, _)| side::enemies(state.reads(), state.player(), entity))
         .map(|(_, pos)| (pos.x, pos.y))
         .filter(|&at| {
             distance(origin, at) <= ready.range
@@ -298,15 +298,15 @@ pub fn aim(state: &GameState, shot: Shot, at: (i32, i32)) -> Option<Aim> {
     let ready = ready(state, shot).ok()?;
     let strike = ready.strike?;
     let origin = origin(state)?;
-    let flight = flight(state, state.player, origin, at, ready.range);
+    let flight = flight(state, state.player(), origin, at, ready.range);
     let (low, high) = strike.range();
     let resisted = flight.hit.map_or(0, |target| {
         total_armor(state.reads(), target).against(strike.types)
     });
-    let problem = check_range(state, state.player, ready.range, at).err();
+    let problem = check_range(state, state.player(), ready.range, at).err();
     // The shot as `Action::of_verb` builds it, so the warning asks what the
     // Commit will (a bow dancer's shot gives no blow).
-    let actor = state.player;
+    let actor = state.player();
     let shot_action = match shot {
         Shot::Fire => Some(Action::of_verb::<_, crate::ranged::FireRules>(
             state,
@@ -340,13 +340,13 @@ pub fn aim(state: &GameState, shot: Shot, at: (i32, i32)) -> Option<Aim> {
             damage: ((low - resisted).max(0), (high - resisted).max(0)),
             types: strike.types,
             chances: hit.map(|target| {
-                let odds = combat::odds(state, &strike, state.player, target);
+                let odds = combat::odds(state, &strike, state.player(), target);
                 Chances {
                     hit_bp: odds.hit_bp,
                     graze_bp: odds.graze_overall_bp(),
                 }
             }),
-            point_blank: matches!(shot, Shot::Fire) && point_blank(state, state.player),
+            point_blank: matches!(shot, Shot::Fire) && point_blank(state, state.player()),
             aimed: strike.aimed,
             cover_bp: 0,
         },
@@ -376,7 +376,7 @@ fn thrown_area(
         return (Vec::new(), None);
     };
     if let Some(blast) = crate::spell::blast_of(state.reads(), item) {
-        let (tiles, caught) = crate::spell::blast_cover(state, state.player, &blast, landing);
+        let (tiles, caught) = crate::spell::blast_cover(state, state.player(), &blast, landing);
         return (tiles, Some(caught.len()));
     }
     if state
@@ -394,10 +394,10 @@ fn thrown_area(
 /// an area's before, since each creature caught resists on its own.
 fn aim_cast(state: &GameState, spell: ItemRef, at: (i32, i32)) -> Option<Aim> {
     let spell = spell.find(state.reads(), &castable(state))?;
-    let ready = ready_cast(state, state.player, spell).ok()?;
+    let ready = ready_cast(state, state.player(), spell).ok()?;
     let footprint = footprint(
         state,
-        state.player,
+        state.player(),
         &ready,
         at,
         &mut state.rngs.spell.clone(),
@@ -408,10 +408,10 @@ fn aim_cast(state: &GameState, spell: ItemRef, at: (i32, i32)) -> Option<Aim> {
         }
         _ => None,
     };
-    let problem = check_target(state, state.player, &ready, at).err();
+    let problem = check_target(state, state.player(), &ready, at).err();
     let provokes = if problem.is_none() && crate::spell::is_missile(&ready) {
         let cast = crate::spell::Cast {
-            actor: state.player,
+            actor: state.player(),
             spell,
             at,
         };
@@ -444,7 +444,7 @@ fn aim_cast(state: &GameState, spell: ItemRef, at: (i32, i32)) -> Option<Aim> {
             chances: None,
             point_blank: false,
             aimed: false,
-            cover_bp: crate::spell::cover_bp(state, state.player, &ready, &footprint),
+            cover_bp: crate::spell::cover_bp(state, state.player(), &ready, &footprint),
         },
         ground: Ground {
             area: footprint.area,
@@ -466,16 +466,16 @@ fn aim_cast(state: &GameState, spell: ItemRef, at: (i32, i32)) -> Option<Aim> {
 /// the odds of the blow.
 fn aim_technique(state: &GameState, technique: ItemRef, at: (i32, i32)) -> Option<Aim> {
     let technique = find_technique(state, technique).ok()?;
-    let ready = technique::ready(state, state.player, technique).ok()?;
+    let ready = technique::ready(state, state.player(), technique).ok()?;
     let origin = origin(state)?;
-    let footprint = technique::footprint(state, state.player, &ready, at);
+    let footprint = technique::footprint(state, state.player(), &ready, at);
     let targets = footprint
         .as_ref()
         .map_or_else(|_| Vec::new(), |footprint| footprint.targets.clone());
     // What the weapon's shape strikes besides a one-creature blow, as the Do
     // strikes it (ADR 0028).
     let shaped = footprint.as_ref().map_or(0, |footprint| {
-        technique::shaped(state, state.player, &ready, footprint).len()
+        technique::shaped(state, state.player(), &ready, footprint).len()
     });
     // One blow is shown after its target's armor and with its odds; an area's
     // before, since each creature caught meets the blow on its own.
@@ -484,7 +484,7 @@ fn aim_technique(state: &GameState, technique: ItemRef, at: (i32, i32)) -> Optio
     let stand = footprint.as_ref().ok().map(|footprint| footprint.stand);
     let shot = stand
         .filter(|_| ready.loose)
-        .and_then(|stand| technique::fired(state, state.player, &ready, stand).ok());
+        .and_then(|stand| technique::fired(state, state.player(), &ready, stand).ok());
     let strike = shot.as_ref().map_or(ready.strike, |shot| shot.strike);
     let scale = |amount| match shot {
         Some(_) => amount,
@@ -497,7 +497,9 @@ fn aim_technique(state: &GameState, technique: ItemRef, at: (i32, i32)) -> Optio
     let step = ((at.0 - origin.0).signum(), (at.1 - origin.1).signum());
     let path = match (ready.area, &shot, stand) {
         (Some(_), ..) => Vec::new(),
-        (None, Some(shot), Some(stand)) => flight(state, state.player, stand, at, shot.range).path,
+        (None, Some(shot), Some(stand)) => {
+            flight(state, state.player(), stand, at, shot.range).path
+        }
         (None, ..) => (1..=distance(origin, at).min(ready.reach))
             .map(|k| (origin.0 + step.0 * k, origin.1 + step.1 * k))
             .collect(),
@@ -508,7 +510,7 @@ fn aim_technique(state: &GameState, technique: ItemRef, at: (i32, i32)) -> Optio
         .map(|refusal| refusal.words(state, technique));
     let provokes = if footprint.is_ok() && ready.loose {
         let perform = technique::Perform {
-            actor: state.player,
+            actor: state.player(),
             technique,
             at,
         };
@@ -532,7 +534,7 @@ fn aim_technique(state: &GameState, technique: ItemRef, at: (i32, i32)) -> Optio
             ),
             types: strike.types,
             chances: single.map(|target| {
-                let odds = combat::odds(state, &strike, state.player, target);
+                let odds = combat::odds(state, &strike, state.player(), target);
                 Chances {
                     hit_bp: odds.hit_bp,
                     graze_bp: odds.graze_overall_bp(),
@@ -540,8 +542,9 @@ fn aim_technique(state: &GameState, technique: ItemRef, at: (i32, i32)) -> Optio
             }),
             aimed: shot.as_ref().is_some_and(|shot| shot.strike.aimed),
             point_blank: shot.is_some()
-                && stand
-                    .is_some_and(|stand| crate::ranged::point_blank_at(state, state.player, stand)),
+                && stand.is_some_and(|stand| {
+                    crate::ranged::point_blank_at(state, state.player(), stand)
+                }),
             cover_bp: 0,
         },
         ground: Ground {

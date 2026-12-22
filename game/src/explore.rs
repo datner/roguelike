@@ -168,7 +168,7 @@ fn unfound_items(state: &GameState) -> usize {
 }
 
 fn player_position(state: &GameState) -> Option<Position> {
-    state.part::<Position>(state.player).map(|pos| *pos)
+    state.part::<Position>(state.player()).map(|pos| *pos)
 }
 
 /// What an auto-explore step heads for.
@@ -286,7 +286,7 @@ fn visible_hostile_except(state: &GameState, ignored: &[Entity]) -> Option<Entit
                     .is_some_and(|view| view.satisfies::<&Dozing>())
                 && flag(&state.memory.visible, pos.x, pos.y)
                 && !crate::fov::hidden_in_grass(state, *pos)
-                && side::enemies(state.reads(), state.player, entity)
+                && side::enemies(state.reads(), state.player(), entity)
                 && player_position(state).is_some_and(|me| crate::ai::threatens(state, entity, me))
         })
         .map(|(entity, _)| entity)
@@ -462,9 +462,9 @@ fn paths_from(state: &GameState, from: Position, quiet: bool) -> Paths {
         // A foe running away is no wall: routing around it while it slips in
         // and out of view would turn the path back and forth.
         .filter(|&(entity, pos, _)| {
-            entity != state.player
+            entity != state.player()
                 && flag(&state.memory.visible, pos.x, pos.y)
-                && !(side::enemies(state.reads(), state.player, entity)
+                && !(side::enemies(state.reads(), state.player(), entity)
                     && !crate::ai::threatens(state, entity, from))
         })
         .map(|(_, pos, _)| (pos.x, pos.y))

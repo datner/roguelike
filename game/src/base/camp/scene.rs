@@ -59,7 +59,7 @@ impl Beat {
 /// The fix on `state`'s first dive, while it holds: the camp has one, and this character is a
 /// lineage's first and has not yet come home.
 pub(crate) fn fix(state: &crate::base::state::GameState) -> Option<&FirstDive> {
-    if !state.kept.first_dive_fixed {
+    if !state.kept().first_dive_fixed {
         return None;
     }
     crate::base::camp::camp(&state.blueprints)?

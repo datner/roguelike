@@ -4,6 +4,7 @@
 
 mod populate;
 
+use crate::base::resolve::Mutate;
 use crate::blueprint::{BlueprintError, Blueprints};
 use crate::entity::Position;
 use crate::map::Map;
@@ -62,30 +63,31 @@ fn lineage_and_camp(
 ) -> Result<GameState, BlueprintError> {
     let mut state = bare_in(seed, blueprints, origin, camp)?;
     // What an earlier life was shown, this one has seen.
-    state.kept.hints.extend(
+    let kept = state.beside().kept;
+    kept.hints.extend(
         records
             .iter()
             .flat_map(|record| record.hints.iter().cloned()),
     );
     // What an earlier life met and brought home, this one knows.
-    state.kept.met_guardians.extend(
+    kept.met_guardians.extend(
         records
             .iter()
             .flat_map(|record| record.met_guardians.iter().cloned()),
     );
-    state.kept.known_relics.extend(
+    kept.known_relics.extend(
         records
             .iter()
             .flat_map(|record| record.brought_home.iter().cloned()),
     );
     // A lineage's first character is held to the camp's first dive.
-    state.kept.first_dive_fixed = records.is_empty();
+    kept.first_dive_fixed = records.is_empty();
     populate(&mut state)?;
     crate::legacy::build_ruins(&mut state, records)?;
     let deepest = crate::legacy::deepest(records);
-    state.give(state.player, deepest);
+    state.give(state.player(), deepest);
     let bar = crate::legacy::bar(&state.blueprints, records);
-    state.give(state.player, bar);
+    state.give(state.player(), bar);
     Ok(state)
 }
 
@@ -162,8 +164,9 @@ fn bare_in(
     rngs.spawn = floor.spawn_stream;
     let (x, y) = floor.arrival;
     let mut state = with_map(seed, rngs, floor.map, Position { x, y }, blueprints, origin)?;
-    state.vaults = floor.vaults;
-    state.halls = floor.halls;
+    let beside = state.beside();
+    *beside.vaults = floor.vaults;
+    *beside.halls = floor.halls;
     state.place = crate::dive::Place::Floor {
         dungeon,
         phase,
@@ -206,7 +209,7 @@ pub(crate) fn with_map(
     );
     state.log.push(format!("Seed: {seed}"));
     state.player = crate::base::origin::spawn_player(&mut state, origin, player_at)?;
-    state.give(state.player, crate::telling::Ledger::default());
+    state.give(state.player(), crate::telling::Ledger::default());
     stock_quivers(&mut state)?;
     crate::fov::update(&mut state);
     Ok(state)

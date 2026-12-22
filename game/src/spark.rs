@@ -60,7 +60,7 @@ pub(crate) fn bring(r: &mut Resolve<'_>, learner: Entity, domain: Domain) {
         format!("Something comes clear: {what}."),
         crate::base::state::LineKind::Growth,
     );
-    let player = r.state().player;
+    let player = r.state().player();
     if learner == player {
         crate::base::fx::at(r, learner, |at| crate::base::fx::Fx::Spark { at });
     }

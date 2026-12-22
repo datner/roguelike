@@ -84,7 +84,7 @@ pub(super) fn is_wall(state: &GameState, (x, y): (i32, i32)) -> bool {
 fn open_door_resolve(r: &mut Resolve<'_>, entity: Entity, (x, y): (i32, i32)) {
     let caught = !ambushers(r.state(), entity, (x, y)).is_empty();
     r.beside().map.set(x, y, Tile::DoorOpen);
-    let seen = crate::ai::in_view(&r.state().sight(), entity) || entity == r.state().player;
+    let seen = crate::ai::in_view(&r.state().sight(), entity) || entity == r.state().player();
     if seen {
         let opener = Subject::of(r.state().reads(), entity);
         r.beside().log.push(opener.sentence("open", "the door"));
@@ -118,7 +118,7 @@ fn ambushers(state: &GameState, opener: Entity, door: (i32, i32)) -> Vec<Entity>
             other != opener
                 && (at.x - door.0).abs().max((at.y - door.1).abs()) <= 1
                 && crate::side::enemies(state.reads(), opener, other)
-                && if opener == state.player {
+                && if opener == state.player() {
                     state.memory.visible.get(at.x, at.y) != Some(&true)
                 } else {
                     !crate::ai::perceives(&state.sight(), opener, me, other, *at)
@@ -189,7 +189,7 @@ pub(crate) fn fall(r: &mut Resolve<'_>, entity: Entity) {
     r.beside()
         .log
         .push(faller.sentence("fall", "into the chasm"));
-    if entity == r.state().player {
+    if entity == r.state().player() {
         r.push(Command::EnterFloor(crate::dive::FloorEntry::Next(entity)));
         // Shoved in on someone else's turn: look around now, not after the
         // player's next action.
@@ -211,7 +211,7 @@ pub(crate) fn fall(r: &mut Resolve<'_>, entity: Entity) {
 /// Anything else drowns; the player hauls out where they went in and loses a
 /// turn floundering, so water costs tempo where a chasm costs a floor.
 pub(crate) fn sink(r: &mut Resolve<'_>, entity: Entity) {
-    if entity == r.state().player {
+    if entity == r.state().player() {
         r.beside()
             .log
             .push("You plunge into the deep water and haul yourself out.".to_string());
@@ -416,7 +416,7 @@ fn try_move_resolve(
     if r.state().map.get(target.0, target.1) == Some(&Tile::Rubble) {
         effect::unbalance_resolve(r, entity);
     }
-    if entity == r.state().player {
+    if entity == r.state().player() {
         r.push(Command::FindItems(entity));
     }
 }
@@ -474,7 +474,7 @@ pub(crate) fn pick_up(r: &mut Resolve<'_>, actor: Entity) {
             Subject::of(r.state().reads(), actor).sentence("pick", &format!("up {}", what.noun()));
         r.beside().log.push(message);
         // What camp keeps and the bench works: a material, the first thing worth the walk home.
-        if actor == r.state().player
+        if actor == r.state().player()
             && r.state()
                 .entity(item)
                 .is_some_and(|view| view.satisfies::<&crate::entity::Material>())
@@ -507,7 +507,7 @@ pub(crate) fn drop_item(r: &mut Resolve<'_>, actor: Entity, item: Entity) {
     // It lands where its dropper stands, so it counts as found; the player's
     // own drop is also left, so auto-explore never takes it back.
     r.give_all(item, (at, Found));
-    if actor == r.state().player {
+    if actor == r.state().player() {
         r.give(item, crate::entity::Left);
     }
     let what = Subject::of(r.state().reads(), item);

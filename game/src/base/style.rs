@@ -356,7 +356,7 @@ pub(crate) fn has_principle(reads: Reads<'_>, creature: Entity, does: Does) -> b
 crate::base::turn::rules_with_act!(FollowStyleRules for FollowStyle, |verb, r, _action| {
 
     let attached = follow(r, verb.actor, verb.style);
-    if attached && r.state().player == verb.actor {
+    if attached && r.state().player() == verb.actor {
         let unmet = unmet_followed(r.state(), verb.actor).contains(&verb.style);
         let followed_hint = crate::base::hint::fresh(r.state(), crate::base::hint::Trigger::StyleFollowed);
         let unmet_hint = crate::base::hint::fresh(r.state(), crate::base::hint::Trigger::StyleUnmet);

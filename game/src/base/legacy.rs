@@ -193,7 +193,7 @@ pub struct Record {
 
 /// The relics `state`'s character has brought home, by blueprint name, oldest first.
 pub fn brought_home(state: &GameState) -> &[String] {
-    &state.kept.brought_home
+    &state.kept().brought_home
 }
 
 /// The lineage file: its lives and the camp they grew (docs/specs/camp-generation.md, The
@@ -218,7 +218,7 @@ struct Header {
 /// The life `name` led in `state`: a death if it ended in one, otherwise abandoned (the only way
 /// a living character's life is recorded).
 pub fn record(state: &GameState, name: &str) -> Record {
-    let player = state.player;
+    let player = state.player();
     let made = |things: Vec<hecs::Entity>| -> Vec<String> {
         things
             .into_iter()
@@ -268,7 +268,7 @@ pub fn record(state: &GameState, name: &str) -> Record {
         origin: state.part::<Origin>(player).map(|origin| origin.0.clone()),
         turn: state.now.turn(),
         ending: state
-            .death
+            .death()
             .as_ref()
             .map_or(Ending::Abandoned, |death| Ending::Died {
                 by: death.killer.clone(),
@@ -283,7 +283,7 @@ pub fn record(state: &GameState, name: &str) -> Record {
             .unwrap_or_default(),
         gear: made(gear),
         stash: made(stash),
-        facts: state.death.as_ref().map(|death| death.facts.clone()),
+        facts: state.death().as_ref().map(|death| death.facts.clone()),
         seed: state.seed.wrapping_add(state.now.turn()),
         bar: state
             .part::<crate::base::telling::Bar>(player)
@@ -293,9 +293,9 @@ pub fn record(state: &GameState, name: &str) -> Record {
             .part::<crate::base::telling::Bar>(player)
             .map(|bar| bar.recent.clone())
             .unwrap_or_default(),
-        hints: state.kept.hints.iter().cloned().collect(),
-        brought_home: state.kept.brought_home.clone(),
-        met_guardians: state.kept.met_guardians.iter().cloned().collect(),
+        hints: state.kept().hints.iter().cloned().collect(),
+        brought_home: state.kept().brought_home.clone(),
+        met_guardians: state.kept().met_guardians.iter().cloned().collect(),
     }
 }
 

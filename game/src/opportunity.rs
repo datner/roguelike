@@ -131,16 +131,16 @@ fn named(state: &GameState, action: &Action, provoked: Provoked) -> Vec<Threat> 
 /// Who would strike the player for a step in `dir`; none if the step does not
 /// walk (a bump, a wall, a door).
 pub fn step_opportunists(state: &GameState, dir: crate::input::Dir) -> Vec<Threat> {
-    let Some(at) = state.part::<Position>(state.player).map(|pos| *pos) else {
+    let Some(at) = state.part::<Position>(state.player()).map(|pos| *pos) else {
         return Vec::new();
     };
     let (dx, dy) = dir.delta();
     let to = (at.x + dx, at.y + dy);
-    if !crate::command::walks_to(state, state.player, to) {
+    if !crate::command::walks_to(state, state.player(), to) {
         return Vec::new();
     }
     let step = Move {
-        actor: state.player,
+        actor: state.player(),
         dir,
     };
     named(
@@ -323,8 +323,8 @@ impl Rules<FreeBlow> for FreeBlowRules {
     ) -> Option<Struck> {
         let (foe, mover) = (verb.opportunist, verb.mover);
         let blow = Blow::of(r.state(), foe, mover)?;
-        let told = mover == r.state().player
-            || foe == r.state().player
+        let told = mover == r.state().player()
+            || foe == r.state().player()
             || crate::ai::in_view(&r.state().sight(), foe);
         if told {
             let as_ = Subject::of(r.state().reads(), mover);

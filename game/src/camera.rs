@@ -48,7 +48,7 @@ impl Camera {
 pub fn camera(state: &GameState, width: i32, height: i32) -> Camera {
     let zone = (state.map.width, state.map.height);
     let focus = state
-        .part::<Position>(state.player)
+        .part::<Position>(state.player())
         .map(|pos| (pos.x, pos.y))
         .unwrap_or((zone.0 / 2, zone.1 / 2));
     Camera::follow(focus, zone, (width, height))

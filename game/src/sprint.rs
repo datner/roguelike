@@ -30,7 +30,7 @@ crate::action::rules_with_act!(SprintRules for crate::verbs::Sprint, |verb, r, _
 
 /// Whether the player is sprinting, for the status line.
 pub fn sprinting(state: &GameState) -> bool {
-    is_sprinting(state, state.player)
+    is_sprinting(state, state.player())
 }
 
 fn stamina_left(state: &GameState, actor: Entity) -> u32 {
@@ -48,12 +48,12 @@ pub(crate) fn toggle(r: &mut Resolve<'_>, actor: Entity) {
     let runner = Subject::of(r.reads(), actor);
     if is_sprinting(r.state(), actor) {
         r.forget::<Sprinting>(actor);
-        if actor == r.state().player {
+        if actor == r.state().player() {
             r.beside().log.push(runner.sentence("slow", "to a walk"));
         }
     } else if refusal(r.state(), actor).is_none() {
         r.give(actor, Sprinting);
-        if actor == r.state().player || crate::ai::in_view(&r.state().sight(), actor) {
+        if actor == r.state().player() || crate::ai::in_view(&r.state().sight(), actor) {
             r.beside()
                 .log
                 .push(runner.sentence("break", "into a sprint"));
@@ -83,7 +83,7 @@ pub(crate) fn pay_step(r: &mut Resolve<'_>, actor: Entity) -> bool {
     };
     if pool.current(rates, state.now) < STEP {
         r.forget::<Sprinting>(actor);
-        if actor == r.state().player {
+        if actor == r.state().player() {
             r.beside().log.push("You are out of breath.");
         }
         return false;

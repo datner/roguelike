@@ -37,7 +37,7 @@ pub(crate) fn refusal(state: &GameState, actor: Entity, item: Entity) -> Option<
 /// `Fix` applier: records the landing on the character, lays the hold down on the tile and
 /// spends it (it keeps its look, loses `Hold`, so it is a sign and no start).
 pub(crate) fn fix(r: &mut Resolve<'_>, actor: Entity, item: Entity) {
-    if actor != r.state().player || refusal(r.state(), actor, item).is_some() {
+    if actor != r.state().player() || refusal(r.state(), actor, item).is_some() {
         return;
     }
     let Place::Floor { dungeon, floor, .. } = &r.state().place else {
@@ -64,7 +64,7 @@ pub fn starts(state: &GameState, dungeon: &str) -> Vec<u32> {
     let mut floors = vec![1];
     floors.extend(
         state
-            .kept
+            .kept()
             .held
             .iter()
             .filter(|(held, _)| held == dungeon)
@@ -80,7 +80,7 @@ pub fn entrance(state: &GameState) -> Option<String> {
     if state.place != Place::Camp {
         return None;
     }
-    let at = state.part::<Position>(state.player)?;
+    let at = state.part::<Position>(state.player())?;
     crate::camp::camp(&state.blueprints)?
         .entrance_at((at.x, at.y))
         .map(str::to_string)

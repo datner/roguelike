@@ -31,7 +31,7 @@ pub(crate) fn style_unmet(
     actor: Entity,
     before: &[Entity],
 ) {
-    if actor == r.state().player
+    if actor == r.state().player()
         && unmet_followed(r.state(), actor)
             .iter()
             .any(|style| !before.contains(style))
@@ -186,16 +186,16 @@ pub struct StyleView {
 /// The styles the player knows: followed ones first.
 pub fn styles(state: &GameState) -> Vec<StyleView> {
     let world = state.reads();
-    let followed = followed(world, state.player);
-    known(world, state.player)
+    let followed = followed(world, state.player());
+    known(world, state.player())
         .into_iter()
         .filter_map(|thing| {
             let style = state.part::<Style>(thing)?;
-            let (needs, fit) = fit(world, state.blueprints.skills(), state.player, &style);
+            let (needs, fit) = fit(world, state.blueprints.skills(), state.player(), &style);
             Some(StyleView {
                 style: ItemRef::of(world, thing)?,
                 name: noun(world, thing),
-                level: skill::level(skill::xp(world, state.player, style.skill)),
+                level: skill::level(skill::xp(world, state.player(), style.skill)),
                 followed: followed.contains(&thing),
                 explains: crate::base::explain::explanation_of(
                     &state.blueprints,

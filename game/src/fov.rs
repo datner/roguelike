@@ -67,8 +67,8 @@ pub(crate) fn held(reads: Reads<'_>, holder: Entity) -> Option<(Light, bool)> {
 /// How far round them the player sees the ground: the reach of the light
 /// they hold, else their dark sight. What explore guesses a step will show.
 pub(crate) fn sight_radius(state: &GameState) -> i32 {
-    let dark = eyes(state.reads(), state.player).dark;
-    held_light(state.reads(), state.player).map_or(dark, |light| light.radius.max(dark))
+    let dark = eyes(state.reads(), state.player()).dark;
+    held_light(state.reads(), state.player()).map_or(dark, |light| light.radius.max(dark))
 }
 
 /// Recomputes the player's line (`los`), the lit tiles (`lit`) and from them
@@ -89,7 +89,7 @@ pub(crate) struct View {
 /// their `far` (ADR 0041). A player without a position sees nothing.
 pub(crate) fn look(state: &GameState) -> View {
     let (width, height) = (state.map.width, state.map.height);
-    let origin = state.part::<Position>(state.player).map(|p| *p);
+    let origin = state.part::<Position>(state.player()).map(|p| *p);
     let Some(origin) = origin else {
         return View {
             los: Grid::new(width, height, false),
@@ -118,7 +118,7 @@ pub(crate) fn look(state: &GameState) -> View {
             lit.set(x, y, true);
         }
     }
-    let eyes = eyes(state.reads(), state.player);
+    let eyes = eyes(state.reads(), state.player());
     let mut visible = Grid::new(width, height, false);
     for y in 0..height {
         for x in 0..width {
@@ -331,7 +331,7 @@ pub(crate) fn hidden_in_grass(state: &GameState, at: Position) -> bool {
     in_grass_beyond(
         &state.map,
         at,
-        state.part::<Position>(state.player).map(|p| *p),
+        state.part::<Position>(state.player()).map(|p| *p),
     )
 }
 

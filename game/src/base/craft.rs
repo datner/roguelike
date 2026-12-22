@@ -738,7 +738,7 @@ pub struct SlotView {
 /// order), each with nothing chosen by hand.
 pub fn recipes(state: &GameState) -> Vec<RecipeView> {
     let known = state
-        .part::<Recipes>(state.player)
+        .part::<Recipes>(state.player())
         .map(|known| known.0.clone())
         .unwrap_or_default();
     let mut views: Vec<RecipeView> = (0..)
@@ -759,7 +759,7 @@ pub fn recipe(
     let def =
         crate::base::craft::recipe_defs(&state.blueprints).get(usize::try_from(index).ok()?)?;
 
-    let player = state.player;
+    let player = state.player();
     let carried = holding::carried(state.reads(), player);
     let mut found = [None; MAX_SLOTS];
     for (slot, choice) in found.iter_mut().zip(chosen) {
@@ -1385,7 +1385,7 @@ pub(crate) fn leave_yields(r: &mut Resolve<'_>, dead: Entity) {
         return;
     };
     let seen = r.state().memory.visible.get(at.x, at.y) == Some(&true);
-    let player = r.state().player;
+    let player = r.state().player();
     let scavenging = r
         .state()
         .blueprints

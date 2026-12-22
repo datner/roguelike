@@ -26,10 +26,10 @@ pub(crate) fn die(r: &mut Resolve<'_>, entity: Entity) {
         return;
     }
     let state = r.state();
-    let is_player = entity == state.player;
+    let is_player = entity == state.player();
     if is_player {
         let (killer, amount, ..) = state
-            .last_hurt
+            .last_hurt()
             .clone()
             .unwrap_or_else(|| ("something unseen".to_string(), 0, false, false));
         let place = match crate::dive::place_view(state) {
@@ -42,8 +42,8 @@ pub(crate) fn die(r: &mut Resolve<'_>, entity: Entity) {
             crate::dive::PlaceView::Camp { .. } => None,
             crate::dive::PlaceView::Floor { dungeon, floor, .. } => Some((dungeon, floor)),
         };
-        let just_woken = !state.resting
-            && state.last_rest.is_some_and(|ended| {
+        let just_woken = !state.resting()
+            && state.last_rest().is_some_and(|ended| {
                 state.now.turn().saturating_sub(ended) <= crate::rest::JUST_WOKEN
             });
         let death = crate::view::DeathView {
@@ -55,7 +55,7 @@ pub(crate) fn die(r: &mut Resolve<'_>, entity: Entity) {
                 .flatten(),
             place,
             floor,
-            resting: state.resting,
+            resting: state.resting(),
             just_woken,
             facts: crate::telling::Facts::default(),
         };
@@ -63,7 +63,7 @@ pub(crate) fn die(r: &mut Resolve<'_>, entity: Entity) {
         *r.beside().death = Some(death);
         let facts = crate::telling::facts::of_death(
             r.state(),
-            crate::combat::outnumbered(r.state(), r.state().player),
+            crate::combat::outnumbered(r.state(), r.state().player()),
         );
         if let Some(death) = r.beside().death.as_mut() {
             death.facts = facts;

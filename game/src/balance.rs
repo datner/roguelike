@@ -6,6 +6,8 @@ pub(crate) mod floors;
 
 use std::collections::BTreeMap;
 
+use crate::base::resolve::Mutate;
+
 pub use floors::{Dive, DiveRun, End, Fight, FloorRun, dive, dive_death};
 
 use hecs::Entity;
@@ -370,18 +372,18 @@ fn simulate(
     let mut state = arena(blueprints, build, seed)?;
     dress(&mut state, build, level)?;
     // The window measures one fixed build, not one that levels as it goes.
-    state.forget::<Learner>(state.player);
+    state.forget::<Learner>(state.player());
     let mine = ammo(&state);
     let dolls = place(&mut state, scenario)?;
     deathless(&mut state, &dolls);
-    state.lit_everywhere = true;
+    *state.beside().lit_everywhere = true;
     state.run(Command::UpdateFov);
     fx::take_fx(&mut state);
 
     let start = state.now;
     let end = start.after(window);
     let mut run = Run::default();
-    let player = state.player;
+    let player = state.player();
     let arrows_at_start = arrows(&state, &mine).0;
     let (mut mana_gauge, mut stamina_gauge, mut arrow_gauge) =
         (Gauge::default(), Gauge::default(), Gauge::default());
@@ -405,7 +407,7 @@ fn simulate(
         }
         if !took {
             let wait = Command::from(Wait {
-                actor: state.player,
+                actor: state.player(),
             });
             time::submit(&mut state, wait);
         }
@@ -438,7 +440,7 @@ fn deathless(state: &mut GameState, dolls: &[Entity]) {
         .filter_map(|&doll| state.part::<Health>(doll).map(|health| health.max))
         .max();
     if let Some(max) = pool {
-        state.give(state.player, Health { current: max, max });
+        state.give(state.player(), Health { current: max, max });
     }
 }
 
@@ -503,7 +505,7 @@ fn arena(blueprints: &Blueprints, build: &Build, seed: u64) -> Result<GameState,
 /// The origin's player made into `build`: its skills, stats, gear,
 /// techniques and style.
 fn dress(state: &mut GameState, build: &Build, level: Level) -> Result<(), String> {
-    let player = state.player;
+    let player = state.player();
     let mut skills = state
         .part::<Skills>(player)
         .map(|skills| (*skills).clone())
@@ -592,7 +594,7 @@ fn spawn(state: &mut GameState, build: &Build, spawn: Spawn) -> Result<Entity, S
 
 /// The style the player knows by `noun`, followed or not.
 fn named_style(state: &GameState, noun: &str) -> Option<Entity> {
-    style::known(state.reads(), state.player)
+    style::known(state.reads(), state.player())
         .into_iter()
         .find(|&known| {
             state
@@ -629,7 +631,7 @@ fn position(state: &GameState, entity: Entity) -> Option<(i32, i32)> {
 
 /// The doll closest to the player; the first placed on a tie.
 fn nearest(state: &GameState, dolls: &[Entity]) -> Option<Entity> {
-    let from = position(state, state.player)?;
+    let from = position(state, state.player())?;
     dolls
         .iter()
         .filter_map(|&doll| Some((crate::ranged::distance(from, position(state, doll)?), doll)))
@@ -640,7 +642,7 @@ fn nearest(state: &GameState, dolls: &[Entity]) -> Option<Entity> {
 /// What `act` asks of the game this turn, aimed at `target`; `None` if it
 /// has no meaning now (the game itself refuses the rest).
 fn command(state: &GameState, act: &Act, target: Entity) -> Option<Command> {
-    let player = state.player;
+    let player = state.player();
     let from = position(state, player)?;
     let at = position(state, target)?;
     match act {

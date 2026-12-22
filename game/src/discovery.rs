@@ -20,7 +20,7 @@ pub struct ProficiencyView {
 
 /// The proficiencies the player has.
 pub fn proficiencies(state: &GameState) -> Vec<ProficiencyView> {
-    holding::attached(state.reads(), state.player)
+    holding::attached(state.reads(), state.player())
         .into_iter()
         .filter(|&thing| {
             state

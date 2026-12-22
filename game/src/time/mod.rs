@@ -47,19 +47,19 @@ pub(crate) fn submit(state: &mut GameState, command: Command) -> bool {
     if state.game_over || reject_input(state, &command) {
         return false;
     }
-    let turn = state.fx.len();
+    let turn = state.fx().len();
     let health_of = |state: &GameState| {
         state
-            .part::<crate::entity::Health>(state.player)
+            .part::<crate::entity::Health>(state.player())
             .map_or(0, |health| health.current)
     };
     let health = health_of(state);
     state.log.begin_turn(health);
-    crate::technique::end_chain(state, state.player, &command);
-    crate::effect::end_brace(state, state.player);
+    crate::technique::end_chain(state, state.player(), &command);
+    crate::effect::end_brace(state, state.player());
     state.run(command);
     state.run(Command::UpdateFov);
-    state.run(Command::KeepLedger(state.player));
+    state.run(Command::KeepLedger(state.player()));
     advance(state);
     let after = health_of(state);
     state.log.settle(after);
@@ -82,7 +82,7 @@ pub(crate) fn step(state: &mut GameState) -> Step {
         return Step::Timer(timer);
     }
     if let Some(actor) = next_ready(state) {
-        if actor == state.player {
+        if actor == state.player() {
             return Step::PlayerReady;
         }
         act(state, actor);

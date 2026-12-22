@@ -85,7 +85,7 @@ impl Rules<Perform> for PerformRules {
 fn perform(r: &mut Resolve<'_>, action: &Action, verb: Perform) {
     let state = r.state();
     let now = state.now;
-    let player = state.player;
+    let player = state.player();
     let Perform {
         actor,
         technique,
