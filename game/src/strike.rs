@@ -7,17 +7,17 @@
 use hecs::Entity;
 use rand::RngExt;
 
-use crate::action::{Action, Asked, Cause, Exit, How, On, Reach, Rules, Verb};
+use crate::action::{Action, Asked, Cause, Exit, How, On, Reach, Rules};
 use crate::base::resolve::{Mutate, Resolve};
 use crate::blueprint::Blueprints;
-use crate::combat::{self, BlowMods, Dice, Odds, Outcome};
+use crate::combat::{self, BlowMods, Odds, Outcome};
 use crate::command::{Command, DamageCause};
 use crate::damage::Damage;
 use crate::effect::BASIS_POINTS;
 use crate::entity::{Position, Reaches};
 use crate::fx;
 use crate::map::Tile;
-use crate::means::{HurtBy, Means, MeansId};
+use crate::means::{HurtBy, Means};
 use crate::reason::ReasonId;
 use crate::side;
 use crate::skill::{self, Launch, SkillId};
@@ -25,44 +25,6 @@ use crate::spell;
 use crate::state::{GameState, Reads};
 
 impl Strike {
-    /// A plain strike: no technique, nothing added, at arm's length.
-    pub(crate) fn of(attacker: Entity, target: Entity, dice: Dice) -> Self {
-        Self {
-            attacker,
-            target,
-            dice,
-            via: None,
-            damage_pct: 0,
-            xp_pct: 0,
-            reach: Reach::Contact,
-            launch: None,
-            means: MeansId::MELEE,
-        }
-    }
-
-    /// A shot's or throw's strike: it finds its target by flight, and trains
-    /// what the missile trains.
-    pub(crate) fn flown(attacker: Entity, target: Entity, dice: Dice, launch: Launch) -> Self {
-        Self {
-            reach: Reach::Flight,
-            launch: Some(launch),
-            means: MeansId::MISSILE,
-            ..Self::of(attacker, target, dice)
-        }
-    }
-
-    /// A cast's or a rune's strike at a creature its footprint caught: it
-    /// always lands, so only its damage is drawn (`via` the spell, whose
-    /// skills it names; a cast trains them once, in its own Do).
-    pub(crate) fn caught(caster: Entity, target: Entity, dice: Dice, via: Option<Entity>) -> Self {
-        Self {
-            via,
-            reach: Reach::Footprint,
-            means: MeansId::SPELL,
-            ..Self::of(caster, target, dice)
-        }
-    }
-
     /// Its means, reach, skills and what it is done with, from the world
     /// alone, so a handler building a riposte builds it as the bracket does.
     /// Its means is what a part it is done with says (`Delivers`: the
@@ -162,20 +124,6 @@ fn clear_between(state: &GameState, from: Position, to: Position) -> bool {
 pub(crate) use crate::base::strike::Struck;
 
 pub(crate) use crate::base::strike::Strike;
-
-impl Verb for Strike {
-    const NAME: &'static str = "Strike";
-    type Ask = Odds;
-    type Result = Struck;
-
-    fn actor(&self) -> Entity {
-        self.attacker
-    }
-
-    fn participants(&self) -> [Option<Entity>; 2] {
-        [Some(self.attacker), Some(self.target)]
-    }
-}
 
 /// `Strike`'s rules: the Consider is the verb's own, the Do is here.
 pub(crate) struct StrikeRules;

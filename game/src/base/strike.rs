@@ -3,10 +3,64 @@
 
 use hecs::Entity;
 
-use crate::base::action::Reach;
-use crate::base::combat::{Dice, Outcome};
+use crate::base::action::{Reach, Verb};
+use crate::base::combat::{Dice, Odds, Outcome};
 use crate::base::means::MeansId;
 use crate::base::skill::Launch;
+
+impl Verb for Strike {
+    const NAME: &'static str = "Strike";
+    type Ask = Odds;
+    type Result = Struck;
+
+    fn actor(&self) -> Entity {
+        self.attacker
+    }
+
+    fn participants(&self) -> [Option<Entity>; 2] {
+        [Some(self.attacker), Some(self.target)]
+    }
+}
+
+impl Strike {
+    /// A plain strike: no technique, nothing added, at arm's length.
+    pub(crate) fn of(attacker: Entity, target: Entity, dice: Dice) -> Self {
+        Self {
+            attacker,
+            target,
+            dice,
+            via: None,
+            damage_pct: 0,
+            xp_pct: 0,
+            reach: Reach::Contact,
+            launch: None,
+            means: MeansId::MELEE,
+        }
+    }
+
+    /// A shot's or throw's strike: it finds its target by flight, and trains
+    /// what the missile trains.
+    pub(crate) fn flown(attacker: Entity, target: Entity, dice: Dice, launch: Launch) -> Self {
+        Self {
+            reach: Reach::Flight,
+            launch: Some(launch),
+            means: MeansId::MISSILE,
+            ..Self::of(attacker, target, dice)
+        }
+    }
+
+    /// A cast's or a rune's strike at a creature its footprint caught: it
+    /// always lands, so only its damage is drawn (`via` the spell, whose
+    /// skills it names; a cast trains them once, in its own Do).
+    pub(crate) fn caught(caster: Entity, target: Entity, dice: Dice, via: Option<Entity>) -> Self {
+        Self {
+            via,
+            reach: Reach::Footprint,
+            means: MeansId::SPELL,
+            ..Self::of(caster, target, dice)
+        }
+    }
+}
 
 /// What a strike's Do reports: how it landed, and whether a hit was critical.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -15,7 +15,7 @@ game/src/opportunity.rs 1 13d
 game/src/ranged.rs 6 13c+13d
 game/src/spawn.rs 1 13d
 game/src/spell/mod.rs 3 13c+13d
-game/src/strike.rs 4 13c+13d
+game/src/strike.rs 3 13c+13d
 game/src/technique/perform.rs 1 13c
 game/src/testkit.rs 3 13d+13f
 game/src/view.rs 1 13d
