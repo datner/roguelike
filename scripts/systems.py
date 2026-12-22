@@ -6,12 +6,14 @@ A file's system is its top-level module under game/src (game/src/X.rs, game/src/
 under game/src/base for the types game-split moved there (base/X.rs is system X's
 vocabulary); base's kernel files count as `kernel`. A component's home is its writer in
 scripts/owners.tsv when listed. Test code (tests.rs, tests/, *_tests.rs, a trailing
-`#[cfg(test)] mod`) is left out. Names are matched as text: a type named in a comment
-counts, and a name defined in two systems is dropped.
+`#[cfg(test)] mod`) is left out. A use is a name rust-analyzer resolves to a base type's
+definition (its SCIP index, cached in target/systems.scip and rebuilt when game/src is
+newer, about 20 s): a word in a comment or a same-named enum variant does not count.
 
 Usage (from the repo root; system python, no packages):
   scripts/systems.py              fan-in table, type reach, the knot, its edges
   scripts/systems.py --history D  also replay the last D days of feat/fix commits
+  scripts/systems.py --system S   also list every type S names and every user of S's types
 """
 
 import collections
@@ -35,7 +37,98 @@ TOP_TYPES = {
     "InputEvent", "PlayerAction", "Rngs", "Building", "Beside", "Resolve", "Mutate", "Reads",
 }
 DEF = re.compile(r"^\s*pub(?:\([^)]*\))?\s+(?:struct|enum|trait|type)\s+([A-Z][A-Za-z0-9]*)", re.M)
-IDENT = re.compile(r"\b[A-Z][A-Za-z0-9]*\b")
+SCIP = "target/systems.scip"
+
+
+def index():
+    """rust-analyzer's SCIP index of the game crate, rebuilt when a game source is newer."""
+    newest = max(os.path.getmtime(os.path.join(d, f))
+                 for d, _, names in os.walk(SRC) for f in names if f.endswith(".rs"))
+    if not os.path.exists(SCIP) or os.path.getmtime(SCIP) < newest:
+        print("indexing with rust-analyzer scip (about 20 s)...", file=sys.stderr)
+        subprocess.run(["rust-analyzer", "scip", "game", "--output", SCIP + ".tmp"],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+        os.replace(SCIP + ".tmp", SCIP)
+    return SCIP
+
+
+def fields(buf, start=0, end=None):
+    """Protobuf wire format: (field number, wire type, value) of one message. A varint
+    value is an int, a length-delimited one a (start, end) span of `buf`."""
+    i, end = start, len(buf) if end is None else end
+
+    def varint():
+        nonlocal i
+        v = shift = 0
+        while True:
+            b = buf[i]
+            i += 1
+            v |= (b & 0x7F) << shift
+            if b < 0x80:
+                return v
+            shift += 7
+
+    while i < end:
+        key = varint()
+        num, wire = key >> 3, key & 7
+        if wire == 0:
+            yield num, wire, varint()
+        elif wire == 2:
+            n = varint()
+            yield num, wire, (i, i + n)
+            i += n
+        elif wire == 1:
+            i += 8
+        elif wire == 5:
+            i += 4
+        else:
+            raise ValueError(f"unsupported wire type {wire}")
+
+
+def varints(buf, i, end):
+    while i < end:
+        v = shift = 0
+        while True:
+            b = buf[i]
+            i += 1
+            v |= (b & 0x7F) << shift
+            if b < 0x80:
+                break
+            shift += 7
+        yield v
+
+
+def resolved(defs):
+    """(path, line, name) of each use whose definition is in `defs` {(path, line, col): name}.
+    SCIP (scip.proto): Index.documents = 2; Document.relative_path = 1, occurrences = 2;
+    Occurrence.range = 1 (packed: start line, start char, ...), symbol = 2,
+    symbol_roles = 3 (bit 1: definition)."""
+    buf = open(index(), "rb").read()
+    occs = []  # (path, line, col, symbol, is_def)
+    for num, _, span in fields(buf):
+        if num != 2:
+            continue
+        path, found = None, []
+        for dn, _, dv in fields(buf, *span):
+            if dn == 1:
+                path = buf[dv[0]:dv[1]].decode()
+            elif dn == 2:
+                rng, sym, roles = [], None, 0
+                for on, _, ov in fields(buf, *dv):
+                    if on == 1:
+                        rng = list(varints(buf, *ov))
+                    elif on == 2:
+                        sym = buf[ov[0]:ov[1]].decode()
+                    elif on == 3:
+                        roles = ov
+                if sym and not sym.startswith("local ") and len(rng) >= 3:
+                    found.append((rng[0], rng[1], sym, roles & 1))
+        occs.extend((path, *o) for o in found)
+    # rust-analyzer writes paths relative to the workspace root or to the crate; take both.
+    def norm(p):
+        return p if p.startswith(SRC) else os.path.join("game", p)
+    named = {s: defs[(norm(p), l, c)] for p, l, c, s, d in occs if d and (norm(p), l, c) in defs}
+    return [(norm(p), l, named[s]) for p, l, c, s, d in occs if not d and s in named]
 
 
 def stem(name):
@@ -78,20 +171,26 @@ def load():
             continue
         part, mod = line.split("\t")[:2]
         owners[part] = mod.split("/")[-1] if mod.startswith("base/") else mod.split("/")[0]
-    home, dup = {}, set()
+    home, dup, defs = {}, set(), {}
     for p, (s, t) in files.items():
         if "/base/" in p:
-            for name in DEF.findall(t):
+            for m in DEF.finditer(t):
+                name = m.group(1)
                 h = owners.get(name, s)
                 if name in home and home[name] != h:
                     dup.add(name)
                 home[name] = h
+                line = t.count("\n", 0, m.start(1))
+                defs[(p, line, m.start(1) - (t.rfind("\n", 0, m.start(1)) + 1))] = name
     for n in dup:
         home.pop(n, None)
     uses = collections.defaultdict(set)
     lines = collections.Counter()
+    for p, line, name in resolved(defs):
+        # files holds only the non-test text, so a use past its end is in a test module.
+        if p in files and name in home and line <= files[p][1].count("\n"):
+            uses[files[p][0]].add(name)
     for _, (s, t) in files.items():
-        uses[s].update(n for n in IDENT.findall(t) if n in home)
         lines[s] += t.count("\n")
     return home, dup, uses, lines
 
@@ -176,15 +275,29 @@ def main():
     for k in sorted(by):
         print(f"L{k}: {', '.join(sorted(by[k]))}")
 
-    print("\n== edges inside the knot: user -> home, the types named ==")
-    ks = set(knot)
-    for u in knot:
-        named = collections.defaultdict(set)
-        for n in uses[u]:
-            if home[n] in ks and home[n] != u:
-                named[home[n]].add(n)
-        for h in sorted(named):
-            print(f"{u:12} -> {h:12} {' '.join(sorted(named[h]))[:100]}")
+    cycles = sorted((c for c in comps if len(c) > 1), key=len, reverse=True)
+    print(f"\n== every cycle: {len(cycles)}, {sum(map(len, cycles))} systems; "
+          "its edges user -> home, the types named ==")
+    for c in cycles:
+        print("{" + ", ".join(c) + "}")
+        ks = set(c)
+        for u in c:
+            named = collections.defaultdict(set)
+            for n in uses[u]:
+                if home[n] in ks and home[n] != u:
+                    named[home[n]].add(n)
+            for h in sorted(named):
+                print(f"  {u:12} -> {h:12} {' '.join(sorted(named[h]))[:100]}")
+
+    if "--system" in sys.argv:
+        s = sys.argv[sys.argv.index("--system") + 1]
+        print(f"\n== {s}: what it names (out) and who names it (in) ==")
+        for n in sorted(uses[s], key=lambda n: (home[n], n)):
+            if home[n] != s:
+                print(f"  out {home[n]:14} {n}")
+        for n in sorted((n for n in home if home[n] == s), key=lambda n: (-len(users[n]), n)):
+            if users[n]:
+                print(f"  in  {n:20} {', '.join(sorted(users[n]))[:110]}")
 
     if "--history" in sys.argv:
         days = sys.argv[sys.argv.index("--history") + 1]
