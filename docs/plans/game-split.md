@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 12
+open_slices: 11
 ---
 
 # Plan: game-split
@@ -890,7 +890,7 @@ Tier after these decisions: development.
 
 Done when: `scripts/units.sh` passes, its `base_paths` reading `lib.rs`'s inline modules (item 0); `scripts/modgraph.sh game --leaving base` prints nothing; `cut-edges.tsv` has no `base` line; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 13a. Count the orphan impls — open (mechanical)
+### 13a. Count the orphan impls — done (mechanical)
 
 Needs: 11l
 
@@ -917,6 +917,8 @@ This writes a ratchet like the ones beside it. The matcher is given exactly here
   - Any other mismatch: block with the list.
 
 Done when: `scripts/orphans.tsv` lists every orphan impl and every base test path to a non-base module, and agrees with `wip/t95-lift`'s errors (the counts are in Progress); `scripts/units.sh --test` passes with the new fixtures, and `scripts/check.sh units` passes; `scripts/check.sh --changed` is green; committed.
+
+Progress (builder, 2026-12-22): `scripts/orphans.tsv` written from `scripts/units.sh --orphans game/src`: 19 non-base files (39 orphan rows) and 40 base files (628 base test paths), each row with its slice. `orphan_counts` is ast-grep for the impls and `rg`/`fd` for the module list; base test paths stay awk, since ast-grep misses macro arguments (113 of 620). `orphans` ratchet, `--test` fixtures `scripts/fixtures/orphans/` (ok, unlisted, over, under, gone), and the `units` check are in. Branch check: the 21 orphan errors on `wip/t95-lift` (9 E0116, 12 E0117) fall in the same 15 files as the non-base rows; the four extra files (`route.rs`, `opportunity.rs`, `view.rs`, `testkit.rs`) are counted by the rule and have no branch error, as the owner accepted. `BlowMods` (`combat.rs:224`, `impl BlowMods`) is counted but names no slice in the plan's 13a list; it is a base-only constructor and takes 13c with `Dice`, noted for review. Local types `ItemView` and `opportunity.rs`'s `Blow` are not counted.
 
 ### 13b. `Verb` keeps only data — open (development)
 

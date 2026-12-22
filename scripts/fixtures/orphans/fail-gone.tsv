@@ -1,0 +1,4 @@
+# gone: c.rs is listed but has no orphans
+game/src/a.rs 2 13c
+game/src/b.rs 1 13d
+game/src/c.rs 1 13e

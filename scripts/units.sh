@@ -27,11 +27,19 @@ cd "$(dirname "$0")/.."
 # The read API and the mutation capability whose signatures core-api.txt pins.
 API_FILES=(game/src/base/state/read.rs game/src/base/resolve.rs)
 
+# rs_files DIR: DIR's Rust files, NUL-separated and sorted.
+rs_files() { fd -IH -t f -e rs -0 . "$1" | sort -z; }
+
+# rs_lines DIR: the line count under DIR (tests, blanks and comments included).
+rs_lines() { rs_files "$1" | xargs -0 cat | wc -l | tr -d ' '; }
+
 # owners TSV SRC: every `&mut Part` outside its owner module's files and tests.
 owners() {
   local tsv=$1 src=$2
   local -a files=()
-  mapfile -d '' -t files < <(find "$src" -name '*.rs' -print0 | sort -z)
+  # Only files that name a `&mut` can hold a hit, so the awk reads those alone.
+  mapfile -d '' -t files < <(rs_files "$src" | xargs -0 rg -l0 "&('[a-z_]+ )?mut " 2>/dev/null | sort -z)
+  [[ ${#files[@]} -gt 0 ]] || return 0
   awk -v src="$src" '
     function is_test(rel) {
       return rel ~ /(^|\/)tests\.rs$/ || rel ~ /(^|\/)tests\// || rel ~ /_tests\.rs$/ ||
@@ -73,38 +81,60 @@ owners() {
 # --no-types) counts only `use` lines, so a full path in a body is an edge the ratchet never sees
 # (game-split 11k). Tests are `tests.rs`, `tests/`, a `#[cfg(test)]` line's `mod NAME {` to its
 # closing brace, and the one line of any other `#[cfg(test)]` item (an enum variant, a `use`).
-base_paths() {
-  local src=$1 mods
+base_paths() { _base_hits "$1" 0; }
+
+# base_test_paths SRC: base_paths' inverse filter: the same `crate::<module>::` hits, in the code
+# base_paths skips (tests, testkit, testing). orphan_counts counts them per base file (game-split 13a).
+base_test_paths() { _base_hits "$1" 1; }
+
+# _base_hits SRC TEST: the hits of base_paths (TEST 0) or of base_test_paths (TEST 1).
+_base_hits() {
+  local src=$1 test=$2 mods
   # Inline modules in lib.rs (`pub mod command { .. }`) re-export assembly items
   # beside base ones, so they are names a base path can reach too.
   mods=$(
     {
-      find "$src" -mindepth 1 -maxdepth 1 \( -name '*.rs' -o -type d \) -exec basename {} .rs \;
-      grep -oE '^pub mod [A-Za-z_]+ \{' "$src/lib.rs" | sed -E 's/^pub mod ([A-Za-z_]+) \{/\1/'
-    } | grep -vx 'base\|lib' | sort -u | paste -sd'|' -
+      fd -d1 -e rs . "$src" -x basename {} .rs
+      fd -d1 -t d . "$src" -x basename {}
+      rg -oNr '$1' '^pub mod (\w+) \{' "$src/lib.rs"
+    } | rg -vx 'base|lib' | sort -u | paste -sd'|' -
   )
+  [[ $test == 1 ]] && mods="$mods|testkit|testing"
   [[ -n $mods ]] || return 0
-  find "$src/base" -name '*.rs' ! -name tests.rs ! -path '*/tests/*' -print0 | sort -z |
-    xargs -0 awk -v MODS="$mods" '
-      FNR == 1 { pending = 0; depth = 0; skip = 0 }
-      {
-        line = $0
-        if (skip) { depth += gsub(/\{/, "{", line) - gsub(/\}/, "}", line); if (depth <= 0) skip = 0; next }
-        if (pending && line ~ /^[ \t]*(pub(\([a-z]+\))?[ \t]+)?mod[ \t]+[A-Za-z_]+[ \t]*\{/) {
-          pending = 0; skip = 1
-          depth = gsub(/\{/, "{", line) - gsub(/\}/, "}", line); if (depth <= 0) skip = 0
-          next
-        }
-        if (line ~ /^[ \t]*#\[cfg\(test\)\][ \t]*$/) { pending = 1; next }
-        if (line ~ /^[ \t]*\/\//) next
-        if (pending && line ~ /^[ \t]*$/) next
-        if (pending && line !~ /^[ \t]*#/) { pending = 0; next }
+  # Only files that spell `crate::<module>::` can hold a hit; the awk tracks test regions in them.
+  local -a files=()
+  mapfile -d '' -t files < <(rs_files "$src/base" | xargs -0 rg -l0 "crate::($mods)::" 2>/dev/null | sort -z)
+  [[ ${#files[@]} -gt 0 ]] || return 0
+  awk -v MODS="$mods" -v test="$test" '
+      function scan(line,   m) {
+        if (line ~ /^[ \t]*\/\//) return
         while (match(line, "(^|[^A-Za-z_:])crate::(" MODS ")::")) {
           m = substr(line, RSTART, RLENGTH); sub(/^[^c]*/, "", m)
           print FILENAME ":" FNR " " m
           line = substr(line, RSTART + RLENGTH)
         }
-      }'
+      }
+      FNR == 1 {
+        pending = 0; depth = 0; skip = 0
+        whole = (FILENAME ~ /(^|\/)tests\.rs$/ || FILENAME ~ /\/tests\//)
+      }
+      {
+        t = $0
+        if (whole) { if (test) scan($0); next }
+        if (skip) { depth += gsub(/\{/, "{", t) - gsub(/\}/, "}", t); if (depth <= 0) skip = 0; if (test) scan($0); next }
+        if (pending && $0 ~ /^[ \t]*(pub(\([a-z]+\))?[ \t]+)?mod[ \t]+[A-Za-z_]+[ \t]*\{/) {
+          pending = 0
+          depth = gsub(/\{/, "{", t) - gsub(/\}/, "}", t); skip = (depth > 0)
+          if (test) scan($0)
+          next
+        }
+        if ($0 ~ /^[ \t]*#\[cfg\(test\)\][ \t]*$/) { pending = 1; next }
+        if ($0 ~ /^[ \t]*\/\//) next
+        if (pending && $0 ~ /^[ \t]*$/) next
+        if (pending && $0 ~ /^[ \t]*#/) { if (test) scan($0); next }
+        if (pending) { pending = 0; if (test) scan($0); next }
+        if (!test) scan($0)
+      }' "${files[@]}"
 }
 
 # world_counts SRC: `file count` of `.world` field reads outside SRC/base/, one line per file
@@ -113,21 +143,11 @@ base_paths() {
 # (`Palette::world`, the colour grade render draws world cells with).
 world_counts() {
   local src=$1
-  grep -rH --include='*.rs' '\.world' "$src" 2>/dev/null |
-    awk -v base="$src/base/" '
-      {
-        file = $0
-        sub(/:.*/, "", file)
-        if (index(file, base) == 1) next
-        line = $0
-        sub(/^[^:]*:[0-9]*:/, "", line)
-        while (match(line, /\.world/)) {
-          if (substr(line, RSTART + 6, 1) !~ /[[:alnum:]_(]/) count[file]++
-          line = substr(line, RSTART + 6)
-        }
-      }
-      END { for (f in count) print f, count[f] }' |
-    sort || true
+  # One `file` line per field read (a `.world` followed by a word character or `(` is another
+  # name or a method), tallied per file; base's own reads are not counted.
+  { rg -N --no-ignore --hidden -g '*.rs' -o -r '' --with-filename --field-match-separator '\t' -P '\.world(?![A-Za-z0-9_(])' "$src" 2>/dev/null || true; } |
+    cut -f1 | { rg -vF "$src/base/" || true; } | sort | uniq -c |
+    while read -r n f; do echo "$f $n"; done
 }
 
 # world_uses DIR [ACTUAL_FILE]: DIR/*.tsv (`file count`) against world_counts (or ACTUAL_FILE).
@@ -153,6 +173,77 @@ world_uses() {
   return $rc
 }
 
+
+# orphan_counts SRC: `file count` of what the orphan rule rejects once base's types leave the crate
+# (game-split 13a). Two rules, one output. (1) Orphan impls: counted only in files outside SRC/base/,
+# since an impl inside base is not an orphan: an inherent `impl NAME` where NAME is a base type, or a
+# trait impl `impl TRAIT for NAME` where NAME is a base type and TRAIT is a base type or defined
+# nowhere under SRC (From, Default, serde's). A type the impl's own file declares is local and never
+# counted, even when base declares the same name. (2) Base test paths: base_test_paths' hits, which
+# sit inside base by definition, so they are counted in base files too; they are the rows the
+# contract needs to see.
+orphan_counts() {
+  local src=$1 ast=${AST_GREP:-ast-grep} tmp
+  tmp=$(mktemp -d)
+  # Pass 1: every type declaration under SRC as `file kind name`, with the file's base-ness
+  # decided by its path. A name counts as base only when declared under base (game/src/base before
+  # the lift, game-core/src after it; the two never exist together).
+  local -a roots=("$src"); [[ -d $src/../../game-core/src ]] && roots+=("$src/../../game-core/src")
+  rg -N --no-ignore --hidden -g '*.rs' -o --with-filename --field-match-separator '\t' -r '$1' \
+    '^(?:pub(?:\([a-z]+\))? )?(?:struct|enum|trait|type) ([A-Za-z_][A-Za-z0-9_]*)' "${roots[@]}" 2>/dev/null > "$tmp/decl" || true
+  # Pass 2: ast-grep's impls under SRC as `file kind type trait line`. Inherent: `I`; trait: `T`.
+  {
+    "$ast" run -p 'impl $T { $$$ }' --lang rust "$src" --json=compact 2>/dev/null |
+      jq -r '.[] | [.file, "I", .metaVariables.single.T.text, "", (.range.start.line + 1)] | @tsv'
+    "$ast" run -p 'impl $TR for $T { $$$ }' --lang rust "$src" --json=compact 2>/dev/null |
+      jq -r '.[] | [.file, "T", .metaVariables.single.T.text, .metaVariables.single.TR.text, (.range.start.line + 1)] | @tsv'
+  } > "$tmp/impls"
+  awk -F'\t' -v decl="$tmp/decl" -v base="$src/base/" -v gc="$src/../../game-core/src/" '
+    function bare(s) { sub(/<.*$/, "", s); sub(/^.*::/, "", s); return s }
+    FILENAME == decl {
+      isbase = (index($1, base) == 1 || index($1, gc) == 1)
+      alln[$2] = 1
+      if (isbase) basen[$2] = 1
+      else localn[$1 SUBSEP $2] = 1
+      next
+    }
+    {
+      file = $1
+      if (index(file, base) == 1) next
+      ty = bare($3); tr = bare($4)
+      if (!basen[ty] || localn[file SUBSEP ty]) next
+      if ($2 == "T" && !(basen[tr] || !alln[tr])) next
+      count[file]++
+    }
+    END { for (f in count) print f, count[f] }
+  ' "$tmp/decl" "$tmp/impls" > "$tmp/counts"
+  # The base test paths that name a non-base module count per base file (game-split 13a, 13f).
+  base_test_paths "$src" | awk -F: '{ print $1, 1 }' >> "$tmp/counts"
+  awk '{ n[$1] += $2 } END { for (f in n) print f, n[f] }' "$tmp/counts" | sort
+  rm -rf "$tmp"
+}
+
+# orphans TSV [ACTUAL_FILE]: `file count slice` rows against orphan_counts (or ACTUAL_FILE). A file not
+# listed fails, so does a count above or below its row, and a listed file now at zero.
+orphans() {
+  local tsv=$1 actual=${2:-} f n rc=0
+  declare -A listed now
+  while read -r f n _; do
+    [[ -z $f || $f == \#* ]] && continue
+    listed[$f]=$n
+  done <"$tsv"
+  while read -r f n; do
+    [[ -z $f ]] && continue
+    now[$f]=$n
+    if [[ -z ${listed[$f]:-} ]]; then echo "$f: $n orphan impls or base test paths, in no row of $tsv"; rc=1
+    elif ((n > ${listed[$f]})); then echo "$f: $n orphans, over the ${listed[$f]} in $tsv"; rc=1
+    elif ((n < ${listed[$f]})); then echo "$f: $n orphans, under the ${listed[$f]} in $tsv; lower it"; rc=1; fi
+  done < <(if [[ -n $actual ]]; then cat "$actual"; else orphan_counts game/src; fi)
+  for f in "${!listed[@]}"; do
+    [[ -z ${now[$f]:-} ]] && { echo "$f: no orphans left; delete its line in $tsv"; rc=1; }
+  done
+  return $rc
+}
 
 # core_api EXPECTED [ACTUAL_FILE]: the API snapshot against map.sh's signatures (or ACTUAL_FILE).
 core_api() {
@@ -202,7 +293,7 @@ if [[ ${1:-} == --test ]]; then
   mapfile -t test_crates < <("$0" --crates)
   for c in "${test_crates[@]}"; do
     [ -d "$c/src" ] || continue
-    n=$(find "$c/src" -name '*.rs' -print0 | xargs -0 cat | wc -l | tr -d ' ')
+    n=$(rs_lines "$c/src")
     printf '%s %s\n' "$c" "$n" >>"$UNITS_LINES_FILE"
   done
   for f in scripts/fixtures/units/fail-*.tsv; do
@@ -223,6 +314,11 @@ if [[ ${1:-} == --test ]]; then
     if world_uses "${f%/}" $d/actual.txt >/dev/null 2>&1; then echo "units.sh: $f should fail but passes"; rc=1; fi
   done
   world_uses $d/ok $d/actual.txt >/dev/null 2>&1 || { echo "units.sh: $d/ok should pass but fails"; rc=1; }
+  d=scripts/fixtures/orphans
+  for f in $d/fail-*.tsv; do
+    if orphans "$f" $d/actual.txt >/dev/null 2>&1; then echo "units.sh: $f should fail but passes"; rc=1; fi
+  done
+  orphans $d/ok.tsv $d/actual.txt >/dev/null 2>&1 || { echo "units.sh: $d/ok.tsv should pass but fails"; rc=1; }
   d=scripts/fixtures/base-paths
   [[ -z $(base_paths $d/fail) ]] && { echo "units.sh: $d/fail should fail but passes"; rc=1; }
   [[ -n $(base_paths $d/ok) ]] && { echo "units.sh: $d/ok should pass but fails"; rc=1; }
@@ -239,6 +335,7 @@ fi
 case ${1:-} in
   --crates) awk -F'\t' '!/^#/ && NF { print $2 "\t" NR "\t" $1 }' scripts/units.tsv | sort -n | cut -f3; exit ;;
   --row) awk -F'\t' -v c="${2:-}" '$1 == c { print $2 "\t" $5 }' scripts/units.tsv; exit ;;
+  --orphans) orphan_counts "${2:-game/src}"; exit ;;
 esac
 
 tsv=${1:-scripts/units.tsv}
@@ -274,7 +371,7 @@ for c in "${members[@]}"; do
   if [[ -n ${cached_lines[$c]:-} ]]; then
     n=${cached_lines[$c]}
   else
-    n=$(find "$c/src" -name '*.rs' -print0 | xargs -0 cat | wc -l | tr -d ' ')
+    n=$(rs_lines "$c/src")
   fi
   ((n <= ${max[$c]})) || bad "$c: $n lines under $c/src, over its budget of ${max[$c]} (only the owner raises it)"
 done
@@ -296,6 +393,7 @@ if [[ $tsv == scripts/units.tsv ]]; then
   if [[ -n $out ]]; then echo "base names a top-level module by full path (hoist it into a use):"; echo "$out"; fail=1; fi
   out=$(world_counts game/src)
   if [[ -n $out ]]; then echo "world is named outside base/:"; echo "$out"; fail=1; fi
+  out=$(orphans scripts/orphans.tsv 2>&1) || { echo "$out"; fail=1; }
   out=$(core_api scripts/core-api.txt 2>&1) || { echo "$out"; fail=1; }
 fi
 
