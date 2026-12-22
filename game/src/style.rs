@@ -45,7 +45,7 @@ fn shield_blow(
         && ctx
             .blueprints
             .means()
-            .melee(&ev.verb.how_in(ctx.reads, ctx.blueprints).means);
+            .melee(&crate::strike::how_in(&ev.verb, ctx.reads, ctx.blueprints).means);
     if !melee {
         return ControlFlow::Continue(ev);
     }
@@ -62,7 +62,7 @@ fn shield_blow(
         VerbId(Strike::NAME),
         target,
         On::Creature(attacker),
-        back.how_in(ctx.reads, ctx.blueprints),
+        crate::strike::how_in(&back, ctx.reads, ctx.blueprints),
     );
     if principle(ctx.reads, style, &action, Does::ShieldBlow) {
         ctx.out.react(
@@ -119,7 +119,7 @@ fn riposte(
         && ctx
             .blueprints
             .means()
-            .melee(&ev.verb.how_in(ctx.reads, ctx.blueprints).means);
+            .melee(&crate::strike::how_in(&ev.verb, ctx.reads, ctx.blueprints).means);
     if !melee {
         return ControlFlow::Continue(ev);
     }
@@ -136,7 +136,7 @@ fn riposte(
         VerbId(Strike::NAME),
         target,
         On::Creature(attacker),
-        back.how_in(ctx.reads, ctx.blueprints),
+        crate::strike::how_in(&back, ctx.reads, ctx.blueprints),
     );
     if principle(ctx.reads, style, &action, Does::Riposte) {
         ctx.out.react(Command::Strike(back, None));

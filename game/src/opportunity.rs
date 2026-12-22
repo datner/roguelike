@@ -78,7 +78,7 @@ impl Blow {
             VerbId(Strike::NAME),
             foe,
             On::Creature(mover),
-            strike.how_in(state.reads(), &state.blueprints),
+            crate::strike::how_in(&strike, state.reads(), &state.blueprints),
         );
         Some(Self::Strike(strike, Box::new(action), dice))
     }
@@ -229,7 +229,7 @@ pub(crate) fn opportunists(
                     crate::action::VerbId(crate::strike::Strike::NAME),
                     foe,
                     crate::action::On::Creature(mover),
-                    strike.how_in(world, blueprints),
+                    crate::strike::how_in(&strike, world, blueprints),
                 );
                 crate::style::answers(world, foe, &held, Does::StandsFast)
             };

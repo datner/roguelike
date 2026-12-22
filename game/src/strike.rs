@@ -24,71 +24,70 @@ use crate::skill::{self, Launch, SkillId};
 use crate::spell;
 use crate::state::{GameState, Reads};
 
-impl Strike {
-    /// Its means, reach, skills and what it is done with, from the world
-    /// alone, so a handler building a riposte builds it as the bracket does.
-    /// Its means is what a part it is done with says (`Delivers`: the
-    /// technique, then the launcher, then the weapon), else its kind's own.
-    pub(crate) fn how_in(&self, reads: Reads<'_>, blueprints: &Blueprints) -> How {
-        let means = self.means_in(reads, blueprints);
-        // A means that always lands is a cast: its skills are the spell's,
-        // and it is done with the spell itself.
-        let (skills, with) = if blueprints.means().rolls(&means) {
-            (self.roll_skills(reads, blueprints), self.done_with())
-        } else {
-            (self.cast_skills(reads, blueprints), self.via)
-        };
-        How {
-            means,
-            reach: self.reach,
-            skills,
-            with,
-        }
+/// Its means, reach, skills and what it is done with, from the world
+/// alone, so a handler building a riposte builds it as the bracket does.
+/// Its means is what a part it is done with says (`Delivers`: the
+/// technique, then the launcher, then the weapon), else its kind's own.
+pub(crate) fn how_in(strike: &Strike, reads: Reads<'_>, blueprints: &Blueprints) -> How {
+    let means = means_in(strike, reads, blueprints);
+    // A means that always lands is a cast: its skills are the spell's,
+    // and it is done with the spell itself.
+    let (skills, with) = if blueprints.means().rolls(&means) {
+        (roll_skills(strike, reads, blueprints), done_with(strike))
+    } else {
+        (cast_skills(strike, reads, blueprints), strike.via)
+    };
+    How {
+        means,
+        reach: strike.reach,
+        skills,
+        with,
     }
+}
 
-    fn means_in(&self, reads: Reads<'_>, blueprints: &Blueprints) -> Means {
-        crate::means::of(
-            reads,
-            blueprints,
-            &[self.via, self.launcher(), self.dice.weapon],
-            self.means,
-        )
-    }
+fn means_in(strike: &Strike, reads: Reads<'_>, blueprints: &Blueprints) -> Means {
+    crate::means::of(
+        reads,
+        blueprints,
+        &[strike.via, launcher(strike), strike.dice.weapon],
+        strike.means,
+    )
+}
 
-    /// The launcher it was fired from, if it was a shot.
-    fn launcher(&self) -> Option<Entity> {
-        match self.launch {
-            Some(Launch::Fired(launcher)) => Some(launcher),
-            _ => None,
-        }
+/// The launcher it was fired from, if it was a shot.
+fn launcher(strike: &Strike) -> Option<Entity> {
+    match strike.launch {
+        Some(Launch::Fired(launcher)) => Some(launcher),
+        _ => None,
     }
+}
 
-    /// What a rolling strike is done with: the launcher, else the technique,
-    /// else the weapon.
-    fn done_with(&self) -> Option<Entity> {
-        self.launcher().or(self.via).or(self.dice.weapon)
-    }
+/// What a rolling strike is done with: the launcher, else the technique,
+/// else the weapon.
+fn done_with(strike: &Strike) -> Option<Entity> {
+    launcher(strike).or(strike.via).or(strike.dice.weapon)
+}
 
-    /// The skills a cast's strike names: the spell's.
-    fn cast_skills(&self, reads: Reads<'_>, blueprints: &Blueprints) -> Vec<SkillId> {
-        self.via
-            .map(|spell| skill::cast(reads, blueprints.skills(), spell))
-            .unwrap_or_default()
-    }
+/// The skills a cast's strike names: the spell's.
+fn cast_skills(strike: &Strike, reads: Reads<'_>, blueprints: &Blueprints) -> Vec<SkillId> {
+    strike
+        .via
+        .map(|spell| skill::cast(reads, blueprints.skills(), spell))
+        .unwrap_or_default()
+}
 
-    /// The skills a rolling strike uses: the technique's `uses`, else the
-    /// missile's, else the weapon's.
-    fn roll_skills(&self, reads: Reads<'_>, blueprints: &Blueprints) -> Vec<SkillId> {
-        let uses = self.via.and_then(|technique| {
-            reads
-                .part::<crate::entity::Technique>(technique)
-                .and_then(|technique| technique.uses.clone())
-        });
-        uses.unwrap_or_else(|| match self.launch {
-            Some(launch) => skill::missile(reads, blueprints.skills(), launch, &self.dice),
-            None => skill::melee(reads, blueprints.skills(), self.attacker, &self.dice),
-        })
-    }
+/// The skills a rolling strike uses: the technique's `uses`, else the
+/// missile's, else the weapon's.
+fn roll_skills(strike: &Strike, reads: Reads<'_>, blueprints: &Blueprints) -> Vec<SkillId> {
+    let uses = strike.via.and_then(|technique| {
+        reads
+            .part::<crate::entity::Technique>(technique)
+            .and_then(|technique| technique.uses.clone())
+    });
+    uses.unwrap_or_else(|| match strike.launch {
+        Some(launch) => skill::missile(reads, blueprints.skills(), launch, &strike.dice),
+        None => skill::melee(reads, blueprints.skills(), strike.attacker, &strike.dice),
+    })
 }
 
 /// How far a weapon reaches, in tiles: its `Reaches`, else arm's length.
@@ -133,7 +132,7 @@ impl Rules<Strike> for StrikeRules {
         On::Creature(verb.target)
     }
     fn how(verb: &Strike, state: &GameState) -> How {
-        verb.how_in(state.reads(), &state.blueprints)
+        how_in(verb, state.reads(), &state.blueprints)
     }
     /// A consequence: the bump or technique that struck it has paid.
     fn cost(_verb: &Strike, _state: &GameState) -> Option<i64> {
@@ -181,9 +180,9 @@ impl Rules<Strike> for StrikeRules {
             means.melee(&action.means),
             means.hurt(&action.means),
         );
-        let outcome = verb.land(r, &asked, rolls, melee);
+        let outcome = land(&verb, r, &asked, rolls, melee);
         let crit = if matches!(outcome, Outcome::Hit | Outcome::Graze) {
-            verb.deal(r, odds, outcome, hurt)
+            deal(&verb, r, odds, outcome, hurt)
         } else {
             false
         };
@@ -208,93 +207,97 @@ impl Rules<Strike> for StrikeRules {
     }
 }
 
-impl Strike {
-    /// How it lands: the odds rolled (or a sure hit for a means that does not
-    /// roll), announced and marked, and what a failed blow leaves behind.
-    fn land(&self, r: &mut Resolve<'_>, asked: &Asked<Odds>, rolls: bool, melee: bool) -> Outcome {
-        // A strike whose means does not roll lands without a roll, a line or a
-        // why: a cast says what it did.
-        if !rolls {
-            return Outcome::Hit;
-        }
-        let odds = asked.ask;
-        let why = combat::explain(&odds, &combat::reasons(r.state(), self, asked));
-        let outcome = combat::resolve(&mut r.beside().rngs.combat, &odds);
-        combat::announce(r, self.attacker, self.target, outcome, &why);
-        crate::telling::ledger::blow_resolve(r, self.attacker, self.target, odds.hit_bp, outcome);
-        // A blow turned aside leaves its striker open. Here, not in `announce`:
-        // a shot turned aside costs the archer no footing.
-        if let Outcome::Deflected(_) | Outcome::Blocked(_) = outcome
-            && melee
-        {
-            crate::effect::unbalance_resolve(r, self.attacker);
-        }
-        // A blow that lands is weighed with its damage (`Damage`'s Do); one that
-        // does not is light. A missile has no blow to show.
-        if melee && !matches!(outcome, Outcome::Hit | Outcome::Graze) {
-            fx::strike_resolve(r, self.attacker, self.target, fx::Weight::Light);
-        }
-        // A miss wakes a sleeper too; a hit's damage would anyway.
-        if let Some(command) = crate::sleep::harmed(r.state(), self.target) {
-            r.push(command);
-        }
-        outcome
+/// How it lands: the odds rolled (or a sure hit for a means that does not
+/// roll), announced and marked, and what a failed blow leaves behind.
+fn land(
+    strike: &Strike,
+    r: &mut Resolve<'_>,
+    asked: &Asked<Odds>,
+    rolls: bool,
+    melee: bool,
+) -> Outcome {
+    // A strike whose means does not roll lands without a roll, a line or a
+    // why: a cast says what it did.
+    if !rolls {
+        return Outcome::Hit;
     }
+    let odds = asked.ask;
+    let why = combat::explain(&odds, &combat::reasons(r.state(), strike, asked));
+    let outcome = combat::resolve(&mut r.beside().rngs.combat, &odds);
+    combat::announce(r, strike.attacker, strike.target, outcome, &why);
+    crate::telling::ledger::blow_resolve(r, strike.attacker, strike.target, odds.hit_bp, outcome);
+    // A blow turned aside leaves its striker open. Here, not in `announce`:
+    // a shot turned aside costs the archer no footing.
+    if let Outcome::Deflected(_) | Outcome::Blocked(_) = outcome
+        && melee
+    {
+        crate::effect::unbalance_resolve(r, strike.attacker);
+    }
+    // A blow that lands is weighed with its damage (`Damage`'s Do); one that
+    // does not is light. A missile has no blow to show.
+    if melee && !matches!(outcome, Outcome::Hit | Outcome::Graze) {
+        fx::strike_resolve(r, strike.attacker, strike.target, fx::Weight::Light);
+    }
+    // A miss wakes a sleeper too; a hit's damage would anyway.
+    if let Some(command) = crate::sleep::harmed(r.state(), strike.target) {
+        r.push(command);
+    }
+    outcome
+}
 
-    /// Its damage, if it landed: the dice rolled, a hit's crit and opening
-    /// applied, and the `Damage` pushed with the cause its means leaves.
-    /// Whether the hit was critical.
-    fn deal(&self, r: &mut Resolve<'_>, odds: Odds, outcome: Outcome, hurt: HurtBy) -> bool {
-        let dice = self.dice;
-        let hit = combat::roll_strike(&mut r.beside().rngs.combat, dice);
-        // Only a hit can be critical, and only a chance above zero draws.
-        let crit = outcome == Outcome::Hit
-            && odds.crit_bp > 0
-            && r.beside().rngs.combat.random_range(0..BASIS_POINTS) < u64::from(odds.crit_bp);
-        // Any blow that hits an opening pays into it and spends it, read at
-        // the hit (ADR 0036). An opening is always hit fully, so a graze
-        // here found none.
-        let bonus = (outcome == Outcome::Hit)
-            .then(|| crate::effect::pay_resolve(r, self.target, dice.spends))
-            .flatten();
-        let opened = bonus.is_some();
-        let pct = |pct: u32| i32::try_from(pct).unwrap_or(0);
-        let amount = BlowMods {
-            damage_pct: self.damage_pct
-                + pct(bonus.unwrap_or(0))
-                + if crit { pct(odds.crit_pct) } else { 0 },
-            ..BlowMods::default()
-        }
-        .scale(hit.amount);
-        let graze = outcome == Outcome::Graze;
-        // Missile and spell damage stay untyped for `OnHit`: only a melee
-        // cause fires it. The means says which cause it leaves.
-        let cause = match hurt {
-            HurtBy::Blow => DamageCause::Melee {
-                attacker: self.attacker,
-                types: hit.types,
-                graze,
-                opened,
-            },
-            HurtBy::Spell => DamageCause::Spell {
-                caster: self.attacker,
-                types: hit.types,
-            },
-            HurtBy::Shot => DamageCause::Ranged {
-                attacker: self.attacker,
-                types: hit.types,
-            },
-        };
-        r.push(
-            Damage {
-                target: self.target,
-                amount: if graze { amount / 2 } else { amount },
-                cause,
-            }
-            .into(),
-        );
-        crit
+/// Its damage, if it landed: the dice rolled, a hit's crit and opening
+/// applied, and the `Damage` pushed with the cause its means leaves.
+/// Whether the hit was critical.
+fn deal(strike: &Strike, r: &mut Resolve<'_>, odds: Odds, outcome: Outcome, hurt: HurtBy) -> bool {
+    let dice = strike.dice;
+    let hit = combat::roll_strike(&mut r.beside().rngs.combat, dice);
+    // Only a hit can be critical, and only a chance above zero draws.
+    let crit = outcome == Outcome::Hit
+        && odds.crit_bp > 0
+        && r.beside().rngs.combat.random_range(0..BASIS_POINTS) < u64::from(odds.crit_bp);
+    // Any blow that hits an opening pays into it and spends it, read at
+    // the hit (ADR 0036). An opening is always hit fully, so a graze
+    // here found none.
+    let bonus = (outcome == Outcome::Hit)
+        .then(|| crate::effect::pay_resolve(r, strike.target, dice.spends))
+        .flatten();
+    let opened = bonus.is_some();
+    let pct = |pct: u32| i32::try_from(pct).unwrap_or(0);
+    let amount = BlowMods {
+        damage_pct: strike.damage_pct
+            + pct(bonus.unwrap_or(0))
+            + if crit { pct(odds.crit_pct) } else { 0 },
+        ..BlowMods::default()
     }
+    .scale(hit.amount);
+    let graze = outcome == Outcome::Graze;
+    // Missile and spell damage stay untyped for `OnHit`: only a melee
+    // cause fires it. The means says which cause it leaves.
+    let cause = match hurt {
+        HurtBy::Blow => DamageCause::Melee {
+            attacker: strike.attacker,
+            types: hit.types,
+            graze,
+            opened,
+        },
+        HurtBy::Spell => DamageCause::Spell {
+            caster: strike.attacker,
+            types: hit.types,
+        },
+        HurtBy::Shot => DamageCause::Ranged {
+            attacker: strike.attacker,
+            types: hit.types,
+        },
+    };
+    r.push(
+        Damage {
+            target: strike.target,
+            amount: if graze { amount / 2 } else { amount },
+            cause,
+        }
+        .into(),
+    );
+    crit
 }
 
 /// Runs `strike` through its bracket now, inside the Do of what caused it
