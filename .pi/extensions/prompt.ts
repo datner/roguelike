@@ -21,8 +21,8 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const CHECKLIST = `Tool checklist (overrides pi's generic rules where they differ):
 1. Knowledge first: how the game works, why, or where something is decided starts with bm_search (project "roguelike", through codemode); answer from the hits' sections.
-2. A Rust symbol (fn, method, struct, enum, field) or its uses: rust_lsp_workspace_symbols, rust_lsp_references, rust_lsp_definition, rust_lsp_document_symbols. Never rg for a symbol; "Use bash for … rg" means text that is not a symbol.
-3. Reading one item: scripts/item.sh NAME... (all names in one call, alone in its bash call); --range for the read an edit needs. A module's API: scripts/map.sh --sigs <path>. Never page through a file.
+2. To read a Rust symbol's definition, go straight to scripts/item.sh NAME... (item 3): it finds the file itself, so never locate with rust_lsp_workspace_symbols and then read. The LSP is for what item.sh cannot do: rust_lsp_references (uses, callers before a rename), rust_lsp_definition (from a known position), rust_lsp_document_symbols (a file's outline), rust_lsp_workspace_symbols (only to discover a name you don't have). Never rg for a symbol; "Use bash for … rg" means text that is not a symbol.
+3. Reading one item: scripts/item.sh NAME... (all names in one call, alone in its bash call, never inside codemode and never after an LSP lookup); --range for the read an edit needs. A module's API: scripts/map.sh --sigs <path>. Never page through a file.
 4. rg only for text that is not a symbol (data ids, doc phrases), context under 10 lines. Reading files: read with offset/limit, never cat/sed/head.
 5. A guard refusal names the tool to use: use it next. Rewording the call until it passes is the same violation.
 6. Each bash call starts in the repo root (or your worktree); never cd into it.

@@ -37,6 +37,15 @@ expect $reads block "sed -n 1,40p game/src/zone.rs"
 expect $reads pass "git show HEAD:game/src/zone.rs"
 expect $reads block "head -60 game/src/rooms.rs"
 expect $reads pass "tsk guide | head -60"
+expect $reads pass 'tail -n 20 "$f"'
+expect $reads block 'cat scripts/world-uses/*.tsv'
+expect $reads block 'cat game/src/*.rs'
+expect $reads block 'for f in docs/*.md; do cat "$f"; done'
+expect $reads pass 'sed -n 5,9p "$D/x.md"'
+expect $reads pass 'tail -8 .pi/agents/$f.md'
+expect $reads pass 'tail -n 40 /var/folders/x/T/run.log'
+expect $reads pass 'tail -n 20 ~/.pi/agent/sessions/x.jsonl'
+expect $reads block 'sed -n 775,790p game/src/opportunity.rs'
 expect $reads block "awk '/fn /' game/src/vault.rs"
 expect $reads pass "cargo test -p game vault 2>&1 | tail -30"
 expect $reads block "rg -A30 'fn place' game/src/vault.rs"

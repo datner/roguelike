@@ -9,7 +9,7 @@ Every line here is a rule the owner wrote after a session broke it. Each one say
 - **Read the config before calling something missing.** The owner's setup lives in `~/.config/nix-darwin/home.nix` (agent profiles, the tsk config, shell env), including uncommitted drafts. A gap you report may already be solved there.
 - **Never wrap a tool in a script to get around it.** A `scripts/dispatch.sh` around `tsk dispatch` is a failure, not a fix. If a tool fights the process, say what it lacks and fix its config, or tell the owner the tool is the problem.
 - **Shell calls start in the repo root** (the main checkout, or your worktree). Never `cd` into it.
-- **Use the dedicated tools.** Read files with `read`, never `cat`/`sed`/`head` (the guards refuse them). Symbols come from the LSP (`rust_lsp_*` in codemode, `lsp` for TS). Batch independent lookups in one `codemode` call.
+- **Use the dedicated tools.** Read files with `read`, never `cat`/`sed`/`head` (the guards refuse them). To read a Rust symbol's definition, run `scripts/item.sh NAME...` (it finds the file; never locate it with `rust_lsp_workspace_symbols` and then `read`). Use the LSP (`rust_lsp_*` in codemode, `lsp` for TS) for uses, callers, a file's outline, or a name you don't have yet. Batch independent LSP lookups in one `codemode` call; `item.sh` is a bash call of its own, never inside codemode.
 
 ## Commands
 

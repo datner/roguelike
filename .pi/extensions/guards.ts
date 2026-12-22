@@ -437,7 +437,7 @@ export default function guardsExtension(pi: ExtensionAPI) {
           block: true,
           reason:
             why(
-              "Blocked: a symbol lookup by rg. Use the LSP: rust_lsp_workspace_symbols (where it is defined), rust_lsp_references (its uses), rust_lsp_definition, rust_lsp_document_symbols (a file's items); in codemode they are tools.rust_lsp_*. To read the whole item once located: scripts/item.sh NAME alone in its bash call. rg stays for text that is not a symbol.",
+              "Blocked: a symbol lookup by rg. To read a definition: scripts/item.sh NAME... alone in its bash call (it finds the file; no LSP step first). For uses: rust_lsp_references; for a file's items: rust_lsp_document_symbols; in codemode they are tools.rust_lsp_*. rg stays for text that is not a symbol.",
             ),
         };
       }

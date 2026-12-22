@@ -10,13 +10,15 @@ set -f # words are data, never globs
 [[ $cmd == *'<<'* ]] && cmd=${cmd%%$'\n'*}
 cmd=${cmd//$'\\\n'/ }
 # Quoted strings become one opaque word, so `rg "a|cat b"` doesn't split.
-cmd=$(printf '%s' "$cmd" | sed -E "s/'[^']*'/Q/g; s/\"([^\"\\\\]|\\\\.)*\"/Q/g; s/[0-9]*>&[0-9-]*/ /g")
+# A double-quoted word with an expansion ("$f") is a runtime path: DYN, not Q.
+cmd=$(printf '%s' "$cmd" | sed -E "s/\"[^\"]*[\$\`][^\"]*\"/DYN/g; s/'[^']*'/Q/g; s/\"([^\"\\\\]|\\\\.)*\"/Q/g; s/[0-9]*>&[0-9-]*/ /g")
 for op in '||' '&&' ';' '&' '(' ')' $'\n'; do cmd=${cmd//"$op"/$'\n;\n'}; done
 cmd=${cmd//'|'/$'\n|\n'}
 
 reads_file() {
-  while [[ $1 == [A-Za-z_]*=* ]]; do shift; done
+  while [[ $1 == [A-Za-z_]*=* || $1 == do || $1 == then || $1 == else ]]; do shift; done
   local name=${1##*/} min n=0 a
+  local root=${CLAUDE_PROJECT_DIR:-$PWD}
   # rg with a long context (`-A40`, `-C 60`) is reading the file around a hit.
   if [[ $name == rg ]]; then
     local w next=0
@@ -52,6 +54,14 @@ reads_file() {
     -v | -F) [[ $name == awk ]] && shift ;;
     -?*) ;;
     /dev/* | /tmp/* | /private/tmp/*) ;; # scratch output, not a project file
+    # The guard caps loitering in the repo's code and docs, not tool choice.
+    # Outside the repo (a log under /var/folders, a session file, /nix/store)
+    # is not loitering. A runtime path ("$f", a loop variable) is bounded when
+    # head/tail/sed/awk limit it themselves; cat/less/more/nl are unbounded, so
+    # they still count. A glob inside the repo is a dump of many files: it counts.
+    '~'*) ;;
+    /*) [[ $a == "$root"/* ]] && ((n++)) ;;
+    *'$'* | DYN) [[ $name == cat || $name == less || $name == more || $name == nl ]] && ((n++)) ;;
     *) ((n++)) ;;
     esac
   done
