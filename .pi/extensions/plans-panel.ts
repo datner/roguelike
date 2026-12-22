@@ -10,7 +10,7 @@ import { execFile } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { ExtensionAPI, ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
-import { type Component, type OverlayHandle, type TUI, truncateToWidth } from "@earendil-works/pi-tui";
+import { type Component, type TUI, truncateToWidth } from "@earendil-works/pi-tui";
 
 const execFileAsync = promisify(execFile);
 const PANEL_WIDTH = 58;
@@ -83,7 +83,7 @@ function shortenDrift(line: string): string {
 }
 
 async function loadBoard(cwd: string): Promise<BoardTask[]> {
-  const { stdout } = await execFileAsync("tsk", ["list", "--json"], { cwd, encoding: "utf8" });
+  const { stdout } = await execFileAsync("tsk", ["list", "--json"], { cwd, encoding: "utf8", timeout: 10_000, maxBuffer: 8_000_000 });
   const value: unknown = JSON.parse(stdout);
   if (!Array.isArray(value)) throw new Error("tsk list did not return a JSON array");
   return value as BoardTask[];
@@ -91,7 +91,7 @@ async function loadBoard(cwd: string): Promise<BoardTask[]> {
 
 async function loadDrift(cwd: string): Promise<string[]> {
   const script = path.join(cwd, "scripts", "plans.sh");
-  const { stdout } = await execFileAsync(script, ["--drift"], { cwd, encoding: "utf8" });
+  const { stdout } = await execFileAsync(script, ["--drift"], { cwd, encoding: "utf8", timeout: 10_000, maxBuffer: 8_000_000 });
   return stdout
     .split("\n")
     .map((line) => line.trim())
@@ -198,99 +198,124 @@ class PlansPanel implements Component {
   invalidate(): void {}
 }
 
+/** One open overlay and everything that belongs to it, so closing it releases all of it at once. */
+type Shown = {
+  panel?: PlansPanel;
+  tui?: TUI;
+  done?: (value: void) => void;
+  timer?: ReturnType<typeof setInterval>;
+  refreshing: boolean;
+  /** Set on close: a late factory or handle callback must tear itself down, not revive. */
+  closed: boolean;
+};
+
+/**
+ * Hidden by default; the panel exists only while shown, so otherwise there is no overlay, no timer
+ * and no `tsk`/`plans.sh` child. Hiding closes the overlay for good (the old hidden overlay stayed
+ * in the TUI, and each reload stacked another one plus its timer). Everything hangs on one `Shown`
+ * so a reload or shutdown, even mid-open, leaves nothing behind.
+ */
 export default function plansPanelExtension(pi: ExtensionAPI) {
-  let panel: PlansPanel | undefined;
-  let handle: OverlayHandle | undefined;
-  let tui: TUI | undefined;
-  let finish: ((value: void) => void) | undefined;
-  let refreshTimer: ReturnType<typeof setInterval> | undefined;
-  let refreshing = false;
+  let shown: Shown | undefined;
   let cwd = "";
 
-  async function refresh(): Promise<void> {
-    if (!panel || refreshing) return;
-    refreshing = true;
+  async function refresh(s: Shown): Promise<void> {
+    if (s.closed || s.refreshing) return;
+    s.refreshing = true;
     try {
       const [board, drift] = await Promise.allSettled([loadBoard(cwd), loadDrift(cwd)]);
+      if (s.closed) return;
+      const why = (r: PromiseRejectedResult) => (r.reason instanceof Error ? r.reason.message : String(r.reason));
       const problems: string[] = [];
-      const tasks = board.status === "fulfilled" ? board.value : [];
-      const driftLines = drift.status === "fulfilled" ? drift.value : [];
-      if (board.status === "rejected") problems.push(`board: ${board.reason instanceof Error ? board.reason.message : String(board.reason)}`);
-      if (drift.status === "rejected") problems.push(`drift: ${drift.reason instanceof Error ? drift.reason.message : String(drift.reason)}`);
-      panel.set({ tasks, drift: driftLines, problem: problems.join(" · ") || undefined, loaded: true });
+      if (board.status === "rejected") problems.push(`board: ${why(board)}`);
+      if (drift.status === "rejected") problems.push(`drift: ${why(drift)}`);
+      s.panel?.set({
+        tasks: board.status === "fulfilled" ? board.value : [],
+        drift: drift.status === "fulfilled" ? drift.value : [],
+        problem: problems.join(" · ") || undefined,
+        loaded: true,
+      });
     } finally {
-      refreshing = false;
-      tui?.requestRender();
+      s.refreshing = false;
+      if (!s.closed) s.tui?.requestRender();
     }
   }
 
+  function close() {
+    const s = shown;
+    shown = undefined;
+    if (!s) return;
+    s.closed = true;
+    if (s.timer) clearInterval(s.timer);
+    s.timer = undefined;
+    try {
+      s.done?.();
+    } catch {
+      // The overlay may already be gone with its session.
+    }
+    s.panel = undefined;
+    s.tui = undefined;
+    s.done = undefined;
+  }
+
   function open(ctx: ExtensionContext) {
-    if (handle) return;
+    if (shown) return;
     cwd = ctx.cwd;
-    void ctx.ui.custom<void>(
-      (screen, theme, _keybindings, done) => {
-        tui = screen;
-        finish = done;
-        panel = new PlansPanel(theme);
-        return panel;
-      },
-      {
-        overlay: true,
-        // Not a modal: keys still go to the editor while the panel shows.
-        overlayOptions: {
-          anchor: "top-right",
-          width: PANEL_WIDTH,
-          margin: { top: 1, right: 1 },
-          nonCapturing: true,
-          visible: (termWidth) => termWidth >= MIN_TERMINAL_WIDTH,
+    const s: Shown = { refreshing: false, closed: false };
+    shown = s;
+    ctx.ui
+      .custom<void>(
+        (screen, theme, _keybindings, done) => {
+          s.done = done;
+          // Closed before the factory ran (shutdown mid-open): dismiss at once.
+          if (s.closed) queueMicrotask(() => done());
+          s.tui = screen;
+          s.panel = new PlansPanel(theme);
+          return s.panel;
         },
-        onHandle: (overlay) => {
-          handle = overlay;
-          void refresh();
-          refreshTimer = setInterval(() => {
-            if (handle && !handle.isHidden()) void refresh();
-          }, REFRESH_MS);
-          refreshTimer.unref();
+        {
+          overlay: true,
+          // Not a modal: keys still go to the editor while the panel shows.
+          overlayOptions: {
+            anchor: "top-right",
+            width: PANEL_WIDTH,
+            margin: { top: 1, right: 1 },
+            nonCapturing: true,
+            visible: (termWidth) => termWidth >= MIN_TERMINAL_WIDTH,
+          },
+          onHandle: () => {
+            if (s.closed) return;
+            void refresh(s);
+            s.timer = setInterval(() => void refresh(s), REFRESH_MS);
+            s.timer.unref();
+          },
         },
-      },
-    );
+      )
+      .catch(() => {})
+      .finally(() => {
+        // Closed from outside: forget it so /plans can reopen.
+        if (shown === s) close();
+      });
   }
 
   pi.registerCommand("plans", {
-    description: "Plans panel: /plans [on|off|status] (no argument toggles)",
+    description: "Plans panel (hidden by default): /plans [on|off|status] (no argument toggles)",
     handler: async (args, ctx) => {
       if (!ctx.hasUI) return;
       const arg = args?.trim() ?? "";
-      const shown = handle !== undefined && !handle.isHidden();
       if (arg === "status") {
         ctx.ui.notify(`Plans panel: ${shown ? "shown" : "hidden"}`, "info");
         return;
       }
       const show = arg === "on" ? true : arg === "off" ? false : !shown;
-      if (!handle) {
-        if (show) open(ctx);
-        return;
-      }
-      handle.setHidden(!show);
-      if (show) await refresh();
+      if (show) open(ctx);
+      else close();
     },
   });
 
-  pi.on("session_start", (_event, ctx) => {
-    if (ctx.hasUI) open(ctx);
-  });
-
   pi.on("agent_settled", async () => {
-    if (handle && !handle.isHidden()) await refresh();
+    if (shown) await refresh(shown);
   });
 
-  pi.on("session_shutdown", () => {
-    if (refreshTimer) clearInterval(refreshTimer);
-    refreshTimer = undefined;
-    finish?.();
-    handle = undefined;
-    panel = undefined;
-    tui = undefined;
-    finish = undefined;
-  });
+  pi.on("session_shutdown", close);
 }
