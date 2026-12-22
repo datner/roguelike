@@ -911,7 +911,7 @@ This writes a ratchet like the ones beside it. The matcher is given exactly here
 - **`base_test_paths SRC`** is `base_paths` with the test filter inverted. It prints only the `crate::<module>::` hits that `base_paths` skips: `tests.rs`, `tests/`, `#[cfg(test)]` modules and items. Add `testkit` and `testing` to its module list. Its rows count per file into the same `orphan_counts` output.
 - **`orphans DIR_OR_TSV [ACTUAL_FILE]`** is `world_uses` with the words changed. A file not listed fails, and so does a count above or below its row, or a listed file now at zero.
 - Fixtures follow `scripts/fixtures/world-uses/`: one passing case, plus one failing case each for unlisted, over and under. Add them to `--test`.
-- **Fill `scripts/orphans.tsv`** from `orphan_counts game/src`. The `slice` column: `impl Verb` and their `XRules`-only files take 13b or 13c (13b if no body names a module outside base); `From … for Command` takes 13d; `impl GameState` takes 13e; test rows take 13f; `Strike`, `Dice` and `ExploreItems` take 13c.
+- **Fill `scripts/orphans.tsv`** from `orphan_counts game/src`. The `slice` column: `impl Verb` and their `XRules`-only files take 13b or 13c (13b if no body names a module outside base); `From … for Command` takes 13d; `impl GameState` takes 13e; test rows take 13f; `Strike`, `Dice` and `ExploreItems` take 13c. Constructors and methods that read only base take 13d: `ItemRef` (`view.rs`), `DurationChange` (`effect.rs`) and `Spawn` (`spawn.rs`). `testkit.rs` takes `13d+13f`: 13d closes its `Eat` and `Resist` impls, and 13f closes its `impl Spawn`. A file that needs two slices gets `+`. Answered 2026-12-22: `ItemView` and `opportunity.rs`'s `Blow` are local types, so a row for them is a false positive. The local-name rule must exclude them.
 - **Check against the branch:** `git worktree add /tmp/t95 wip/t95-lift`, then `cargo check -p game --message-format short 2>&1 | rg 'E0116|E0117|E0118|E0119|E0210|E0433|E0425'` there, then `git worktree remove /tmp/t95`. Every orphan error's file must have a non-test row in `orphans.tsv`. Every non-test row's file must have an error.
   - A row with no error: drop its name from base names only if it is defined outside base too and the file imports the outside one.
   - Any other mismatch: block with the list.
@@ -952,14 +952,19 @@ Writes: `game/src/strike.rs`, `game/src/base/strike.rs`, `game/src/assembly/atta
 
 Done when: no `impl Verb`, `impl Strike`, `impl Dice` or `impl ExploreItems` is left outside base; test counts are unchanged; `scripts/check.sh units` passes with `orphans.tsv` lowered; `scripts/check.sh --changed` is green; committed.
 
-### 13d. Conversions and the test verbs into base — open (development)
+### 13d. Conversions, test verbs and plain moves into base — open (development)
 
 Needs: 13c
 
 Scout: `scripts/orphans.tsv`, `wip/t95-lift:game-core/src/froms.rs`, `Command::Eat` in `game/src/base/command/mod.rs:144`
 
-Writes: `game/src/base/command/froms.rs` (new), `game/src/base/command/mod.rs`, the files holding `impl From<_> for Command` outside base, `game/src/base/testkit_verbs.rs` (new, under the same `cfg` as `Command::Eat`), `game/src/testkit.rs`, `scripts/orphans.tsv`
+Writes: `game/src/base/command/froms.rs` (new), `game/src/base/command/mod.rs`, the files holding `impl From<_> for Command` outside base, `game/src/base/testkit_verbs.rs` (new, under the same `cfg` as `Command::Eat`), `game/src/testkit.rs`, `game/src/view.rs`, `game/src/base/view.rs`, `game/src/effect.rs`, `game/src/base/effect.rs`, `game/src/spawn.rs`, `game/src/base/spawn.rs`, `scripts/orphans.tsv`
 
+- **Plain moves:** move these into base beside their types, unchanged:
+  - `impl ItemRef { of, find }` from `view.rs`, which reads only `SpawnSeq` through `Reads`;
+  - `impl DurationChange { apply }` from `effect.rs`, with the arithmetic helper it calls (`scale`);
+  - `impl Spawn { of, blueprint, id, blank, with, at, attached_to, carried_by }` from `spawn.rs`.
+  The modules they leave keep their re-exports. A helper that reads a module outside base is a block.
 - Every `impl From<X> for Command` outside base moves to `base/command/froms.rs`. They are one-line constructors. Take the branch's file as the starting point.
 - `Command` names `crate::testkit::Eat` and `Resist`, so the closed list points into the test support. Their payloads and `impl Verb` move into a base file under the same `cfg` as their variants. `EatRules` and `ResistRules` stay in `testkit.rs`: `ResistRules` reads `effect::BASIS_POINTS`.
 
@@ -996,6 +1001,7 @@ Scout: `scripts/orphans.tsv` (test rows), `scripts/map.sh --sigs game/src/testki
 Writes: the base test modules in `orphans.tsv`, `game/src/base/fixture.rs` (new, `#[cfg(test)]`), `game/src/assembly/tests/` (new files, one per base module whose tests move), `scripts/orphans.tsv`, `scripts/units.tsv` only by lowering
 
 - A base test that plays a game (populate, routing, a `MoveRules` or a system rule) moves out of `base/` to `game/src/assembly/tests/<module>.rs`, unchanged apart from its paths. This is most of `command/tests.rs`, `state/tests.rs` and `turn/tests.rs`, and the content tests in `vault`, `origin`, `discovery`, `hint` and `explain`.
+- `testkit.rs`'s `impl Spawn` (`make`, `weapon`, `hostile`, …, about 145 chained call sites) becomes `pub(crate) trait Kit` in `testkit.rs` with `impl Kit for Spawn`. It is an extension trait on purpose, the case the Shape decision allows: a chain like `.weapon(..).hostile()` reads much worse as nested functions. Call sites gain only `use crate::testkit::Kit`. Its bodies use `Spawn`'s `pub(crate)` builder methods. A body that touches a private field is a block. Lower `testkit.rs`'s row to zero.
 - A base test that needs only data and a bare state uses `base/fixture.rs`. It holds only what those tests call: `testkit::data()`'s loader and a `GameState` from an explicit world over base's primitives. Slice 14 grows this into `game-testkit`, so keep it small and don't copy `Spawn`.
 - Commit per group of files, each lowering `orphans.tsv`. If this goes over the budget, block after a commit with the files left. Afterwards, record the lines left in `base/` (tests included) in Progress, for 13's budget.
 
