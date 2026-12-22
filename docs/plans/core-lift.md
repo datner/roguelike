@@ -3,7 +3,7 @@ permalink: roguelike/plans/core-lift
 title: core-lift
 type: plan
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: core-lift
@@ -45,6 +45,7 @@ Read first: `docs/briefs/system-hierarchy.md` (Compile probe, Open for the desig
 
 - [decision] **Core's test fixtures leave `state::tests` and `command::tests` for `game-core/src/base/fixture.rs`, behind `testing`:** `bare_state`, `bare_state_with`, `bare_state_seeded`, `test_blueprints`, `test_body` and `player_position` (what `game` uses: 56, 37, 8, 27, 1 and 1 sites). The `tests` modules keep only tests.
 - [why] With the feature applied as above, core's lib still fails to build with 24 errors, all in `state/tests.rs`, `command/tests.rs` and `content.rs`. They come from the feature exposing whole test modules that name `testkit`, `assembly`, `phase`, `dungeon`, `camera` and `combat`. The fixtures need none of those, so they can be split off.
+- [decision] **Correction (T150's block):** four of the six do need `game`. `bare_state_with` and `bare_state_seeded` (so `bare_state`) call `start::with_map` (`game/src/start.rs:179`), and `test_blueprints` calls `phase::with_phases`, `dungeon::with_dungeons`, `phase::tests::test_phases` and `skill::tests::book`; none of `start`, `phase`, `dungeon` or `skill` is in `core.txt`. So core's `fixture.rs` holds only `test_body` and `player_position`. `bare_state`, `bare_state_with`, `bare_state_seeded` and `test_blueprints` go to `game/src/testkit.rs` beside `Kit`, and a core test that uses one of them is a test that plays a game: it moves to `assembly/tests/` under the next decision. `core.txt` and the core budget don't change.
 - [decision] **`testkit.rs` stays in `game` as `#[cfg(test)]`. Its `impl Spawn` becomes `pub(crate) trait Kit` with `impl Kit for Spawn`, and its callers `use crate::testkit::Kit`.** There is no `game-testkit` crate in this plan.
 - [why] About 290 of `game`'s test errors are `Spawn` methods (`health` 98, `make` 72, `item` 69, `spell` 20, `equipped_on` 16, `hostile` 8, `look` 7), an inherent impl on a core type. Kit's methods name game's systems (health, spell, equipment), so it can't sit in core. A shared testkit crate is a question for the first system crate's probe, which will show what its tests need.
 - [decision] **A core test that plays a game (it names `testkit`, `assembly`, `light`, `camera`, `ai`, `phase`, `dungeon`, `camp`, `vault`, `combat` or a start) moves to `game/src/assembly/tests/<module>.rs`, changed only in its paths. A core test that needs data and a bare state uses `fixture.rs`.**
@@ -161,7 +162,7 @@ Scout: `scripts/probe.sh core --list path core-tests`, `scripts/probe.sh core --
 
 Writes: `game/src/base/fixture.rs` (new), `game/src/base/mod.rs`, `game/src/base/state/tests.rs`, `game/src/base/command/tests.rs`, `game/src/base/turn/tests.rs`, the core files whose tests move, `game/src/assembly/tests/` (new), `game/src/assembly/mod.rs`, `game/src/testkit.rs`, `game/src/base/testkit_verbs.rs`, `game/src/base/command/mod.rs`, `game/src/assembly/route.rs`, `game/Cargo.toml`, `scripts/core.txt` (adds `base/fixture.rs` and the three `tests.rs`), every test file that needs `use crate::testkit::Kit`
 
-- Move the six fixtures into `fixture.rs` and gate core's non-`mod tests` `cfg(test)` items with `testing` (Decisions, Where test support lives). Add the `testing` feature wiring to `game`, and point the 130 or so `state::tests::` uses at `fixture`.
+- Move `test_body` and `player_position` into `fixture.rs`, and `bare_state`, `bare_state_with`, `bare_state_seeded` and `test_blueprints` into `testkit.rs` (Decisions, the correction), and gate core's non-`mod tests` `cfg(test)` items with `testing` (Decisions, Where test support lives). Add the `testing` feature wiring to `game`, and point the 130 or so `state::tests::` uses at `fixture` or `testkit`.
 - Move each core test that plays a game to `assembly/tests/<module>.rs`, and fix the private `Move`, `Wait` and `Attack` imports by path.
 - Turn `impl Spawn` into `Kit`. Make `Eat` and `Resist` unconditional, with their arms.
 - Commit per group of files. If you run over budget, block after a commit, with the probe output.
