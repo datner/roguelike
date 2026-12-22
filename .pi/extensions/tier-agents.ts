@@ -197,6 +197,10 @@ export default function (pi: ExtensionAPI) {
 					setup: async (sessionManager) => {
 						sessionManager.appendModelChange(model.provider, model.id);
 						sessionManager.appendThinkingLevelChange(config.thinking);
+						// /complaint reads this to tell its reviewer which plan and slice this session works on.
+						if (target.plan) {
+							sessionManager.appendCustomEntry("work-target", { tier, plan: target.plan, slice: target.slice });
+						}
 					},
 					withSession: async (replacementCtx) => {
 						await replacementCtx.sendUserMessage(kickoff);
