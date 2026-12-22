@@ -3,6 +3,7 @@
 
 use hecs::Entity;
 
+use crate::base::action::Verb;
 use crate::base::entity::Position;
 use crate::base::state::GameState;
 
@@ -19,6 +20,45 @@ pub(crate) struct Throw {
     pub actor: Entity,
     pub item: Entity,
     pub at: (i32, i32),
+}
+
+impl Verb for Throw {
+    const NAME: &'static str = "Throw";
+    type Ask = ();
+    type Result = ();
+
+    fn actor(&self) -> Entity {
+        self.actor
+    }
+
+    fn participants(&self) -> [Option<Entity>; 2] {
+        [Some(self.actor), Some(self.item)]
+    }
+}
+
+impl Verb for Fire {
+    const NAME: &'static str = "Fire";
+    type Ask = ();
+    type Result = ();
+
+    fn actor(&self) -> Entity {
+        self.actor
+    }
+}
+
+impl Verb for Land {
+    const NAME: &'static str = "Land";
+    type Ask = ();
+    type Result = ();
+
+    fn actor(&self) -> Entity {
+        self.shooter
+    }
+
+    /// Only the missile: it lands even if the shooter died on the way.
+    fn participants(&self) -> [Option<Entity>; 2] {
+        [Some(self.missile), None]
+    }
 }
 
 /// `actor` shoots the launcher it wields at the tile `at`, with the nocked

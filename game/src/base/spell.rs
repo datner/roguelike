@@ -22,6 +22,20 @@ pub(crate) fn occupied(reads: Reads<'_>, tile: (i32, i32)) -> bool {
         })
 }
 
+impl Verb for Cast {
+    const NAME: &'static str = "Cast";
+    type Ask = Casting;
+    type Result = ();
+
+    fn actor(&self) -> Entity {
+        self.actor
+    }
+
+    fn participants(&self) -> [Option<Entity>; 2] {
+        [Some(self.actor), Some(self.spell)]
+    }
+}
+
 /// What a cast costs, set in its Consider by the discipline that claimed it,
 /// and taken by `Pay`'s Do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

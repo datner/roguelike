@@ -6,7 +6,7 @@
 
 use hecs::Entity;
 
-use crate::action::{Action, Asked, On, Rules, Verb};
+use crate::action::{Action, Asked, On, Rules};
 use crate::base::resolve::{Mutate, Resolve};
 use crate::command::{Command, DamageCause};
 use crate::entity::{Armor, DamageTypes, Health, Ripples};
@@ -16,29 +16,6 @@ use crate::reason::ReasonId;
 use crate::state::{GameState, Source};
 
 pub(crate) use crate::base::damage::{Damage, Taken};
-
-impl Verb for Damage {
-    const NAME: &'static str = "Damage";
-    type Ask = Taken;
-    /// The damage dealt, after armor.
-    type Result = i32;
-
-    /// Whoever did it. A fall has none, so the victim: it is its own.
-    fn actor(&self) -> Entity {
-        match self.cause {
-            DamageCause::Melee { attacker, .. } | DamageCause::Ranged { attacker, .. } => attacker,
-            DamageCause::Spell { caster, .. } => caster,
-            DamageCause::Effect { effect } => effect,
-            DamageCause::Fall => self.target,
-        }
-    }
-
-    /// Only the victim: a blow lands whether or not its giver still lives, and
-    /// an effect's own entity may be gone.
-    fn participants(&self) -> [Option<Entity>; 2] {
-        [Some(self.target), None]
-    }
-}
 
 /// `Damage`'s rules: everything but the Do is the verb's own.
 pub(crate) struct DamageRules;

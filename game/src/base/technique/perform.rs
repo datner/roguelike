@@ -16,6 +16,20 @@ pub(crate) struct Perform {
     pub at: (i32, i32),
 }
 
+impl crate::base::action::Verb for Perform {
+    const NAME: &'static str = "Perform";
+    type Ask = ();
+    type Result = ();
+
+    fn actor(&self) -> Entity {
+        self.actor
+    }
+
+    fn participants(&self) -> [Option<Entity>; 2] {
+        [Some(self.actor), Some(self.technique)]
+    }
+}
+
 impl From<Perform> for Command {
     fn from(verb: Perform) -> Self {
         Command::Perform(verb, None)

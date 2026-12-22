@@ -5,7 +5,7 @@
 use hecs::Entity;
 use rand::RngExt;
 
-use crate::action::{Action, Asked, Exit, How, On, Reach, Rules, Verb, rules_with_act};
+use crate::action::{Action, Asked, Exit, How, On, Reach, Rules, rules_with_act};
 use crate::ammo;
 use crate::base::resolve::{Mutate, Resolve};
 use crate::cell::Rgb;
@@ -517,21 +517,6 @@ pub(crate) fn launch(r: &mut Resolve<'_>, actor: Entity, ready: Ready, at: (i32,
     );
 }
 
-impl Verb for Land {
-    const NAME: &'static str = "Land";
-    type Ask = ();
-    type Result = ();
-
-    fn actor(&self) -> Entity {
-        self.shooter
-    }
-
-    /// Only the missile: it lands even if the shooter died on the way.
-    fn participants(&self) -> [Option<Entity>; 2] {
-        [Some(self.missile), None]
-    }
-}
-
 /// `Land`'s rules: the Consider is the verb's own, the Do is here.
 pub(crate) struct LandRules;
 
@@ -645,33 +630,9 @@ fn shot_skills(state: &GameState, ready: Option<Ready>) -> Vec<crate::skill::Ski
 
 pub(crate) use crate::base::ranged::{Fire, Land, Throw};
 
-impl Verb for Throw {
-    const NAME: &'static str = "Throw";
-    type Ask = ();
-    type Result = ();
-
-    fn actor(&self) -> Entity {
-        self.actor
-    }
-
-    fn participants(&self) -> [Option<Entity>; 2] {
-        [Some(self.actor), Some(self.item)]
-    }
-}
-
 impl From<Throw> for Command {
     fn from(verb: Throw) -> Self {
         Command::Throw(verb, None)
-    }
-}
-
-impl Verb for Fire {
-    const NAME: &'static str = "Fire";
-    type Ask = ();
-    type Result = ();
-
-    fn actor(&self) -> Entity {
-        self.actor
     }
 }
 

@@ -4,10 +4,12 @@
 //! `Consider<Cast>`, and `Pay` takes that price, so a discipline is a part
 //! with a handler and `cast` never learns which resources exist.
 
-use hecs::Entity;
 use rand::RngExt;
 
-use crate::action::{Action, Asked, How, On, Reach, Rules, Verb};
+#[cfg(test)]
+use hecs::Entity;
+
+use crate::action::{Action, Asked, How, On, Reach, Rules};
 use crate::base::resolve::Resolve;
 use crate::cell::Rgb;
 use crate::command::{Command, DamageCause};
@@ -96,20 +98,6 @@ pub(crate) struct Mastery {
 fn reason(ctx: &Ctx<'_>, name: &str) -> ReasonId {
     let reasons = ctx.blueprints.reasons();
     reasons.id(name).unwrap_or_else(|| reasons.exhausted())
-}
-
-impl Verb for Cast {
-    const NAME: &'static str = "Cast";
-    type Ask = Casting;
-    type Result = ();
-
-    fn actor(&self) -> Entity {
-        self.actor
-    }
-
-    fn participants(&self) -> [Option<Entity>; 2] {
-        [Some(self.actor), Some(self.spell)]
-    }
 }
 
 /// `Cast`'s rules: the Consider is the verb's own, the Do is here.

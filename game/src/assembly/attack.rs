@@ -1,6 +1,6 @@
 use hecs::Entity;
 
-use crate::action::{Action, Asked, Cause, How, On, Reach, Rules, Verb};
+use crate::action::{Action, Asked, Cause, How, On, Reach, Rules};
 use crate::base::resolve::Resolve;
 use crate::combat;
 use crate::entity::{Hits, Strikes, Weapon};
@@ -14,20 +14,6 @@ use crate::verbs::Ride;
 use crate::command::Command;
 
 pub(crate) use crate::base::attack::Attack;
-
-impl Verb for Attack {
-    const NAME: &'static str = "Attack";
-    type Ask = ();
-    type Result = ();
-
-    fn actor(&self) -> Entity {
-        self.attacker
-    }
-
-    fn participants(&self) -> [Option<Entity>; 2] {
-        [Some(self.attacker), Some(self.target)]
-    }
-}
 
 pub(crate) struct AttackRules;
 

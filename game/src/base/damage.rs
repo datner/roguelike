@@ -4,6 +4,7 @@
 
 use hecs::Entity;
 
+use crate::base::action::Verb;
 use crate::base::command::DamageCause;
 use crate::base::damage_type::{Armor, DamageTypes};
 
@@ -24,6 +25,29 @@ pub(crate) struct Taken {
     pub amount: i32,
     pub armor: Armor,
     pub types: DamageTypes,
+}
+
+impl Verb for Damage {
+    const NAME: &'static str = "Damage";
+    type Ask = Taken;
+    /// The damage dealt, after armor.
+    type Result = i32;
+
+    /// Whoever did it. A fall has none, so the victim: it is its own.
+    fn actor(&self) -> Entity {
+        match self.cause {
+            DamageCause::Melee { attacker, .. } | DamageCause::Ranged { attacker, .. } => attacker,
+            DamageCause::Spell { caster, .. } => caster,
+            DamageCause::Effect { effect } => effect,
+            DamageCause::Fall => self.target,
+        }
+    }
+
+    /// Only the victim: a blow lands whether or not its giver still lives, and
+    /// an effect's own entity may be gone.
+    fn participants(&self) -> [Option<Entity>; 2] {
+        [Some(self.target), None]
+    }
 }
 
 impl Taken {

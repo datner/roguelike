@@ -3,7 +3,7 @@
 
 use hecs::Entity;
 
-use crate::action::{Action, Asked, Cause, How, On, Reach, Rules, Verb};
+use crate::action::{Action, Asked, Cause, How, On, Reach, Rules};
 use crate::base::reason::ReasonId;
 use crate::base::reasons as reason;
 use crate::base::resolve::{Mutate, Resolve};
@@ -19,20 +19,6 @@ use crate::verbs::Ride;
 use super::aim::{fired, footprint, refusal};
 use super::ready::{inspect, ready};
 use super::{Perform, Refusal, close_chain_resolve, name, stamina, steps_of};
-
-impl Verb for Perform {
-    const NAME: &'static str = "Perform";
-    type Ask = ();
-    type Result = ();
-
-    fn actor(&self) -> Entity {
-        self.actor
-    }
-
-    fn participants(&self) -> [Option<Entity>; 2] {
-        [Some(self.actor), Some(self.technique)]
-    }
-}
 
 /// `Perform`'s rules (game-split 8e): the Do over `Resolve`; the rest stay the verb's own, which
 /// `preview` and `ai` still read.
