@@ -3,7 +3,7 @@ title: core-free
 permalink: roguelike/plans/core-free
 type: plan
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: core-free
