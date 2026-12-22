@@ -85,51 +85,6 @@ pub(crate) fn invent_resolve(r: &mut Resolve<'_>, learner: Entity) {
     }
 }
 
-/// Each followed style whose skill has reached the level of one of its
-/// inventions teaches it, unless `learner` knows it already (ADR 0024).
-/// Called only from `skill::train`, after a use with stakes.
-#[cfg(test)]
-pub(crate) fn invent(state: &mut GameState, learner: Entity) {
-    let inventions: Vec<(String, BlueprintId)> = followed(state.reads(), learner)
-        .into_iter()
-        .filter_map(|thing| {
-            let style = state.part::<Style>(thing)?;
-            let level = skill::level(skill::xp(state.reads(), learner, style.skill));
-            let name = state
-                .part::<crate::base::components::Name>(thing)
-                .map_or_else(|| "your style".to_string(), |name| name.0.clone());
-            Some(
-                style
-                    .invents
-                    .iter()
-                    .filter(|&&(at, _)| level >= at)
-                    .map(|&(_, id)| (name.clone(), id))
-                    .collect::<Vec<_>>(),
-            )
-        })
-        .flatten()
-        .collect();
-    for (style, id) in inventions {
-        let Some(noun) = state.blueprints.by_id(id).and_then(|bp| bp.noun()) else {
-            continue;
-        };
-        let noun = noun.to_string();
-        if crate::base::technique::knows(state.reads(), learner, &noun)
-            || state.spawn(Spawn::id(id).attached_to(learner)).is_err()
-        {
-            continue;
-        }
-        let whom = Subject::of(state.reads(), learner);
-        state.log.push_kind(
-            capitalize(&format!(
-                "{style} teaches {} something new: the {noun}.",
-                whom.noun()
-            )),
-            crate::base::state::LineKind::Growth,
-        );
-    }
-}
-
 /// The next techniques `creature`'s followed styles would invent, within
 /// `NEAR` levels: (the style's skill, its level now, the technique's
 /// blueprint and noun).

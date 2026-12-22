@@ -10,7 +10,7 @@ use crate::time;
 use crate::{health, laid, rest};
 
 use super::movement::find_items;
-use crate::base::command::bracket::{self, Routing, bookkeeping};
+use crate::base::command::bracket::{self, Hooks, Routing, bookkeeping};
 use crate::command::Command;
 
 pub(crate) const ROUTING: Routing = Routing {
@@ -19,6 +19,15 @@ pub(crate) const ROUTING: Routing = Routing {
     starts,
     started,
     odds: crate::spark::odds,
+    hooks: Hooks {
+        following: crate::base::style::following,
+        thriving: crate::base::style::thriving,
+        invent: crate::base::style::invent_resolve,
+        inspire: crate::base::discovery::inspire_resolve,
+        attuning: crate::base::phase::attuning,
+        unmet: crate::base::style::unmet_followed,
+        style_unmet: crate::style::style_unmet,
+    },
 };
 
 /// The bundles a spawned thing's parts' owners build, and the tick the last

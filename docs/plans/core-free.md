@@ -103,7 +103,7 @@ Writes: `game/src/base/telling/record.rs` (new), `game/src/base/telling/mod.rs`,
 
 Done when: `scripts/systems.py --core` lists no use from `base/entity.rs`, `base/save.rs` or `base/view.rs`, a save written before the slice loads after it (`cargo test -p game save` passes), `cargo test -p game` passes, the check is green, the slice is marked done and committed.
 
-### 4. Growth and equipping call through hooks — open (development)
+### 4. Growth and equipping call through hooks — done (development)
 
 Needs: 3
 Task: T140
@@ -112,7 +112,7 @@ Writes: `game/src/base/command/bracket.rs`, `game/src/base/skill_book.rs`, `game
 
 - Add to `base/command/bracket.rs`, beside `Routing`, a `pub struct Hooks`: one `pub` field per call the Scout's `rg` finds in `skill_book.rs`, `turn.rs` and `equipment.rs` into style, phase, discovery and hint. Each field is a plain `fn` with the called function's exact signature, named after it (`following`, `thriving`, `invent`, `attuning`, `inspire`, `style_unmet`). Give `Routing` a `pub hooks: Hooks` field.
 - `equipment.rs`'s hint call and its `style::unmet_followed` call are one reaction: make them one hook, `style_unmet`, whose function lives in `style.rs` and does both, unchanged.
-- Replace each call site with the hook through what the site already holds: `state.routing.hooks`, or `r.state().routing.hooks` inside an applier. If a site holds neither (`Reads` only), pass `&Hooks` down from its nearest caller that does, and list that in the hand-back.
+- Replace each call site with the hook through what the site already holds: `state.routing.hooks`, or `r.state().routing.hooks` inside an applier. If a site holds neither (`Reads` only), take the function as a parameter from its caller, and list that in the hand-back: `Action::of` gains a `following` parameter of the hook's type, which `turn.rs`'s own callers fill from `state.routing.hooks.following` and callers outside the core (`style.rs`, `opportunity.rs`) fill with `crate::style::following`. `Ctx` gains nothing.
 - Fill `Hooks` in the assembly's `ROUTING` (`assembly/route.rs`) with the existing functions, and in any test constructor of `Routing` the Scout finds.
   Why: Decisions, hooks. The call happens at the same point, so the order of resolution doesn't change.
 

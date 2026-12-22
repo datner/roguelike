@@ -79,6 +79,7 @@ impl Blow {
             foe,
             On::Creature(mover),
             crate::strike::how_in(&strike, state.reads(), &state.blueprints),
+            crate::style::following,
         );
         Some(Self::Strike(strike, Box::new(action), dice))
     }
@@ -230,6 +231,7 @@ pub(crate) fn opportunists(
                     foe,
                     crate::action::On::Creature(mover),
                     crate::strike::how_in(&strike, world, blueprints),
+                    crate::style::following,
                 );
                 crate::style::answers(world, foe, &held, Does::StandsFast)
             };

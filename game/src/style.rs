@@ -24,6 +24,24 @@ pub(crate) fn register(registry: &mut EventRegistry) {
     registry.on(prio::SHIELD_BLOW, Side::On, shield_blow);
 }
 
+/// Tells the player, once, when a change of grip left a followed style unmet that `before`
+/// (from `unmet_followed`) had met: the hint, kept so it shows once.
+pub(crate) fn style_unmet(
+    r: &mut crate::base::resolve::Resolve<'_>,
+    actor: Entity,
+    before: &[Entity],
+) {
+    if actor == r.state().player
+        && unmet_followed(r.state(), actor)
+            .iter()
+            .any(|style| !before.contains(style))
+    {
+        let fresh = crate::base::hint::fresh(r.state(), crate::base::hint::Trigger::StyleUnmet);
+        let beside = r.beside();
+        crate::base::hint::keep(beside.log, beside.kept, fresh);
+    }
+}
+
 /// The defender's followed style, at a high enough level, shoves the striker
 /// back a tile after it blocks a melee blow (`Done<Strike>`, heard at the
 /// defender): the *schiltslac*, to blocking what Riposte is to the perfect
@@ -63,6 +81,7 @@ fn shield_blow(
         target,
         On::Creature(attacker),
         crate::strike::how_in(&back, ctx.reads, ctx.blueprints),
+        following,
     );
     if principle(ctx.reads, style, &action, Does::ShieldBlow) {
         ctx.out.react(
@@ -137,6 +156,7 @@ fn riposte(
         target,
         On::Creature(attacker),
         crate::strike::how_in(&back, ctx.reads, ctx.blueprints),
+        following,
     );
     if principle(ctx.reads, style, &action, Does::Riposte) {
         ctx.out.react(Command::Strike(back, None));

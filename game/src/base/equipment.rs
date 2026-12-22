@@ -119,15 +119,7 @@ fn plan(
 /// Tells the player, once, when a change of grip left a followed style unmet
 /// that `before` (from `style::unmet_followed`) had met.
 fn warn_unmet(r: &mut Resolve<'_>, actor: Entity, before: &[Entity]) {
-    if actor == r.state().player
-        && crate::base::style::unmet_followed(r.state(), actor)
-            .iter()
-            .any(|style| !before.contains(style))
-    {
-        let fresh = crate::base::hint::fresh(r.state(), crate::base::hint::Trigger::StyleUnmet);
-        let beside = r.beside();
-        crate::base::hint::keep(beside.log, beside.kept, fresh);
-    }
+    (r.state().routing.hooks.style_unmet)(r, actor, before);
 }
 
 /// What `wear` changed: the body part the item went on and the item it pushed off it.
@@ -185,7 +177,7 @@ fn tell_unequipped(r: &mut Resolve<'_>, actor: Entity, item: Entity) {
 }
 
 rules_with_act!(EquipRules for Equip, |v, r, _action| {
-    let before = crate::base::style::unmet_followed(r.state(), v.actor);
+    let before = (r.state().routing.hooks.unmet)(r.state(), v.actor);
     let worn = match wear(r, v.actor, v.item, v.part) {
         Ok(worn) => worn,
         Err(message) => {
@@ -209,7 +201,7 @@ rules_with_act!(EquipRules for Equip, |v, r, _action| {
 });
 
 rules_with_act!(UnequipRules for Unequip, |v, r, _action| {
-    let before = crate::base::style::unmet_followed(r.state(), v.actor);
+    let before = (r.state().routing.hooks.unmet)(r.state(), v.actor);
     match take_off(r, v.actor, v.item) {
         Ok(()) => tell_unequipped(r, v.actor, v.item),
         Err(message) => r.beside().log.push(message),

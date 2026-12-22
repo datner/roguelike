@@ -476,25 +476,16 @@ pub(crate) fn train_resolve(
     {
         return;
     }
+    let hooks = r.state().routing.hooks;
     let mut skills = skills.to_vec();
-    skills.extend(crate::base::style::following(
-        r.reads(),
-        r.skills(),
-        learner,
-        &skills,
-    ));
+    skills.extend((hooks.following)(r.reads(), r.skills(), learner, &skills));
     skills.sort();
     skills.dedup();
     let thriving: Vec<(SkillId, u32)> = skills
         .iter()
-        .map(|&skill| {
-            (
-                skill,
-                crate::base::style::thriving(r.state(), learner, skill),
-            )
-        })
+        .map(|&skill| (skill, (hooks.thriving)(r.state(), learner, skill)))
         .collect();
-    let attunement = crate::base::phase::attuning(r.state());
+    let attunement = (hooks.attuning)(r.state());
     let mut defs: Vec<(SkillId, String, u32)> = skills
         .iter()
         .filter_map(|&skill| {
@@ -514,8 +505,8 @@ pub(crate) fn train_resolve(
     // Only uses with stakes reach here, so only they charge a spark or
     // invent or inspire.
     charge_resolve(r, learner, &gains);
-    crate::base::style::invent_resolve(r, learner);
-    crate::base::discovery::inspire_resolve(r, learner);
+    (hooks.invent)(r, learner);
+    (hooks.inspire)(r, learner);
 }
 
 /// `learner` used `skills` against `subject`: each gains `base` XP, less the
@@ -536,8 +527,9 @@ pub(crate) fn train(
     // Only uses with stakes reach here, so only they charge a spark or
     // invent or inspire.
     charge(state, learner, &gains);
-    crate::base::style::invent(state, learner);
-    crate::base::discovery::inspire(state, learner);
+    let hooks = state.routing.hooks;
+    (hooks.invent)(&mut Resolve::new(state), learner);
+    (hooks.inspire)(&mut Resolve::new(state), learner);
 }
 
 /// `train` without its moment of inspiration: a use that counts, decaying
@@ -557,18 +549,14 @@ pub(crate) fn grow(
     }
     // A followed style trains along with any use that follows it.
     let mut skills = skills.to_vec();
+    let hooks = state.routing.hooks;
     let book = state.blueprints.skills();
-    skills.extend(crate::base::style::following(
-        state.reads(),
-        book,
-        learner,
-        &skills,
-    ));
+    skills.extend((hooks.following)(state.reads(), book, learner, &skills));
     skills.sort();
     skills.dedup();
     let thriving: Vec<(SkillId, u32)> = skills
         .iter()
-        .map(|&skill| (skill, crate::base::style::thriving(state, learner, skill)))
+        .map(|&skill| (skill, (hooks.thriving)(state, learner, skill)))
         .collect();
     let kind = state
         .part::<Name>(subject)
@@ -593,7 +581,7 @@ pub(crate) fn grow(
     // The dive's phase attunes every use (docs/plans/phases.md), a share of
     // it: it rides along with everything, so at full XP it would outgrow
     // the skills that earned it.
-    if let Some(attunement) = crate::base::phase::attuning(state) {
+    if let Some(attunement) = (hooks.attuning)(state) {
         gains.push((attunement, base / ATTUNE_SHARE));
     }
     gain(state, learner, &gains);
@@ -612,23 +600,14 @@ pub(crate) fn grow_resolve(
         return Vec::new();
     }
     let mut skills = skills.to_vec();
+    let hooks = r.state().routing.hooks;
     let book = r.state().blueprints.skills().clone();
-    skills.extend(crate::base::style::following(
-        r.reads(),
-        &book,
-        learner,
-        &skills,
-    ));
+    skills.extend((hooks.following)(r.reads(), &book, learner, &skills));
     skills.sort();
     skills.dedup();
     let thriving: Vec<(SkillId, u32)> = skills
         .iter()
-        .map(|&skill| {
-            (
-                skill,
-                crate::base::style::thriving(r.state(), learner, skill),
-            )
-        })
+        .map(|&skill| (skill, (hooks.thriving)(r.state(), learner, skill)))
         .collect();
     let kind = r
         .state()
@@ -652,7 +631,7 @@ pub(crate) fn grow_resolve(
         }
         r.give(learner, familiarity);
     }
-    if let Some(attunement) = crate::base::phase::attuning(r.state()) {
+    if let Some(attunement) = (hooks.attuning)(r.state()) {
         gains.push((attunement, base / ATTUNE_SHARE));
     }
     let player = r.state().player;

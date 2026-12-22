@@ -57,7 +57,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/cell.rs` (~100) — The rendering seam's output (ADR 0001): one glyph and its colours per screen cell.
 - [module] `game/src/base/climb.rs` (~100) — The climb payload. The rules that refuse and resolve the climb stay in `climb`, which re-exports this.
 - [module] `game/src/base/combat.rs` (~100) — The path is kept for callers; the vocabulary lives in `blow`.
-- [module] `game/src/base/command/bracket.rs` (~500) — The bracket (ADR 0037) and the drain. The match from `Command` to its verb's rules is the assembly's and arrives as a `Routing` (game-split, Cutting the giant).
+- [module] `game/src/base/command/bracket.rs` (~600) — The bracket (ADR 0037) and the drain. The match from `Command` to its verb's rules is the assembly's and arrives as a `Routing` (game-split, Cutting the giant).
 - [module] `game/src/base/command/froms.rs` (~100) — Each verb payload's one conversion into `Command`. They live beside `Command` (the orphan rule keeps them in the crate that owns it) and are one-line constructors: a verb pushed bare has no cause yet.
 - [module] `game/src/base/command/mod.rs` (~300) — `Command` and `apply_commands`: the only place the world is mutated during play (ADR 0002).
 - [module] `game/src/base/command/tests.rs` (~1100) — (no module doc).
@@ -119,7 +119,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/state/read.rs` (~100) — Reading parts (docs/plans/game-split.md, Part access): one entity asked for typed parts.
 - [module] `game/src/base/state/tests.rs` (~1000) — (no module doc).
 - [module] `game/src/base/strike.rs` (~100) — What a strike carries and reports, as a value. The blow's rules stay in `strike`, which re-exports this.
-- [module] `game/src/base/style.rs` (~500) — Styles (ADR 0019): practices a creature discovers and follows. A style grows by uses that follow it; its principles switch on at levels of its skill, so a fresh style changes nothing. Known styles are carried and inert; the followed one is attached.
+- [module] `game/src/base/style.rs` (~400) — Styles (ADR 0019): practices a creature discovers and follows. A style grows by uses that follow it; its principles switch on at levels of its skill, so a fresh style changes nothing. Known styles are carried and inert; the followed one is attached.
 - [module] `game/src/base/style_def.rs` (~100) — A style as written in RON and saves (ADR 0019): skills by name. Resolving it to a `Style` and naming one back are here with the data; the rules over styles stay in `style`, which re-exports `StyleDef`.
 - [module] `game/src/base/surface.rs` (~100) — (no module doc).
 - [module] `game/src/base/technique/defs.rs` (~300) — (no module doc).

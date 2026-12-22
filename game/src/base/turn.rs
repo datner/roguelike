@@ -37,12 +37,13 @@ impl Action {
         actor: Entity,
         on: On,
         how: How,
+        following: crate::base::command::bracket::Following,
     ) -> Self {
         // A use of no skill follows no style.
         let follows = if how.skills.is_empty() {
             Vec::new()
         } else {
-            crate::base::style::following(reads, blueprints.skills(), actor, &how.skills)
+            following(reads, blueprints.skills(), actor, &how.skills)
         };
         Self {
             id: ActionId(0),
@@ -72,6 +73,7 @@ impl Action {
             verb.actor(),
             R::on(verb, state),
             R::how(verb, state),
+            state.routing.hooks.following,
         )
     }
 }

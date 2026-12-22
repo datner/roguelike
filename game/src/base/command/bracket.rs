@@ -28,6 +28,37 @@ pub(crate) struct Routing {
     pub started: fn(&mut GameState, Entity),
     /// The odds of the moment for a spark, as the assembly reads them.
     pub odds: fn(&GameState, Entity) -> u32,
+    /// What the core calls out to (style, phase, discovery, hint), so it names none.
+    pub hooks: Hooks,
+}
+
+/// The skills of followed styles a use follows, as `Hooks::following` and `Action::of` take it.
+pub(crate) type Following = for<'a> fn(
+    Reads<'a>,
+    &crate::base::skill_book::SkillBook,
+    Entity,
+    &[crate::base::skill::SkillId],
+) -> Vec<crate::base::skill::SkillId>;
+
+/// The calls the base makes into the systems above it, one plain `fn` each with the called
+/// function's signature. They run at the same point the direct calls did.
+#[derive(Clone, Copy)]
+pub(crate) struct Hooks {
+    /// The skills of followed styles a use of `used` skills follows.
+    pub following: Following,
+    /// The percent more XP a style's own skill gains in the dive's phase.
+    pub thriving: fn(&GameState, Entity, crate::base::skill::SkillId) -> u32,
+    /// Each followed style's inventions the learner has reached.
+    pub invent: fn(&mut Resolve<'_>, Entity),
+    /// A moment of inspiration: the discoveries newly met.
+    pub inspire: fn(&mut Resolve<'_>, Entity),
+    /// The attunement a use with stakes trains now.
+    pub attuning: fn(&GameState) -> Option<crate::base::skill::SkillId>,
+    /// The followed styles the grip in hand does not meet now.
+    pub unmet: fn(&GameState, Entity) -> Vec<Entity>,
+    /// Tells the player, once, when a change of grip left a followed style unmet
+    /// that `before` (from `unmet`) had met.
+    pub style_unmet: fn(&mut Resolve<'_>, Entity, &[Entity]),
 }
 
 impl Default for Routing {
@@ -40,6 +71,15 @@ impl Default for Routing {
             starts: |_, _, _| None,
             started: |_, _| {},
             odds: |_, _| 0,
+            hooks: Hooks {
+                following: |_, _, _, _| Vec::new(),
+                thriving: |_, _, _| 0,
+                invent: |_, _| {},
+                inspire: |_, _| {},
+                attuning: |_| None,
+                unmet: |_, _| Vec::new(),
+                style_unmet: |_, _, _| {},
+            },
         }
     }
 }
