@@ -19,7 +19,7 @@ game/src/base/equipment.rs 8 13f
 game/src/base/explain.rs 6 13f
 game/src/base/find.rs 7 13f
 game/src/base/hint.rs 27 13f
-game/src/base/legacy.rs 43 13f
+game/src/base/legacy.rs 45 13f
 game/src/base/map.rs 3 13f
 game/src/base/means_table.rs 1 13f
 game/src/base/origin.rs 24 13f
@@ -31,7 +31,6 @@ game/src/base/skill_book.rs 6 13f
 game/src/base/spark.rs 14 13f
 game/src/base/state/mutation.rs 10 13f
 game/src/base/state/tests.rs 65 13f
-game/src/base/telling/epitaph.rs 6 13f
 game/src/base/telling/facts.rs 28 13f
 game/src/base/telling/tell.rs 10 13f
 game/src/base/telling/traces.rs 6 13f

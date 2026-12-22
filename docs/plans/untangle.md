@@ -3,7 +3,7 @@ title: untangle
 permalink: roguelike/plans/untangle
 type: plan
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: untangle
@@ -106,7 +106,7 @@ Writes: `game/src/base/input.rs`, `game/src/base/view.rs`, `game/src/base/techni
 
 Done when: `scripts/systems.py` lists no `technique -> view` edge, `cargo test --workspace` passes, the check is green, the slice is marked done and committed.
 
-### 6. A ruin's epitaph is rolled by legacy — open (development)
+### 6. A ruin's epitaph is rolled by legacy — done (development)
 
 Needs: 1
 Scout: `scripts/item.sh --range Epitaph::roll of_life kind_of game/src/base/telling`, `rg -n "Epitaph::roll|of_life\(|legacy::Record" game/src/base/telling game/src/base/legacy.rs`, `rg -n "pub use|pub\(crate\) use" game/src/base/telling/mod.rs`

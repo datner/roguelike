@@ -15,6 +15,9 @@ use crate::base::entity::{
 };
 use crate::base::spawn::Spawn;
 use crate::base::state::GameState;
+use crate::base::telling::Epitaph;
+use crate::base::telling::facts::{CAMP_KNOWS, Fact, Facts, Key, kind_of};
+use crate::base::telling::tell::{About, Know, Speaker, TICS};
 
 /// Bumped on any change to the lineage file's format; a file of another version is ignored.
 pub const LINEAGE_VERSION: u32 = 3;
@@ -518,13 +521,7 @@ pub(crate) fn build_ruins(state: &mut GameState, records: &[Record]) -> Result<(
             .at(spot.0, spot.1)
             .with(Note(format!("An abandoned camp, left {} ago.", this.name)));
         // Its teller is rolled from its own seed, never the legacy stream.
-        let epitaph = crate::base::telling::Epitaph::roll(
-            &state.blueprints,
-            record,
-            state.seed,
-            gap,
-            &this.name,
-        );
+        let epitaph = epitaph(&state.blueprints, record, state.seed, gap, &this.name);
         state.spawn(match epitaph {
             Some(epitaph) => ruin.with(epitaph),
             None => ruin,
@@ -635,6 +632,125 @@ fn around(map: &crate::map::Map, spot: (i32, i32)) -> Vec<(i32, i32)> {
     .filter(|&(x, y)| map.get(x, y) == Some(&crate::map::Tile::Floor))
     .collect();
     if tiles.is_empty() { vec![spot] } else { tiles }
+}
+
+/// The epitaph of `record`'s ruin, `gap` (an index into the gaps, shortest first, named
+/// `ago`) after the life ended; `None` when the content has no tempers to tell it.
+/// A life that ended below is known only as camp knew it; one that ended at camp, wholly.
+/// Rolled here, not in `telling`, because the record is legacy's.
+#[must_use]
+pub fn epitaph(
+    blueprints: &crate::base::blueprints::Blueprints,
+    record: &Record,
+    world: u64,
+    gap: usize,
+    ago: &str,
+) -> Option<Epitaph> {
+    let words = blueprints.telling();
+    if words.tempers.is_empty() {
+        return None;
+    }
+    let gap_seed = u64::try_from(gap).unwrap_or(u64::MAX);
+    let mixed = (u128::from(world) << 64) | u128::from(record.seed ^ gap_seed.rotate_left(32));
+    let mut rng = Pcg64::new(mixed, crate::rng::stream::TELLING);
+    let temper = &words.tempers[rng.random_range(0..words.tempers.len())];
+    let mut ids: Vec<String> = temper.tics.iter().map(|tic| tic.id.clone()).collect();
+    let mut tics = Vec::new();
+    while tics.len() < TICS && !ids.is_empty() {
+        tics.push(ids.remove(rng.random_range(0..ids.len())));
+    }
+    let (know, dungeon) = match &record.place {
+        Place::Floor { dungeon, .. } => (
+            Know::Only(CAMP_KNOWS.to_vec()),
+            Some(
+                blueprints
+                    .dungeon(dungeon)
+                    .map_or_else(|| dungeon.clone(), |found| found.name.clone()),
+            ),
+        ),
+        Place::Camp => (Know::All, None),
+    };
+    Some(Epitaph {
+        about: About {
+            name: record.name.clone(),
+            pronoun: record.pronoun,
+            dungeon,
+        },
+        facts: of_life(blueprints, record, gap, ago),
+        speaker: Speaker::person(&temper.name, know, tics),
+        seed: rng.random_range(0..u64::MAX),
+    })
+}
+
+/// The facts of a ruin's life as camp tells them: the death's own facts (if it kept any), and
+/// what camp saw of the life. `gap` is the index of how long ago it ended (`Legacy::gaps`,
+/// shortest first), `ago` that gap's name. Who may know which of them is the speaker's `know`.
+fn of_life(
+    blueprints: &crate::base::blueprints::Blueprints,
+    record: &Record,
+    gap: usize,
+    ago: &str,
+) -> Facts {
+    let mut facts = record.facts.clone().unwrap_or_default();
+    let below = match &record.place {
+        Place::Floor { dungeon, .. } => Some(dungeon.clone()),
+        Place::Camp => None,
+    };
+    if let Some(dungeon) = below {
+        facts.add(Fact::WentDown { dungeon }, 60);
+        facts.add(Fact::NotBack, 70);
+        facts.add(Fact::Hearsay, 30);
+    }
+    if let Some(origin) = &record.origin {
+        let name = blueprints
+            .origins()
+            .iter()
+            .find(|found| &found.key == origin)
+            .map_or_else(|| origin.clone(), |found| found.name.clone());
+        facts.add(Fact::Origin { name }, 40);
+    }
+    if facts.of(Key::Skill).is_none() {
+        let book = blueprints.skills();
+        let best = record.skills.iter().find_map(|(name, level)| {
+            let kind = kind_of(book, book.id(name)?)?;
+            Some((name.clone(), *level, kind))
+        });
+        if let Some((name, level, kind)) = best {
+            facts.add(Fact::Skill { name, level, kind }, 20 + 2 * level);
+        }
+    }
+    // The first thing they wore or carried that has a name of its own, a weapon first.
+    let named = |name: &String| {
+        let found = blueprints.get(name)?;
+        let noun = found.components.iter().find_map(|part| match part {
+            crate::base::blueprints::ComponentDef::Name(noun) => Some(noun.0.clone()),
+            _ => None,
+        })?;
+        let weapon = found.components.iter().any(|part| {
+            matches!(
+                part,
+                crate::base::blueprints::ComponentDef::Weapon(_)
+                    | crate::base::blueprints::ComponentDef::Launcher(_)
+            )
+        });
+        Some((noun, weapon))
+    };
+    let gear: Vec<(String, bool)> = record.gear.iter().filter_map(named).collect();
+    let carried = gear
+        .iter()
+        .find(|(_, weapon)| *weapon)
+        .or_else(|| gear.first());
+    if let Some((item, _)) = carried {
+        facts.add(Fact::Carried { item: item.clone() }, 50);
+    }
+    let far = u32::try_from(gap).unwrap_or(u32::MAX);
+    facts.add(
+        Fact::Ago {
+            gap: ago.to_string(),
+        },
+        far.saturating_mul(20).saturating_add(40),
+    );
+    facts
 }
 
 /// The deepest floor of each dungeon the lives in `records` reached, for the facts of a
@@ -1612,5 +1728,148 @@ mod tests {
             from_ron(text),
             Err(LineageError::Version { found: 0, .. })
         ));
+    }
+}
+
+#[cfg(test)]
+mod epitaph_tests {
+    use super::*;
+    use crate::base::blueprints::Blueprints;
+    use crate::base::telling::samples;
+    use crate::base::telling::tell::{Line, Telling, tell};
+    use crate::base::telling::words::{Occasion, Temper, Words};
+
+    fn data() -> Blueprints {
+        crate::testkit::blueprints()
+    }
+
+    /// A life that died below, with a rich death's facts, as the lineage keeps it.
+    fn died_below() -> Record {
+        let state = GameState::new_as(1, data(), Some("Wanderer")).unwrap();
+        Record {
+            place: Place::Floor {
+                dungeon: "Caves".into(),
+                phase: "Stillness".into(),
+                dive: 1,
+                floor: 3,
+            },
+            ending: Ending::Died {
+                by: "the goblin's blow".into(),
+            },
+            facts: Some(samples::rich().facts),
+            seed: 11,
+            ..record(&state, "Ana")
+        }
+    }
+
+    fn told(telling: &Telling) -> Vec<Key> {
+        telling.lines.iter().flat_map(Line::facts).collect()
+    }
+
+    #[test]
+    fn an_epitaph_for_a_life_that_died_below_states_no_fact_from_below() {
+        let blueprints = data();
+        let life = died_below();
+        let gaps = blueprints.legacy().gaps.clone();
+        for world in 0..200 {
+            let gap = usize::try_from(world).unwrap() % gaps.len();
+            let epitaph = epitaph(&blueprints, &life, world, gap, &gaps[gap].name).unwrap();
+            let telling = epitaph.tell(blueprints.telling());
+            assert!(!telling.lines.is_empty(), "told nothing: {epitaph:?}");
+            for key in told(&telling) {
+                assert!(
+                    CAMP_KNOWS.contains(&key),
+                    "told {key:?}: {}",
+                    telling.text()
+                );
+            }
+            assert!(
+                !telling.text().contains(['{', '}', '!']),
+                "{}",
+                telling.text()
+            );
+        }
+    }
+
+    #[test]
+    fn a_life_that_ended_at_camp_is_known_wholly() {
+        let blueprints = data();
+        let life = Record {
+            place: Place::Camp,
+            ..died_below()
+        };
+        let epitaph = epitaph(&blueprints, &life, 3, 0, "a season").unwrap();
+        assert_eq!(epitaph.speaker.know, Know::All);
+        assert!(epitaph.facts.of(Key::NotBack).is_none());
+        assert!(epitaph.facts.of(Key::Blow).is_some());
+    }
+
+    /// Tempers of the test's own, each leaning hard to one angle.
+    fn leaning(words: &Words) -> Words {
+        let temper = |name: &str, angle: &str| Temper {
+            name: name.into(),
+            angles: vec![(angle.into(), 1000)],
+            tics: Vec::new(),
+        };
+        Words {
+            tempers: vec![temper("a", "went-down"), temper("b", "what-they-had")],
+            ..words.clone()
+        }
+    }
+
+    #[test]
+    fn two_tempers_given_the_same_record_choose_different_angles_more_often_than_not() {
+        let blueprints = data();
+        let words = leaning(blueprints.telling());
+        let facts = of_life(&blueprints, &died_below(), 1, "years");
+        let about = About {
+            name: "Ana".into(),
+            pronoun: crate::entity::Pronoun::She,
+            dungeon: Some("the Caves".into()),
+        };
+        let know = || Know::Only(CAMP_KNOWS.to_vec());
+        let (a, b) = (
+            Speaker::person("a", know(), Vec::new()),
+            Speaker::person("b", know(), Vec::new()),
+        );
+        let differ = (0..100)
+            .filter(|&seed| {
+                tell(&words, Occasion::Ruin, &about, &facts, &a, seed).angle
+                    != tell(&words, Occasion::Ruin, &about, &facts, &b, seed).angle
+            })
+            .count();
+        assert!(differ > 50, "the same angle {} times in 100", 100 - differ);
+    }
+
+    #[test]
+    fn tics_obey_the_ornament_budget() {
+        let blueprints = data();
+        let words = blueprints.telling();
+        let facts = of_life(&blueprints, &died_below(), 1, "years");
+        let life = died_below();
+        let mut used = 0;
+        for temper in &words.tempers {
+            let tics: Vec<String> = temper
+                .tics
+                .iter()
+                .take(TICS)
+                .map(|t| t.id.clone())
+                .collect();
+            let mut speaker = Speaker::person(&temper.name, Know::Only(CAMP_KNOWS.to_vec()), tics);
+            let about = epitaph(&blueprints, &life, 0, 0, "a season").unwrap().about;
+            for seed in 0..500 {
+                let telling = tell(words, Occasion::Ruin, &about, &facts, &speaker, seed);
+                if let Some(tic) = &telling.ornament {
+                    used += 1;
+                    assert!(speaker.tics.contains(tic), "{tic} is not {}'s", temper.name);
+                    assert!(
+                        !speaker.bar.iter().flatten().any(|barred| barred == tic),
+                        "{tic} inside its bar"
+                    );
+                }
+                speaker.used(&telling);
+            }
+        }
+        assert!(used > 0, "no tic was ever used");
     }
 }

@@ -371,7 +371,7 @@ pub struct Weighed {
 pub struct Facts(pub Vec<Weighed>);
 
 impl Facts {
-    fn add(&mut self, fact: Fact, weight: u32) {
+    pub(crate) fn add(&mut self, fact: Fact, weight: u32) {
         let cap = if matches!(fact, Fact::Depth { deepest: true, .. }) {
             DEEPEST
         } else {
@@ -415,7 +415,7 @@ fn share(part: i32, whole: i32) -> u32 {
 }
 
 /// What a skill does in a fight; `None` for one that is no fighting skill.
-fn kind_of(
+pub(crate) fn kind_of(
     book: &crate::base::skill_book::SkillBook,
     id: crate::base::skill::SkillId,
 ) -> Option<SkillKind> {
@@ -460,77 +460,6 @@ pub const CAMP_KNOWS: [Key; 7] = [
     Key::Ago,
     Key::Hearsay,
 ];
-
-/// The facts of a ruin's life as camp tells them: the death's own facts (if it kept any), and
-/// what camp saw of the life. `gap` is the index of how long ago it ended (`Legacy::gaps`,
-/// shortest first), `ago` that gap's name. Who may know which of them is the speaker's `know`.
-pub(crate) fn of_life(
-    blueprints: &crate::base::blueprints::Blueprints,
-    record: &crate::base::legacy::Record,
-    gap: usize,
-    ago: &str,
-) -> Facts {
-    let mut facts = record.facts.clone().unwrap_or_default();
-    let below = match &record.place {
-        crate::base::dive::Place::Floor { dungeon, .. } => Some(dungeon.clone()),
-        crate::base::dive::Place::Camp => None,
-    };
-    if let Some(dungeon) = below {
-        facts.add(Fact::WentDown { dungeon }, 60);
-        facts.add(Fact::NotBack, 70);
-        facts.add(Fact::Hearsay, 30);
-    }
-    if let Some(origin) = &record.origin {
-        let name = blueprints
-            .origins()
-            .iter()
-            .find(|found| &found.key == origin)
-            .map_or_else(|| origin.clone(), |found| found.name.clone());
-        facts.add(Fact::Origin { name }, 40);
-    }
-    if facts.of(Key::Skill).is_none() {
-        let book = blueprints.skills();
-        let best = record.skills.iter().find_map(|(name, level)| {
-            let kind = kind_of(book, book.id(name)?)?;
-            Some((name.clone(), *level, kind))
-        });
-        if let Some((name, level, kind)) = best {
-            facts.add(Fact::Skill { name, level, kind }, 20 + 2 * level);
-        }
-    }
-    // The first thing they wore or carried that has a name of its own, a weapon first.
-    let named = |name: &String| {
-        let found = blueprints.get(name)?;
-        let noun = found.components.iter().find_map(|part| match part {
-            crate::base::blueprints::ComponentDef::Name(noun) => Some(noun.0.clone()),
-            _ => None,
-        })?;
-        let weapon = found.components.iter().any(|part| {
-            matches!(
-                part,
-                crate::base::blueprints::ComponentDef::Weapon(_)
-                    | crate::base::blueprints::ComponentDef::Launcher(_)
-            )
-        });
-        Some((noun, weapon))
-    };
-    let gear: Vec<(String, bool)> = record.gear.iter().filter_map(named).collect();
-    let carried = gear
-        .iter()
-        .find(|(_, weapon)| *weapon)
-        .or_else(|| gear.first());
-    if let Some((item, _)) = carried {
-        facts.add(Fact::Carried { item: item.clone() }, 50);
-    }
-    let far = u32::try_from(gap).unwrap_or(u32::MAX);
-    facts.add(
-        Fact::Ago {
-            gap: ago.to_string(),
-        },
-        far.saturating_mul(20).saturating_add(40),
-    );
-    facts
-}
 
 /// The facts of the player's death, from the death just recorded, the ledger and the
 /// world as it was when they fell. Called once, from the death itself.
