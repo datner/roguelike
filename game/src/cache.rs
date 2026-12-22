@@ -20,31 +20,6 @@ impl From<Forfeit> for crate::command::Command {
     }
 }
 
-impl Verb for Forfeit {
-    const NAME: &'static str = "Forfeit";
-    type Ask = ();
-    type Result = ();
-
-    fn actor(&self) -> Entity {
-        self.actor
-    }
-
-    fn on(&self, _state: &GameState) -> On {
-        On::Item(self.item)
-    }
-
-    fn participants(&self) -> [Option<Entity>; 2] {
-        [Some(self.actor), Some(self.item)]
-    }
-
-    /// A consequence of the pick-up, which paid.
-    fn cost(&self, _state: &GameState) -> Option<i64> {
-        None
-    }
-
-    fn ask(&self, _state: &GameState) {}
-}
-
 /// `Forfeit`'s rules: everything but the Do is the verb's own.
 pub(crate) struct ForfeitRules;
 

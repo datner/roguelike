@@ -7,7 +7,6 @@ use hecs::Entity;
 use crate::Place;
 use crate::action::{Action, Asked, On, Rules, Verb};
 use crate::base::resolve::{Mutate, Resolve};
-use crate::cost;
 use crate::entity::Position;
 use crate::map::Tile;
 use crate::opportunity::Provoked;
@@ -45,30 +44,6 @@ impl From<ClimbDown> for crate::command::Command {
     fn from(verb: ClimbDown) -> Self {
         crate::command::Command::ClimbDown(verb, None)
     }
-}
-
-impl Verb for ClimbDown {
-    const NAME: &'static str = "ClimbDown";
-    type Ask = ();
-    type Result = ();
-
-    fn actor(&self) -> Entity {
-        self.actor
-    }
-
-    fn on(&self, _state: &GameState) -> On {
-        On::Item(self.item)
-    }
-
-    fn participants(&self) -> [Option<Entity>; 2] {
-        [Some(self.actor), Some(self.item)]
-    }
-
-    fn cost(&self, _state: &GameState) -> Option<i64> {
-        Some(cost::CLIMB)
-    }
-
-    fn ask(&self, _state: &GameState) {}
 }
 
 /// `ClimbDown`'s rules: everything but the Do is the verb's own.
