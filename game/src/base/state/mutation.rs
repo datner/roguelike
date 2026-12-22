@@ -8,6 +8,27 @@ use crate::base::state::GameState;
 use crate::holding;
 
 impl GameState {
+    /// Queues `command` and applies it with everything it triggers. A
+    /// method, so arguments may read `self` (`state.run(Wait(state.player))`).
+    pub(crate) fn run(&mut self, command: crate::base::command::Command) {
+        self.commands.push_back(command);
+        let routing = self.routing;
+        crate::base::command::bracket::apply_commands(self, routing);
+    }
+
+    /// Runs one timer as its own scheduler step.
+    pub(crate) fn run_timer(&mut self, timer: crate::base::time::Timer) {
+        let routing = self.routing;
+        crate::base::command::bracket::apply_timer(self, routing, timer);
+    }
+
+    /// Runs a clock step without consuming the timers it makes due: `step`
+    /// reports those timers on the following iterations.
+    pub(crate) fn run_step_command(&mut self, command: crate::base::command::Command) {
+        let routing = self.routing;
+        crate::base::command::bracket::apply_step_command(self, routing, command);
+    }
+
     /// Creates what `spawn` describes and registers it and its equipment with
     /// the scheduler: a `SpawnSeq` each, for tie-breaking and save order,
     /// and, for anything with a `Speed`, `Energy(0)` so it can act on the

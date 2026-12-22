@@ -2,7 +2,6 @@
 # (game-split 13a; orphan_counts game/src). Each row's slice closes it; `+` when a file needs two.
 game/src/assembly/new.rs 1 13e
 game/src/assembly/populate.rs 1 13e
-game/src/assembly/route.rs 1 13e
 game/src/testkit.rs 2 13f
 game/src/base/blueprints.rs 8 13f
 game/src/base/camp/building.rs 3 13f

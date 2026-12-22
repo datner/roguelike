@@ -51,27 +51,8 @@ pub(crate) fn bracket_with<V: Verb, R: Rules<V>>(
     bracket::bracket::<V, R>(state, verb, cause, ROUTING);
 }
 
-impl GameState {
-    /// Queues `command` and applies it with everything it triggers. A
-    /// method, so arguments may read `self` (`state.run(Wait(state.player))`).
-    pub(crate) fn run(&mut self, command: Command) {
-        self.commands.push_back(command);
-        apply_commands(self);
-    }
-
-    /// Runs one timer as its own scheduler step.
-    pub(crate) fn run_timer(&mut self, timer: time::Timer) {
-        bracket::apply_timer(self, ROUTING, timer);
-    }
-
-    /// Runs a clock step without consuming the timers it makes due: `step`
-    /// reports those timers on the following iterations.
-    pub(crate) fn run_step_command(&mut self, command: Command) {
-        bracket::apply_step_command(self, ROUTING, command);
-    }
-}
-
 /// Applies the queue with everything it triggers.
+#[cfg(test)]
 pub(crate) fn apply_commands(state: &mut GameState) {
     bracket::apply_commands(state, ROUTING);
 }
