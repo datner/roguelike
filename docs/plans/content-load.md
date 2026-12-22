@@ -9,6 +9,7 @@ open_slices: 0
 # Plan: content loads in one phase
 
 Summary: Each kind of content is a `content::Table` its module owns; one `content::Loader` collects the tables asked for, adds what they need and builds each once from one `content::Source` (a directory, or files in memory), so only the source touches the disk, a partial load is possible, and tests share one full load per binary.
+As built (2026-12-22, core-free slices 6 and 7): `Loader::all` and `Blueprints::load` are the free functions `assembly::content::{loader, load}`, `Blueprints::from_content` resolves the core only, and each auxiliary module's check runs from the assembly's `CHECKS` list (ADR 0042's superseding note). Paths below, `game/src/blueprint.rs` and `game/src/content.rs`, are now `game/src/base/blueprints.rs` and `game/src/base/content.rs`.
 Read first: ADR 0042 (this plan's decisions), ADR 0004 (load-time checks, `BlueprintId`), `game/src/blueprint.rs` (`Blueprints::load`, `load_content`).
 
 ## Goal

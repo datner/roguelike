@@ -12,7 +12,7 @@ A work brief, not a plan and not a rule. It hands a measurement and an open desi
 
 The core is free (2026-12-22): `scripts/core.txt`'s 70 files (19135 lines) name nothing outside the set; `scripts/systems.py --core-max 0` exits 0.
 
-Repo `roguelike`, branch `main`, at `236cafa3` (2026-12-22). `game-split` stopped at 13e (blocked: `Building` lacks what populate needs). The owner wants it redesigned rather than salvaged: every lettered sub-slice existed because a design blocker was missed, and the plan was revised twice. The split still pays in design, because it keeps exposing tangled logic, coupled systems and ownership problems. The open question is whether it can pay in build time.
+Repo `roguelike`, branch `main`, at `236cafa3` (2026-12-22). `game-split` stopped at 13e (blocked: `Building` lacks what populate needs); `docs/plans/core-free.md` replaced 13e to 16 and is done (2026-12-22): `scripts/systems.py --core` is 0, so the kernel's edges below are closed and the core lift is next. The owner wants it redesigned rather than salvaged: every lettered sub-slice existed because a design blocker was missed, and the plan was revised twice. The split still pays in design, because it keeps exposing tangled logic, coupled systems and ownership problems. The open question is whether it can pay in build time.
 
 Tools from this session:
 
@@ -143,7 +143,7 @@ Each system's tier below comes from what it is in the game: what it needs to exi
    - `surface::Walls` (dungeon) goes to space;
    - `light`'s use of `camera` is drawing and goes to the assembly;
    - phase's dive rules (`on_dive`, its reads of `Dungeon` and `Place`) go up to auxiliary while `Phase` stays in space;
-   - `CampLayout` (named by state, legacy, dive) has no settled home.
+   - `CampLayout` is given to a game by type (`GameState.given`), no longer a state field (core-free, slice 5).
 2. **Reaction to an action; becomes an event or handler the assembly routes:**
    - `telling::ledger::{blow, damage, arrive}_resolve` from strike, damage and dive;
    - `sleep::harmed` from effect, strike and technique;
@@ -154,7 +154,7 @@ Each system's tier below comes from what it is in the game: what it needs to exi
    - a shattering flask (`spell::shatter_resolve`, `blast_of` from ranged) pushes a command;
    - an effect's end (`spell::detonate_resolve`, `technique::{stagger, land}_resolve` from effect) is a handler of the effect's owner.
 3. **A question with several answers; becomes a Consider:** growth's modifiers (above), and `phase::leaned` from damage.
-4. **The turn loop calls systems; becomes hooks the assembly passes in:** `time` calls `ai::{decide, morale, notice, route}`, `sleep::stir`, `sprint::decide`, `effect::end_brace`, `technique::end_chain`, `fx::tell_heard` and `resolve::command`, as `ROUTING` already does for commands.
+4. **The turn loop calls systems; becomes hooks the assembly passes in (growth and equipping: built as `Hooks` on `Routing`, core-free slice 4):** `time` calls `ai::{decide, morale, notice, route}`, `sleep::stir`, `sprint::decide`, `effect::end_brace`, `technique::end_chain`, `fx::tell_heard` and `resolve::command`, as `ROUTING` already does for commands.
 
 **Left open:** auxiliary systems reach each other: camp ↔ legacy (`Legacy::keep`, `CampLayout`), discovery ↔ thought, discovery to craft, technique and style, vault to find, find to craft, legacy and lore to telling. Camp, legacy and telling are one design (the lineage), so "never touches a sibling" may be the wrong goal for them; the next plans (camp-growth, prosperity, lineage-first) are exactly that group.
 
@@ -172,7 +172,7 @@ Each system's tier below comes from what it is in the game: what it needs to exi
    - a misfiled type moves down;
    - a read that crosses up becomes a command or event the assembly routes;
    - a function becomes one the assembly passes in.
-   The three cycles are broken (untangle); apply the same resolutions to what remains.
+   The three cycles are broken (untangle) and the core's edges are closed (core-free); apply the same resolutions to what remains in the auxiliary systems.
 3. Option A's cost: systems stop taking `&GameState` and read through views, and the closed lists move to `game`. What does that do to `Reads`, `Resolve` and `Building` (ADR 0047)?
 4. What to keep from `docs/plans/game-crates.md` (the probe, the visibility rule, the `testing` feature, `Kit`, Starting a game), and in what order relative to breaking the cycle.
 5. The `game-core` budget is moot for now. The owner set the measure to 110k and will clamp it once the crate exists.

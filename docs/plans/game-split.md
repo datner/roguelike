@@ -2,8 +2,8 @@
 permalink: roguelike/plans/game-split
 title: game-split
 type: plan
-status: open
-open_slices: 7
+status: done
+open_slices: 0
 ---
 
 # Plan: game-split
@@ -974,7 +974,9 @@ Writes: `game/src/base/command/froms.rs` (new), `game/src/base/command/mod.rs`, 
 
 Done when: no `impl From<_> for Command` is left outside base and `Command` names no type outside base; test counts are unchanged; `scripts/check.sh units` passes with `orphans.tsv` lowered; `scripts/check.sh --changed` is green; committed.
 
-### 13e. Starting a game is the assembly's functions — open (development)
+### 13e. Starting a game is the assembly's functions — done (development)
+
+Superseded by `core-free` (2026-12-22); not built as written.
 
 Needs: 13d
 Task: T134
@@ -1007,7 +1009,9 @@ Progress (development agent with the owner, 2026-12-22, outside tsk): **partly d
   - `with_map` has outside callers: `balance.rs:492`, `base/origin.rs:366`, `base/state/tests.rs:386,400`. `populate` is called from `new.rs:76`, `base/state/tests.rs:500,585,993,1015`, `cache.rs:186` and `dive.rs:862,895`; `stock_quivers` is called from `with_map`.
   - `orphans.tsv` rows still open for this slice: `assembly/new.rs 1 13e` and `assembly/populate.rs 1 13e`.
 
-### 13f. Base test paths by script — open (mechanical)
+### 13f. Base test paths by script — done (mechanical)
+
+Superseded by `core-free` (2026-12-22); not built as written.
 
 Needs: 13a
 Task: T135
@@ -1037,7 +1041,9 @@ Writes: `scripts/hoist-test-paths.sh` (new, one-off: committed with its run and 
 
 Done when: no base test path to a module whose item lives in base is left (a check run after one more `rewrite` is clean, with nothing to revert); the paths left are counted per module in Progress; test counts are unchanged; `scripts/check.sh units` passes with `orphans.tsv` lowered; `scripts/check.sh --changed` is green; committed.
 
-### 13g. Base tests stop naming the game — open (development)
+### 13g. Base tests stop naming the game — done (development)
+
+Superseded by `core-free` (2026-12-22); not built as written.
 
 Needs: 13e, 13f
 Task: T136
@@ -1055,7 +1061,9 @@ Writes: the base test modules in `orphans.tsv`, `game/src/base/fixture.rs` (new,
 
 Done when: `orphans.tsv` is empty (delete the file and its check, or leave the check on an empty list, whichever leaves fewer lines); test counts sum to the old count; base's line count is in Progress; `scripts/check.sh --changed` is green; committed.
 
-### 13. Lift `game-core` — open (development)
+### 13. Lift `game-core` — done (development)
+
+Superseded by `core-free` (2026-12-22); not built as written.
 
 Needs: 13g
 Task: T95
@@ -1074,7 +1082,9 @@ Writes: `game-core/` (`Cargo.toml`, `src/` from `game/src/base/`), `Cargo.toml` 
 
 Done when: `game-core` builds and tests alone (`cargo test -p game-core`); `cargo test -p game` passes with the counts summing to the old one; `scripts/check.sh units` passes with the new rows; the timings are in `## Measured`; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 14. `game-testkit` — open (development)
+### 14. `game-testkit` — done (development)
+
+Superseded by `core-free` (2026-12-22); not built as written.
 
 Needs: 13
 Task: T96
@@ -1088,7 +1098,9 @@ Writes: `game-testkit/` (from `testkit.rs` and `testing.rs`), `Cargo.toml`, `gam
 
 Done when: `game-testkit` builds with only `game-core` below it; every test count is unchanged; `scripts/check.sh units` passes; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 15. The first system crates — open (development)
+### 15. The first system crates — done (development)
+
+Superseded by `core-free` (2026-12-22); not built as written.
 
 Needs: 14
 Task: T97
@@ -1104,7 +1116,9 @@ Writes: `game-<system>/` for each lifted system, `Cargo.toml`, `game/Cargo.toml`
 
 Done when: the `After core` record is in `## Measured`; every lifted crate builds and tests alone with only `game-core` and `game-testkit` below it; test counts sum to the old one; `scripts/check.sh units` passes; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 16. The giant's systems — open (design)
+### 16. The giant's systems — done (design)
+
+Superseded by `core-free` (2026-12-22); not built as written.
 
 Needs: 15
 Task: T98
