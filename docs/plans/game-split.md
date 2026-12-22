@@ -894,9 +894,9 @@ Done when: `scripts/units.sh` passes, its `base_paths` reading `lib.rs`'s inline
 
 Needs: 11l
 
-T95's second attempt (2026-12-22) lifted `base` and hit about 30 orphan-rule errors in `game`. The edge ratchet never counted these: inside one crate an `impl` on another module's type is no edge, so `cut-edges.tsv` was empty while the lift was still blocked. Its WIP is the branch `wip/t95-lift` (`45b5d076`, from `a2e708c5`). It holds a `game-core/` that builds alone, with `froms.rs` and `GameState::{run, run_timer, run_step_command}` in it. Slices 13b to 13f read it as a reference. Nobody rebases it.
+T95's second attempt (2026-12-22) lifted `base` and hit about 30 orphan-rule errors in `game`. The edge ratchet never counted these: inside one crate an `impl` on another module's type is no edge, so `cut-edges.tsv` was empty while the lift was still blocked. Its WIP is the branch `wip/t95-lift` (`3cd9f7e8`, from `a2e708c5`; the stash rebuilt as a commit with its untracked `game-core/Cargo.toml` and `froms.rs` included). It holds a `game-core/` that builds alone, with `froms.rs` and `GameState::{run, run_timer, run_step_command}` in it. Slices 13b to 13f read it as a reference. Nobody rebases it.
 
-Scout: `scripts/item.sh --range base_paths scripts/units.sh`, `scripts/item.sh --range world_counts scripts/units.sh`, `scripts/item.sh --range world_uses scripts/units.sh` (the three functions this copies), `sgconfig.yml` (ast-grep's project config, from slice 6)
+Scout: `rg -n '^(base_paths|world_counts|world_uses|orphan_counts|orphans)\(\)' scripts/units.sh` (the shell functions this copies; `item.sh` reads only Rust), `sgconfig.yml` (ast-grep's project config, from slice 6)
 
 Writes: `scripts/units.sh`, `scripts/orphans.tsv` (new: `file count slice`, space-separated like `world-uses`), `scripts/fixtures/orphans/` (`actual.txt`, `ok.tsv`, `fail-*.tsv`), `docs/plans/game-split.md` (this slice's Progress)
 
