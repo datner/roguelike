@@ -408,7 +408,7 @@ mod tests {
         crate::start::with_map(
             1,
             crate::rng::Rngs::new(1, 1),
-            crate::map::tests::room(),
+            crate::assembly::tests::map::room(),
             Position { x: 1, y: 1 },
             crate::testkit::blueprints(),
             Some(origin),

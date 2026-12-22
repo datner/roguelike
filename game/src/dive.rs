@@ -1141,7 +1141,7 @@ mod tests {
 
     fn made(seed: u64, shape: impl FnOnce(&mut Map, &mut Pcg64)) -> Map {
         use rand::SeedableRng;
-        let mut map = crate::map::tests::room();
+        let mut map = crate::assembly::tests::map::room();
         shape(&mut map, &mut Pcg64::seed_from_u64(seed));
         map
     }
@@ -1216,7 +1216,7 @@ mod tests {
     fn a_glade_has_a_solid_core() {
         use rand::SeedableRng;
         for seed in 0..40 {
-            let mut map = crate::map::tests::room();
+            let mut map = crate::assembly::tests::map::room();
             let before = map.clone();
             let ((cx, cy), r) = glade_one(&mut map, &mut Pcg64::seed_from_u64(seed)).unwrap();
             for dy in -r..=r {

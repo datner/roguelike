@@ -35,7 +35,7 @@ pub(crate) enum HurtBy {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-struct MeansDef {
+pub struct MeansDef {
     name: String,
     /// Whether its strikes roll odds. One that does not always lands.
     rolls: bool,
@@ -44,7 +44,7 @@ struct MeansDef {
 
 /// The means content gives, in file order.
 #[derive(Debug, Clone)]
-pub(crate) struct MeansTable(Vec<MeansDef>);
+pub struct MeansTable(pub Vec<MeansDef>);
 
 /// Content without a means file still has the game's own three.
 impl Default for MeansTable {
@@ -161,7 +161,7 @@ impl crate::content::Table for MeansTable {
     }
 }
 
-fn check(table: &MeansTable) -> Result<(), BlueprintError> {
+pub fn check(table: &MeansTable) -> Result<(), BlueprintError> {
     let bad = |why: String| Err(BlueprintError::BadMeans(why));
     if table.0.len() > usize::from(u16::MAX) {
         return bad("too many means".into());
@@ -177,44 +177,4 @@ fn check(table: &MeansTable) -> Result<(), BlueprintError> {
         }
     }
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_data_lists_the_game_s_own_first() {
-        let table = crate::content::table::<MeansTable>(&crate::testkit::data())
-            .expect("the data's means load");
-        assert_eq!(table.id("Melee"), Some(MeansId::MELEE));
-        assert_eq!(table.id("Missile"), Some(MeansId::MISSILE));
-        assert_eq!(table.id("Spell"), Some(MeansId::SPELL));
-    }
-
-    #[test]
-    fn a_file_missing_one_of_the_own_is_refused() {
-        let mut table = MeansTable::default();
-        table.0.remove(1);
-        assert!(check(&table).is_err());
-    }
-
-    #[test]
-    fn a_means_is_listed_once() {
-        let mut table = MeansTable::default();
-        let again = table.0[0].clone();
-        table.0.push(again);
-        assert!(check(&table).is_err());
-    }
-
-    #[test]
-    fn only_a_blow_is_melee_and_a_spell_does_not_roll() {
-        let table = MeansTable::default();
-        assert!(table.melee(&Means::of(MeansId::MELEE)));
-        assert!(!table.melee(&Means::of(MeansId::MISSILE)));
-        assert!(!table.melee(&Means::of(MeansId::SPELL)));
-        assert!(table.rolls(&Means::of(MeansId::MISSILE)));
-        assert!(!table.rolls(&Means::of(MeansId::SPELL)));
-        assert!(!table.rolls(&Means::default()));
-    }
 }

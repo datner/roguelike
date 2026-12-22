@@ -1187,7 +1187,7 @@ fn a_trip_leaves_the_target_reeling_until_its_time_runs_out() {
 
 #[test]
 fn a_technique_that_names_its_skills_is_levelled_and_trained_by_them() {
-    let book = crate::skill::tests::book();
+    let book = crate::assembly::tests::skill_book::book();
     let unarmed = book.id("Unarmed").unwrap();
     let (mut state, technique) = rider(Vec::new());
     let player = state.player;

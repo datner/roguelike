@@ -965,7 +965,7 @@ pub(crate) mod tests {
     use super::*;
     use crate::base::resolve::Mutate;
     use crate::input::Dir;
-    use crate::zone::tests::test_cave;
+    use crate::assembly::tests::zone::test_cave;
 
     /// A dungeon for tests: goblins on every floor, one more each floor down.
     pub(crate) fn test_dungeon() -> Dungeon {
@@ -1426,7 +1426,7 @@ pub(crate) mod tests {
 
     #[test]
     fn members_take_the_nearest_free_tiles_in_list_order() {
-        let map = crate::map::tests::room();
+        let map = crate::assembly::tests::map::room();
         let found = gather(&map, (20, 10), |at| at != (21, 10), 4, 4);
         assert_eq!(found[0], (20, 10), "the anchor leads");
         let steps = |at: (i32, i32)| (at.0 - 20).abs().max((at.1 - 10).abs());
@@ -1442,7 +1442,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_group_too_big_for_its_room_drops_the_rest() {
-        let mut map = crate::map::tests::room();
+        let mut map = crate::assembly::tests::map::room();
         for x in 0..map.width {
             for y in 0..map.height {
                 map.set(x, y, Tile::Wall);
@@ -1458,7 +1458,7 @@ pub(crate) mod tests {
 
     #[test]
     fn each_spot_allows_its_own_ground() {
-        let mut map = crate::map::tests::room();
+        let mut map = crate::assembly::tests::map::room();
         assert!(Spot::Grass.candidates(&map).is_empty());
         assert!(Spot::Door.candidates(&map).is_empty());
         assert!(Spot::Edge.candidates(&map).is_empty());
@@ -1484,7 +1484,7 @@ pub(crate) mod tests {
 
     #[test]
     fn spot_wall_is_a_wall_beside_open_ground() {
-        let mut map = crate::map::tests::room();
+        let mut map = crate::assembly::tests::map::room();
         let wall = Spot::Wall.candidates(&map);
         assert!(
             wall.contains(&(5, 0)) && wall.contains(&(0, 5)),
@@ -1513,7 +1513,7 @@ pub(crate) mod tests {
 
     #[test]
     fn spot_clear_has_floor_all_round() {
-        let mut map = crate::map::tests::room();
+        let mut map = crate::assembly::tests::map::room();
         map.set(20, 10, Tile::Grass);
         map.set(30, 10, Tile::Door);
         let clear = Spot::Clear.candidates(&map);
@@ -1706,7 +1706,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_den_is_a_dead_end_not_a_corridor() {
-        let mut map = crate::map::tests::room();
+        let mut map = crate::assembly::tests::map::room();
         for x in 0..map.width {
             for y in 0..map.height {
                 map.set(x, y, Tile::Wall);
@@ -1741,7 +1741,7 @@ pub(crate) mod tests {
     #[test]
     fn a_group_anchors_on_its_spot_when_the_floor_has_one() {
         let mut state = crate::testkit::bare_state_seeded(0);
-        let mut map = crate::map::tests::room();
+        let mut map = crate::assembly::tests::map::room();
         map.set(30, 10, Tile::Door);
         state.map = map;
         let encounter = Encounter {
@@ -1760,7 +1760,7 @@ pub(crate) mod tests {
 
     fn room_state(seed: u64) -> crate::base::state::GameState {
         let mut state = crate::testkit::bare_state_seeded(seed);
-        state.map = crate::map::tests::room();
+        state.map = crate::assembly::tests::map::room();
         state
     }
 

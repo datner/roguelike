@@ -112,7 +112,7 @@ fn beam(map: &Map, caster: (i32, i32), aim: (i32, i32), range: i32) -> Vec<(i32,
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::map::tests::room;
+    use crate::assembly::tests::map::room;
 
     #[test]
     fn a_radius_one_burst_is_the_block_around_it_centre_first() {

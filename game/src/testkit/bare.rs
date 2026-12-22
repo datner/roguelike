@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use crate::base::blueprints::{Blueprint, Blueprints, ComponentDef, SummonDef};
 use crate::base::fixture::test_body;
-use crate::base::map::tests::room;
+use crate::assembly::tests::map::room;
 use crate::cell::Rgb;
 use crate::entity::Position;
 use crate::entity::{
@@ -328,7 +328,7 @@ pub(crate) fn test_blueprints() -> Blueprints {
                 ),
             ),
         ]),
-        crate::skill::tests::book(),
+        crate::assembly::tests::skill_book::book(),
     )
     .and_then(|blueprints| {
         crate::base::dungeon::with_dungeons(
