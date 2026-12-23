@@ -93,6 +93,7 @@ Layer 0: the kernel, closed lists and core vocabulary (docs/plans/core-lift.md)
 Layer 1: the base systems over game-core (docs/plans/base-lift.md)
 
 - [module] `game-base/src/dungeon.rs` (~1000) — Dungeons (docs/plans/dives.md): `data/dungeons/<Name>.ron`, one per themed dungeon: what it is called, what you hear arriving, how its floors are generated and what lives on them. Loaded and checked with the blueprints, so a missing name fails at load, never on a floor.
+- [module] `game-base/src/health.rs` (~200) — Health that grows (docs/plans/sturdiness.md): max health is the blueprint's base plus what Toughness adds, and Toughness grows by being hurt in a fight. One place pays the skill off, as ADR 0017 asks. Sturdiness stays a composite: armor, resistances and avoidance are their own layers, grown elsewhere.
 - [module] `game-base/src/lib.rs` (~100) — The base systems: body, space and words over `game-core` (docs/plans/base-lift.md).
 - [module] `game-base/src/phase.rs` (~600) — Phases (`docs/gdd.md`, docs/plans/dives.md): the world turns through phases, and at camp you choose which one to wait for. A dive is fixed to the phase it began in; a dungeon's spawn entries may belong to some phases only. Listed in `data/phases.ron`; the first is where the world starts.
 
@@ -206,7 +207,7 @@ Layer 9: the systems, over game-core (docs/plans/core-lift.md)
 - [module] `game/src/fov.rs` (~400) — The player's field of view: Albert Ford's symmetric shadowcasting (ADR 0007). Symmetry — A sees B iff B sees A, between floor tiles — is what lets one line-of-sight set from the player (`Memory::los`) answer for every creature, which adds its own eyes and the light (ADR 0041).
 - [module] `game/src/fx.rs` (~600) — Effects (ADR 0022): what just happened, for a frontend to animate: missiles in flight, damage dealt, misses and the like, deaths. The world has already moved on by the time they are read; nothing in the simulation reads them and they are never saved.
 - [module] `game/src/grammar.rs` (~100) — Log-message grammar: every sentence about an entity goes through a `Subject`, so the player reads "You take 3 damage." and everyone else "The goblin takes 3 damage."
-- [module] `game/src/health.rs` (~400) — Health that grows (docs/plans/sturdiness.md): max health is the blueprint's base plus what Toughness adds, and Toughness grows by being hurt in a fight. One place pays the skill off, as ADR 0017 asks. Sturdiness stays a composite: armor, resistances and avoidance are their own layers, grown elsewhere.
+- [module] `game/src/health.rs` (~200) — Health lives in `game-base` (docs/plans/base-lift.md); its tests stay here, where `testkit`, `start` and the assembled game live.
 - [module] `game/src/hint.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
 - [module] `game/src/laid.rs` (~400) — Laid things (docs/plans/finds.md): what a broken tool leaves on the ground (`Lays`), how long it stays (`Lasts`, ADR 0006) and what it does to sight (`Obscures`, read by `fov::update`).
 - [module] `game/src/legacy.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).

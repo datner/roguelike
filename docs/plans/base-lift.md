@@ -3,7 +3,7 @@ permalink: roguelike/plans/base-lift
 title: base-lift
 type: plan
 status: open
-open_slices: 7
+open_slices: 6
 ---
 
 # Plan: base-lift
@@ -63,7 +63,7 @@ Writes: `docs/plans/base-lift.md`
 
 Done when: slices 3 on are written from the measured errors; `scripts/plans.sh --lint` passes; committed.
 
-### 3. Lift health — open (mechanical)
+### 3. Lift health — done (mechanical)
 
 Needs: 2
 Task: T155
@@ -194,6 +194,12 @@ Slice 2 (2026-12-23, at `e226b072`): each cut staged in a scratch worktree as sl
 - **fov with light** (7): `laid::obscured` (reads `Obscures` and `Lasts` only: perception, goes to sight), `crate::camera`/`Camera` and `state::{render_ground, creatures, mounted}` (`assembly/render.rs`) in `render_layers` and `flames` (drawing, stays with the assembly), `action::rules_with_act!` (path: core's macro is at its crate root).
 - **effect** (16): paths: `blueprint::ResolvedBlueprint` (core's `blueprints`), `skill::{train_resolve, BASE_XP}`, `technique::{winding_up, stagger_resolve}` (core's `technique::perform`), `rules_with_act!` ×4; `health::refresh` (gone once health is lifted); and the four reactions the brief names: `hint::{fresh, keep}` in `unbalance_resolve`, `sleep::harmed` in the harm path (line 340), `technique::land_resolve` and `spell::detonate_resolve` at an effect's end (`expire`).
 - All eight cuts together: 23 errors for body (health, damage, effect), 9 for space (area, fov, light, surface): the same edges, none new between siblings.
+
+Slice 3:
+
+- Moved: `health` (non-test half) to `game-base/src/health.rs`. `game/src/health.rs` keeps a `pub use game_base::health::*` and its test module (it needs `testkit`, `start` and the assembled game).
+- Edge fixed (path): `skill::{level, train_resolve, BASE_XP}` became `crate::skill_book::…` (`game-base` has core's `skill` alone; `game`'s `skill` shim merges it with `skill_book`).
+- Visibility: `pub(crate)` became `pub` for what `game` calls (`Hardy`, `start`, `from_toughness`, `refresh`, `take`, `heal`, `fill`, `hurt`); `grown` and `Hurt` stay private.
 
 ## Out of scope
 
