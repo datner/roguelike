@@ -52,11 +52,11 @@ Moving the closed lists, `GameState` and routing to the top crate (option A) is 
 Written before measuring, from what a Qud-like is made of:
 
 - **Kernel:** state, queue, bracket, time and energy, rngs, the grid, entities, spawning, holding, `Position`.
-- **Core systems**, what every feature is built from:
+- **Base systems**, what every feature is built from:
   - space: tiles, walls, doors, ground, footprints;
   - body: health, damage, damage types, skills and stats;
   - words: grammar, who did what, the facts tellers narrate.
-- **Primary:** combat, strike, ranged, ammo, opportunity, and magic (spell, technique, style). Built on the core systems; much depends on them. (Not "fight": the tier may hold more than fighting.)
+- **Primary:** combat, strike, ranged, ammo, opportunity, and magic (spell, technique, style). Built on the base systems; much depends on them. (Not "fight": the tier may hold more than fighting.)
 - **Auxiliary:** camp, craft, legacy, discovery, vault, dungeon generation, AI, light, rest, sleep, lore, hints, tellers, the view.
 
 ## Measured hierarchy
@@ -119,9 +119,9 @@ Caveat: default mode counts only types defined in `base/`; `--all` counts every 
 Each system's tier below comes from what it is in the game: what it needs to exist, and what needs it to exist. Each edge that points the other way is listed with the resolution it gets.
 
 - **Kernel:** state, queue and bracket, clock, rngs, map, entity storage, spawning, content loading, holding (with `equipped`, `wielded`), `Position`, where the player is (`dive::Place`), geometry (`ranged::{distance, position, line}`, the shadowcast `fov::compute`), and the turn's outputs: `fx`, `grammar::Subject`, `hint::Trigger`, `reason`/`reasons`, `means`, `skill::SkillId`. The bracket needs only `Means`, `ReasonId`, `SkillId` and `Position`, all leaves, so it is kernel.
-- **Core, body:** skill growth (`skill_book`), damage types and armor, health, damage, effects as timed state.
-- **Core, space:** tiles, walls, the dungeon's description (`Dungeon`: floors by depth, materials, walls, read by 10 systems, none for generation), the world's phase (`Phase`, `current`), light, then sight on top of light (ADR 0041), flight (a projectile's path and `Trail`), `area` with its footprints.
-- **Core, words:** grammar and the ledger's facts.
+- **Base, body:** skill growth (`skill_book`), damage types and armor, health, damage, effects as timed state.
+- **Base, space:** tiles, walls, the dungeon's description (`Dungeon`: floors by depth, materials, walls, read by 10 systems, none for generation), the world's phase (`Phase`, `current`), light, then sight on top of light (ADR 0041), flight (a projectile's path and `Trail`), `area` with its footprints.
+- **Base, words:** grammar and the ledger's facts.
 - **Primary:** what a creature can do, and what changes how it does it: blow, strike and combat (one system in two files today), ranged and ammo, opportunity, technique, spell, style.
 - **Auxiliary:** whatever decides, reacts or keeps: ai, sleep, sprint, lore, discovery, spark, training, thought, craft, camp, legacy, telling, origin, fix, bottom, dive, vault, find, figure, rooms, rest, explore, hint's conditions. The frontend's readers (`view`, `aim`, `resolve`, `explain`) sit with the assembly.
 
@@ -167,7 +167,7 @@ Each system's tier below comes from what it is in the game: what it needs to exi
 
 ## Open for the design session
 
-1. Which hierarchy, explicitly: kernel → core systems (space, body, words) → primary → auxiliary. Not chosen by taste: a system's tier follows from what it requires and what requires it (Kernel, measured per file). Magic is auxiliary (measured above). Is dungeon generation core space or auxiliary?
+1. Which hierarchy, explicitly: kernel → base systems (space, body, words) → primary → auxiliary. Not chosen by taste: a system's tier follows from what it requires and what requires it (Kernel, measured per file). Magic is auxiliary (measured above). Is dungeon generation base space or auxiliary? (Tiers decided in ADR 0046, amended 2026-12-23; this question stays open.)
 2. Each edge inside the cycle gets one resolution, as game-split's Boundaries decision orders them:
    - a misfiled type moves down;
    - a read that crosses up becomes a command or event the assembly routes;

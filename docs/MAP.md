@@ -355,7 +355,7 @@ Layer 10: the RON content query tool
 Layer 10: the campaign lab
 
 - [module] `camplab/src/layout.rs` (~2100) — The catalogue's model, the land and the generator. Throwaway: camplab is a proof of concept.
-- [module] `camplab/src/main.rs` (~1300) — camplab: a throwaway window for trying the camp's building generator by eye. `cargo run -p camplab`. Buildings mode edits the catalogue and previews it; camp mode places buildings on a stand-in site. Proof of concept (docs/plans/prosperity.md).
+- [module] `camplab/src/main.rs` (~1200) — camplab: a throwaway window for trying the camp's building generator by eye. `cargo run -p camplab`. Buildings mode edits the catalogue and previews it; camp mode places buildings on a stand-in site. Proof of concept (docs/plans/prosperity.md).
 
 ## Relations
 
