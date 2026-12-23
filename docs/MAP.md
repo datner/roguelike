@@ -93,6 +93,7 @@ Layer 0: the kernel, closed lists and core vocabulary (docs/plans/core-lift.md)
 Layer 1: the base systems over game-core (docs/plans/base-lift.md)
 
 - [module] `game-base/src/area.rs` (~100) — Which tiles a spell's `Shape` covers (ADR 0014): pure functions of the map, the caster's tile and the aimed tile, so a cast and its preview cover the same ground. Walls block. Tiles come nearest the centre first (ties by row, then column), which is also the order an area is animated in.
+- [module] `game-base/src/damage.rs` (~200) — The `Damage` verb: what a blow, a shot, a spell, an effect or a fall does to a creature's health (ADR 0037). Its Consider is where parts shape the damage (armor), its Do subtracts health through `health::take` (which queues `Die` at 0), and its Done is where parts answer what was dealt (on-hit effects).
 - [module] `game-base/src/dungeon.rs` (~1000) — Dungeons (docs/plans/dives.md): `data/dungeons/<Name>.ron`, one per themed dungeon: what it is called, what you hear arriving, how its floors are generated and what lives on them. Loaded and checked with the blueprints, so a missing name fails at load, never on a floor.
 - [module] `game-base/src/health.rs` (~200) — Health that grows (docs/plans/sturdiness.md): max health is the blueprint's base plus what Toughness adds, and Toughness grows by being hurt in a fight. One place pays the skill off, as ADR 0017 asks. Sturdiness stays a composite: armor, resistances and avoidance are their own layers, grown elsewhere.
 - [module] `game-base/src/lib.rs` (~100) — The base systems: body, space and words over `game-core` (docs/plans/base-lift.md).
@@ -197,7 +198,7 @@ Layer 9: the systems, over game-core (docs/plans/core-lift.md)
 - [module] `game/src/combat/odds_tests.rs` (~700) — (no module doc).
 - [module] `game/src/combat/tests.rs` (~500) — (no module doc).
 - [module] `game/src/craft.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
-- [module] `game/src/damage.rs` (~300) — The `Damage` verb: what a blow, a shot, a spell, an effect or a fall does to a creature's health (ADR 0037). Its Consider is where parts shape the damage (armor), its Do subtracts health through `health::take` (which queues `Die` at 0), and its Done is where parts answer what was dealt (on-hit effects).
+- [module] `game/src/damage.rs` (~100) — `Damage` lives in `game-base` (docs/plans/base-lift.md); what only tests need stays here.
 - [module] `game/src/discovery.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
 - [module] `game/src/dive.rs` (~1800) — Dives (docs/plans/dives.md): going down the stairs to a new floor. A floor exists only while you are on it: going down builds the next one from its own seed and forgets this one, keeping only you, what you hold, your effects and your summons.
 - [module] `game/src/dungeon.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
@@ -210,7 +211,7 @@ Layer 9: the systems, over game-core (docs/plans/core-lift.md)
 - [module] `game/src/find.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
 - [module] `game/src/fix.rs` (~200) — Holds (docs/plans/lineage-first.md): a consumable fixed on the way-landing its character stands on, so that character may start later dives there. The hold stays on the tile as a sign, spent. What is kept lives on the character (`Kept.held`) and is never written into the `Record`: a hold dies with its character.
 - [module] `game/src/fov.rs` (~300) — The player's field of view: Albert Ford's symmetric shadowcasting (ADR 0007). Symmetry — A sees B iff B sees A, between floor tiles — is what lets one line-of-sight set from the player (`Memory::los`) answer for every creature, which adds its own eyes and the light (ADR 0041).
-- [module] `game/src/fx.rs` (~600) — Effects (ADR 0022): what just happened, for a frontend to animate: missiles in flight, damage dealt, misses and the like, deaths. The world has already moved on by the time they are read; nothing in the simulation reads them and they are never saved.
+- [module] `game/src/fx.rs` (~500) — Effects (ADR 0022): what just happened, for a frontend to animate: missiles in flight, damage dealt, misses and the like, deaths. The world has already moved on by the time they are read; nothing in the simulation reads them and they are never saved.
 - [module] `game/src/grammar.rs` (~100) — Log-message grammar: every sentence about an entity goes through a `Subject`, so the player reads "You take 3 damage." and everyone else "The goblin takes 3 damage."
 - [module] `game/src/health.rs` (~200) — Health lives in `game-base` (docs/plans/base-lift.md); its tests stay here, where `testkit`, `start` and the assembled game live.
 - [module] `game/src/hint.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).

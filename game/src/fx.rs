@@ -1,37 +1,21 @@
 //! Effects (ADR 0022): what just happened, for a frontend to animate: missiles in flight, damage dealt, misses and the like, deaths. The world has already moved on by the time they are read; nothing in the simulation reads them and they are never saved.
 
 pub use crate::base::fx::{
-    EARSHOT, Fx, HEAVY_FROM_PCT, LIGHT_BELOW_PCT, Moved, Noise, Outcome, Weight,
+    EARSHOT, Fx, HEAVY_FROM_PCT, LIGHT_BELOW_PCT, Moved, Noise, Outcome, Weight, strike_resolve,
+    weigh,
 };
 use hecs::Entity;
 
 use crate::base::resolve::Mutate;
-use crate::entity::{Position, SpawnSeq};
+use crate::entity::SpawnSeq;
 use crate::state::GameState;
-
-/// The weight of a blow that dealt `dealt` to something whose maximum health
-/// was `max`. A graze or a blow armor took everything from is `Light`; one
-/// that spent an opening or took `HEAVY_FROM_PCT` of full health is `Heavy`.
-pub(crate) fn weigh(dealt: i32, max: i32, graze: bool, opened: bool) -> Weight {
-    let max = max.max(1);
-    let share = |pct: i32| i64::from(dealt) * 100 >= i64::from(pct) * i64::from(max);
-    if graze || dealt <= 0 {
-        Weight::Light
-    } else if opened || share(HEAVY_FROM_PCT) {
-        Weight::Heavy
-    } else if share(LIGHT_BELOW_PCT) {
-        Weight::Solid
-    } else {
-        Weight::Light
-    }
-}
 
 /// The effects since the last call, oldest first.
 pub fn take_fx(state: &mut GameState) -> Vec<Fx> {
     std::mem::take(state.beside().fx)
 }
 
-pub(crate) use crate::base::fx::{at, at_resolve};
+pub(crate) use crate::base::fx::at;
 
 /// Whether the player sees `tile`.
 fn seen(state: &GameState, tile: (i32, i32)) -> bool {
@@ -87,49 +71,6 @@ pub(crate) fn strike(state: &mut GameState, attacker: Entity, target: Entity, we
         });
     } else {
         heard(state, at, Noise::Blow);
-    }
-}
-
-/// Records a blow's contact through an applier's mutation capability.
-pub(crate) fn strike_resolve(
-    r: &mut crate::base::resolve::Resolve<'_>,
-    attacker: Entity,
-    target: Entity,
-    weight: Weight,
-) {
-    let (from, at, who, whom, player) = {
-        let reads = r.reads();
-        (
-            reads.part::<Position>(attacker).map(|p| (p.x, p.y)),
-            reads.part::<Position>(target).map(|p| (p.x, p.y)),
-            reads.part::<SpawnSeq>(attacker).map(|seq| *seq),
-            reads.part::<SpawnSeq>(target).map(|seq| *seq),
-            reads
-                .part::<Position>(r.state().player())
-                .map(|p| (p.x, p.y)),
-        )
-    };
-    let (Some(from), Some(at), Some(who), Some(whom)) = (from, at, who, whom) else {
-        return;
-    };
-    let beside = r.beside();
-    if beside.memory.visible.get(from.0, from.1) == Some(&true)
-        || beside.memory.visible.get(at.0, at.1) == Some(&true)
-    {
-        beside.fx.push(Fx::Strike {
-            who,
-            whom,
-            from,
-            at,
-            weight,
-        });
-    } else if let Some(player) = player
-        && crate::ranged::distance(player, at) <= EARSHOT
-    {
-        beside.fx.push(Fx::Heard {
-            from: at,
-            kind: Noise::Blow,
-        });
     }
 }
 

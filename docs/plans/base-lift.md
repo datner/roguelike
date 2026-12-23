@@ -3,7 +3,7 @@ permalink: roguelike/plans/base-lift
 title: base-lift
 type: plan
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: base-lift
@@ -122,7 +122,7 @@ Writes: `game-base/src/telling/{facts,ledger}.rs`, `game-base/src/lib.rs`, `game
 
 Done when: `cargo test -p game-base` and `cargo test -p game` pass; `scripts/check.sh --changed` is green; `## Measured` says what moved; committed.
 
-### 7. Lift damage — open (development)
+### 7. Lift damage — done (development)
 
 Needs: 3, 5, 6
 Task: T159
@@ -219,6 +219,13 @@ Slice 6:
 - Moved (edge, to body): `rest::budget` and `technique::stamina` to `game-base/src/vitals.rs`; `rest` and `technique::ready` re-export them.
 - Stays up (edge): `new_here` and `of_arrival` in `game/src/base/telling/arrival.rs`, returning the ledger's `Facts`. The facts tests need `game`'s testkit, so they live there too.
 - Visibility: `pub(crate)` became `pub` for what `game` calls (`kind_of`, `of_death`, `find`, `pools`, `blow_resolve`, `damage_resolve`, `keep`, `arrive`, `neighbours`, `open`); `ground` and `GOOD_ODDS` became `pub` for `arrival`.
+
+Slice 7:
+
+- Moved: `damage` (`DamageRules` and its harm lines) to `game-base/src/damage.rs`; `game/src/damage.rs` keeps `pub(crate) use game_base::damage::*;` and the test-only `preview_dealt`.
+- Moved (edge, to the kernel): `fx::weigh` and `fx::strike_resolve` to core's `base/fx.rs` (`strike_resolve` calls `base::ranged::distance`); `game`'s `fx` re-exports them. Their tests stay in `game`.
+- Edges fixed: `health::{take, hurt}` and `ledger::damage_resolve` resolve through `game-base` now; `Provoked` is `crate::base::provoked::Provoked`.
+- Visibility: `DamageRules` became `pub`.
 
 ## Out of scope
 

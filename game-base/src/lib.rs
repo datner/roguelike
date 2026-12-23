@@ -1,6 +1,7 @@
 //! The base systems: body, space and words over `game-core` (docs/plans/base-lift.md).
 
 pub mod area;
+pub mod damage;
 pub mod dungeon;
 pub mod health;
 pub mod phase;
