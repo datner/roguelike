@@ -3,7 +3,7 @@ permalink: roguelike/plans/base-lift
 title: base-lift
 type: plan
 status: open
-open_slices: 1
+open_slices: 7
 ---
 
 # Plan: base-lift
@@ -49,7 +49,7 @@ Writes: `game-base/` (`Cargo.toml`, `clippy.toml` like core's, `src/lib.rs`, `CL
 
 Done when: `cargo test -p game-base` and `cargo test -p game` pass; `scripts/check.sh --changed` is green (`units` sees layer 1); `## Measured` lists what moved and every edge fixed; committed.
 
-### 2. Probe the rest of base; write its slices — open (design)
+### 2. Probe the rest of base; write its slices — done (design)
 
 Needs: 1
 Task: T154
@@ -63,6 +63,110 @@ Writes: `docs/plans/base-lift.md`
 
 Done when: slices 3 on are written from the measured errors; `scripts/plans.sh --lint` passes; committed.
 
+### 3. Lift health — open (mechanical)
+
+Needs: 2
+
+Scout: `## Measured` (health), slice 1's moves, `scripts/item.sh level train_resolve BASE_XP`
+
+Writes: `game-base/src/health.rs`, `game-base/src/lib.rs`, `game/src/health.rs`, `docs/MAP.md`, `docs/plans/base-lift.md`
+
+- `git mv game/src/health.rs game-base/src/health.rs`; add it to `game-base`'s `lib.rs` (`pub mod health;` and the `base` re-export). `game/src/health.rs` becomes `pub use game_base::health::*;` plus its test module (it needs `testkit`).
+- Edge (path): `skill::{level, train_resolve, BASE_XP}` become `crate::skill_book::…`.
+- `pub(crate)` becomes `pub` only for what `game` calls.
+
+Done when: `cargo test -p game-base` and `cargo test -p game` pass; `scripts/check.sh --changed` is green; `## Measured` says what moved; committed.
+
+### 4. Lift surface — open (mechanical)
+
+Needs: 2
+
+Scout: `## Measured` (surface), `scripts/item.sh of_place`
+
+Writes: `game-base/src/surface.rs`, `game-base/src/lib.rs`, `game/src/surface.rs`, `docs/MAP.md`, `docs/plans/base-lift.md`
+
+- Move `game/src/surface.rs` to `game-base/src/surface.rs` as slice 3 moved health; its tests use only `map` and move with it if they compile.
+- Edge (misfiled, stays up): `of_place` reads camp's walls for where the player is; it stays in `game/src/surface.rs` beside the `pub use game_base::surface::*;`.
+
+Done when: `cargo test -p game-base` and `cargo test -p game` pass; `scripts/check.sh --changed` is green; `## Measured` says what moved; committed.
+
+### 5. Lift area; geometry to the kernel — open (development)
+
+Needs: 2
+
+Scout: `## Measured` (area), `scripts/item.sh distance position line compute scan`, `rust_lsp_references` on each
+
+Writes: `game-core/src/base/{ranged,fov}.rs`, `game/src/{ranged,fov}.rs`, `game-base/src/area.rs`, `game-base/src/lib.rs`, `game/src/area.rs`, `docs/MAP.md`, `docs/plans/base-lift.md`
+
+- Edge (misfiled, to the kernel): `ranged::{distance, position, line}` move to core's `base/ranged.rs`, and `fov::compute` with the shadowcast it calls (`scan` and its helpers) to core's `base/fov.rs`. `game`'s `ranged` and `fov` re-export them, so no caller changes a `use`.
+- Move `game/src/area.rs` to `game-base/src/area.rs`; its tests need `assembly::tests::map` and stay in `game`.
+
+Done when: `cargo test -p game-core`, `-p game-base` and `-p game` pass; `scripts/check.sh --changed` is green; `## Measured` says what moved; committed.
+
+### 6. Lift the ledger's facts — open (development)
+
+Needs: 2
+
+Scout: `## Measured` (the ledger's facts), `scripts/item.sh budget stamina new_here of_arrival`, `rust_lsp_references` on `of_arrival`
+
+Writes: `game-base/src/telling/{facts,ledger}.rs`, `game-base/src/lib.rs`, `game/src/base/telling/{facts,ledger,mod}.rs`, `game/src/base/{rest.rs,technique/ready.rs}`, `docs/MAP.md`, `docs/plans/base-lift.md`
+
+- Move `facts.rs` and `ledger.rs` from `game/src/base/telling/` to `game-base`, reachable as `crate::base::telling::{facts, ledger}` in both crates (`game`'s `telling/mod.rs` re-exports them).
+- Edge (misfiled, to body): `rest::budget` and `technique::stamina` move into `game-base` (beside health); `rest` and `technique` re-export them.
+- Edge (misfiled, stays up): `new_here` and `of_arrival` read `Words`' traces to tell the floor just reached; they stay in `game`'s telling, and what they return stays the ledger's `Facts`.
+- Tests stay in `game` unless they compile against `game-base` alone.
+
+Done when: `cargo test -p game-base` and `cargo test -p game` pass; `scripts/check.sh --changed` is green; `## Measured` says what moved; committed.
+
+### 7. Lift damage — open (development)
+
+Needs: 3, 5, 6
+
+Scout: `## Measured` (damage), `scripts/item.sh weigh strike_resolve`
+
+Writes: `game-core/src/base/fx.rs`, `game/src/fx.rs`, `game-base/src/damage.rs`, `game-base/src/lib.rs`, `game/src/damage.rs`, `docs/MAP.md`, `docs/plans/base-lift.md`
+
+- Edges `health::{take, hurt}` and `ledger::damage_resolve` are gone by slices 3 and 6.
+- Edge (misfiled, to the kernel): `fx::weigh` and `fx::strike_resolve` move to core's `base/fx.rs` (`strike_resolve` calls the kernel `ranged::distance` from slice 5); `game`'s `fx` re-exports them.
+- Edge (path): `opportunity::Provoked` becomes `crate::provoked::Provoked`.
+- Move `game/src/damage.rs` to `game-base`; its tests stay in `game` unless they compile there.
+
+Done when: `cargo test -p game-core`, `-p game-base` and `-p game` pass; `scripts/check.sh --changed` is green; `## Measured` says what moved; committed.
+
+### 8. Lift fov with light — open (development)
+
+Needs: 5
+
+Scout: `## Measured` (fov with light), `scripts/map.sh --sigs game/src/light.rs`, `rust_lsp_references` on `render_layers`, `render_view`, `obscured`
+
+Writes: `game-base/src/{fov,light}.rs`, `game-base/src/lib.rs`, `game/src/{fov,light,laid}.rs`, `docs/MAP.md`, `docs/plans/base-lift.md`
+
+- Move `fov.rs` and `light.rs` together (they name each other).
+- Edge (misfiled, to sight): `laid::obscured` moves into `game-base`'s `fov`; `laid` re-exports it.
+- Edge (drawing, stays with the assembly): `render_layers`, `render_view`, `flames` and whatever else in `light` names `camera`, `Camera` or `state::{render_ground, creatures, mounted}` stay in `game/src/light.rs` beside the re-export. The light-as-data half (`Lit`, `sources`, `lit_tiles`, the pool, `Douse`) moves.
+- Edge (path): `crate::action::rules_with_act!` becomes core's crate-root macro path.
+
+Done when: `cargo test -p game-base` and `cargo test -p game` pass; `scripts/check.sh --changed` is green; `## Measured` says what moved; committed.
+
+### 9. Lift effect — open (design)
+
+Needs: 3, 7
+
+Gate: the owner approves the four events below before this slice is dispatched.
+
+Scout: `## Measured` (effect), `docs/events.md`, `scripts/item.sh unbalance_resolve expire land_resolve detonate_resolve harmed`
+
+Writes: `game-base/src/effect.rs`, `game-base/src/lib.rs`, `game/src/effect.rs`, the reacting systems (`hint`, `sleep`, `technique`, `spell`), `docs/events.md`, `docs/MAP.md`, `docs/plans/base-lift.md`
+
+- Edges (path): `blueprint::ResolvedBlueprint` (core's `blueprints`), `skill::{train_resolve, BASE_XP}` (`skill_book`), `technique::{winding_up, stagger_resolve}` (core's `technique::perform`), `rules_with_act!` ×4. `health::refresh` is gone by slice 3.
+- Edges (reactions; each becomes an event or handler the assembly routes, as ADR 0046 orders; to be approved by the owner before dispatch):
+  - `hint::{fresh, keep}` in `unbalance_resolve`: hint reacts to a creature put off balance;
+  - `sleep::harmed` in the harm path: sleep reacts to harm (strike and technique reach it too);
+  - `technique::land_resolve` and `spell::detonate_resolve` in `expire`: an effect's end is a handler of the effect's owner (the telegraph's technique, the blast's spell).
+- Move `game/src/effect.rs` to `game-base`; its tests need `testkit` and stay in `game`.
+
+Done when: the events are approved and written in `docs/events.md`; `cargo test -p game-base` and `cargo test -p game` pass; `scripts/check.sh --changed` is green; `## Measured` says what moved; committed.
+
 ## Measured
 
 Slice 1:
@@ -71,6 +175,18 @@ Slice 1:
 - Edges fixed: none. Both compiled against `game-core` alone. Only visibility changed: `pub(crate)` became `pub` for what `game` calls (`install`, `palette`, `rule`, `current`, `leaned`, `turn`, `grown`, `attuning`, `on_dive`, `check`, `gather`, `candidates`, `check_floors_change`), and `Encounter::of` is behind `cfg(any(test, feature = "testing"))`.
 - `health`, `grammar`, `skill`, `tiles` already live in `game-core`; nothing left to take along.
 - `game-base` re-exports `game_core::*` and a `base` module, so moved files keep their `crate::` paths. It has no tests of its own yet.
+
+Slice 2 (2026-12-23, at `e226b072`): each cut staged in a scratch worktree as slice 1 did: the non-test half copied to `game-base/src/`, `pub(crate)` made `pub`, `crate::base::<m>::` (the module's core half) read as `game_core::base::<m>::`, `cargo check -p game-base`. Errors by cut, each with what it is:
+
+- **health** (3): `skill::{level, train_resolve, BASE_XP}`. Path only: they are in core's `skill_book`; `game`'s `skill` is a shim merging `skill` and `skill_book`, `game-base`'s `crate::skill` is core's `skill` alone.
+- **surface** (1): `crate::camp::camp` in `of_place` (camp's walls when the player is in camp). A reader of where the player is, auxiliary: `of_place` stays in `game`.
+- **area** (2): `ranged::line` and `fov::compute`. Both kernel geometry still in `game` (the brief's Edges, 1).
+- **the ledger's facts** (`telling/{facts, ledger}.rs`, 4): `base::rest` (`rest::budget`), `base::technique::stamina`, `base::telling::telling` twice (the `Words` table, for its `traces`, in `new_here` and `of_arrival`). `rest::budget` reads only `Regeneration` and `RestBudget`; `stamina` only `Stamina`, `Stats` and phase's `rule`/`grown`: body rules filed above body. `new_here` and `of_arrival` tell the floor just reached: dive's telling, auxiliary.
+- **damage** (7): `health::{take, hurt}` (gone once health is lifted), `telling::ledger::damage_resolve` (gone once the ledger is lifted), `fx::{weigh, strike_resolve}` (turn outputs, kernel; `strike_resolve` names `ranged::distance`, kernel after area), `opportunity::Provoked` is private through core's `opportunity` (path: `crate::provoked::Provoked`).
+- **fov** alone (3 after the core-half paths): `light::{sources, lit_tiles}` twice and `laid::obscured`. fov and light name each other, so they are one cut.
+- **fov with light** (7): `laid::obscured` (reads `Obscures` and `Lasts` only: perception, goes to sight), `crate::camera`/`Camera` and `state::{render_ground, creatures, mounted}` (`assembly/render.rs`) in `render_layers` and `flames` (drawing, stays with the assembly), `action::rules_with_act!` (path: core's macro is at its crate root).
+- **effect** (16): paths: `blueprint::ResolvedBlueprint` (core's `blueprints`), `skill::{train_resolve, BASE_XP}`, `technique::{winding_up, stagger_resolve}` (core's `technique::perform`), `rules_with_act!` ×4; `health::refresh` (gone once health is lifted); and the four reactions the brief names: `hint::{fresh, keep}` in `unbalance_resolve`, `sleep::harmed` in the harm path (line 340), `technique::land_resolve` and `spell::detonate_resolve` at an effect's end (`expire`).
+- All eight cuts together: 23 errors for body (health, damage, effect), 9 for space (area, fov, light, surface): the same edges, none new between siblings.
 
 ## Out of scope
 
