@@ -2,10 +2,7 @@ use hecs::Entity;
 
 use crate::base::blow::{BlowMods, Dice};
 use crate::base::command::Command;
-use crate::base::components::Stats;
-use crate::base::entity::{
-    Area, Combo, Dash, Need, Performed, Pool, PoolRates, Rider, Stamina, StyleBonus, Technique,
-};
+use crate::base::entity::{Area, Combo, Dash, Need, Performed, Rider, StyleBonus, Technique};
 use crate::base::reason::ReasonId;
 use crate::base::resolve::{Mutate, Resolve};
 use crate::base::skill::SkillId;
@@ -39,21 +36,8 @@ pub(crate) struct Ready {
     pub loose: bool,
 }
 
-/// `actor`'s stamina pool and its size and pace for their stats.
-pub(crate) fn stamina(state: &GameState, actor: Entity) -> Option<(Pool, PoolRates)> {
-    let pool = state.part::<Stamina>(actor)?.0.clone();
-    let stats = state.part::<Stats>(actor).map(|stats| *stats);
-    let mut rates = pool.rates(stats);
-    // The phase's StaminaRecovery, the one place it is read. A pool spans a
-    // change of phase only across stairs, so reading today's rate is enough.
-    let slower = crate::base::phase::rule(state, actor, |rule| match rule {
-        crate::base::phase::Rule::StaminaRecovery(pct) => Some(pct),
-        _ => None,
-    });
-    let ticks = i64::try_from(rates.regen_ticks).unwrap_or(i64::MAX);
-    rates.regen_ticks = u64::try_from(crate::base::phase::grown(ticks, slower)).unwrap_or(u64::MAX);
-    Some((pool, rates))
-}
+/// `actor`'s stamina pool and its pace, read in `game-base` beside health.
+pub(crate) use game_base::vitals::stamina;
 
 /// Why a technique can't be performed: a reason from `data/reasons.ron`, which
 /// `words` fills, or, until `ranged`'s refusals are reasons too, the words of

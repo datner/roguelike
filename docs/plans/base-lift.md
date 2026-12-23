@@ -3,7 +3,7 @@ permalink: roguelike/plans/base-lift
 title: base-lift
 type: plan
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: base-lift
@@ -106,7 +106,7 @@ Writes: `game-core/src/base/{ranged,fov}.rs`, `game/src/{ranged,fov}.rs`, `game-
 
 Done when: `cargo test -p game-core`, `-p game-base` and `-p game` pass; `scripts/check.sh --changed` is green; `## Measured` says what moved; committed.
 
-### 6. Lift the ledger's facts — open (development)
+### 6. Lift the ledger's facts — done (development)
 
 Needs: 2
 Task: T158
@@ -212,6 +212,13 @@ Slice 5:
 - Moved to core (`base/ranged.rs`, `base/fov.rs`): `ranged::line` (`distance` and `position` were already there) and `fov::compute` with the shadowcast it calls (`scan`, `Slope`, `Row`, `Quadrant`, `Scan`). `game`'s `ranged` and `fov` re-export them (`scan` is `pub` now, for `fov::look`'s covered line); no caller changed a `use`.
 - Moved: `area` (non-test half) to `game-base/src/area.rs`; `tiles` and `centre` became `pub`. `game/src/area.rs` keeps `pub use game_base::area::*;` and its 8 tests (they need `assembly::tests::map::room`).
 - Edges fixed: both of area's (`ranged::line`, `fov::compute`), by the move to the kernel.
+
+Slice 6:
+
+- Moved: `facts` (without `of_arrival`, `new_here` and its tests) and `ledger` to `game-base/src/telling/`; `game`'s `telling/mod.rs` re-exports `facts`, `ledger` and `record`, so `crate::base::telling::{facts, ledger}` resolve in both crates.
+- Moved (edge, to body): `rest::budget` and `technique::stamina` to `game-base/src/vitals.rs`; `rest` and `technique::ready` re-export them.
+- Stays up (edge): `new_here` and `of_arrival` in `game/src/base/telling/arrival.rs`, returning the ledger's `Facts`. The facts tests need `game`'s testkit, so they live there too.
+- Visibility: `pub(crate)` became `pub` for what `game` calls (`kind_of`, `of_death`, `find`, `pools`, `blow_resolve`, `damage_resolve`, `keep`, `arrive`, `neighbours`, `open`); `ground` and `GOOD_ODDS` became `pub` for `arrival`.
 
 ## Out of scope
 

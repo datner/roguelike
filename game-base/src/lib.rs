@@ -5,11 +5,13 @@ pub mod dungeon;
 pub mod health;
 pub mod phase;
 pub mod surface;
+pub mod telling;
+pub mod vitals;
 
 pub use game_core::*;
 
 /// Core's `base` set plus this crate's modules, so a moved file keeps its `crate::base::` paths.
 pub mod base {
-    pub use crate::{dungeon, health, phase};
+    pub use crate::{dungeon, health, phase, telling};
     pub use game_core::base::*;
 }

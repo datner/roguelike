@@ -269,7 +269,7 @@ fn announce_arrival(
     // The ground is told from what the player sees, so the first sight comes first; the
     // turn's own `UpdateFov` finds the same.
     crate::fov::update(state);
-    let facts = crate::telling::facts::of_arrival(state);
+    let facts = crate::telling::arrival::of_arrival(state);
     let words = crate::telling::telling(&state.blueprints);
     let ground = crate::telling::traces::tell_ground(words, &facts, rng.random_range(0..u64::MAX));
     let told =

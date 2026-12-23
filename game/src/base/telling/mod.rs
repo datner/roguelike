@@ -4,10 +4,9 @@
 //! fragments and connectives that tell them (`words`); and the planner and realiser that
 //! turn facts into a `Telling` (`tell`); a floor's traces, told on arrival (`traces`).
 
+pub mod arrival;
 pub mod epitaph;
-pub mod facts;
-pub mod ledger;
-pub use game_core::base::telling::record;
+pub use game_base::telling::{facts, ledger, record};
 pub mod samples;
 pub mod tell;
 pub mod traces;

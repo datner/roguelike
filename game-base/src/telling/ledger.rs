@@ -10,10 +10,9 @@ use crate::base::resolve::Resolve;
 use crate::base::blow::Outcome;
 use crate::base::command::DamageCause;
 use crate::base::components::{Dead, Name};
+use crate::base::entity::Health;
 use crate::base::entity::{Ammo, Giver, Launcher, Position, SpawnSeq};
-use crate::base::health::Health;
 use crate::base::resolve::Mutate;
-use crate::base::rest;
 use crate::base::spell;
 use crate::base::state::{GameState, Reads};
 use crate::map::Tile;
@@ -52,7 +51,7 @@ fn who(state: &GameState, entity: Entity) -> Who {
 }
 
 /// The living creature with `seq`.
-pub(crate) fn find(reads: Reads<'_>, seq: u64) -> Option<Entity> {
+pub fn find(reads: Reads<'_>, seq: u64) -> Option<Entity> {
     reads
         .select::<(Entity, &SpawnSeq)>()
         .without::<&Dead>()
@@ -62,7 +61,7 @@ pub(crate) fn find(reads: Reads<'_>, seq: u64) -> Option<Entity> {
 }
 
 /// The player's pools now.
-pub(crate) fn pools(state: &GameState) -> Pools {
+pub fn pools(state: &GameState) -> Pools {
     let player = state.player();
     let held = || {
         let mut things = crate::holding::attached(state.reads(), player);
@@ -82,9 +81,9 @@ pub(crate) fn pools(state: &GameState) -> Pools {
     }
     Pools {
         rest: matches!(state.place, crate::base::dive::Place::Floor { .. })
-            .then(|| rest::budget(state))
+            .then(|| crate::vitals::budget(state))
             .flatten(),
-        stamina: crate::base::technique::stamina(state, player)
+        stamina: crate::vitals::stamina(state, player)
             .map(|(pool, rates)| pool.current(rates, state.now)),
         mana: spell::pool(state.reads(), player)
             .map(|(pool, rates)| pool.current(rates, state.now)),
@@ -153,7 +152,7 @@ fn push(ledger: &mut Ledger, exchange: Exchange) {
 /// Records how a rolled blow or shot came out, where its why-line is built
 /// (`combat::announce`); its damage is added when dealt (`damage`).
 /// `blow` through the applier's capability.
-pub(crate) fn blow_resolve(
+pub fn blow_resolve(
     r: &mut crate::base::resolve::Resolve<'_>,
     attacker: Entity,
     target: Entity,
@@ -287,7 +286,7 @@ fn record_damage(ledger: &mut Ledger, record: DamageRecord) {
 }
 
 /// The ledger write through an applier's mutation capability.
-pub(crate) fn damage_resolve(
+pub fn damage_resolve(
     r: &mut crate::base::resolve::Resolve<'_>,
     target: Entity,
     dealt: i32,
@@ -308,7 +307,7 @@ pub(crate) fn damage_resolve(
 /// `Command::KeepLedger` applier, once a player turn after its action and before the
 /// world answers: the step just taken, who is in view, when a fight begins and ends, and
 /// the wear tally.
-pub(crate) fn keep(r: &mut Resolve<'_>) {
+pub fn keep(r: &mut Resolve<'_>) {
     let player = r.state().player();
     let Some(here) = at(r.state(), player) else {
         return;
@@ -398,7 +397,7 @@ pub(crate) fn keep(r: &mut Resolve<'_>) {
 }
 
 /// Notes health and pools on arriving at a floor (`dive::enter`).
-pub(crate) fn arrive(state: &mut GameState) {
+pub fn arrive(state: &mut GameState) {
     let crate::base::dive::Place::Floor { dungeon, floor, .. } = state.place.clone() else {
         return;
     };
@@ -418,7 +417,7 @@ pub(crate) fn arrive(state: &mut GameState) {
     }
 }
 
-pub(crate) fn neighbours((x, y): (i32, i32)) -> Vec<(i32, i32)> {
+pub fn neighbours((x, y): (i32, i32)) -> Vec<(i32, i32)> {
     let mut tiles = Vec::with_capacity(8);
     for dy in -1..=1 {
         for dx in -1..=1 {
@@ -431,7 +430,7 @@ pub(crate) fn neighbours((x, y): (i32, i32)) -> Vec<(i32, i32)> {
 }
 
 /// A tile a creature could step onto now: open ground, nobody on it.
-pub(crate) fn open(state: &GameState, (x, y): (i32, i32)) -> bool {
+pub fn open(state: &GameState, (x, y): (i32, i32)) -> bool {
     Tile::is_open(state.map.get(x, y))
         && !state
             .select::<&Position>()
