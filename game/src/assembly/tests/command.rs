@@ -38,14 +38,15 @@ pub(crate) const BLOW: DamageCause = DamageCause::Melee {
 /// exactly `damage`.
 fn facing_goblin(damage: i32) -> (GameState, Entity, Entity) {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     sure_hits(&mut state, player);
     let goblin = state.spawn(Spawn::blueprint("Goblin").at(2, 1)).unwrap();
     let armor = holding::attached(state.reads(), goblin)[0];
+    let player = state.player();
     state
-        .world
+        .world_mut()
         .insert_one(
-            state.player,
+            player,
             Melee {
                 min: damage,
                 max: damage,
@@ -57,7 +58,7 @@ fn facing_goblin(damage: i32) -> (GameState, Entity, Entity) {
 
 fn bump_east(state: &mut GameState) {
     state.run(Command::from(Move {
-        actor: state.player,
+        actor: state.player(),
         dir: Dir::E,
     }));
 }
@@ -71,7 +72,7 @@ fn inventory(state: &GameState, entity: Entity) -> Vec<Entity> {
 }
 
 fn pick_up_here(state: &mut GameState) {
-    state.run(Command::from(crate::verbs::PickUp(state.player)));
+    state.run(Command::from(crate::verbs::PickUp(state.player())));
 }
 
 fn energy(state: &GameState, who: Entity) -> i64 {
@@ -81,19 +82,19 @@ fn energy(state: &GameState, who: Entity) -> i64 {
 #[test]
 fn a_step_onto_rubble_costs_double() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     state.map.set(2, 1, Tile::Rubble);
-    state.world.insert_one(player, Energy(0)).unwrap();
+    state.world_mut().insert_one(player, Energy(0)).unwrap();
     state.run(Command::from(Move {
         actor: player,
         dir: Dir::E,
     }));
     assert_eq!(energy(&state, player), -cost::RUBBLE_STEP);
     assert_eq!(
-        *state.world.get::<&Position>(player).unwrap(),
+        *state.world().get::<&Position>(player).unwrap(),
         Position { x: 2, y: 1 }
     );
-    state.world.insert_one(player, Energy(0)).unwrap();
+    state.world_mut().insert_one(player, Energy(0)).unwrap();
     state.run(Command::from(Move {
         actor: player,
         dir: Dir::E,
@@ -108,14 +109,14 @@ fn a_step_onto_rubble_costs_double() {
 #[test]
 fn a_bump_at_a_creature_in_rubble_costs_one_move() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     state.map.set(2, 1, Tile::Rubble);
     thing("goblin")
         .health(5)
         .hostile()
         .at(2, 1)
         .make(&mut state);
-    state.world.insert_one(player, Energy(0)).unwrap();
+    state.world_mut().insert_one(player, Energy(0)).unwrap();
     state.run(Command::from(Move {
         actor: player,
         dir: Dir::E,
@@ -143,7 +144,7 @@ fn creatures_pay_for_rubble_too() {
 #[test]
 fn opening_a_door_costs_more_than_closing_it_for_the_player_and_a_goblin() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     let goblin = thing("goblin")
         .health(5)
         .hostile()
@@ -156,11 +157,11 @@ fn opening_a_door_costs_more_than_closing_it_for_the_player_and_a_goblin() {
         (goblin, (5, 4), Dir::N, (5, 4)),
     ] {
         state.map.set(door.0, door.1, Tile::Door);
-        state.world.insert_one(who, Energy(0)).unwrap();
+        state.world_mut().insert_one(who, Energy(0)).unwrap();
         state.run(Command::from(Move { actor: who, dir }));
         assert_eq!(state.map.get(open_at.0, open_at.1), Some(&Tile::DoorOpen));
         assert_eq!(energy(&state, who), -cost::OPEN_DOOR);
-        state.world.insert_one(who, Energy(0)).unwrap();
+        state.world_mut().insert_one(who, Energy(0)).unwrap();
         state.run(Command::from(crate::verbs::Close(who)));
         assert_eq!(state.map.get(open_at.0, open_at.1), Some(&Tile::Door));
         assert_eq!(energy(&state, who), -cost::CLOSE);
@@ -216,7 +217,7 @@ fn stumbler(chance_bp: u32, fleeing: bool) -> (GameState, Entity) {
         .energy(0)
         .make(&mut state);
     state
-        .world
+        .world_mut()
         .insert_one(goblin, crate::entity::Stumbles { chance_bp })
         .unwrap();
     if fleeing {
@@ -224,7 +225,7 @@ fn stumbler(chance_bp: u32, fleeing: bool) -> (GameState, Entity) {
             chased: state.now,
             toward: None,
         };
-        state.world.insert_one(goblin, flight).unwrap();
+        state.world_mut().insert_one(goblin, flight).unwrap();
     }
     (state, goblin)
 }
@@ -237,7 +238,7 @@ fn a_fleer_that_stumbles_stays_and_reels() {
         dir: Dir::N,
     }));
     assert_eq!(
-        *state.world.get::<&Position>(goblin).unwrap(),
+        *state.world().get::<&Position>(goblin).unwrap(),
         Position { x: 5, y: 5 }
     );
     assert!(!crate::effect::openings(state.reads(), goblin, state.now).is_empty());
@@ -251,7 +252,7 @@ fn a_fleer_that_does_not_stumble_steps() {
         dir: Dir::N,
     }));
     assert_eq!(
-        *state.world.get::<&Position>(goblin).unwrap(),
+        *state.world().get::<&Position>(goblin).unwrap(),
         Position { x: 5, y: 4 }
     );
     assert!(crate::effect::openings(state.reads(), goblin, state.now).is_empty());
@@ -267,10 +268,10 @@ fn only_a_fleer_with_the_part_draws() {
         dir: Dir::N,
     }));
     assert_eq!(state.rngs.combat, before);
-    assert_eq!(state.world.get::<&Position>(goblin).unwrap().y, 4);
+    assert_eq!(state.world().get::<&Position>(goblin).unwrap().y, 4);
     let (mut state, goblin) = stumbler(10_000, true);
     state
-        .world
+        .world_mut()
         .remove_one::<crate::entity::Stumbles>(goblin)
         .unwrap();
     let before = state.rngs.combat.clone();
@@ -279,7 +280,7 @@ fn only_a_fleer_with_the_part_draws() {
         dir: Dir::N,
     }));
     assert_eq!(state.rngs.combat, before);
-    assert_eq!(state.world.get::<&Position>(goblin).unwrap().y, 4);
+    assert_eq!(state.world().get::<&Position>(goblin).unwrap().y, 4);
 }
 
 #[test]
@@ -303,8 +304,8 @@ fn a_death_names_its_chain() {
         .at(1, 2)
         .make(&mut state);
     crate::testkit::sure_hits(&mut state, goblin);
-    let player = state.player;
-    state.world.get::<&mut Health>(player).unwrap().current = 1;
+    let player = state.player();
+    state.world().get::<&mut Health>(player).unwrap().current = 1;
     state.run(
         Attack {
             attacker: goblin,
@@ -322,8 +323,8 @@ fn a_death_names_its_chain() {
 #[test]
 fn a_fall_is_named_when_it_kills() {
     let mut state = bare_state();
-    let player = state.player;
-    state.world.get::<&mut Health>(player).unwrap().current = 1;
+    let player = state.player();
+    state.world().get::<&mut Health>(player).unwrap().current = 1;
     state.run(
         Damage {
             target: player,
@@ -347,7 +348,7 @@ fn walking_into_a_closed_door_opens_it_and_takes_the_move() {
     assert!(state.now > before, "a turn");
     assert_eq!(state.map.get(2, 1), Some(&Tile::DoorOpen));
     assert_eq!(
-        *state.world.get::<&Position>(state.player).unwrap(),
+        *state.world().get::<&Position>(state.player()).unwrap(),
         Position { x: 1, y: 1 },
         "it opens, you stay"
     );
@@ -415,9 +416,9 @@ fn picking_up_takes_every_item_here_in_spawn_order() {
 
     pick_up_here(&mut state);
 
-    assert_eq!(inventory(&state, state.player), [first, second]);
-    assert!(state.world.get::<&Position>(first).is_err());
-    assert!(state.world.get::<&Position>(elsewhere).is_ok());
+    assert_eq!(inventory(&state, state.player()), [first, second]);
+    assert!(state.world().get::<&Position>(first).is_err());
+    assert!(state.world().get::<&Position>(elsewhere).is_ok());
     // Two equal lines in a row fold into one that counts them.
     let mark = crate::testkit::last_mark(&state);
     assert_eq!(last_log(&state), "You pick up the knife.");
@@ -430,16 +431,16 @@ fn dropping_puts_the_item_at_your_feet_as_found() {
     let knife = knife_at(&mut state, 1, 1);
     pick_up_here(&mut state);
     state.run(Command::from(crate::verbs::Drop {
-        actor: state.player,
+        actor: state.player(),
         item: knife,
     }));
 
-    assert!(inventory(&state, state.player).is_empty());
+    assert!(inventory(&state, state.player()).is_empty());
     assert_eq!(
-        *state.world.get::<&Position>(knife).unwrap(),
+        *state.world().get::<&Position>(knife).unwrap(),
         Position { x: 1, y: 1 }
     );
-    assert!(state.world.satisfies::<&Found>(knife));
+    assert!(state.world().satisfies::<&Found>(knife));
     assert_eq!(last_log(&state), "You drop the knife.");
 }
 
@@ -448,11 +449,11 @@ fn dropping_what_you_do_not_carry_changes_nothing() {
     let mut state = bare_state();
     let knife = knife_at(&mut state, 5, 5);
     state.run(Command::from(crate::verbs::Drop {
-        actor: state.player,
+        actor: state.player(),
         item: knife,
     }));
     assert_eq!(
-        *state.world.get::<&Position>(knife).unwrap(),
+        *state.world().get::<&Position>(knife).unwrap(),
         Position { x: 5, y: 5 }
     );
     assert_eq!(last_log(&state), "You do not carry that.");
@@ -464,7 +465,7 @@ fn a_dying_creature_takes_its_inventory_with_it() {
     let goblin = thing("goblin").at(3, 3).make(&mut state);
     let knife = thing("knife").item().carried_by(goblin).make(&mut state);
     state.run(Die { entity: goblin }.into());
-    assert!(!state.world.contains(knife));
+    assert!(!state.world().contains(knife));
 }
 
 #[test]
@@ -472,11 +473,11 @@ fn stepping_onto_an_item_finds_it_once() {
     let mut state = bare_state();
     let knife = knife_at(&mut state, 2, 1);
     bump_east(&mut state);
-    assert!(state.world.satisfies::<&Found>(knife));
+    assert!(state.world().satisfies::<&Found>(knife));
     assert_eq!(last_log(&state), "You find the knife.");
 
     state.log.push("marker");
-    state.run(Command::FindItems(state.player));
+    state.run(Command::FindItems(state.player()));
     assert_eq!(
         last_log(&state),
         "marker",
@@ -494,10 +495,10 @@ fn only_the_player_finds_items() {
         dir: Dir::E,
     }));
     assert_eq!(
-        *state.world.get::<&Position>(walker).unwrap(),
+        *state.world().get::<&Position>(walker).unwrap(),
         Position { x: 3, y: 1 }
     );
-    assert!(!state.world.satisfies::<&Found>(knife));
+    assert!(!state.world().satisfies::<&Found>(knife));
 }
 
 #[test]
@@ -505,10 +506,10 @@ fn bumping_a_creature_attacks_instead_of_moving() {
     let (mut state, goblin, _) = facing_goblin(4);
     bump_east(&mut state);
     assert_eq!(
-        *state.world.get::<&Position>(state.player).unwrap(),
+        *state.world().get::<&Position>(state.player()).unwrap(),
         Position { x: 1, y: 1 }
     );
-    assert_eq!(state.world.get::<&Health>(goblin).unwrap().current, 5);
+    assert_eq!(state.world().get::<&Health>(goblin).unwrap().current, 5);
     assert!(
         last_log(&state).contains("(1 blocked)"),
         "{}",
@@ -524,17 +525,17 @@ fn bumping_a_creature_attacks_instead_of_moving() {
 fn killing_a_creature_despawns_it_and_its_attachments() {
     let (mut state, goblin, armor) = facing_goblin(5);
     bump_east(&mut state);
-    assert!(state.world.contains(goblin));
+    assert!(state.world().contains(goblin));
     bump_east(&mut state);
-    assert!(!state.world.contains(goblin));
-    assert!(!state.world.contains(armor));
+    assert!(!state.world().contains(goblin));
+    assert!(!state.world().contains(armor));
     assert_eq!(last_log(&state), "The goblin dies.");
-    assert!(state.commands.is_empty());
+    assert!(state.commands().is_empty());
 
     // The tile is free now.
     bump_east(&mut state);
     assert_eq!(
-        *state.world.get::<&Position>(state.player).unwrap(),
+        *state.world().get::<&Position>(state.player()).unwrap(),
         Position { x: 2, y: 1 }
     );
 }
@@ -575,10 +576,11 @@ fn blows_and_a_kill_the_player_sees_are_effects() {
 #[test]
 fn attack_without_melee_does_nothing() {
     let (mut state, goblin, _) = facing_goblin(4);
-    state.world.remove_one::<Melee>(state.player).unwrap();
+    let player = state.player();
+    state.world_mut().remove_one::<Melee>(player).unwrap();
     bump_east(&mut state);
-    assert_eq!(state.world.get::<&Health>(goblin).unwrap().current, 8);
-    assert!(state.commands.is_empty());
+    assert_eq!(state.world().get::<&Health>(goblin).unwrap().current, 8);
+    assert!(state.commands().is_empty());
 }
 
 #[test]
@@ -595,7 +597,7 @@ fn damage_to_something_without_health_is_ignored() {
         .into(),
     );
     assert_eq!(state.log, log_before);
-    assert!(state.world.contains(rock));
+    assert!(state.world().contains(rock));
 }
 
 #[test]
@@ -610,7 +612,7 @@ fn zero_damage_without_armor_leaves_the_target_unharmed() {
         }
         .into(),
     );
-    assert_eq!(state.world.get::<&Health>(dummy).unwrap().current, 3);
+    assert_eq!(state.world().get::<&Health>(dummy).unwrap().current, 3);
     assert_eq!(last_log(&state), "The dummy is unharmed.");
 }
 
@@ -619,7 +621,7 @@ fn messages_about_the_player_use_the_second_person() {
     let mut state = bare_state();
     state.run(
         Damage {
-            target: state.player,
+            target: state.player(),
             amount: 3,
             cause: UNSOURCED,
         }
@@ -629,7 +631,7 @@ fn messages_about_the_player_use_the_second_person() {
 
     state.run(
         Die {
-            entity: state.player,
+            entity: state.player(),
         }
         .into(),
     );
@@ -639,9 +641,11 @@ fn messages_about_the_player_use_the_second_person() {
 #[test]
 fn dying_twice_is_harmless() {
     let (mut state, goblin, _) = facing_goblin(1);
-    state.commands.push_back(Die { entity: goblin }.into());
+    state
+        .commands_mut()
+        .push_back(Die { entity: goblin }.into());
     state.run(Die { entity: goblin }.into());
-    assert!(!state.world.contains(goblin));
+    assert!(!state.world().contains(goblin));
     assert_eq!(
         state.log.recent(2).collect::<Vec<_>>(),
         ["The goblin dies.", "Seed: 1"]
@@ -651,17 +655,19 @@ fn dying_twice_is_harmless() {
 #[test]
 fn the_player_dies_once_and_is_kept() {
     let mut state = bare_state();
+    let player = state.player();
     for _ in 0..2 {
-        state.commands.push_back(
-            Die {
-                entity: state.player,
-            }
-            .into(),
-        );
+        state
+            .commands_mut()
+            .push_back(Die { entity: player }.into());
     }
     apply_commands(&mut state);
     assert!(state.game_over);
-    assert!(state.world.satisfies::<(&Dead, &Position)>(state.player));
+    assert!(
+        state
+            .world()
+            .satisfies::<(&Dead, &Position)>(state.player())
+    );
     assert_eq!(
         state.log.recent(2).collect::<Vec<_>>(),
         ["You die.", "Seed: 1"]
@@ -673,7 +679,9 @@ fn a_second_death_in_one_drain_logs_once() {
     let mut state = bare_state();
     let goblin = thing("goblin").health(5).at(3, 3).make(&mut state);
     for _ in 0..2 {
-        state.commands.push_back(Die { entity: goblin }.into());
+        state
+            .commands_mut()
+            .push_back(Die { entity: goblin }.into());
     }
     apply_commands(&mut state);
     let deaths = state
@@ -682,16 +690,18 @@ fn a_second_death_in_one_drain_logs_once() {
         .filter(|line| line.contains("dies"))
         .count();
     assert_eq!(deaths, 1);
-    assert!(!state.world.contains(goblin));
-    assert!(state.reaping.is_empty());
+    assert!(!state.world().contains(goblin));
+    assert!(state.reaping().is_empty());
 }
 
 #[test]
 fn a_blow_queued_after_a_death_finds_it_dead() {
     let mut state = bare_state();
     let goblin = thing("goblin").health(5).at(3, 3).make(&mut state);
-    state.commands.push_back(Die { entity: goblin }.into());
-    state.commands.push_back(
+    state
+        .commands_mut()
+        .push_back(Die { entity: goblin }.into());
+    state.commands_mut().push_back(
         Damage {
             target: goblin,
             amount: 3,
@@ -701,27 +711,29 @@ fn a_blow_queued_after_a_death_finds_it_dead() {
     );
     // The corpse is still in the world while the queue drains.
     bracket::drain(&mut state, crate::assembly::route::ROUTING);
-    assert!(state.world.satisfies::<&Dead>(goblin));
-    assert_eq!(state.world.get::<&Health>(goblin).unwrap().current, 5);
+    assert!(state.world().satisfies::<&Dead>(goblin));
+    assert_eq!(state.world().get::<&Health>(goblin).unwrap().current, 5);
     assert_eq!(last_log(&state), "The goblin dies.");
     apply_commands(&mut state);
-    assert!(!state.world.contains(goblin));
+    assert!(!state.world().contains(goblin));
 }
 
 #[test]
 fn the_player_is_never_reaped() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     state.run(Die { entity: player }.into());
-    assert!(state.reaping.is_empty());
-    assert!(state.world.satisfies::<&Dead>(player));
+    assert!(state.reaping().is_empty());
+    assert!(state.world().satisfies::<&Dead>(player));
 }
 
 #[test]
 fn damage_queued_after_the_players_death_does_nothing() {
     let mut state = bare_state();
-    let player = state.player;
-    state.commands.push_back(Die { entity: player }.into());
+    let player = state.player();
+    state
+        .commands_mut()
+        .push_back(Die { entity: player }.into());
     state.run(
         Damage {
             target: player,
@@ -730,7 +742,7 @@ fn damage_queued_after_the_players_death_does_nothing() {
         }
         .into(),
     );
-    assert_eq!(state.world.get::<&Health>(player).unwrap().current, 20);
+    assert_eq!(state.world().get::<&Health>(player).unwrap().current, 20);
     assert_eq!(
         state.log.recent(2).collect::<Vec<_>>(),
         ["You die.", "Seed: 1"]
@@ -743,11 +755,11 @@ struct Seen;
 #[test]
 fn a_bumps_strike_is_caused_by_its_attack() {
     let (mut state, goblin, _) = facing_goblin(4);
-    let player = state.player;
-    state.world.insert_one(player, Seen).unwrap();
+    let player = state.player();
+    state.world_mut().insert_one(player, Seen).unwrap();
     let causes = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let log = std::rc::Rc::clone(&causes);
-    state.events.on::<crate::action::Done<Strike>, Seen>(
+    state.events_mut().on::<crate::action::Done<Strike>, Seen>(
         crate::prio::TEST_WATCH,
         crate::event::Side::Actor,
         move |ctx, _, ev| {
@@ -775,7 +787,7 @@ fn a_bumps_strike_is_caused_by_its_attack() {
 #[test]
 fn an_attack_from_the_dead_player_does_nothing() {
     let (mut state, goblin, _) = facing_goblin(4);
-    let player = state.player;
+    let player = state.player();
     state.run(Die { entity: player }.into());
     let (log, combat) = (state.log.clone(), state.rngs.combat.clone());
 
@@ -786,17 +798,17 @@ fn an_attack_from_the_dead_player_does_nothing() {
         }
         .into(),
     );
-    assert_eq!(state.world.get::<&Health>(goblin).unwrap().current, 8);
+    assert_eq!(state.world().get::<&Health>(goblin).unwrap().current, 8);
     assert_eq!(state.log, log);
     assert_eq!(state.rngs.combat, combat, "no damage was rolled");
-    assert!(state.commands.is_empty());
+    assert!(state.commands().is_empty());
 }
 
 #[test]
 fn exceeding_the_command_cap_logs_an_error_and_empties_the_queue() {
     let mut state = bare_state();
     for _ in 0..MAX_COMMANDS_PER_STEP + 5 {
-        state.commands.push_back(
+        state.commands_mut().push_back(
             Die {
                 entity: Entity::DANGLING,
             }
@@ -804,7 +816,7 @@ fn exceeding_the_command_cap_logs_an_error_and_empties_the_queue() {
         );
     }
     apply_commands(&mut state);
-    assert!(state.commands.is_empty());
+    assert!(state.commands().is_empty());
     assert_eq!(
         last_log(&state),
         format!(
@@ -817,7 +829,7 @@ fn exceeding_the_command_cap_logs_an_error_and_empties_the_queue() {
 fn the_cap_is_not_hit_at_exactly_the_limit() {
     let mut state = bare_state();
     for _ in 0..MAX_COMMANDS_PER_STEP {
-        state.commands.push_back(
+        state.commands_mut().push_back(
             Die {
                 entity: Entity::DANGLING,
             }
@@ -831,9 +843,9 @@ fn the_cap_is_not_hit_at_exactly_the_limit() {
 /// The player at (5, 5) wielding a blade of fixed damage with `shape`.
 fn wielder(shape: Option<Strikes>) -> GameState {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     sure_hits(&mut state, player);
-    if let Ok(mut pos) = state.world.get::<&mut Position>(player) {
+    if let Ok(mut pos) = state.world().get::<&mut Position>(player) {
         (pos.x, pos.y) = (5, 5);
     }
     let mut blade = thing("blade")
@@ -859,7 +871,7 @@ fn hurt(state: &GameState, who: Entity) -> bool {
 }
 
 fn bump(state: &mut GameState, dir: Dir) {
-    let player = state.player;
+    let player = state.player();
     state.run(Command::from(Move { actor: player, dir }));
 }
 
@@ -878,7 +890,7 @@ fn through_strikes_the_one_behind_but_not_two_back() {
 #[test]
 fn through_does_not_lengthen_the_bump() {
     let mut state = wielder(Some(Strikes::Through));
-    let player = state.player;
+    let player = state.player();
     let two_away = foe(&mut state, (7, 5));
     state.run(
         Attack {
@@ -896,7 +908,7 @@ fn through_does_not_lengthen_the_bump() {
 #[test]
 fn through_spares_allies_and_summons_behind() {
     let mut state = wielder(Some(Strikes::Through));
-    let player = state.player;
+    let player = state.player();
     foe(&mut state, (6, 5));
     let wolf = thing("wolf")
         .at(7, 5)
@@ -910,8 +922,8 @@ fn through_spares_allies_and_summons_behind() {
 #[test]
 fn a_wall_behind_stops_through() {
     let mut state = wielder(Some(Strikes::Through));
-    let player = state.player;
-    if let Ok(mut pos) = state.world.get::<&mut Position>(player) {
+    let player = state.player();
+    if let Ok(mut pos) = state.world().get::<&mut Position>(player) {
         (pos.x, pos.y) = (2, 1);
     }
     let front = foe(&mut state, (1, 1));
@@ -947,7 +959,7 @@ fn arc_on_a_diagonal_bump_strikes_the_two_tiles_both_touch() {
 #[test]
 fn arc_spares_the_players_own_summon() {
     let mut state = wielder(Some(Strikes::Arc));
-    let player = state.player;
+    let player = state.player();
     foe(&mut state, (6, 5));
     let wolf = thing("wolf")
         .at(6, 4)
@@ -987,20 +999,22 @@ fn back_knocks_a_hit_target_one_tile() {
 #[test]
 fn back_moves_only_on_a_full_hit() {
     let mut state = wielder(Some(Strikes::Back(1)));
-    let player = state.player;
-    let _ = state.world.remove_one::<crate::testkit::SureHits>(player);
+    let player = state.player();
+    let _ = state
+        .world_mut()
+        .remove_one::<crate::testkit::SureHits>(player);
     // A blade of 6 to 6: a full hit takes 6, a graze less, a miss nothing.
     let blade = equipment::equipped(state.reads(), player)[0].0;
-    if let Ok(mut weapon) = state.world.get::<&mut Weapon>(blade) {
+    if let Ok(mut weapon) = state.world().get::<&mut Weapon>(blade) {
         (weapon.min, weapon.max) = (6, 6);
     }
     let target = foe(&mut state, (6, 5));
     let (mut full, mut other) = (0, 0);
     for _ in 0..300 {
-        if let Ok(mut health) = state.world.get::<&mut Health>(target) {
+        if let Ok(mut health) = state.world().get::<&mut Health>(target) {
             health.current = 1000;
         }
-        if let Ok(mut pos) = state.world.get::<&mut Position>(target) {
+        if let Ok(mut pos) = state.world().get::<&mut Position>(target) {
             (pos.x, pos.y) = (6, 5);
         }
         bump(&mut state, Dir::E);
@@ -1031,8 +1045,8 @@ fn back_does_not_shove_the_dead() {
 #[test]
 fn back_stops_at_a_wall() {
     let mut state = wielder(Some(Strikes::Back(1)));
-    let player = state.player;
-    if let Ok(mut pos) = state.world.get::<&mut Position>(player) {
+    let player = state.player();
+    if let Ok(mut pos) = state.world().get::<&mut Position>(player) {
         (pos.x, pos.y) = (2, 1);
     }
     let target = foe(&mut state, (1, 1));
@@ -1047,7 +1061,9 @@ fn back_into_a_chasm_drops_the_target() {
     state.map.set(7, 5, Tile::Chasm);
     let target = foe(&mut state, (6, 5));
     bump(&mut state, Dir::E);
-    assert!(state.world.satisfies::<&crate::entity::Dead>(target) || !state.world.contains(target));
+    assert!(
+        state.world().satisfies::<&crate::entity::Dead>(target) || !state.world().contains(target)
+    );
     assert!(
         state
             .log
@@ -1059,8 +1075,8 @@ fn back_into_a_chasm_drops_the_target() {
 #[test]
 fn a_hostile_wielder_gets_the_shape() {
     let mut state = bare_state();
-    let player = state.player;
-    if let Ok(mut pos) = state.world.get::<&mut Position>(player) {
+    let player = state.player();
+    if let Ok(mut pos) = state.world().get::<&mut Position>(player) {
         (pos.x, pos.y) = (5, 5);
     }
     let goblin = thing("goblin")
@@ -1089,7 +1105,7 @@ fn a_hostile_wielder_gets_the_shape() {
     );
     assert!(hurt(&state, wolf));
     assert!(
-        state.world.get::<&Health>(player).unwrap().current
-            < state.world.get::<&Health>(player).unwrap().max
+        state.world().get::<&Health>(player).unwrap().current
+            < state.world().get::<&Health>(player).unwrap().max
     );
 }

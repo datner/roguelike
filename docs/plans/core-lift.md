@@ -2,8 +2,8 @@
 permalink: roguelike/plans/core-lift
 title: core-lift
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: core-lift
@@ -170,7 +170,7 @@ Writes: `game/src/base/fixture.rs` (new), `game/src/base/mod.rs`, `game/src/base
 
 Done when: the probe's core tests run is 0 and its game tests run has no `path` or `method` error outside the groups of slices 4 and 5; `cargo test -p game` passes with the count unchanged; the line counts are in `## Measured`; `scripts/check.sh --changed` is green; committed.
 
-### 7. Lift `game-core` — open (development)
+### 7. Lift `game-core` — done (development)
 
 Needs: 2, 3, 4, 5, 6
 Task: T151
@@ -186,6 +186,8 @@ Writes: `game-core/` (`Cargo.toml`, `clippy.toml`, `src/lib.rs`, `src/base/` by 
 Done when: `cargo test -p game-core` and `cargo test -p game` pass, with counts that sum to the old count; `front`, `gui`, `bench` and `camplab` build; `scripts/check.sh units` and `core` pass; the timings are in `## Measured`; `scripts/check.sh --changed` is green; committed.
 
 ## Measured
+
+**After slice 7 (the lift):** `game-core` and `game` tests: 25 and 1319 pass. Edit-loop timings, kache off, `touch` of one file then `cargo test -p game --no-run` (two runs each): `game/src/rest.rs` 64 s and 58 s (only `game` rebuilds); `game-core/src/base/scratch.rs` 80 s and 92 s (core, then `game`). With kache on, a worktree editing a system module reuses `game-core` built by another worktree, so only `game` compiles; that cross-worktree case was not timed. Core visibility: `GameState`'s fields stay `pub(crate)`; `game` reads them through accessors and `GameState::queue`, and tests through accessors behind `testing`.
 
 **After slice 6 (`c7a9ea72`):** the core set (`core.txt`, 71 files with `base/fixture.rs`) is **15,701 lines**, of which about 200 are the `mod tests` blocks left in it (pure-core ones); the game-playing tests (5,798 lines in `game/src/assembly/tests/`, including `state`, `command` and `turn`) moved out, and the set was 21,860 lines with them. `scripts/probe.sh core`: `core-tests` **0**. One difference from the plan: `GameState.world` is `pub(crate)` (was `pub(in crate::base)`) so the moved tests reach it; slice 7's lift resolves it (a core accessor or a `Beside` field). Fields and types the moved tests read were made `pub` (`Reasons.0`, `MeansTable.0`, `DamageTypeTable.0`, `SkillBook.defs`/`core` at `pub(crate)`, `Loader.wanted`).
 

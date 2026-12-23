@@ -92,7 +92,7 @@ mod tests {
     use crate::view::ItemRef;
 
     fn rope(state: &mut GameState) -> Entity {
-        let player = state.player;
+        let player = state.player();
         thing("rope")
             .item()
             .with(Descends)
@@ -111,7 +111,7 @@ mod tests {
     /// and a rope in the pack.
     fn beside_a_chasm() -> (GameState, Entity) {
         let mut state = crate::start::new(9, test_blueprints()).unwrap();
-        let at = *state.part::<Position>(state.player).unwrap();
+        let at = *state.part::<Position>(state.player()).unwrap();
         state.map.set(at.x + 1, at.y, Tile::Chasm);
         let rope = rope(&mut state);
         (state, rope)
@@ -119,7 +119,7 @@ mod tests {
 
     /// A goblin west of the player that strikes whoever turns from it.
     fn goblin_beside(state: &mut GameState) -> Entity {
-        let at = *state.part::<Position>(state.player).unwrap();
+        let at = *state.part::<Position>(state.player()).unwrap();
         state.map.set(at.x - 1, at.y, Tile::Floor);
         let goblin = thing("goblin")
             .health(100)
@@ -201,7 +201,7 @@ mod tests {
     #[test]
     fn only_a_thing_that_descends_is_used() {
         let (mut state, _) = beside_a_chasm();
-        let player = state.player;
+        let player = state.player();
         let stick = thing("stick").item().carried_by(player).make(&mut state);
         use_it(&mut state, stick);
         assert_eq!(floor(&state), 1);
@@ -212,7 +212,7 @@ mod tests {
     fn a_foe_beside_the_climber_strikes_first() {
         let (mut state, rope) = beside_a_chasm();
         goblin_beside(&mut state);
-        let player = state.player;
+        let player = state.player();
         let health = state.part::<Health>(player).unwrap().current;
         state.run(
             ClimbDown {
@@ -230,7 +230,7 @@ mod tests {
     fn a_blow_that_kills_interrupts_the_climb() {
         let (mut state, rope) = beside_a_chasm();
         goblin_beside(&mut state);
-        let player = state.player;
+        let player = state.player();
         state.parts::<&mut Health>(player).unwrap().current = 1;
         state.run(
             ClimbDown {

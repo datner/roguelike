@@ -1,0 +1,218 @@
+//! Equipping items on body parts (Qud-style anatomy). An equipped item is
+//! in its owner's `Attachments` with `EquippedOn(part)`, so its parts take
+//! part in the owner's events; a carried one is in `Inventory` and inert.
+
+use hecs::Entity;
+
+use crate::base::blow::Dice;
+use crate::base::components::{Melee, Natural, Stat};
+use crate::base::damage_type::{DamageTypeId, DamageTypes};
+use crate::base::entity::{Body, BodyPart, Equippable, EquippedOn, PartKind, Weapon};
+use crate::base::grammar::{Subject, capitalize};
+use crate::base::resolve::{Mutate, Resolve};
+use crate::base::state::{GameState, Reads};
+use crate::base::turn::rules_with_act;
+use crate::base::verbs::{Equip, Unequip};
+use crate::holding;
+
+/// The first part of `kind` not in `occupied`, by index.
+pub fn free_part(body: &[BodyPart], occupied: &[u32], kind: PartKind) -> Option<u32> {
+    (0..)
+        .zip(body)
+        .find(|&(index, part)| part.kind == kind && !occupied.contains(&index))
+        .map(|(index, _)| index)
+}
+
+/// What `wielder` strikes with in hand, as dice before stats and skills, with
+/// the stat it adds: the equipped `Weapon` on the lowest-numbered body part,
+/// else natural `Melee` (Strength, blunt unless `Natural` says otherwise);
+/// `None` with neither. `unarmed` skips what is wielded. The one answer to
+/// "what is in hand": the blow (`combat::blow_strike`) and the style check
+/// (`style::following`) both read it, so they never disagree. The named seam
+/// the holding-reads plan replaces (`docs/roadmap.md`, Next).
+pub fn wielded(reads: Reads<'_>, wielder: Entity, unarmed: bool) -> Option<(Dice, Stat)> {
+    let mut worn = equipped(reads, wielder);
+    worn.sort_by_key(|&(_, part)| part);
+    let weapon = worn.into_iter().filter(|_| !unarmed).find_map(|(item, _)| {
+        let weapon = *reads.part::<Weapon>(item)?;
+        Some((
+            Dice::new((weapon.min, weapon.max), 0, weapon.types, Some(item)),
+            weapon.stat,
+        ))
+    });
+    weapon.or_else(|| {
+        let melee = *reads.part::<Melee>(wielder)?;
+        let types = reads
+            .part::<Natural>(wielder)
+            .map_or(DamageTypes::single(DamageTypeId::BLUNT), |natural| {
+                natural.0
+            });
+        Some((
+            Dice::new((melee.min, melee.max), 0, types, None),
+            Stat::Strength,
+        ))
+    })
+}
+
+/// `owner`'s equipped items with the part each occupies, in `Attachments` order.
+pub fn equipped(reads: Reads<'_>, owner: Entity) -> Vec<(Entity, u32)> {
+    holding::attached(reads, owner)
+        .into_iter()
+        .filter_map(|item| Some((item, reads.part::<EquippedOn>(item)?.0)))
+        .collect()
+}
+
+/// Where `item` would go if `actor` equipped it (on `part`, or the first
+/// free part that fits, else the first that fits), and what it would
+/// displace there. `Err` is the message for why it can't.
+pub fn plan_equip(
+    state: &GameState,
+    actor: Entity,
+    item: Entity,
+    part: Option<u32>,
+) -> Result<(u32, Option<Entity>), String> {
+    plan(state.reads(), actor, item, part)
+}
+
+fn plan(
+    reads: Reads<'_>,
+    actor: Entity,
+    item: Entity,
+    part: Option<u32>,
+) -> Result<(u32, Option<Entity>), String> {
+    let you = Subject::of(reads, actor);
+    let what = Subject::of(reads, item);
+    if !holding::carried(reads, actor).contains(&item) {
+        return Err(you.sentence("do", "not carry that"));
+    }
+    let Some(kind) = reads.part::<Equippable>(item).map(|e| e.part) else {
+        return Err(format!("{} cannot be equipped.", capitalize(what.noun())));
+    };
+    let body = reads
+        .part::<Body>(actor)
+        .map(|b| b.0.clone())
+        .unwrap_or_default();
+    let worn = equipped(reads, actor);
+    let part = match part {
+        Some(index) => {
+            let fits = body.get(index as usize).is_some_and(|p| p.kind == kind);
+            if !fits {
+                return Err(format!("{} does not fit there.", capitalize(what.noun())));
+            }
+            index
+        }
+        None => {
+            let occupied: Vec<u32> = worn.iter().map(|&(_, index)| index).collect();
+            let Some(index) =
+                free_part(&body, &occupied, kind).or_else(|| free_part(&body, &[], kind))
+            else {
+                let rest = format!("no {} to equip {} on", kind.noun(), what.noun());
+                return Err(you.sentence("have", &rest));
+            };
+            index
+        }
+    };
+    let displaced = worn.iter().find(|&&(_, at)| at == part).map(|&(e, _)| e);
+    Ok((part, displaced))
+}
+
+/// Tells the player, once, when a change of grip left a followed style unmet
+/// that `before` (from `style::unmet_followed`) had met.
+fn warn_unmet(r: &mut Resolve<'_>, actor: Entity, before: &[Entity]) {
+    (r.state().routing.hooks.style_unmet)(r, actor, before);
+}
+
+/// What `wear` changed: the body part the item went on and the item it pushed off it.
+pub struct Worn {
+    pub part: u32,
+    pub displaced: Option<Entity>,
+}
+
+/// Moves `item` from `actor`'s pack onto a body part (`part`, or the first that fits), the old
+/// one there back to the pack. Tells nothing: `EquipRules` does, and building calls this.
+/// `Err` is the message for why it can't.
+pub fn wear(
+    m: &mut impl Mutate,
+    actor: Entity,
+    item: Entity,
+    part: Option<u32>,
+) -> Result<Worn, String> {
+    let (part, displaced) = plan(m.reads(), actor, item, part)?;
+    if let Some(old) = displaced {
+        // Not a verb's own take-off: the hint judges the grip after the swap, not between its halves.
+        let _ = take_off(m, actor, old);
+    }
+    m.unstow(actor, item);
+    m.put_on(actor, item, part);
+    Ok(Worn { part, displaced })
+}
+
+/// `Err` is the message for why `actor` can't unequip `item`.
+pub fn check_unequip(state: &GameState, actor: Entity, item: Entity) -> Result<(), String> {
+    check_off(state.reads(), actor, item)
+}
+
+fn check_off(reads: Reads<'_>, actor: Entity, item: Entity) -> Result<(), String> {
+    if equipped(reads, actor).iter().any(|&(e, _)| e == item) {
+        return Ok(());
+    }
+    let you = Subject::of(reads, actor);
+    Err(you.sentence("do", "not have that equipped"))
+}
+
+/// Moves an equipped `item` back to `actor`'s pack, a launcher's nocked arrow with it. Tells
+/// nothing: `UnequipRules` does, and setup calls this.
+pub fn take_off(m: &mut impl Mutate, actor: Entity, item: Entity) -> Result<(), String> {
+    check_off(m.reads(), actor, item)?;
+    m.take_off(actor, item);
+    m.stow(actor, item);
+    return_nocked(m, actor, item);
+    Ok(())
+}
+
+fn tell_unequipped(r: &mut Resolve<'_>, actor: Entity, item: Entity) {
+    let you = Subject::of(r.reads(), actor);
+    let what = Subject::of(r.reads(), item);
+    r.beside().log.push(you.sentence("unequip", what.noun()));
+}
+
+rules_with_act!(EquipRules for Equip, |v, r, _action| {
+    let before = (r.state().routing.hooks.unmet)(r.state(), v.actor);
+    let worn = match wear(r, v.actor, v.item, v.part) {
+        Ok(worn) => worn,
+        Err(message) => {
+            r.beside().log.push(message);
+            return;
+        }
+    };
+    if let Some(old) = worn.displaced {
+        tell_unequipped(r, v.actor, old);
+    }
+    let part_name = r
+        .reads()
+        .part::<Body>(v.actor)
+        .and_then(|body| body.0.get(worn.part as usize).map(|p| p.name.clone()))
+        .unwrap_or_default();
+    let you = Subject::of(r.reads(), v.actor);
+    let what = Subject::of(r.reads(), v.item);
+    let rest = format!("{} on {} {part_name}", what.noun(), you.possessive());
+    r.beside().log.push(you.sentence("equip", &rest));
+    warn_unmet(r, v.actor, &before);
+});
+
+rules_with_act!(UnequipRules for Unequip, |v, r, _action| {
+    let before = (r.state().routing.hooks.unmet)(r.state(), v.actor);
+    match take_off(r, v.actor, v.item) {
+        Ok(()) => tell_unequipped(r, v.actor, v.item),
+        Err(message) => r.beside().log.push(message),
+    }
+    warn_unmet(r, v.actor, &before);
+});
+
+/// A launcher leaving `actor`'s hands gives its nocked arrow back to the pack.
+pub fn return_nocked(m: &mut impl Mutate, actor: Entity, launcher: Entity) {
+    for arrow in holding::carried(m.reads(), launcher) {
+        m.unstow(launcher, arrow);
+        m.stow(actor, arrow);
+    }
+}

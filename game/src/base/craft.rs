@@ -1488,7 +1488,7 @@ mod tests {
                 let core = state.blueprints.skills().core().unwrap();
                 let mut skills = crate::entity::Skills::default();
                 skills.set(core.scavenging, crate::skill::xp_for(level));
-                let player = state.player;
+                let player = state.player();
                 state.give_all(player, (crate::entity::Learner, skills));
                 let goblin = yielder(&mut state, 2500);
                 state.run(Die { entity: goblin }.into());
@@ -1507,14 +1507,14 @@ mod tests {
     fn learner() -> GameState {
         let data = crate::testkit::blueprints();
         let mut state = crate::testkit::bare_state_with(data);
-        let player = state.player;
+        let player = state.player();
         state.give(player, crate::entity::Learner);
         state
     }
 
     fn knows(state: &GameState, recipe: &str) -> bool {
         state
-            .part::<Recipes>(state.player)
+            .part::<Recipes>(state.player())
             .is_some_and(|known| known.0.iter().any(|name| name == recipe))
     }
 
@@ -1535,7 +1535,7 @@ mod tests {
     }
 
     fn made(state: &GameState) -> Vec<String> {
-        holding::carried(state.reads(), state.player)
+        holding::carried(state.reads(), state.player())
             .into_iter()
             .filter_map(|thing| {
                 state
@@ -1547,7 +1547,7 @@ mod tests {
 
     /// Spawns `name` into the pack and takes it apart through the keyboard's action.
     fn take_apart(state: &mut GameState, name: &str) -> Entity {
-        let player = state.player;
+        let player = state.player();
         let thing = state
             .spawn(Spawn::blueprint(name).carried_by(player))
             .unwrap();
@@ -1642,7 +1642,7 @@ mod tests {
         );
         // Worn: not in the pack, so not carried.
         let (name, _) = salvage_kinds(&state).remove(0);
-        let player = state.player;
+        let player = state.player();
         let worn = state
             .spawn(Spawn::blueprint(&name).carried_by(player))
             .unwrap();
@@ -1667,7 +1667,7 @@ mod tests {
             .into_iter()
             .find(|(_, s)| s.recipe.is_some())
             .expect("something salvages a recipe");
-        let player = state.player;
+        let player = state.player();
         let thing = state
             .spawn(Spawn::blueprint(&name).carried_by(player))
             .unwrap();
@@ -1684,7 +1684,7 @@ mod tests {
             .into_iter()
             .find(|(_, s)| s.recipe.is_some())
             .expect("something salvages a recipe");
-        let player = state.player;
+        let player = state.player();
         let _ = state
             .spawn(Spawn::blueprint(&name).carried_by(player))
             .unwrap();
@@ -1714,7 +1714,9 @@ mod tests {
             .into_iter()
             .next()
             .expect("something in the data is writing");
-        let known = state.part::<Recipes>(state.player).map_or(0, |r| r.0.len());
+        let known = state
+            .part::<Recipes>(state.player())
+            .map_or(0, |r| r.0.len());
         let first = take_apart(&mut state, &name);
         assert!(state.reads().entity(first).is_none());
         assert_eq!(made(&state), salvage.returns);
@@ -1724,7 +1726,9 @@ mod tests {
             "a second copy goes too"
         );
         assert_eq!(made(&state).len(), 2 * salvage.returns.len());
-        let after = state.part::<Recipes>(state.player).map_or(0, |r| r.0.len());
+        let after = state
+            .part::<Recipes>(state.player())
+            .map_or(0, |r| r.0.len());
         assert_eq!(known, after, "no recipe learned");
         let view_line = salvage_gives(
             &state,
@@ -1775,7 +1779,7 @@ mod tests {
             recipe: None,
             returns: vec![],
         };
-        let player = state.player;
+        let player = state.player();
         let thing = state
             .spawn(Spawn::blueprint("Knife").carried_by(player).with(bare))
             .unwrap();
@@ -1800,7 +1804,7 @@ mod tests {
             return;
         };
         let (requires, recipe) = discovery;
-        let player = state.player;
+        let player = state.player();
         let mut skills = crate::entity::Skills::default();
         for &(skill, level) in &requires {
             skills.set(skill, crate::skill::xp_for(level));
@@ -1814,7 +1818,7 @@ mod tests {
     #[test]
     fn a_save_keeps_the_recipes_known() {
         let mut state = learner();
-        let player = state.player;
+        let player = state.player();
         learn(&mut state, player, "Knife");
         let blueprints = state.blueprints.clone();
         let saved = crate::save::to_ron(&state).unwrap();
@@ -2006,7 +2010,7 @@ mod tests {
         let mut state = bare_state();
         state.blueprints = crate::base::craft::with_crafting_unchecked(blueprints, crafting);
         state.rngs.craft = rand_pcg::Pcg64::new(seed, crate::rng::stream::CRAFT);
-        let player = state.player;
+        let player = state.player();
         state.give(player, Recipes(vec!["Knap".into()]));
         let dagger = state.blueprints.skills().id("Dagger").unwrap();
         let mut skills = crate::entity::Skills::default();
@@ -2020,7 +2024,7 @@ mod tests {
 
     /// What the player carries that was made from blueprint `name`.
     fn carried_of(state: &GameState, name: &str) -> usize {
-        holding::carried(state.reads(), state.player)
+        holding::carried(state.reads(), state.player())
             .into_iter()
             .filter(|&thing| state.part::<Made>(thing).is_some_and(|m| m.0 == name))
             .count()
@@ -2036,7 +2040,7 @@ mod tests {
             "yields are 2..=4, got {}",
             carried_of(&state, "Point")
         );
-        let made: usize = holding::carried(state.reads(), state.player)
+        let made: usize = holding::carried(state.reads(), state.player())
             .into_iter()
             .filter(|&thing| state.part::<Made>(thing).is_some())
             .count();
@@ -2084,7 +2088,7 @@ mod tests {
     #[test]
     fn a_material_with_no_entry_for_the_method_cannot_be_worked() {
         let state = knapper(Vec::new(), 2, 1);
-        let err = ready(&state, state.player, 0, [None; MAX_SLOTS]).unwrap_err();
+        let err = ready(&state, state.player(), 0, [None; MAX_SLOTS]).unwrap_err();
         assert_eq!(err, "You have no chunk for the stone.");
     }
 
@@ -2206,7 +2210,7 @@ mod tests {
         let mut shiv = shiv();
         shiv.slots[0].stocks = vec!["rod".into()];
         let (state, _) = crafter(vec![shiv], &[&["hard"]]);
-        let refusal = ready(&state, state.player, 0, [None; MAX_SLOTS]).unwrap_err();
+        let refusal = ready(&state, state.player(), 0, [None; MAX_SLOTS]).unwrap_err();
         assert_eq!(refusal, "You have no hard rod for the edge.");
     }
 
@@ -2292,7 +2296,7 @@ mod tests {
                 recipes,
             },
         );
-        let player = state.player;
+        let player = state.player();
         state.give(player, known);
         let held = materials
             .iter()
@@ -2344,13 +2348,13 @@ mod tests {
     }
 
     fn weapon_carried(state: &GameState) -> Option<Weapon> {
-        holding::carried(state.reads(), state.player)
+        holding::carried(state.reads(), state.player())
             .into_iter()
             .find_map(|thing| state.part::<Weapon>(thing).map(|w| *w))
     }
 
     fn craft_now(state: &mut GameState, chosen: [Option<Entity>; MAX_SLOTS]) -> bool {
-        let player = state.player;
+        let player = state.player();
         crate::time::submit(
             state,
             crate::base::command::Command::from(crate::verbs::Craft {
@@ -2381,13 +2385,13 @@ mod tests {
         let (mut state, held) =
             crafter(vec![shiv()], &[&["flexible"], &["hard", "cold"], &["hard"]]);
         assert!(craft_now(&mut state, [None; MAX_SLOTS]));
-        let carried = holding::carried(state.reads(), state.player);
+        let carried = holding::carried(state.reads(), state.player());
         assert!(
             !carried.contains(&held[0]) && !carried.contains(&held[1]),
             "the first that fit"
         );
         assert!(carried.contains(&held[2]), "the rest is kept");
-        let made = holding::carried(state.reads(), state.player)
+        let made = holding::carried(state.reads(), state.player())
             .into_iter()
             .find(|&thing| state.reads().part::<Weapon>(thing).is_some())
             .unwrap();
@@ -2420,7 +2424,7 @@ mod tests {
                 let dagger = state.blueprints.skills().id("Dagger").unwrap();
                 let mut skills = crate::entity::Skills::default();
                 skills.set(dagger, crate::skill::xp_for(level));
-                let player = state.player;
+                let player = state.player();
                 state.give(player, skills);
                 assert!(craft_now(&mut state, [None; MAX_SLOTS]));
                 let made = holding::carried(state.reads(), player)
@@ -2446,7 +2450,7 @@ mod tests {
         recipe.skills = vec!["Dagger".into()];
         let materials: &[&[&str]] = &[&["hard"], &["flexible"], &["hard"], &["flexible"]];
         let (mut state, held) = crafter(vec![recipe], materials);
-        let player = state.player;
+        let player = state.player();
         state.give(player, crate::entity::Learner);
         let dagger = state.blueprints.skills().id("Dagger").unwrap();
         let xp = |state: &GameState| crate::skill::xp(state.reads(), player, dagger);
@@ -2489,7 +2493,7 @@ mod tests {
         let (name, requires) = (discovery.name.clone(), discovery.requires.clone());
         let ready_to_be_inspired = |rare: bool| {
             let mut state = crate::testkit::bare_state_with(data.clone());
-            let player = state.player;
+            let player = state.player();
             let mut skills = crate::entity::Skills::default();
             for &(skill, level) in &requires {
                 skills.set(skill, crate::skill::xp_for(level));
@@ -2534,7 +2538,7 @@ mod tests {
         let (mut state, held) =
             crafter(vec![shiv()], &[&["hard", "cold"], &["hard"], &["flexible"]]);
         assert!(craft_now(&mut state, [Some(held[1]), None, None]));
-        let carried = holding::carried(state.reads(), state.player);
+        let carried = holding::carried(state.reads(), state.player());
         assert!(carried.contains(&held[0]), "the cold one was spared");
         assert!(
             !weapon_carried(&state)
@@ -2584,17 +2588,17 @@ mod tests {
         ];
         for (materials, chosen, why) in cases {
             let (mut state, held) = crafter(vec![shiv()], materials);
-            let before = (state.now, holding::carried(state.reads(), state.player));
+            let before = (state.now, holding::carried(state.reads(), state.player()));
             let chosen = chosen.map(|index| index.map(|i| held[i]));
             assert!(!craft_now(&mut state, chosen), "{why}");
             assert_eq!(crate::testkit::last_log(&state), why);
             assert_eq!(
-                (state.now, holding::carried(state.reads(), state.player)),
+                (state.now, holding::carried(state.reads(), state.player())),
                 before
             );
         }
         let (mut state, _) = crafter(vec![shiv()], &[&["hard"], &["flexible"]]);
-        let player = state.player;
+        let player = state.player();
         state.give(player, Recipes(Vec::new()));
         assert!(!craft_now(&mut state, [None; MAX_SLOTS]));
         assert_eq!(
@@ -2711,7 +2715,7 @@ mod tests {
         weapon: Entity,
         shows: impl Fn(&GameState, Entity) -> bool,
     ) -> bool {
-        let player = state.player;
+        let player = state.player();
         crate::testkit::sure_hits(state, player);
         state.put_on(player, weapon, 2);
         let dummy = thing("dummy").health(10_000).at(2, 1).make(state);

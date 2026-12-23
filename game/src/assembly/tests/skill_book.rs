@@ -123,7 +123,7 @@ fn names(state: &GameState, skills: &[SkillId]) -> Vec<String> {
 }
 
 fn player_strike(state: &GameState) -> Dice {
-    crate::combat::strike(state.reads(), state.blueprints.skills(), state.player).unwrap()
+    crate::combat::strike(state.reads(), state.blueprints.skills(), state.player()).unwrap()
 }
 
 #[test]
@@ -133,18 +133,18 @@ fn a_strike_uses_melee_the_tool_and_its_kinds_of_damage() {
     let used = melee(
         state.reads(),
         state.blueprints.skills(),
-        state.player,
+        state.player(),
         &bare,
     );
     assert_eq!(names(&state, &used), ["Melee", "Unarmed", "Blunt"]);
 
-    let player = state.player;
+    let player = state.player();
     knife(&mut state, player);
     let armed = player_strike(&state);
     let used = melee(
         state.reads(),
         state.blueprints.skills(),
-        state.player,
+        state.player(),
         &armed,
     );
     assert_eq!(
@@ -164,7 +164,7 @@ fn a_strike_uses_melee_the_tool_and_its_kinds_of_damage() {
 #[test]
 fn the_level_at_an_action_is_the_weighted_average() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     knife(&mut state, player);
     // Melee 8 (weight 1), Slash 0 (2), Dagger 4 (3), One-handed 6 (1),
     // Empty offhand 0 (1): (8 + 0 + 12 + 6 + 0) / 8 = 3, rounded down.
@@ -179,11 +179,11 @@ fn the_level_at_an_action_is_the_weighted_average() {
 #[test]
 fn every_four_levels_add_a_point_of_damage_and_the_preview_agrees() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     sure_hits(&mut state, player);
     let target = goblin(&mut state, 2);
     let base = player_strike(&state).range();
-    let player = state.player;
+    let player = state.player();
     learn(
         &mut state,
         player,
@@ -209,7 +209,7 @@ fn every_four_levels_add_a_point_of_damage_and_the_preview_agrees() {
 #[test]
 fn hitting_an_enemy_trains_every_skill_used_less_each_time() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     sure_hits(&mut state, player);
     state.give(player, Learner);
     let target = goblin(&mut state, 2);
@@ -254,7 +254,7 @@ fn hitting_an_enemy_trains_every_skill_used_less_each_time() {
 #[test]
 fn only_a_learner_hitting_an_enemy_trains() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     let friend = thing("friend").health(50).at(2, 1).make(&mut state);
     state.give(player, Learner);
     state.run(
@@ -280,7 +280,7 @@ fn only_a_learner_hitting_an_enemy_trains() {
 #[test]
 fn a_level_gained_is_logged() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     state.give(player, Learner);
     let mut skills = Skills::default();
     skills.set(id(&state, "Unarmed"), xp_for(1) - 1);
@@ -304,13 +304,13 @@ fn a_level_gained_is_logged() {
 #[test]
 fn a_players_rise_pushes_one_grew_a_creatures_none() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     let at = {
         let p = state.part::<crate::base::entity::Position>(player).unwrap();
         (p.x, p.y)
     };
     state.memory.visible.set(at.0, at.1, true);
-    state.fx.clear();
+    state.fx_mut().clear();
     let (unarmed, blunt) = (id(&state, "Unarmed"), id(&state, "Blunt"));
     gain(
         &mut state,
@@ -318,7 +318,7 @@ fn a_players_rise_pushes_one_grew_a_creatures_none() {
         &[(unarmed, xp_for(2)), (blunt, xp_for(1))],
     );
     let grew: Vec<_> = state
-        .fx
+        .fx()
         .iter()
         .filter_map(|fx| match fx {
             crate::base::fx::Fx::Grew { at, skill, level } => Some((*at, skill.clone(), *level)),
@@ -332,17 +332,17 @@ fn a_players_rise_pushes_one_grew_a_creatures_none() {
     let (_, _, kind) = state.log.recent_with_kind(1).next().unwrap();
     assert_eq!(kind, crate::base::state::LineKind::Growth);
 
-    state.fx.clear();
+    state.fx_mut().clear();
     let short_bow = id(&state, "Short bow");
     gain(&mut state, player, &[(short_bow, xp_for(1))]);
-    assert!(state.fx.is_empty(), "a weightless skill rises unseen");
+    assert!(state.fx().is_empty(), "a weightless skill rises unseen");
     let (line, _, kind) = state.log.recent_with_kind(1).next().unwrap();
     assert!(line.contains("short bow"));
     assert_eq!(kind, crate::base::state::LineKind::Growth);
 
     let goblin = goblin(&mut state, 2);
     gain(&mut state, goblin, &[(unarmed, xp_for(2))]);
-    assert!(state.fx.is_empty());
+    assert!(state.fx().is_empty());
 }
 
 #[test]
@@ -405,7 +405,7 @@ fn facing(state: &mut GameState, foes: i32) -> Entity {
 /// queue, since nothing drains one in these tests.
 fn fired(state: &mut GameState) -> Option<Domain> {
     let mut fired = None;
-    state.commands.retain(|command| match command {
+    state.commands_mut().retain(|command| match command {
         crate::base::command::Command::Spark { domain, .. } => {
             fired = Some(*domain);
             false
@@ -420,7 +420,7 @@ fn fired(state: &mut GameState) -> Option<Domain> {
 /// what this meters, so familiarity starts fresh each use.
 fn gaps(state: &mut GameState, learner: Entity, sparks: usize) -> Vec<u32> {
     let melee = id(state, "Melee");
-    let subject = state.player;
+    let subject = state.player();
     let mut gaps = Vec::new();
     let mut uses = 0;
     while gaps.len() < sparks && uses < 200 {
@@ -445,7 +445,7 @@ fn equal_odds_fill_a_meter_in_threshold_over_base_xp_uses() {
     let mut uses = 1;
     while fired(&mut state).is_none() && uses < 100 {
         state.forget::<Familiarity>(learner);
-        let player = state.player;
+        let player = state.player();
         train(&mut state, learner, &[melee], player, BASE_XP);
         if let Some(domain) = fired(&mut state) {
             assert_eq!(domain, Domain::Martial, "Melee is a martial skill");
@@ -487,7 +487,7 @@ fn a_lesson_and_a_craft_charge_nothing() {
     let melee = id(&state, "Melee");
     // A lesson, and a craft's own growth: no stakes, no charge.
     gain(&mut state, learner, &[(melee, xp_for(2))]);
-    let player = state.player;
+    let player = state.player();
     grow(&mut state, learner, &[melee], player, BASE_XP);
     {
         let spark = state.part::<Spark>(learner).unwrap();

@@ -873,14 +873,14 @@ mod tests {
         for seed in 0..20 {
             let mut state = crate::start::new(seed, blueprints.clone()).unwrap();
             let stairs = stairs_of(&state.map).unwrap();
-            let player = state.player;
+            let player = state.player();
             *state.parts::<&mut Position>(player).unwrap() = Position {
                 x: stairs.0,
                 y: stairs.1,
             };
-            let player = state.player;
+            let player = state.player();
             crate::dive::descend(&mut state, player);
-            let Some(placed) = state.vaults.first() else {
+            let Some(placed) = state.vaults().first() else {
                 continue;
             };
             let (at, _) = placed.things[0].clone();
@@ -998,7 +998,7 @@ mod tests {
         for seed in 1..=20u64 {
             for floor in [2u32, 3, 5, 8] {
                 let mut state = crate::start::new(seed, data.clone()).unwrap();
-                state.vaults.clear();
+                state.vaults_mut().clear();
                 crate::dive::go(&mut state, "Castle".into(), "Stillness".into(), 1, floor);
                 assert!(
                     !state
@@ -1007,7 +1007,7 @@ mod tests {
                         .any(|line| line.contains("floor is empty")),
                     "seed {seed} floor {floor}"
                 );
-                for placed in &state.vaults {
+                for placed in state.vaults() {
                     if ["Guardroom", "Ossuary", "CastleCache"].contains(&placed.key.as_str()) {
                         *laid.entry(placed.key.clone()).or_default() += 1;
                     }

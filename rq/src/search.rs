@@ -5,7 +5,13 @@ use crate::tree::{Comment, Kind, Node};
 use std::path::{Path, PathBuf};
 
 /// The Rust trees `refs` reads for string literals.
-pub const RUST_DIRS: [&str; 4] = ["game/src", "front/src", "gui/src", "bench/src"];
+pub const RUST_DIRS: [&str; 5] = [
+    "game-core/src",
+    "game/src",
+    "front/src",
+    "gui/src",
+    "bench/src",
+];
 
 /// Calls `f(field_path, node)` on every node under `n`, `n` itself with an empty path.
 fn walk<'a>(n: &'a Node, path: &str, f: &mut dyn FnMut(&str, &'a Node)) {

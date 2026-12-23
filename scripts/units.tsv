@@ -1,5 +1,6 @@
 # crate	layer	max_lines	deps	why
-game	9	110000	-	over budget: cut by game-split
+game-core	0	25000	-	the kernel, closed lists and core vocabulary (docs/plans/core-lift.md)
+game	9	70000	game-core	the systems, over game-core (docs/plans/core-lift.md)
 front	10	20000	game	shared frontend logic, no drawing
 gui	10	20000	game,front	the eframe frontend
 bench	10	20000	game,front	the balance bench

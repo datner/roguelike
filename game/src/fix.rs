@@ -108,7 +108,7 @@ mod tests {
             .find(|(_, d)| *d == "Caves")
             .unwrap()
             .0;
-        state.give(state.player, Position { x, y });
+        state.give(state.player(), Position { x, y });
     }
 
     /// A character on the first way-landing of the Caves, carrying one hold.
@@ -122,7 +122,7 @@ mod tests {
         let hold = thing("piton")
             .item()
             .with(Hold)
-            .carried_by(state.player)
+            .carried_by(state.player())
             .make(&mut state);
         (state, hold)
     }
@@ -136,9 +136,9 @@ mod tests {
     fn starts_are_floor_one_and_each_held_landing_there() {
         let mut state = state();
         assert_eq!(starts(&state, "Caves"), vec![1]);
-        state.kept.held.insert(("Caves".into(), 6));
-        state.kept.held.insert(("Caves".into(), 3));
-        state.kept.held.insert(("Castle".into(), 2));
+        state.kept_mut().held.insert(("Caves".into(), 6));
+        state.kept_mut().held.insert(("Caves".into(), 3));
+        state.kept_mut().held.insert(("Castle".into(), 2));
         assert_eq!(starts(&state, "Caves"), vec![1, 3, 6]);
     }
 
@@ -146,13 +146,13 @@ mod tests {
     fn a_hold_fixes_the_landing_and_stays_on_the_tile_as_a_sign() {
         let (mut state, hold) = on_a_landing();
         use_item(&mut state, hold);
-        assert!(state.kept.held.contains(&("Caves".to_string(), 3)));
+        assert!(state.kept().held.contains(&("Caves".to_string(), 3)));
         assert!(state.entity(hold).is_some(), "the sign stays");
         assert!(
             !state.entity(hold).unwrap().has::<Hold>(),
             "spent: it is no hold"
         );
-        let at = *state.part::<Position>(state.player).unwrap();
+        let at = *state.part::<Position>(state.player()).unwrap();
         let there = *state.part::<Position>(hold).unwrap();
         assert_eq!((at.x, at.y), (there.x, there.y), "left on the tile");
     }
@@ -161,9 +161,9 @@ mod tests {
     fn a_hold_is_refused_off_a_landing() {
         let (mut state, hold) = on_a_landing();
         // One step off the stairs up.
-        let at = *state.part::<Position>(state.player).unwrap();
+        let at = *state.part::<Position>(state.player()).unwrap();
         state.give(
-            state.player,
+            state.player(),
             Position {
                 x: at.x + 1,
                 y: at.y,
@@ -171,7 +171,7 @@ mod tests {
         );
         let before = state.now;
         use_item(&mut state, hold);
-        assert!(state.kept.held.is_empty());
+        assert!(state.kept().held.is_empty());
         assert!(state.entity(hold).unwrap().has::<Hold>(), "kept, unspent");
         assert_eq!(state.now, before, "no turn passed");
         assert!(
@@ -185,7 +185,7 @@ mod tests {
     fn a_dive_may_start_on_a_held_landing_and_on_no_other() {
         let (mut state, hold) = on_a_landing();
         use_item(&mut state, hold);
-        let player = state.player;
+        let player = state.player();
         crate::dive::ascend(&mut state, player);
         to_caves_entrance(&mut state);
         take_turn(&mut state, PlayerAction::Start(6));
@@ -199,7 +199,7 @@ mod tests {
         let (mut state, hold) = on_a_landing();
         use_item(&mut state, hold);
         let next = crate::start::new_in_lineage(8, blueprints(), None, &[]).unwrap();
-        assert!(next.kept.held.is_empty());
+        assert!(next.kept().held.is_empty());
         assert_eq!(starts(&next, "Caves"), vec![1]);
     }
 }

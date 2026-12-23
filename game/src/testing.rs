@@ -24,7 +24,7 @@ pub fn lay_figure(state: &mut GameState, floor: u32, kind: usize) -> Option<(i32
     let mut tiles = Vec::new();
     for dive in dive..dive + 40 {
         crate::dive::go(state, dungeon.clone(), phase.clone(), dive, floor);
-        let player = state.player;
+        let player = state.player();
         let arrival = state
             .part::<crate::entity::Position>(player)
             .map(|at| (at.x, at.y))?;
@@ -68,7 +68,7 @@ pub fn lay_figure(state: &mut GameState, floor: u32, kind: usize) -> Option<(i32
 
 /// One of blueprint `name` in the player's pack, as if picked up.
 pub fn give(state: &mut GameState, name: &str) -> Option<ItemRef> {
-    let player = state.player;
+    let player = state.player();
     let thing = state
         .spawn(Spawn::blueprint(name).carried_by(player))
         .ok()?;
@@ -80,7 +80,7 @@ pub fn give(state: &mut GameState, name: &str) -> Option<ItemRef> {
 /// frontend's shot of smoke.
 pub fn lay_smoke(state: &mut GameState, ahead: i32) {
     let Some(from) = state
-        .part::<crate::entity::Position>(state.player)
+        .part::<crate::entity::Position>(state.player())
         .map(|p| (p.x, p.y))
     else {
         return;
@@ -115,12 +115,12 @@ pub fn lay_smoke(state: &mut GameState, ahead: i32) {
 
 /// The character holds the way-landing `floor` of `dungeon`, as if a hold were fixed there.
 pub fn hold_landing(state: &mut GameState, dungeon: &str, floor: u32) {
-    state.kept.held.insert((dungeon.to_string(), floor));
+    state.kept_mut().held.insert((dungeon.to_string(), floor));
 }
 
 /// The player stands at `at`, on whatever is there.
 pub fn put_player(state: &mut GameState, at: (i32, i32)) {
-    let player = state.player;
+    let player = state.player();
     state.give(player, crate::entity::Position { x: at.0, y: at.1 });
 }
 
@@ -175,7 +175,7 @@ pub fn lay_dark_hall(state: &mut GameState, at: (i32, i32)) -> Option<(i32, i32)
         .select::<(hecs::Entity, &crate::entity::Position)>()
         .iter()
         .filter(|(e, p)| {
-            *e != state.player
+            *e != state.player()
                 && (at.0 - 2..at.0 + DARK_HALL + 2).contains(&p.x)
                 && (at.1 - 2..at.1 + 3).contains(&p.y)
         })
@@ -215,7 +215,9 @@ pub fn lay_pit(state: &mut GameState, at: (i32, i32)) -> (i32, i32) {
         .select::<(hecs::Entity, &crate::entity::Position)>()
         .iter()
         .filter(|(e, p)| {
-            *e != state.player && (at.0..at.0 + w).contains(&p.x) && (at.1..at.1 + h).contains(&p.y)
+            *e != state.player()
+                && (at.0..at.0 + w).contains(&p.x)
+                && (at.1..at.1 + h).contains(&p.y)
         })
         .map(|(e, _)| e)
         .collect();
@@ -263,7 +265,9 @@ pub fn lay_shapes(state: &mut GameState, at: (i32, i32), seed: u64) -> (i32, i32
         .select::<(hecs::Entity, &crate::entity::Position)>()
         .iter()
         .filter(|(e, p)| {
-            *e != state.player && (at.0..at.0 + w).contains(&p.x) && (at.1..at.1 + h).contains(&p.y)
+            *e != state.player()
+                && (at.0..at.0 + w).contains(&p.x)
+                && (at.1..at.1 + h).contains(&p.y)
         })
         .map(|(e, _)| e)
         .collect();
@@ -319,7 +323,7 @@ pub fn unbalance(state: &mut GameState, at: (i32, i32)) -> bool {
             .into(),
         );
     }
-    state.fx.clear();
+    state.fx_mut().clear();
     true
 }
 
@@ -351,7 +355,7 @@ pub fn sleeping_group_toward(
     toward: (i32, i32),
 ) -> Vec<(i32, i32)> {
     let Some(me) = state
-        .part::<crate::entity::Position>(state.player)
+        .part::<crate::entity::Position>(state.player())
         .map(|pos| (pos.x, pos.y))
     else {
         return Vec::new();
@@ -413,7 +417,7 @@ pub fn opportunist_along(
     let foe = state
         .select::<(hecs::Entity, &crate::entity::Position)>()
         .iter()
-        .find(|(entity, pos)| (pos.x, pos.y) == at && *entity != state.player)
+        .find(|(entity, pos)| (pos.x, pos.y) == at && *entity != state.player())
         .map(|(entity, _)| entity)?;
     state.give(foe, crate::entity::Opportunist);
     Some(at)
@@ -430,7 +434,7 @@ pub fn hostile_along(
     reach: i32,
 ) -> Option<(i32, i32)> {
     let me = state
-        .part::<crate::entity::Position>(state.player)
+        .part::<crate::entity::Position>(state.player())
         .map(|pos| (pos.x, pos.y))?;
     let mut spot = None;
     for step in 1..=reach {
@@ -461,11 +465,13 @@ pub fn hostile_along(
 /// Queues a martial spark for the player, as a full meter would: a frontend's
 /// flow test sees it told without earning the charge.
 pub fn spark(state: &mut GameState) {
-    let learner = state.player;
-    state.commands.push_back(crate::command::Command::Spark {
-        learner,
-        domain: crate::skill::Domain::Martial,
-    });
+    let learner = state.player();
+    state
+        .commands_mut()
+        .push_back(crate::command::Command::Spark {
+            learner,
+            domain: crate::skill::Domain::Martial,
+        });
 }
 
 /// Sets the player's `skill` (by name) to `level`, as if risen to it: a
@@ -475,7 +481,7 @@ pub fn set_skill(state: &mut GameState, skill: &str, level: u32) -> bool {
     let Some(id) = state.blueprints.skills().id(skill) else {
         return false;
     };
-    let player = state.player;
+    let player = state.player();
     let Some(mut skills) = state
         .part::<crate::entity::Skills>(player)
         .map(|s| (*s).clone())
@@ -508,7 +514,7 @@ pub fn lay_sign(state: &mut GameState, dir: (i32, i32), reach: i32) -> Option<(i
     state
         .spawn(Spawn::blueprint("BlueFlame").at(at.0, at.1))
         .ok()?;
-    state.vaults.push(crate::vault::Placed {
+    state.vaults_mut().push(crate::vault::Placed {
         key: crate::vault::FIRST_DIVE[1].into(),
         footprint: vec![at],
         things: vec![(at, thing)],
@@ -626,7 +632,7 @@ pub fn clear_creatures(state: &mut GameState) {
             &crate::entity::Position,
         )>()
         .iter()
-        .filter(|(e, ..)| *e != state.player)
+        .filter(|(e, ..)| *e != state.player())
         .map(|(e, ..)| e)
         .collect();
     for entity in gone {

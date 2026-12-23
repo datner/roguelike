@@ -16,7 +16,7 @@ const TICKS_PER_POWER: u64 = 300;
 fn caster() -> (GameState, Entity) {
     let mut state = bare_state();
     see_everything(&mut state);
-    let player = state.player;
+    let player = state.player();
     state.give(
         player,
         CooldownCasting {
@@ -42,7 +42,7 @@ fn health(state: &GameState, who: Entity) -> i32 {
 }
 
 fn cast_at(state: &mut GameState, spell: Entity, at: (i32, i32)) {
-    let player = state.player;
+    let player = state.player();
     state.run(Command::from(Cast {
         actor: player,
         spell,
@@ -93,7 +93,7 @@ fn a_cast_uses_magic_its_school_and_its_form() {
 #[test]
 fn skill_strengthens_and_steadies_a_cast() {
     let (mut state, bolt) = caster();
-    let player = state.player;
+    let player = state.player();
     let fizzle = Fizzle {
         base_bp: 3_000,
         per_armor_bp: 0,
@@ -120,7 +120,7 @@ fn skill_strengthens_and_steadies_a_cast() {
 #[test]
 fn a_cast_that_catches_an_enemy_trains_and_one_that_catches_none_does_not() {
     let (mut state, bolt) = caster();
-    let player = state.player;
+    let player = state.player();
     state.give(player, crate::entity::Learner);
     let magic = state.blueprints.skills().id("Magic").unwrap();
     cast_at(&mut state, bolt, (5, 1));
@@ -202,7 +202,7 @@ fn real_lance() -> (GameState, Entity) {
     let blueprints = crate::assembly::content::load(&crate::testkit::data()).unwrap();
     let mut state = crate::testkit::bare_state_with(blueprints);
     see_everything(&mut state);
-    let player = state.player;
+    let player = state.player();
     state.give(
         player,
         CooldownCasting {
@@ -310,7 +310,7 @@ fn casting_recharges_the_spell_for_power_times_the_rate() {
 fn a_recharging_spell_is_refused_until_the_timestamps_say_otherwise() {
     let (mut state, spell) = caster();
     let target = goblin(&mut state, 3);
-    let player = state.player;
+    let player = state.player();
     cast_at(&mut state, spell, (3, 1));
     assert_eq!(health(&state, target), 7);
 
@@ -330,7 +330,7 @@ fn a_recharging_spell_is_refused_until_the_timestamps_say_otherwise() {
 #[test]
 fn a_spell_without_a_discipline_for_its_school_cannot_be_cast() {
     let (mut state, spell) = caster();
-    let player = state.player;
+    let player = state.player();
     state.forget::<CooldownCasting>(player);
     assert_eq!(
         check_cast(&state, player, spell, (3, 1)),
@@ -341,7 +341,7 @@ fn a_spell_without_a_discipline_for_its_school_cannot_be_cast() {
 #[test]
 fn only_known_spells_can_be_cast() {
     let (mut state, _) = caster();
-    let player = state.player;
+    let player = state.player();
     let stray = thing("firebolt")
         .spell(School::Pyromancy, 6, 2)
         .spell_damage(3, 3)
@@ -355,7 +355,7 @@ fn only_known_spells_can_be_cast() {
 #[test]
 fn out_of_range_and_unseen_targets_are_refused() {
     let (mut state, spell) = caster();
-    let player = state.player;
+    let player = state.player();
     assert_eq!(
         check_cast(&state, player, spell, (9, 1)),
         Err("That is out of range.".to_string())
@@ -446,7 +446,7 @@ const REGEN_TICKS: u64 = 200;
 /// (range 8, 2 damage).
 pub(super) fn mage() -> (GameState, Entity, Entity) {
     let (mut state, firebolt) = caster();
-    let player = state.player;
+    let player = state.player();
     state.give_all(
         player,
         (
@@ -473,7 +473,7 @@ pub(super) fn mage() -> (GameState, Entity, Entity) {
 }
 
 fn mana(state: &GameState) -> u32 {
-    let (pool, rates) = pool(state.reads(), state.player).unwrap();
+    let (pool, rates) = pool(state.reads(), state.player()).unwrap();
     pool.current(rates, state.now)
 }
 
@@ -495,11 +495,11 @@ struct Echo;
 /// Gives the player `Echo`; what it returns hears how each of the
 /// player's strikes ended.
 fn echoing(state: &mut GameState) -> std::rc::Rc<std::cell::RefCell<Vec<&'static str>>> {
-    let player = state.player;
+    let player = state.player();
     state.give(player, Echo);
     let heard: std::rc::Rc<std::cell::RefCell<Vec<&'static str>>> = std::rc::Rc::default();
     let log = std::rc::Rc::clone(&heard);
-    state.events.on::<crate::action::Done<Strike>, Echo>(
+    state.events_mut().on::<crate::action::Done<Strike>, Echo>(
         prio::TEST_PART,
         Side::Actor,
         move |_, _, ev| {
@@ -511,7 +511,7 @@ fn echoing(state: &mut GameState) -> std::rc::Rc<std::cell::RefCell<Vec<&'static
             ControlFlow::Continue(ev)
         },
     );
-    state.events.on::<crate::action::Done<Cast>, Echo>(
+    state.events_mut().on::<crate::action::Done<Cast>, Echo>(
         prio::TEST_PART,
         Side::Actor,
         |ctx, _, ev| {
@@ -559,11 +559,11 @@ fn an_echo_strikes_again_paying_nothing_and_stops_at_a_dead_target() {
 #[test]
 fn a_casts_strike_is_caused_by_its_cast() {
     let (mut state, _, missile) = mage();
-    let player = state.player;
+    let player = state.player();
     state.give(player, Echo);
     let causes = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let log = std::rc::Rc::clone(&causes);
-    state.events.on::<crate::action::Done<Strike>, Echo>(
+    state.events_mut().on::<crate::action::Done<Strike>, Echo>(
         prio::TEST_PART,
         Side::Actor,
         move |ctx, _, ev| {
@@ -584,7 +584,7 @@ fn a_casts_strike_is_caused_by_its_cast() {
 #[test]
 fn a_refused_cast_is_done_refused_by_the_caster_for_its_reason() {
     let (mut state, _, missile) = mage();
-    let player = state.player;
+    let player = state.player();
     spend_mana(&mut state, player, 8);
     let asked = crate::action::preview::<_, crate::spell::CastRules>(
         &state,
@@ -605,7 +605,7 @@ fn a_refused_cast_is_done_refused_by_the_caster_for_its_reason() {
 fn without_enough_mana_the_cast_is_refused_and_nothing_is_spent() {
     let (mut state, _, missile) = mage();
     let target = goblin(&mut state, 3);
-    let player = state.player;
+    let player = state.player();
     spend_mana(&mut state, player, 8);
     assert_eq!(
         check_cast(&state, player, missile, (3, 1)),
@@ -699,7 +699,7 @@ fn a_pool_never_shrinks_below_empty_or_slows_below_a_quarter_pace() {
 #[test]
 fn the_casters_stats_set_the_pool_they_cast_from() {
     let (mut state, _, missile) = mage();
-    let player = state.player;
+    let player = state.player();
     state.give_all(
         player,
         (
@@ -724,7 +724,7 @@ fn the_casters_stats_set_the_pool_they_cast_from() {
 #[test]
 fn mana_comes_back_from_the_timestamps_and_keeps_partial_progress() {
     let (mut state, _, _) = mage();
-    let player = state.player;
+    let player = state.player();
     spend_mana(&mut state, player, 6);
     state.now = state.now.after(REGEN_TICKS + REGEN_TICKS / 2);
     assert_eq!(mana(&state), 5);
@@ -747,7 +747,7 @@ fn stoker() -> (GameState, Entity) {
     let data = crate::assembly::content::load(&crate::testkit::data()).unwrap();
     let mut state = crate::testkit::bare_state_with(data);
     see_everything(&mut state);
-    let player = state.player;
+    let player = state.player();
     // The data's player pays for Pyromancy in heat too; use this test's numbers.
     state.forget::<HeatCasting>(player);
     state.forget::<Heat>(player);
@@ -776,7 +776,7 @@ fn stoker() -> (GameState, Entity) {
 }
 
 fn heat(state: &GameState) -> u32 {
-    let heat = *state.part::<Heat>(state.player).unwrap();
+    let heat = *state.part::<Heat>(state.player()).unwrap();
     heat.current(state.now)
 }
 
@@ -796,7 +796,7 @@ fn heat_decays_on_read_and_never_below_zero() {
 #[test]
 fn adding_heat_banks_what_has_cooled_and_keeps_partial_progress() {
     let (mut state, _) = stoker();
-    let player = state.player;
+    let player = state.player();
     add_heat(&mut state, player, 5);
     state.now = state.now.after(DECAY_TICKS + DECAY_TICKS / 2);
     assert_eq!(heat(&state), 4);
@@ -810,7 +810,7 @@ fn adding_heat_banks_what_has_cooled_and_keeps_partial_progress() {
 #[test]
 fn a_heat_spell_under_the_limit_banks_its_price_and_refuses_nothing() {
     let (mut state, spell) = stoker();
-    let player = state.player;
+    let player = state.player();
     let target = goblin(&mut state, 3);
     let clean = ready_cast(&state, player, spell).unwrap();
     assert!(clean.costs.iter().all(|cost| cost.resource != "overload"));
@@ -828,7 +828,7 @@ fn a_heat_spell_under_the_limit_banks_its_price_and_refuses_nothing() {
 #[test]
 fn crossing_the_heat_limit_vents_all_of_it_as_fire_and_leaves_the_caster_open() {
     let (mut state, spell) = stoker();
-    let player = state.player;
+    let player = state.player();
     goblin(&mut state, 3);
     let before = health(&state, player);
     cast_at(&mut state, spell, (3, 1));
@@ -844,7 +844,7 @@ fn crossing_the_heat_limit_vents_all_of_it_as_fire_and_leaves_the_caster_open() 
 #[test]
 fn a_heat_cast_that_would_overload_warns_in_its_preview() {
     let (mut state, spell) = stoker();
-    let player = state.player;
+    let player = state.player();
     goblin(&mut state, 3);
     cast_at(&mut state, spell, (3, 1));
     let ready = ready_cast(&state, player, spell).unwrap();
@@ -861,7 +861,7 @@ fn a_heat_cast_that_would_overload_warns_in_its_preview() {
 #[test]
 fn heat_that_has_cooled_does_not_vent() {
     let (mut state, spell) = stoker();
-    let player = state.player;
+    let player = state.player();
     goblin(&mut state, 3);
     let before = health(&state, player);
     let t0 = state.now;
@@ -881,7 +881,7 @@ fn heat_that_has_cooled_does_not_vent() {
 fn each_discipline_pays_only_for_its_own_school() {
     let (mut state, firebolt, missile) = mage();
     goblin(&mut state, 3);
-    let player = state.player;
+    let player = state.player();
     cast_at(&mut state, firebolt, (3, 1));
     assert_eq!(mana(&state), 10, "firebolt costs no mana");
     assert_eq!(check_cast(&state, player, missile, (3, 1)), Ok(()));
@@ -890,7 +890,7 @@ fn each_discipline_pays_only_for_its_own_school() {
 #[test]
 fn a_spell_scales_with_the_stat_of_the_discipline_casting_it() {
     let (mut state, firebolt, missile) = mage();
-    let player = state.player;
+    let player = state.player();
     state.give(
         player,
         Stats {
@@ -908,7 +908,7 @@ fn a_spell_scales_with_the_stat_of_the_discipline_casting_it() {
 #[test]
 fn the_spell_list_prices_mana_and_still_shows_it_when_short() {
     let (mut state, _, _) = mage();
-    let player = state.player;
+    let player = state.player();
     let price = CostLine {
         resource: "mana".to_string(),
         amount: u64::from(MANA_PER_POWER),
@@ -934,7 +934,7 @@ fn shaped(state: &mut GameState, shape: Shape, hits: Hits) -> Entity {
         .spell(School::Pyromancy, 6, 1)
         .spell_damage(3, 3)
         .area(shape, hits, 0)
-        .attached_to(state.player)
+        .attached_to(state.player())
         .make(state)
 }
 
@@ -984,14 +984,14 @@ fn hits_decides_whether_the_caster_and_their_side_are_caught() {
         let foe = creature(&mut state, (2, 2), true);
         let friend = creature(&mut state, (3, 2), false);
         state.give(
-            state.player,
+            state.player(),
             Health {
                 current: 20,
                 max: 20,
             },
         );
         cast_at(&mut state, blast, (2, 1));
-        let player = state.player;
+        let player = state.player();
         (
             health(&state, player),
             health(&state, foe),
@@ -1035,7 +1035,7 @@ fn a_cone_catches_what_is_ahead_and_spares_what_is_beside() {
 #[test]
 fn cones_and_beams_take_a_direction_and_novas_take_nothing() {
     let (mut state, _) = caster();
-    let player = state.player;
+    let player = state.player();
     let cone = shaped(&mut state, Shape::Cone, Hits::Enemies);
     let nova = shaped(&mut state, Shape::Nova { radius: 1 }, Hits::Enemies);
     assert_eq!(
@@ -1068,7 +1068,7 @@ fn falloff_takes_damage_off_per_tile_from_the_centre() {
         .spell(School::Pyromancy, 6, 1)
         .spell_damage(3, 3)
         .area(Shape::Burst { radius: 2 }, Hits::All, 1)
-        .attached_to(state.player)
+        .attached_to(state.player())
         .make(&mut state);
     let centre = goblin(&mut state, 5);
     let edge = goblin(&mut state, 7);
@@ -1085,7 +1085,7 @@ fn everyone_caught_rolls_in_spawn_order_from_the_combat_stream() {
             .spell(School::Pyromancy, 6, 1)
             .spell_damage(1, 6)
             .area(Shape::Burst { radius: 1 }, Hits::All, 0)
-            .attached_to(state.player)
+            .attached_to(state.player())
             .make(&mut state);
         let goblins: Vec<Entity> = (4..=6).map(|x| goblin(&mut state, x)).collect();
         state.give(goblins[0], Position { x: 5, y: 2 });
@@ -1111,7 +1111,7 @@ fn summoner(count: u32) -> (GameState, Entity) {
             count,
             lifetime: LIFETIME,
         })
-        .attached_to(state.player)
+        .attached_to(state.player())
         .make(&mut state);
     (state, call)
 }
@@ -1143,7 +1143,7 @@ fn position_of(state: &GameState, entity: Entity) -> (i32, i32) {
 #[test]
 fn a_summoning_calls_creatures_beside_the_spot_on_the_casters_side() {
     let (mut state, call) = summoner(2);
-    let player = state.player;
+    let player = state.player();
     cast_at(&mut state, call, (4, 4));
     let wolves = summons_of(&state, player);
     assert_eq!(wolves.len(), 2);
@@ -1162,7 +1162,7 @@ fn a_summoning_calls_creatures_beside_the_spot_on_the_casters_side() {
 #[test]
 fn summons_skip_taken_ground() {
     let (mut state, call) = summoner(1);
-    let player = state.player;
+    let player = state.player();
     goblin(&mut state, 4);
     cast_at(&mut state, call, (4, 1));
     let wolf = summons_of(&state, player)[0];
@@ -1175,7 +1175,7 @@ fn where_summons_appear_is_seeded() {
     let run = || {
         let (mut state, call) = summoner(3);
         cast_at(&mut state, call, (6, 6));
-        let player = state.player;
+        let player = state.player();
         summons_of(&state, player)
             .into_iter()
             .map(|wolf| position_of(&state, wolf))
@@ -1187,7 +1187,7 @@ fn where_summons_appear_is_seeded() {
 #[test]
 fn a_summon_is_dismissed_when_its_binding_runs_out_unless_extended() {
     let (mut state, call) = summoner(2);
-    let player = state.player;
+    let player = state.player();
     cast_at(&mut state, call, (4, 4));
     let wolves = summons_of(&state, player);
     let lasting = binding(&state, wolves[1]);
@@ -1222,7 +1222,7 @@ fn summons_leave_with_their_owner() {
 #[test]
 fn a_summon_limit_refuses_a_cast_that_would_go_over() {
     let (mut state, call) = summoner(2);
-    let player = state.player;
+    let player = state.player();
     state.give(player, SummonLimit { max: 3 });
     assert_eq!(check_cast(&state, player, call, (4, 4)), Ok(()));
     cast_at(&mut state, call, (4, 4));
@@ -1236,7 +1236,7 @@ fn a_summon_limit_refuses_a_cast_that_would_go_over() {
 #[test]
 fn a_summoning_is_placed_not_thrown_and_needs_a_visible_spot() {
     let (mut state, call) = summoner(1);
-    let player = state.player;
+    let player = state.player();
     goblin(&mut state, 2);
     state.memory.visible.set(4, 4, false);
     assert_eq!(

@@ -389,7 +389,7 @@ pub(crate) mod tests {
             .and_then(|camp| camp.entrances.iter().find(|(_, d)| d == dungeon))
             .map(|(at, _)| *at)
             .expect("the camp has that entrance");
-        state.give(state.player, crate::base::entity::Position { x, y });
+        state.give(state.player(), crate::base::entity::Position { x, y });
         state
     }
 
@@ -417,7 +417,7 @@ pub(crate) mod tests {
         assert_eq!(crate::testkit::last_log(&state), shut);
 
         // One dive home opens both.
-        let player = state.player;
+        let player = state.player();
         let mut state = at_entrance(shipped(), &fixed.dungeon, &[]);
         crate::time::take_turn(&mut state, PlayerAction::Descend);
         assert!(matches!(
@@ -445,7 +445,7 @@ pub(crate) mod tests {
         crate::time::take_turn(&mut state, PlayerAction::Descend);
         let sign = loop {
             let found = state
-                .vaults
+                .vaults()
                 .iter()
                 .find(|placed| placed.key == crate::vault::FIRST_DIVE[1])
                 .and_then(|placed| placed.things.first().map(|(at, _)| *at));
@@ -463,7 +463,7 @@ pub(crate) mod tests {
                 .find(|&(x, y)| state.map.get(x, y) == Some(&crate::map::Tile::StairsDown))
                 .expect("stairs down");
             state.give(
-                state.player,
+                state.player(),
                 crate::base::entity::Position {
                     x: stairs.0,
                     y: stairs.1,
@@ -480,7 +480,7 @@ pub(crate) mod tests {
         };
         assert_eq!(seen(&state), 0, "the hint waits for the sign");
         state.give(
-            state.player,
+            state.player(),
             crate::base::entity::Position {
                 x: sign.0,
                 y: sign.1,
@@ -508,7 +508,7 @@ pub(crate) mod tests {
             .map(|(at, _)| *at)
             .expect("the camp has that entrance");
         state.give(
-            state.player,
+            state.player(),
             crate::base::entity::Position {
                 x: entrance.0,
                 y: entrance.1,
@@ -526,14 +526,14 @@ pub(crate) mod tests {
             {
                 return (keys, went_round);
             }
-            keys.extend(state.vaults.iter().map(|placed| placed.key.clone()));
+            keys.extend(state.vaults().iter().map(|placed| placed.key.clone()));
             let stairs = (0..state.map.height)
                 .flat_map(|y| (0..state.map.width).map(move |x| (x, y)))
                 .find(|&(x, y)| state.map.get(x, y) == Some(&crate::map::Tile::StairsDown))
                 .expect("stairs down");
-            if let Some(vault) = state.vaults.iter().find(|placed| placed.key == round) {
+            if let Some(vault) = state.vaults().iter().find(|placed| placed.key == round) {
                 let start = *state
-                    .part::<crate::base::entity::Position>(state.player)
+                    .part::<crate::base::entity::Position>(state.player())
                     .unwrap();
                 let mut seen = vec![(start.x, start.y)];
                 let mut next = 0;
@@ -554,7 +554,7 @@ pub(crate) mod tests {
                 went_round = Some(seen.contains(&stairs));
             }
             state.give(
-                state.player,
+                state.player(),
                 crate::base::entity::Position {
                     x: stairs.0,
                     y: stairs.1,
@@ -604,14 +604,14 @@ pub(crate) mod tests {
             state.place,
             crate::base::dive::Place::Floor { .. }
         ));
-        let player = state.player;
+        let player = state.player();
         let at = *state
             .part::<crate::base::entity::Position>(player)
             .expect("the player has a position");
         state.map.set(at.x, at.y, Tile::Rope);
         crate::time::take_turn(&mut state, PlayerAction::Ascend);
         assert_eq!(state.place, crate::base::dive::Place::Camp);
-        assert!(!state.kept.first_dive_fixed);
+        assert!(!state.kept().first_dive_fixed);
         assert!(
             state
                 .log
@@ -627,7 +627,7 @@ pub(crate) mod tests {
         let record = crate::base::legacy::record(&first, "Before");
         let state = at_entrance(blueprints, "Castle", std::slice::from_ref(&record));
         assert!(fix(&state).is_none());
-        assert!(crate::dive::fixed_entrance_refusal(&state, state.player).is_none());
+        assert!(crate::dive::fixed_entrance_refusal(&state, state.player()).is_none());
     }
 
     /// The log's lines after the seed, oldest first, hints left out.
@@ -732,7 +732,7 @@ pub(crate) mod tests {
             "Castle",
             &[],
         );
-        assert!(crate::dive::fixed_entrance_refusal(&state, state.player).is_none());
+        assert!(crate::dive::fixed_entrance_refusal(&state, state.player()).is_none());
     }
 
     #[test]

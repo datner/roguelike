@@ -10,7 +10,7 @@ use crate::testkit::{blank, thing};
 
 /// A 1000 HP dummy beside the player, the player with natural 4-4.
 fn duel(state: &mut GameState) -> Entity {
-    let player = state.player;
+    let player = state.player();
     state.give(player, Melee { min: 4, max: 4 });
     thing("dummy").health(1000).hostile().at(2, 1).make(state)
 }
@@ -52,7 +52,7 @@ fn attack_until(state: &mut GameState, target: Entity, marker: &str) -> i32 {
         state.log = MessageLog::default();
         state.run(
             Attack {
-                attacker: state.player,
+                attacker: state.player(),
                 target,
             }
             .into(),
@@ -72,7 +72,7 @@ fn attack_until(state: &mut GameState, target: Entity, marker: &str) -> i32 {
 fn equals_hit_three_times_in_four_and_the_odds_are_clamped() {
     let mut state = bare_state();
     let dummy = duel(&mut state);
-    let player = state.player;
+    let player = state.player();
     let even = odds_of(&state, player, dummy);
     assert_eq!(even.hit_bp, 7_500);
     assert_eq!((even.perfect_bp, even.graze_bp), (0, DEFAULT_GRAZE_BP));
@@ -93,7 +93,7 @@ fn equals_hit_three_times_in_four_and_the_odds_are_clamped() {
 fn each_defence_skill_moves_its_own_chance() {
     let mut state = bare_state();
     let dummy = duel(&mut state);
-    let player = state.player;
+    let player = state.player();
     learn(
         &mut state,
         dummy,
@@ -119,7 +119,7 @@ fn each_defence_skill_moves_its_own_chance() {
 #[test]
 fn each_enemy_beside_the_defender_beyond_the_first_makes_it_easier_to_hit() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     let first = thing("goblin")
         .health(10)
         .hostile()
@@ -153,7 +153,7 @@ fn each_enemy_beside_the_defender_beyond_the_first_makes_it_easier_to_hit() {
 fn the_odds_carry_their_reasons_and_they_add_up() {
     let mut state = bare_state();
     let dummy = duel(&mut state);
-    let player = state.player;
+    let player = state.player();
     let strike = strike(state.reads(), state.blueprints.skills(), player).unwrap();
     let (odds, reasons) = odds_explained(&state, &strike, player, dummy);
     assert_eq!(reasons.len(), 1, "an even blow: the base alone");
@@ -206,7 +206,7 @@ fn an_opening_is_named_sure_with_what_it_pays() {
         .bonus_pct()
         .unwrap();
     crate::effect::apply_effect(&mut state, goblin, off_balance, None);
-    let player = state.player;
+    let player = state.player();
     let strike = strike_of(&state, player);
     let (odds, reasons) = odds_explained(&state, &strike, player, goblin);
     assert_eq!(odds.hit_bp, CERTAIN);
@@ -221,7 +221,7 @@ fn an_opening_is_named_sure_with_what_it_pays() {
 fn knifer() -> (GameState, Entity) {
     let data = crate::assembly::content::load(&crate::testkit::data()).unwrap();
     let mut state = crate::testkit::bare_state_with(data);
-    let player = state.player;
+    let player = state.player();
     thing("knife")
         .item()
         .weapon(3, 3, Stat::Strength)
@@ -248,7 +248,7 @@ fn reeling_effects(state: &GameState, who: Entity) -> usize {
 /// One plain bump at `goblin` and what it did to it.
 fn bump_loss(state: &mut GameState, goblin: Entity) -> (Outcome, i32) {
     let before = state.part::<Health>(goblin).unwrap().current;
-    let player = state.player;
+    let player = state.player();
     let mods = BlowMods::bump(state.reads(), player);
     let outcome = blow(state, player, goblin, &mods, None, None).unwrap();
     crate::command::apply_commands(state);
@@ -260,7 +260,7 @@ fn bump_loss(state: &mut GameState, goblin: Entity) -> (Outcome, i32) {
 fn a_second_off_balance_renews_the_first_and_counts_once() {
     let (mut state, goblin) = knifer();
     let reeling = state.blueprints.id("OffBalance").unwrap();
-    let player = state.player;
+    let player = state.player();
     let strike = strike_of(&state, player);
     let (once, _) = {
         crate::effect::apply_effect(&mut state, goblin, reeling, None);
@@ -308,7 +308,7 @@ fn spending_ends_every_off_balance_on_the_target() {
 #[test]
 fn a_knife_bump_into_an_opening_hits_harder_and_ends_it() {
     let (mut state, goblin) = knifer();
-    let player = state.player;
+    let player = state.player();
     crate::testkit::sure_hits(&mut state, player);
     let (_, plain) = bump_loss(&mut state, goblin);
     crate::testkit::open(&mut state, goblin);
@@ -323,7 +323,7 @@ fn a_knife_bump_into_an_opening_hits_harder_and_ends_it() {
 #[test]
 fn a_blow_at_an_opening_always_hits_fully_however_poor() {
     let (mut state, goblin) = knifer();
-    let player = state.player;
+    let player = state.player();
     let mut mods = BlowMods::bump(state.reads(), player);
     mods.accuracy = -1_000;
     // Enough to outlive every blow: a strike at the dead is interrupted.
@@ -340,7 +340,7 @@ fn a_blow_at_an_opening_always_hits_fully_however_poor() {
 #[test]
 fn a_hostile_hits_an_open_player_for_sure() {
     let (mut state, goblin) = knifer();
-    let player = state.player;
+    let player = state.player();
     thing("club")
         .item()
         .weapon(2, 2, Stat::Strength)
@@ -362,7 +362,7 @@ fn a_hostile_hits_an_open_player_for_sure() {
 #[test]
 fn a_wind_up_is_hit_for_sure_and_paid_into() {
     let (mut state, goblin) = knifer();
-    let player = state.player;
+    let player = state.player();
     crate::testkit::sure_hits(&mut state, player);
     let (_, plain) = bump_loss(&mut state, goblin);
     thing("wind-up")
@@ -385,7 +385,7 @@ fn a_wind_up_is_hit_for_sure_and_paid_into() {
 #[test]
 fn the_odds_name_the_opening_a_weapon_would_spend() {
     let (mut state, goblin) = knifer();
-    let player = state.player;
+    let player = state.player();
     let reasons_now = |state: &GameState| {
         let mods = BlowMods::bump(state.reads(), player);
         let (strike, _) =
@@ -411,7 +411,7 @@ fn the_odds_name_the_opening_a_weapon_would_spend() {
 fn only_a_bumps_mods_carry_a_weapons_spends() {
     let (mut state, goblin) = knifer();
     crate::testkit::open(&mut state, goblin);
-    let player = state.player;
+    let player = state.player();
     let plain = BlowMods::default();
     let (strike, _) =
         blow_strike(state.reads(), state.blueprints.skills(), player, &plain).unwrap();
@@ -421,7 +421,7 @@ fn only_a_bumps_mods_carry_a_weapons_spends() {
 #[test]
 fn a_shot_past_its_steady_range_loses_accuracy_per_tile() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     let dummy = thing("dummy")
         .health(1000)
         .hostile()
@@ -451,7 +451,7 @@ fn a_shot_past_its_steady_range_loses_accuracy_per_tile() {
 #[test]
 fn a_missile_across_a_boulder_beside_its_target_loses_cover_and_says_so() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     let dummy = thing("dummy")
         .health(1000)
         .hostile()
@@ -485,7 +485,7 @@ fn a_missile_across_a_boulder_beside_its_target_loses_cover_and_says_so() {
 #[test]
 fn a_phases_ranged_falloff_costs_a_shot_every_tile_and_spares_a_blow() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     let dummy = thing("dummy")
         .health(1000)
         .hostile()
@@ -512,7 +512,7 @@ fn a_phases_ranged_falloff_costs_a_shot_every_tile_and_spares_a_blow() {
 fn a_miss_says_why_beside_its_line() {
     let mut state = bare_state();
     let dummy = duel(&mut state);
-    let player = state.player;
+    let player = state.player();
     let strike = strike_of(&state, player);
     let (odds, reasons) = odds_explained(&state, &strike, player, dummy);
     let why = explain(&odds, &reasons);
@@ -530,7 +530,7 @@ fn asking_the_odds_draws_nothing() {
     let mut state = bare_state();
     let dummy = duel(&mut state);
     let before = state.rngs.combat.clone();
-    odds_of(&state, state.player, dummy);
+    odds_of(&state, state.player(), dummy);
     assert_eq!(state.rngs.combat, before);
 }
 
@@ -579,7 +579,7 @@ fn a_graze_halves_the_damage_and_applies_only_effects_meant_for_grazes() {
             on_graze,
         }])
     };
-    let player = state.player;
+    let player = state.player();
     let charm = blank()
         .with(on_hit(false))
         .attached_to(player)
@@ -606,7 +606,7 @@ fn a_graze_halves_the_damage_and_applies_only_effects_meant_for_grazes() {
 fn each_shield_level_adds_a_defence_level_of_block_and_a_buckler_has_none() {
     let mut state = bare_state();
     let dummy = duel(&mut state);
-    let player = state.player;
+    let player = state.player();
     learn(&mut state, dummy, &[("Shield", 3)]);
     let odds = odds_of(&state, player, dummy);
     assert_eq!((odds.block_bp, odds.blocker), (0, None), "nothing worn");
@@ -634,7 +634,7 @@ fn each_shield_level_adds_a_defence_level_of_block_and_a_buckler_has_none() {
 #[test]
 fn a_blocked_blow_deals_nothing_and_opens_its_striker_but_not_into_an_opening() {
     let (mut state, goblin) = knifer();
-    let player = state.player;
+    let player = state.player();
     thing("round shield")
         .with(Block(CERTAIN))
         .equipped_on(goblin, 1)
@@ -680,7 +680,7 @@ fn a_deflected_graze_does_nothing_and_names_what_turned_it() {
 #[test]
 fn a_defender_learns_from_being_attacked_and_most_from_a_perfect_dodge() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     state.give(player, Learner);
     learn(&mut state, player, &[("Poise", 1)]);
     let goblin = thing("goblin")

@@ -216,7 +216,7 @@ mod tests {
     fn pot_state() -> (GameState, crate::ItemRef) {
         let blueprints = crate::assembly::content::load(&crate::testkit::data()).unwrap();
         let mut state = crate::testkit::bare_state_with(blueprints);
-        let player = state.player;
+        let player = state.player();
         let pot = state
             .spawn(Spawn::blueprint("SmokePot").carried_by(player))
             .unwrap();
@@ -240,7 +240,7 @@ mod tests {
         let pot = item.find(state.reads(), &held).unwrap();
         state.run(
             crate::ranged::Throw {
-                actor: state.player,
+                actor: state.player(),
                 item: pot,
                 at,
             }
@@ -278,7 +278,7 @@ mod tests {
     fn bag_state() -> (GameState, crate::ItemRef) {
         let blueprints = crate::assembly::content::load(&crate::testkit::data()).unwrap();
         let mut state = crate::testkit::bare_state_with(blueprints);
-        let player = state.player;
+        let player = state.player();
         let bag = state
             .spawn(Spawn::blueprint("CaltropBag").carried_by(player))
             .unwrap();
@@ -360,7 +360,7 @@ mod tests {
         let (mut state, goblin) = goblin_at_caltrops();
         state.run(
             crate::verbs::Ride {
-                actor: state.player,
+                actor: state.player(),
                 target: goblin,
                 rider: crate::entity::Rider::Shove { tiles: 1 },
             }

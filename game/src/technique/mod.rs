@@ -4,6 +4,8 @@
 //! caller names `crate::technique::…` (docs/plans/game-split.md, 11j).
 
 mod aim;
+// This `perform` (the fight's rules) is meant to hide the data one the glob below re-exports.
+#[allow(hidden_glob_reexports)]
 mod perform;
 mod ready;
 mod shove;

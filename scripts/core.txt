@@ -1,4 +1,4 @@
-# The core set (docs/plans/core-free.md): the files under game/src that game-core will hold.
+# The core set (docs/plans/core-free.md, core-lift.md): the files under game-core/src.
 # scripts/systems.py --core reads it; a slice that adds a core file adds it here.
 base/action.rs
 base/attack.rs

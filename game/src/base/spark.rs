@@ -240,7 +240,7 @@ mod tests {
         let blueprints = crate::testkit::blueprints();
         let mut state = bare_state_with(blueprints);
         crate::testkit::see_everything(&mut state);
-        let player = state.player;
+        let player = state.player();
         state.give_all(player, (Learner, Skills::default(), Spark::new()));
         state
     }
@@ -267,7 +267,7 @@ mod tests {
     }
 
     fn skills(state: &GameState) -> Skills {
-        let player = state.player;
+        let player = state.player();
         state.part::<Skills>(player).map(|s| (*s).clone()).unwrap()
     }
 
@@ -276,7 +276,7 @@ mod tests {
         let mut state = learner();
         spawn(&mut state, "Rat", (3, 1));
         let goblin = spawn(&mut state, "Goblin", (2, 1));
-        let player = state.player;
+        let player = state.player();
         assert_eq!(crate::spark::strongest(&state, player), Some(goblin));
         let gift = first_of(&state, "Goblin");
         assert!(!crate::spark::holds(&state, player, &gift));
@@ -291,7 +291,7 @@ mod tests {
     fn a_granted_entry_is_skipped_next_time() {
         let mut state = learner();
         spawn(&mut state, "Goblin", (2, 1));
-        let player = state.player;
+        let player = state.player();
         bring(&mut state, player, Domain::Martial);
         let attached = crate::holding::attached(state.reads(), player).len();
         let before = skills(&state);
@@ -307,7 +307,7 @@ mod tests {
     #[test]
     fn an_exhausted_list_gives_xp() {
         let mut state = learner();
-        let player = state.player;
+        let player = state.player();
         // Every martial entry granted or out of reach: an untrained learner
         // meets only the first, unconditional technique.
         let first = crate::base::spark::sparks(&state.blueprints)[&Domain::Martial][0].clone();
@@ -323,7 +323,7 @@ mod tests {
     #[test]
     fn a_martial_charged_meter_tipped_by_a_cast_gives_a_martial_spark() {
         let mut state = learner();
-        let player = state.player;
+        let player = state.player();
         let threshold = crate::skill::SPARK_THRESHOLD;
         state.give(
             player,
@@ -338,7 +338,7 @@ mod tests {
         let magic = state.blueprints.skills().id("Magic").unwrap();
         crate::skill::train(&mut state, player, &[magic], target, crate::skill::BASE_XP);
         let mut fired = None;
-        state.commands.retain(|command| match command {
+        state.commands_mut().retain(|command| match command {
             crate::base::command::Command::Spark { domain, .. } => {
                 fired = Some(*domain);
                 false

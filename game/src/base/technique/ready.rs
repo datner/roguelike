@@ -170,12 +170,10 @@ pub(crate) fn close_chain(state: &mut GameState, actor: Entity, group: &str) {
         .part::<Technique>(opener)
         .map_or(0, |data| recharge_of(state.reads(), actor, &data));
     if recharge > 0 {
-        state
-            .commands
-            .push_back(Command::from(crate::base::verbs::Recharge {
-                spell: opener,
-                duration: recharge,
-            }));
+        state.queue(Command::from(crate::base::verbs::Recharge {
+            spell: opener,
+            duration: recharge,
+        }));
     }
 }
 

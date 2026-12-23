@@ -714,7 +714,7 @@ mod tests {
         let book = state.blueprints.skills().clone();
         let id = |name| book.id(name).unwrap();
         let (bow, archery, tag) = (id("Bow"), id("Archery"), id("Short bow"));
-        let player = state.player;
+        let player = state.player();
         let mut learned = Skills::default();
         learned.set(bow, skill::xp_for(6));
         learned.set(archery, skill::xp_for(2));
@@ -751,7 +751,7 @@ mod tests {
         let book = state.blueprints.skills();
         let id = |name| book.id(name).unwrap();
         let (dodge, dagger, melee) = (id("Dodge"), id("Dagger"), id("Melee"));
-        let player = state.player;
+        let player = state.player();
         let learned = Skills(vec![(melee, 0), (dagger, skill::xp_for(2) + 5), (dodge, 1)]);
         state.give(player, learned);
         let shown: Vec<(String, Domain, u32, u32, Option<u32>)> = skills(&state)
@@ -829,7 +829,7 @@ mod tests {
         use crate::entity::{PartKind, Stat};
 
         let mut state = bare_state();
-        let player = state.player;
+        let player = state.player();
         state.give(
             player,
             Stats {

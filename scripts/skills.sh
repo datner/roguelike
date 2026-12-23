@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-code=(game/src front/src gui/src bench/src)
+code=(game-core/src game/src front/src gui/src bench/src)
 out=""
 for skill in .claude/skills/*/SKILL.md; do
   while IFS= read -r name; do

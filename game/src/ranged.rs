@@ -667,7 +667,7 @@ mod tests {
     #[test]
     fn a_missile_lands_at_the_end_of_its_range() {
         let state = bare_state();
-        let flight = flight(&state, state.player, (1, 1), (9, 1), 4);
+        let flight = flight(&state, state.player(), (1, 1), (9, 1), 4);
         assert_eq!((flight.landing, flight.hit), ((5, 1), None));
         assert_eq!(flight.path.len(), 4);
     }
@@ -677,7 +677,7 @@ mod tests {
         let mut state = bare_state();
         let near = thing("near").at(3, 1).health(5).make(&mut state);
         thing("far").at(5, 1).health(5).make(&mut state);
-        let flight = flight(&state, state.player, (1, 1), (5, 1), 8);
+        let flight = flight(&state, state.player(), (1, 1), (5, 1), 8);
         assert_eq!((flight.landing, flight.hit), ((3, 1), Some(near)));
     }
 
@@ -685,7 +685,7 @@ mod tests {
     fn a_missile_lands_before_a_wall() {
         let mut state = bare_state();
         state.map.set(4, 1, Tile::Wall);
-        let flight = flight(&state, state.player, (1, 1), (7, 1), 8);
+        let flight = flight(&state, state.player(), (1, 1), (7, 1), 8);
         assert_eq!((flight.landing, flight.hit), ((3, 1), None));
     }
 
@@ -694,7 +694,7 @@ mod tests {
         let mut state = bare_state();
         let corpse = thing("corpse").at(3, 1).health(5).make(&mut state);
         state.give(corpse, Dead);
-        let flight = flight(&state, state.player, (1, 1), (4, 1), 8);
+        let flight = flight(&state, state.player(), (1, 1), (4, 1), 8);
         assert_eq!((flight.landing, flight.hit), ((4, 1), None));
     }
 
@@ -705,7 +705,7 @@ mod tests {
         thing("throwing knife")
             .item()
             .throwable(6, (3, 3), Stat::Agility, &CUTS_AND_PIERCES)
-            .carried_by(state.player)
+            .carried_by(state.player())
             .make(state)
     }
 
@@ -716,7 +716,7 @@ mod tests {
     fn throw_at(state: &mut GameState, item: Entity, at: (i32, i32)) {
         state.run(
             Throw {
-                actor: state.player,
+                actor: state.player(),
                 item,
                 at,
             }
@@ -747,7 +747,7 @@ mod tests {
 
         // The next action finds it spent: no bonus.
         let before = health(&state, target);
-        let player = state.player;
+        let player = state.player();
         sure_hits(&mut state, player);
         throw_at(&mut state, second, (4, 1));
         assert_eq!(health(&state, target), before - 3);
@@ -756,7 +756,7 @@ mod tests {
     #[test]
     fn a_thrown_knife_hits_the_first_creature_and_lands_there() {
         let mut state = bare_state();
-        let player = state.player;
+        let player = state.player();
         sure_hits(&mut state, player);
         let knife = knife(&mut state);
         let near = goblin(&mut state, 4);
@@ -764,7 +764,7 @@ mod tests {
         throw_at(&mut state, knife, (6, 1));
         assert_eq!((health(&state, near), health(&state, far)), (7, 10));
         assert_eq!(position(&state, knife), Some((4, 1)));
-        assert!(holding::carried(state.reads(), state.player).is_empty());
+        assert!(holding::carried(state.reads(), state.player()).is_empty());
         assert!(state.entity(knife).is_some_and(|it| it.has::<Found>()));
         let log: Vec<_> = state.log.recent(2).cloned().collect();
         assert_eq!(log[1], "You throw the throwing knife at the goblin.");
@@ -792,7 +792,7 @@ mod tests {
                 hits: Hits::All,
                 falloff: 0,
             })
-            .carried_by(state.player)
+            .carried_by(state.player())
             .make(state)
     }
 
@@ -810,7 +810,7 @@ mod tests {
         let knife = thing("knife")
             .item()
             .throwable(5, (1, 1), Stat::Agility, &[DamageTypeId::BLUNT])
-            .carried_by(state.player)
+            .carried_by(state.player())
             .make(&mut state);
         throw_at(&mut state, knife, (5, 1));
         assert_eq!(
@@ -822,7 +822,7 @@ mod tests {
     #[test]
     fn a_flask_breaks_on_a_creature_and_burns_its_neighbours() {
         let mut state = bare_state();
-        let player = state.player;
+        let player = state.player();
         sure_hits(&mut state, player);
         let flask = flask(&mut state);
         let hit = goblin(&mut state, 4);
@@ -886,7 +886,7 @@ mod tests {
     #[test]
     fn throwing_a_flask_trains_thrown() {
         let mut state = bare_state();
-        let player = state.player;
+        let player = state.player();
         state.give(player, crate::entity::Learner);
         sure_hits(&mut state, player);
         let flask = flask(&mut state);
@@ -982,10 +982,10 @@ mod tests {
         let knife = thing("throwing knife")
             .item()
             .throwable(6, (3, 3), Stat::Agility, &CUTS_AND_PIERCES)
-            .equipped_on(state.player, 3)
+            .equipped_on(state.player(), 3)
             .make(&mut state);
         throw_at(&mut state, knife, (4, 1));
-        assert!(equipment::equipped(state.reads(), state.player).is_empty());
+        assert!(equipment::equipped(state.reads(), state.player()).is_empty());
         assert!(!state.entity(knife).is_some_and(|it| it.has::<EquippedOn>()));
         assert_eq!(position(&state, knife), Some((4, 1)));
     }
@@ -994,7 +994,7 @@ mod tests {
     fn armor_resists_the_weakest_kind_of_a_thrown_blow() {
         let target = |slashing, piercing| {
             let mut state = bare_state();
-            let player = state.player;
+            let player = state.player();
             sure_hits(&mut state, player);
             let knife = knife(&mut state);
             let goblin = goblin(&mut state, 4);
@@ -1022,7 +1022,7 @@ mod tests {
             chance_bp: 10_000,
             on_graze: false,
         }]);
-        state.give(state.player, bleed);
+        state.give(state.player(), bleed);
         throw_at(&mut state, knife, (4, 1));
         assert!(holding::attached(state.reads(), target).is_empty());
     }
@@ -1032,14 +1032,14 @@ mod tests {
         let mut state = bare_state();
         let rock = thing("lump")
             .item()
-            .carried_by(state.player)
+            .carried_by(state.player())
             .make(&mut state);
         let item = ItemRef::of(state.reads(), rock).unwrap();
         let before = state.now;
         take_turn(&mut state, PlayerAction::Throw { item, at: (3, 1) });
         assert_eq!(last_log(&state), "You can't throw that.");
         assert_eq!(state.now, before);
-        assert_eq!(holding::carried(state.reads(), state.player), [rock]);
+        assert_eq!(holding::carried(state.reads(), state.player()), [rock]);
     }
 
     #[test]
@@ -1066,7 +1066,7 @@ mod tests {
             let item = thing("knife")
                 .item()
                 .throwable(6, (1, 9), Stat::Agility, &CUTS_AND_PIERCES)
-                .carried_by(state.player)
+                .carried_by(state.player())
                 .make(&mut state);
             let target = goblin(&mut state, 4);
             throw_at(&mut state, item, (4, 1));
@@ -1079,7 +1079,7 @@ mod tests {
         thing("bow")
             .item()
             .launcher(8, AmmoKind::Arrow, Stat::Agility)
-            .equipped_on(state.player, 3)
+            .equipped_on(state.player(), 3)
             .make(state)
     }
 
@@ -1087,7 +1087,7 @@ mod tests {
         thing("quiver")
             .item()
             .quiver(AmmoKind::Arrow, 10)
-            .equipped_on(state.player, 2)
+            .equipped_on(state.player(), 2)
             .make(state)
     }
 
@@ -1116,7 +1116,7 @@ mod tests {
     fn fire_at(state: &mut GameState, at: (i32, i32)) {
         state.run(
             Fire {
-                actor: state.player,
+                actor: state.player(),
                 at,
             }
             .into(),
@@ -1126,7 +1126,7 @@ mod tests {
     #[test]
     fn firing_uses_the_quiver_and_the_arrow_lands_where_it_hit() {
         let mut state = bare_state();
-        let player = state.player;
+        let player = state.player();
         sure_hits(&mut state, player);
         bow(&mut state);
         let (quiver, arrows) = stocked_quiver(&mut state, 2);
@@ -1146,13 +1146,13 @@ mod tests {
     #[test]
     fn a_nocked_arrow_overrides_the_quiver_and_is_used_first() {
         let mut state = bare_state();
-        let player = state.player;
+        let player = state.player();
         sure_hits(&mut state, player);
         let bow = bow(&mut state);
         let (quiver, arrows) = stocked_quiver(&mut state, 2);
-        let special = arrow(5, 0).carried_by(state.player).make(&mut state);
+        let special = arrow(5, 0).carried_by(state.player()).make(&mut state);
         state.run(Command::from(crate::verbs::Nock {
-            actor: state.player,
+            actor: state.player(),
             arrow: special,
         }));
         let target = goblin(&mut state, 4);
@@ -1169,12 +1169,12 @@ mod tests {
     #[test]
     fn the_shooters_stat_adds_to_the_arrows_dice() {
         let mut state = bare_state();
-        let player = state.player;
+        let player = state.player();
         sure_hits(&mut state, player);
         bow(&mut state);
         stocked_quiver(&mut state, 1);
         state.give(
-            state.player,
+            state.player(),
             crate::entity::Stats {
                 strength: 16,
                 agility: 20,
@@ -1189,7 +1189,7 @@ mod tests {
     #[test]
     fn an_arrow_that_hits_may_break_and_one_that_misses_never_does() {
         let mut state = bare_state();
-        let player = state.player;
+        let player = state.player();
         sure_hits(&mut state, player);
         bow(&mut state);
         let quiver = quiver(&mut state);
@@ -1211,7 +1211,7 @@ mod tests {
     #[test]
     fn arrows_are_resisted_by_piercing_armor() {
         let mut state = bare_state();
-        let player = state.player;
+        let player = state.player();
         sure_hits(&mut state, player);
         bow(&mut state);
         stocked_quiver(&mut state, 1);
@@ -1249,7 +1249,7 @@ mod tests {
         let mut state = bare_state();
         bow(&mut state);
         stocked_quiver(&mut state, 3);
-        let special = arrow(5, 0).carried_by(state.player).make(&mut state);
+        let special = arrow(5, 0).carried_by(state.player()).make(&mut state);
         let item = ItemRef::of(state.reads(), special).unwrap();
         let before = state.now;
         take_turn(&mut state, PlayerAction::Nock(item));
@@ -1277,13 +1277,13 @@ mod tests {
     }
 
     fn odds_now(state: &GameState, target: Entity) -> (u32, Vec<combat::Reason>) {
-        let ready = ready_fire(state, state.player).unwrap();
-        let (odds, reasons) = combat::odds_explained(state, &ready.strike, state.player, target);
+        let ready = ready_fire(state, state.player()).unwrap();
+        let (odds, reasons) = combat::odds_explained(state, &ready.strike, state.player(), target);
         (odds.hit_bp, reasons)
     }
 
     fn draw_now(state: &mut GameState) {
-        state.run(Command::from(crate::verbs::Draw(state.player)));
+        state.run(Command::from(crate::verbs::Draw(state.player())));
         state.now = state.now.after(1);
     }
 
@@ -1292,12 +1292,12 @@ mod tests {
         let (mut state, target) = archery();
         let (plain, reasons) = odds_now(&state, target);
         assert!(reasons.iter().all(|r| r.what != "aimed"));
-        let dmg = |state: &GameState| ready_fire(state, state.player).unwrap().strike.range();
+        let dmg = |state: &GameState| ready_fire(state, state.player()).unwrap().strike.range();
         let plain_damage = dmg(&state);
 
         draw_now(&mut state);
         assert_eq!(last_log(&state), "You draw.");
-        assert!(drawn(&state, state.player));
+        assert!(drawn(&state, state.player()));
         let (aimed, reasons) = odds_now(&state, target);
         assert!(aimed > plain, "{aimed} vs {plain}");
         assert!(
@@ -1318,23 +1318,23 @@ mod tests {
         let (mut state, target) = archery();
         draw_now(&mut state);
         state.run(Command::from(Wait {
-            actor: state.player,
+            actor: state.player(),
         }));
         state.now = state.now.after(1);
-        assert!(drawn(&state, state.player), "a wait keeps it");
+        assert!(drawn(&state, state.player()), "a wait keeps it");
 
         state.run(Command::from(Move {
-            actor: state.player,
+            actor: state.player(),
             dir: crate::input::Dir::S,
         }));
         state.now = state.now.after(1);
-        assert!(!drawn(&state, state.player), "a step loses it");
+        assert!(!drawn(&state, state.player()), "a step loses it");
 
         draw_now(&mut state);
-        assert!(drawn(&state, state.player));
+        assert!(drawn(&state, state.player()));
         fire_at(&mut state, (4, 1));
         state.now = state.now.after(1);
-        assert!(!drawn(&state, state.player), "the next loose is plain");
+        assert!(!drawn(&state, state.player()), "the next loose is plain");
         assert!(odds_now(&state, target).1.iter().all(|r| r.what != "aimed"));
     }
 
@@ -1343,7 +1343,7 @@ mod tests {
         let (mut state, _) = archery();
         draw_now(&mut state);
         let from = Some((1, 2));
-        let ready = ready_fire_from(&state, state.player, from).unwrap();
+        let ready = ready_fire_from(&state, state.player(), from).unwrap();
         assert!(!ready.strike.aimed, "a technique's step loses the draw");
     }
 
@@ -1354,7 +1354,7 @@ mod tests {
         let before = state.now;
         take_turn(&mut state, PlayerAction::Draw);
         assert_eq!(last_log(&state), "You have no arrows.");
-        assert!(!drawn(&state, state.player));
+        assert!(!drawn(&state, state.player()));
         assert_eq!(state.now, before);
     }
 
@@ -1362,8 +1362,8 @@ mod tests {
     fn fire_when(state: &mut GameState, target: Entity, want: Outcome) {
         for _ in 0..500 {
             let (odds, _) = {
-                let ready = ready_fire(state, state.player).unwrap();
-                combat::odds_explained(state, &ready.strike, state.player, target)
+                let ready = ready_fire(state, state.player()).unwrap();
+                combat::odds_explained(state, &ready.strike, state.player(), target)
             };
             let mut ahead = state.rngs.combat.clone();
             if combat::resolve(&mut ahead, &odds) == want {
@@ -1416,7 +1416,7 @@ mod odds_tests {
     /// `marker`; returns what that throw cost the dummy, and the knife.
     fn throw_until(state: &mut GameState, dummy: Entity, marker: &str) -> (i32, Entity) {
         for _ in 0..500 {
-            let player = state.player;
+            let player = state.player();
             let knife = thing("knife")
                 .item()
                 .throwable(
@@ -1467,7 +1467,7 @@ mod odds_tests {
     #[test]
     fn throwing_at_an_enemy_trains_thrown_and_the_kind_of_damage() {
         let mut state = bare_state();
-        let player = state.player;
+        let player = state.player();
         state.give(player, Learner);
         let dummy = thing("dummy")
             .health(1000)

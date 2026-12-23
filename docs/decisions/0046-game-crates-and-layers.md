@@ -33,12 +33,18 @@ Date: 2026-12-19
 - [why] The cheap time to draw a boundary is before the code exists.
 - [decision] **The tools read the crate list from `units.tsv`.** `check.sh --changed`, `scripts/map.sh`, `scripts/item.sh` and the `boundary` step take it from there in layer order; a new crate joins all of them by adding one row, and MAP groups by crate with its layer and role.
 - [why] A crate the check, the map and the lookups do not see is one nobody guards.
+- [decision] **Visibility inside `game-core` (amended at the lift, docs/plans/core-lift.md).** Every `pub(crate)`, `pub(super)` and `pub(in …)` in core is `pub`, except the fields of `GameState`, `Resolve`, `Building` and `Beside`, which stay `pub(crate)`. `game` reads those fields through accessors (`player()`, `kept()`, `vaults()`, …) and queues commands through `GameState::queue`; only the four types' fields can mutate the live state, and ADR 0002, 0037 and 0047 protect exactly that.
+- [why] rustc enforces the crate edge, so the text ratchets (`cut-edges.tsv`, `world-uses/`, `orphans.tsv`) retired; widening everything else avoided reviewing about 730 sites.
+- [decision] **`game-core` has a `testing` feature** (`game` enables it in its dev-dependencies and through its own `testing` feature). Core's `#[cfg(test)]` items other than `mod tests` blocks are `#[cfg(any(test, feature = "testing"))]`; the test-only accessors on `GameState` (`world`, `commands`, `*_mut`) sit behind it. Resolver 3 keeps it out of play builds.
+- [why] A dependency's `cfg(test)` items are never compiled for its dependents.
+- [decision] **`base` is a module in both crates.** `game-core/src/lib.rs` is `pub mod base; pub use base::*;` plus the root re-exports `Blueprints`, `Dir`, `FlightLook` and `Rgb`. Core's files keep their paths under `game-core/src/base/`; `game/src/base/mod.rs` turns each core `mod x;` into `pub use game_core::base::x;`, and `technique/` and `telling/` are split across both crates, `game`'s `mod.rs` re-exporting core's children. Nothing outside `base/` changed a path.
+- [why] A path a system names is the same before and after the cut, so the move was a rename and not a rewrite.
 - [decision] **Run `scripts/modgraph.sh` before any cut.** It is the measurement the split needed, and it is kept for the next crate that nears its budget.
 - [why] A cut chosen without the numbers moves lines, not rebuild cost.
 
 ## Consequences
 
-- `scripts/check.sh units` passes on the day this lands because `game`'s row is its current size rounded up; it must only go down.
+- `scripts/check.sh units` passes on the day this lands because `game`'s row is its current size rounded up; it must only go down. At the lift `game-core` is 25,000 and `game` 70,000.
 - Open game-system plans written before this get a `Crate:` line when next touched; `--lint` names them.
 
 ## Relations

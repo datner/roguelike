@@ -36,7 +36,7 @@ fn at(state: &GameState, entity: Entity) -> Option<(i32, i32)> {
 }
 
 fn who(state: &GameState, entity: Entity) -> Who {
-    if entity == state.player {
+    if entity == state.player() {
         return Who::You;
     }
 
@@ -63,7 +63,7 @@ pub(crate) fn find(reads: Reads<'_>, seq: u64) -> Option<Entity> {
 
 /// The player's pools now.
 pub(crate) fn pools(state: &GameState) -> Pools {
-    let player = state.player;
+    let player = state.player();
     let held = || {
         let mut things = crate::holding::attached(state.reads(), player);
         things.extend(crate::holding::carried(state.reads(), player));
@@ -98,7 +98,7 @@ fn health(state: &GameState, entity: Entity) -> Option<Health> {
 
 /// Hostiles the player can see, with their places.
 fn foes_in_view(state: &GameState) -> Vec<(u64, (i32, i32))> {
-    let player = state.player;
+    let player = state.player();
     let mut foes: Vec<_> = state
         .select::<(Entity, &Position, &SpawnSeq)>()
         .with::<&Health>()
@@ -119,12 +119,12 @@ fn foes_in_view(state: &GameState) -> Vec<(u64, (i32, i32))> {
 
 /// The player's `Ledger`, which this module alone writes (scripts/owners.tsv).
 fn ledger_mut(state: &mut GameState) -> Option<&mut Ledger> {
-    let player = state.player;
+    let player = state.player();
     state.parts::<&mut Ledger>(player)
 }
 
 fn begin(state: &GameState, foes: &[(u64, (i32, i32))]) -> Option<FightStart> {
-    let player = state.player;
+    let player = state.player();
     let here = at(state, player)?;
     let health = health(state, player)?;
     Some(FightStart {
@@ -162,7 +162,7 @@ pub(crate) fn blow_resolve(
 ) {
     let (player, exchange, start) = {
         let state = r.state();
-        if attacker != state.player && target != state.player {
+        if attacker != state.player() && target != state.player() {
             return;
         }
         let landed = match outcome {
@@ -185,7 +185,7 @@ pub(crate) fn blow_resolve(
                 _ => 0,
             },
         };
-        (state.player, exchange, begin(state, &foes_in_view(state)))
+        (state.player(), exchange, begin(state, &foes_in_view(state)))
     };
     if let Some(ledger) = r.parts::<&mut Ledger>(player) {
         if ledger.fight.is_none() {
@@ -224,7 +224,7 @@ fn damage_record(
             .map(|giver| (giver.seq, giver.name.clone())),
         _ => None,
     };
-    let player = state.player;
+    let player = state.player();
     let giver_is_player = given.as_ref().is_some_and(|(seq, _)| {
         state
             .part::<SpawnSeq>(player)
@@ -295,7 +295,7 @@ pub(crate) fn damage_resolve(
 ) {
     let (player, record) = {
         let state = r.state();
-        (state.player, damage_record(state, target, dealt, cause))
+        (state.player(), damage_record(state, target, dealt, cause))
     };
     let Some(record) = record else {
         return;
@@ -309,7 +309,7 @@ pub(crate) fn damage_resolve(
 /// world answers: the step just taken, who is in view, when a fight begins and ends, and
 /// the wear tally.
 pub(crate) fn keep(r: &mut Resolve<'_>) {
-    let player = r.state().player;
+    let player = r.state().player();
     let Some(here) = at(r.state(), player) else {
         return;
     };
@@ -402,7 +402,7 @@ pub(crate) fn arrive(state: &mut GameState) {
     let crate::base::dive::Place::Floor { dungeon, floor, .. } = state.place.clone() else {
         return;
     };
-    let Some(health) = health(state, state.player) else {
+    let Some(health) = health(state, state.player()) else {
         return;
     };
     let pools = pools(state);

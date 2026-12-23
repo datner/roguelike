@@ -158,12 +158,12 @@ mod tests {
             .reads()
             .select::<Entity>()
             .iter()
-            .filter(|&e| e != state.player)
+            .filter(|&e| e != state.player())
             .collect();
         for entity in others {
             state.drop_entity(entity);
         }
-        let me = *state.part::<Position>(state.player).expect("placed");
+        let me = *state.part::<Position>(state.player()).expect("placed");
         let mut open = Vec::new();
         for y in 0..state.map.height {
             for x in 0..state.map.width {
@@ -173,7 +173,7 @@ mod tests {
             }
         }
         let mut open = open.into_iter();
-        state.vaults = (0..caches)
+        *state.vaults_mut() = (0..caches)
             .map(|_| {
                 let things: Vec<_> = ["blade", "charm", "tool"]
                     .into_iter()
@@ -205,8 +205,8 @@ mod tests {
     /// The player steps onto `item` and picks it up.
     fn take(state: &mut GameState, item: Entity) {
         let at = *state.part::<Position>(item).expect("lying");
-        state.give(state.player, at);
-        state.run(crate::verbs::PickUp(state.player).into());
+        state.give(state.player(), at);
+        state.run(crate::verbs::PickUp(state.player()).into());
     }
 
     #[test]
@@ -252,12 +252,12 @@ mod tests {
             .item()
             .throwable(99, (1, 1), Stat::Agility, &[])
             .with(Offered(0))
-            .carried_by(state.player)
+            .carried_by(state.player())
             .make(&mut state);
         let at = *state.part::<Position>(three[0]).expect("lying");
         state.run(
             crate::ranged::Throw {
-                actor: state.player,
+                actor: state.player(),
                 item: dart,
                 at: (at.x, at.y),
             }

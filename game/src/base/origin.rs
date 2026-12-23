@@ -271,7 +271,7 @@ mod tests {
             .clone();
         let state = crate::start::new(3, blueprints).unwrap();
         assert_eq!(
-            *state.reads().part::<Origin>(state.player).unwrap(),
+            *state.reads().part::<Origin>(state.player()).unwrap(),
             Origin(first.key)
         );
     }
@@ -338,17 +338,17 @@ mod tests {
         let wanderer = crate::start::new_as(5, with_bare(), None).unwrap();
         let bare = crate::start::new_as(5, with_bare(), Some("Bare")).unwrap();
         assert_eq!(
-            *bare.reads().part::<Origin>(bare.player).unwrap(),
+            *bare.reads().part::<Origin>(bare.player()).unwrap(),
             Origin("Bare".into())
         );
-        assert!(!crate::equipment::equipped(wanderer.reads(), wanderer.player).is_empty());
-        assert!(crate::equipment::equipped(bare.reads(), bare.player).is_empty());
+        assert!(!crate::equipment::equipped(wanderer.reads(), wanderer.player()).is_empty());
+        assert!(crate::equipment::equipped(bare.reads(), bare.player()).is_empty());
         assert_eq!(
-            style_names(&bare, crate::style::known(bare.reads(), bare.player)),
+            style_names(&bare, crate::style::known(bare.reads(), bare.player())),
             ["the fencing", "the bow dancing"]
         );
         assert_eq!(
-            style_names(&bare, crate::style::followed(bare.reads(), bare.player)),
+            style_names(&bare, crate::style::followed(bare.reads(), bare.player())),
             ["the fencing"]
         );
 
@@ -429,7 +429,7 @@ mod tests {
     }
 
     fn equipped(state: &GameState) -> Vec<String> {
-        let items = crate::equipment::equipped(state.reads(), state.player);
+        let items = crate::equipment::equipped(state.reads(), state.player());
         nouns(state, items.into_iter().map(|(item, _)| item).collect())
     }
 
@@ -461,7 +461,7 @@ mod tests {
             );
             for &(skill, xp) in declared.skills.iter().flat_map(|skills| &skills.0) {
                 assert_eq!(
-                    crate::skill::xp(state.reads(), state.player, skill),
+                    crate::skill::xp(state.reads(), state.player(), skill),
                     xp,
                     "{key}'s skills"
                 );
@@ -475,7 +475,7 @@ mod tests {
                     .collect::<Vec<_>>(),
                 "{key}'s spells"
             );
-            let player = state.player;
+            let player = state.player();
             assert_eq!(
                 sorted(nouns(&state, crate::style::known(state.reads(), player))),
                 sorted(origin.styles.iter().map(|style| the(style)).collect()),
@@ -496,7 +496,7 @@ mod tests {
     #[test]
     fn the_headbutt_is_an_ability_that_lands() {
         let mut state = room_as("PitFighter");
-        let player = state.player;
+        let player = state.player();
         crate::testkit::see_everything(&mut state);
         crate::testkit::sure_hits(&mut state, player);
         let goblin = crate::testkit::thing("goblin")
@@ -534,7 +534,7 @@ mod tests {
         let loaded =
             crate::save::from_ron(&crate::save::to_ron(&state).unwrap(), blueprints).unwrap();
         assert_eq!(
-            *loaded.reads().part::<Origin>(loaded.player).unwrap(),
+            *loaded.reads().part::<Origin>(loaded.player()).unwrap(),
             Origin("Bare".into())
         );
     }

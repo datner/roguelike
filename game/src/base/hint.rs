@@ -256,7 +256,7 @@ mod tests {
         teach(&mut state, &[Trigger::FirstSign]);
         look(&mut state);
         assert_eq!(shown(&state, Trigger::FirstSign), 0);
-        state.vaults = vec![crate::vault::Placed {
+        *state.vaults_mut() = vec![crate::vault::Placed {
             key: crate::vault::FIRST_DIVE[1].into(),
             footprint: vec![(3, 1)],
             things: vec![(
@@ -285,7 +285,7 @@ mod tests {
         fire(&mut state, Trigger::Workbench);
         fire(&mut state, Trigger::Workbench);
         assert_eq!(shown(&state, Trigger::Workbench), 1);
-        assert!(state.kept.hints.contains("Workbench"));
+        assert!(state.kept().hints.contains("Workbench"));
     }
 
     #[test]
@@ -323,7 +323,7 @@ mod tests {
     fn marked_ground_in_view_fires() {
         let mut state = bare_state();
         teach(&mut state, &[Trigger::Telegraph]);
-        let player = state.player;
+        let player = state.player();
         blank()
             .with(Telegraph {
                 technique: player,
@@ -350,7 +350,7 @@ mod tests {
     fn an_opening_made_on_a_creature_fires_and_one_on_you_does_not() {
         let mut state = bare_state();
         teach(&mut state, &[Trigger::Opening]);
-        let player = state.player;
+        let player = state.player();
         crate::effect::unbalance(&mut state, player);
         assert_eq!(shown(&state, Trigger::Opening), 0);
         let foe = goblin(&mut state, (3, 1));
@@ -362,7 +362,7 @@ mod tests {
     fn picking_up_a_material_fires() {
         let mut state = bare_state();
         teach(&mut state, &[Trigger::ItemToBank]);
-        let player = state.player;
+        let player = state.player();
         thing("scrap").item().at(1, 1).make(&mut state);
         state.run(crate::verbs::PickUp(player).into());
         assert_eq!(shown(&state, Trigger::ItemToBank), 0, "not a material");
@@ -381,7 +381,7 @@ mod tests {
         let data = crate::testkit::blueprints();
         let mut state = bare_state_with(data);
         teach(&mut state, &[Trigger::Discovery, Trigger::Proficiency]);
-        let player = state.player;
+        let player = state.player();
         let mut needs: Vec<_> = crate::base::discovery::discoveries(&state.blueprints)
             .iter()
             .flat_map(|d| d.requires.clone())
@@ -448,7 +448,7 @@ mod tests {
         fire(&mut state, Trigger::Workbench);
         let text = crate::save::to_ron(&state).unwrap();
         let mut loaded = crate::save::from_ron(&text, blueprints).unwrap();
-        assert_eq!(loaded.kept.hints, state.kept.hints);
+        assert_eq!(loaded.kept().hints, state.kept().hints);
         let lines = loaded.log.recent(10_000).count();
         fire(&mut loaded, Trigger::Workbench);
         assert_eq!(loaded.log.recent(10_000).count(), lines, "shown again");

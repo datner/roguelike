@@ -6,7 +6,7 @@ use crate::save::parts_of;
 #[test]
 fn a_spawn_carries_the_same_parts_as_before_bundles() {
     let mut state = crate::start::new_as(1, crate::testkit::blueprints(), Some("Duelist")).unwrap();
-    let player = state.player;
+    let player = state.player();
     state.now = state.now.after(500);
     let goblin = state.spawn(Spawn::blueprint("Goblin").at(2, 1)).unwrap();
     let duelist = state.spawn(Spawn::blueprint("Duelist").at(4, 1)).unwrap();

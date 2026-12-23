@@ -243,7 +243,7 @@ mod tests {
     /// other hand free.
     fn fencer(levels: &[(&str, u32)]) -> GameState {
         let mut state = bare_state_with(data());
-        let player = state.player;
+        let player = state.player();
         let mut skills = Skills::default();
         for &(name, level) in levels {
             let id = state.blueprints.skills().id(name).unwrap();
@@ -286,7 +286,7 @@ mod tests {
     }
 
     fn hit(state: &mut GameState, target: Entity) {
-        let player = state.player;
+        let player = state.player();
         state.run(
             Attack {
                 attacker: player,
@@ -298,7 +298,7 @@ mod tests {
 
     fn fencing_xp(state: &GameState) -> u32 {
         let id = state.blueprints.skills().id("Fencing").unwrap();
-        skill::xp(state.reads(), state.player, id)
+        skill::xp(state.reads(), state.player(), id)
     }
 
     fn take_up(state: &mut GameState, name: &str) {
@@ -318,7 +318,7 @@ mod tests {
             ("One-handed", 3),
             ("Empty offhand", 3),
         ]);
-        let player = state.player;
+        let player = state.player();
         sure_hits(&mut state, player);
         let goblin = goblin(&mut state);
         hit(&mut state, goblin);
@@ -357,7 +357,7 @@ mod tests {
             ("Empty offhand", 3),
         ]);
         teach(&mut state, &[Trigger::Discovery, Trigger::StyleFollowed]);
-        let player = state.player;
+        let player = state.player();
         sure_hits(&mut state, player);
         let goblin = goblin(&mut state);
         hit(&mut state, goblin);
@@ -385,7 +385,7 @@ mod tests {
     #[test]
     fn taking_up_a_style_sets_aside_one_sharing_a_domain() {
         let (mut state, _) = discovered();
-        let player = state.player;
+        let player = state.player();
         let fencing = state.blueprints.id("Fencing").unwrap();
         let mut other = Spawn::id(fencing).carried_by(player);
         other = other.with(crate::entity::Name("brawling".into()));
@@ -408,7 +408,7 @@ mod tests {
         hit(&mut state, goblin);
         assert_eq!(fencing_xp(&state), 0, "known but not followed");
 
-        let player = state.player;
+        let player = state.player();
         let level = |state: &GameState| {
             crate::combat::strike(state.reads(), state.blueprints.skills(), player)
                 .unwrap()
@@ -433,7 +433,7 @@ mod tests {
         let dice = crate::combat::strike(state.reads(), state.blueprints.skills(), attacker)
             .expect("the attacker strikes with something");
         Done {
-            action: state.turn.next_id(),
+            action: state.turn().next_id(),
             verb: Strike::of(attacker, defender, dice),
             exit: Exit::Did(Struck {
                 outcome: Outcome::PerfectDodge,
@@ -446,7 +446,7 @@ mod tests {
     fn at_its_level_fencing_ripostes_a_perfect_dodge() {
         let (mut state, goblin) = discovered();
         take_up(&mut state, "fencing");
-        let player = state.player;
+        let player = state.player();
         let ev = dodged(&state, goblin, player);
         let health = |state: &GameState| state.part::<Health>(goblin).unwrap().current;
         let before = health(&state);
@@ -469,7 +469,7 @@ mod tests {
     fn a_riposte_never_strikes_beyond_reach() {
         let (mut state, _) = discovered();
         take_up(&mut state, "fencing");
-        let player = state.player;
+        let player = state.player();
         let fencing = state.blueprints.skills().id("Fencing").unwrap();
         Mutate::parts::<&mut Skills>(&mut state, player)
             .unwrap()
@@ -492,7 +492,7 @@ mod tests {
     fn a_riposte_with_a_buckler_in_the_off_hand_does_not_strike() {
         let (mut state, goblin) = discovered();
         take_up(&mut state, "fencing");
-        let player = state.player;
+        let player = state.player();
         let fencing = state.blueprints.skills().id("Fencing").unwrap();
         Mutate::parts::<&mut Skills>(&mut state, player)
             .unwrap()
@@ -502,7 +502,7 @@ mod tests {
         let before = state.part::<Health>(goblin).unwrap().current;
         let ev = dodged(&state, goblin, player);
         let _ = dispatch(&mut state, player, Side::On, ev);
-        assert!(state.commands.is_empty(), "nothing set off");
+        assert!(state.commands().is_empty(), "nothing set off");
         crate::command::apply_commands(&mut state);
         assert_eq!(state.part::<Health>(goblin).unwrap().current, before);
     }
@@ -519,7 +519,7 @@ mod tests {
         put_away(&mut state, "rapier");
         wield(&mut state, "Spear", "spear");
         wield(&mut state, "RoundShield", "round shield");
-        let player = state.player;
+        let player = state.player();
         let id = state.blueprints.id("SpearAndShield").unwrap();
         state.spawn(Spawn::id(id).attached_to(player)).unwrap();
         state
@@ -538,7 +538,7 @@ mod tests {
     fn holding_a_place_counts_each_foe_one_fewer_until_a_step() {
         for (level, still, outnumbered) in [(1, true, 1), (0, true, 2), (1, false, 2)] {
             let mut state = holder(level);
-            let player = state.player;
+            let player = state.player();
             let at = *state.part::<crate::entity::Position>(player).unwrap();
             for (dx, dy) in [(1, 0), (0, 1), (1, 1)] {
                 thing("goblin")
@@ -563,7 +563,7 @@ mod tests {
     fn a_blocked_blow_is_shoved_back_from_level_three_only() {
         for (level, shoved) in [(3, true), (2, false)] {
             let mut state = holder(level);
-            let player = state.player;
+            let player = state.player();
             let goblin = goblin(&mut state);
             let from = *state.part::<crate::entity::Position>(goblin).unwrap();
             let ev = blocked(&state, goblin, player);
@@ -585,7 +585,7 @@ mod tests {
 
     fn wield(state: &mut GameState, blueprint: &str, name: &str) {
         let id = state.blueprints.id(blueprint).unwrap();
-        let player = state.player;
+        let player = state.player();
         state.spawn(Spawn::id(id).carried_by(player)).unwrap();
         let item = inventory_view(state)
             .into_iter()
@@ -621,7 +621,7 @@ mod tests {
     #[test]
     fn a_buckler_in_the_other_hand_leaves_fencing_unmet_and_untrained() {
         let (needs, fit, trained) = fencing_case(|s| {
-            let player = s.player;
+            let player = s.player();
             thing("buckler").equipped_on(player, 4).make(s);
         });
         assert_eq!(fit, Fit::Unmet(vec![Unmet::OffhandHolds("buckler".into())]));
@@ -636,7 +636,7 @@ mod tests {
     #[test]
     fn a_second_weapon_in_the_other_hand_leaves_fencing_unmet() {
         let (_, fit, trained) = fencing_case(|s| {
-            let player = s.player;
+            let player = s.player();
             thing("rapier").equipped_on(player, 4).make(s);
         });
         assert_eq!(fit, Fit::Unmet(vec![Unmet::OffhandHolds("rapier".into())]));
@@ -705,7 +705,7 @@ mod tests {
     #[test]
     fn a_style_that_asks_for_a_skill_in_hand_is_unmet_without_it() {
         let (mut state, _) = discovered();
-        let player = state.player;
+        let player = state.player();
         let dancing = state.blueprints.id("BowDancing").unwrap();
         state.spawn(Spawn::id(dancing).carried_by(player)).unwrap();
         put_away(&mut state, "rapier");
@@ -741,7 +741,7 @@ mod tests {
     fn a_perfect_dodge_of_another_means_sets_off_no_riposte() {
         let (mut state, goblin) = discovered();
         take_up(&mut state, "fencing");
-        let player = state.player;
+        let player = state.player();
         let fencing = state.blueprints.skills().id("Fencing").unwrap();
         Mutate::parts::<&mut Skills>(&mut state, player)
             .unwrap()
@@ -762,7 +762,7 @@ mod tests {
         crate::command::apply_commands(&mut state);
         let health = |state: &GameState| state.part::<Health>(goblin).unwrap().current;
         let before = health(&state);
-        assert!(state.commands.is_empty(), "nothing set off");
+        assert!(state.commands().is_empty(), "nothing set off");
         let ev = dodged(&state, goblin, player);
         let _ = dispatch(&mut state, player, Side::On, ev);
         crate::command::apply_commands(&mut state);
@@ -773,7 +773,7 @@ mod tests {
     fn a_perfect_dodge_of_a_shot_sets_off_no_riposte() {
         let (mut state, _) = discovered();
         take_up(&mut state, "fencing");
-        let player = state.player;
+        let player = state.player();
         let fencing = state.blueprints.skills().id("Fencing").unwrap();
         Mutate::parts::<&mut Skills>(&mut state, player)
             .unwrap()
@@ -810,12 +810,14 @@ mod tests {
         state.give(player, Watched);
         let heard = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
         let log = std::rc::Rc::clone(&heard);
-        state
-            .events
-            .on::<Done<Strike>, Watched>(prio::TEST_WATCH, Side::Both, move |_, _, ev| {
+        state.events_mut().on::<Done<Strike>, Watched>(
+            prio::TEST_WATCH,
+            Side::Both,
+            move |_, _, ev| {
                 log.borrow_mut().push((ev.verb.reach, ev.exit));
                 ControlFlow::Continue(ev)
-            });
+            },
+        );
         state.run(
             crate::ranged::Fire {
                 actor: archer,
@@ -823,7 +825,7 @@ mod tests {
             }
             .into(),
         );
-        assert!(state.commands.is_empty() && state.set_off.is_empty());
+        assert!(state.commands().is_empty() && state.set_off().is_empty());
         assert_eq!(state.part::<Health>(archer).unwrap().current, before);
         assert!(
             state.part::<Health>(player).unwrap().current > 0,
@@ -852,7 +854,7 @@ mod tests {
         use std::rc::Rc;
         let (mut state, goblin) = discovered();
         take_up(&mut state, "fencing");
-        let player = state.player;
+        let player = state.player();
         let fencing = state.blueprints.skills().id("Fencing").unwrap();
         let mut skills = {
             let held = state.part::<Skills>(player).unwrap();
@@ -882,12 +884,14 @@ mod tests {
         state.give(player, Watched);
         let heard = Rc::new(RefCell::new(Vec::new()));
         let log = Rc::clone(&heard);
-        state
-            .events
-            .on::<Done<Strike>, Watched>(prio::TEST_WATCH, Side::Both, move |_, _, ev| {
+        state.events_mut().on::<Done<Strike>, Watched>(
+            prio::TEST_WATCH,
+            Side::Both,
+            move |_, _, ev| {
                 log.borrow_mut().push(ev.exit.erased());
                 ControlFlow::Continue(ev)
-            });
+            },
+        );
         state.run(
             Strike::of(
                 player,
@@ -912,7 +916,7 @@ mod tests {
     fn a_ripostes_lines_follow_the_dodged_blow() {
         let (mut state, goblin) = discovered();
         take_up(&mut state, "fencing");
-        let player = state.player;
+        let player = state.player();
         let fencing = state.blueprints.skills().id("Fencing").unwrap();
         Mutate::parts::<&mut Skills>(&mut state, player)
             .unwrap()
@@ -933,7 +937,7 @@ mod tests {
     fn a_riposte_resolves_after_the_action_that_set_it_off() {
         let (mut state, goblin) = discovered();
         take_up(&mut state, "fencing");
-        let player = state.player;
+        let player = state.player();
         let fencing = state.blueprints.skills().id("Fencing").unwrap();
         Mutate::parts::<&mut Skills>(&mut state, player)
             .unwrap()

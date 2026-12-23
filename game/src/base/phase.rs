@@ -753,7 +753,7 @@ pub(crate) mod tests {
             (crate::testkit::bare_state(), crate::cost::MOVE),
             (in_embers(), crate::cost::MOVE * 3 / 2),
         ] {
-            let player = state.player;
+            let player = state.player();
             state.give(player, Energy(0));
             state.run(crate::command::Command::from(crate::command::Move {
                 actor: player,
@@ -774,7 +774,7 @@ pub(crate) mod tests {
             growth: Vec::new(),
         });
         for (mut state, ticks) in [(crate::testkit::bare_state(), 100), (in_embers(), 200)] {
-            let player = state.player;
+            let player = state.player();
             state.give(player, pool.clone());
             let (_, rates) = crate::base::technique::stamina(&state, player).unwrap();
             assert_eq!(rates.regen_ticks, ticks);
@@ -785,7 +785,7 @@ pub(crate) mod tests {
     fn light_reach_carries_a_held_light_farther_only_in_its_phase() {
         use crate::base::entity::Light;
         let lit_at_edge = |mut state: GameState| {
-            let player = state.player;
+            let player = state.player();
             crate::testkit::thing("torch")
                 .item()
                 .with(Light {
@@ -808,7 +808,7 @@ pub(crate) mod tests {
         let data = crate::testkit::blueprints();
         let mut state = crate::testkit::bare_state_with(data);
         set_floor_phase(&mut state, phase);
-        let player = state.player;
+        let player = state.player();
         state.give(player, crate::base::entity::Learner);
         let goblin = state
             .spawn(crate::base::spawn::Spawn::blueprint("Goblin").at(3, 1))
@@ -824,7 +824,7 @@ pub(crate) mod tests {
     #[test]
     fn a_use_with_stakes_on_a_dive_trains_its_phases_attunement_and_camp_none() {
         let (mut state, goblin) = attuning_in("Rime");
-        let player = state.player;
+        let player = state.player();
         let xp = |state: &GameState| {
             let id = state.blueprints.skills().id("Rime attunement").unwrap();
             crate::base::skill_book::xp(state.reads(), player, id)
@@ -842,7 +842,7 @@ pub(crate) mod tests {
     #[test]
     fn attunement_softens_a_hardship_for_the_attuned_only_and_never_the_lean() {
         let (mut state, goblin) = attuning_in("Mire");
-        let player = state.player;
+        let player = state.player();
         let mud = |state: &GameState, who| {
             rule(state, who, |r| match r {
                 Rule::MoveCost(pct) => Some(pct),
@@ -867,7 +867,7 @@ pub(crate) mod tests {
     fn a_style_thriving_in_the_dives_phase_gains_more() {
         let brawling_xp = |phase: &str| {
             let (mut state, goblin) = attuning_in(phase);
-            let player = state.player;
+            let player = state.player();
             state
                 .spawn(crate::base::spawn::Spawn::blueprint("Brawling").attached_to(player))
                 .unwrap();
@@ -885,7 +885,7 @@ pub(crate) mod tests {
     fn a_phase_discovery_inspires_only_in_its_phase_with_stakes() {
         let hardened = |phase: &str| {
             let (mut state, goblin) = attuning_in(phase);
-            let player = state.player;
+            let player = state.player();
             let book = state.blueprints.skills();
             let ready = vec![
                 (
@@ -943,7 +943,7 @@ pub(crate) mod tests {
         let chosen = |state: &GameState| phases(state).into_iter().find(|p| p.chosen).unwrap();
         assert_eq!(chosen(&state).guardian, None);
         assert_eq!(chosen(&state).relic, None);
-        state.kept.met_guardians.insert(guardian.clone());
+        state.kept_mut().met_guardians.insert(guardian.clone());
         let named = state.blueprints.get(&guardian).unwrap().noun().unwrap();
         assert_eq!(chosen(&state).guardian.as_deref(), Some(named));
         assert_eq!(
@@ -951,7 +951,7 @@ pub(crate) mod tests {
             None,
             "meeting a guardian names no relic"
         );
-        state.kept.brought_home.push(relic);
+        state.kept_mut().brought_home.push(relic);
         assert!(chosen(&state).relic.is_some());
     }
 

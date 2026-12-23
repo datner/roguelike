@@ -1010,7 +1010,7 @@ mod tests {
     }
 
     fn skills_of(state: &GameState) -> Vec<(skill::SkillId, u32)> {
-        state.part::<Skills>(state.player).unwrap().0.clone()
+        state.part::<Skills>(state.player()).unwrap().0.clone()
     }
 
     #[test]
@@ -1082,7 +1082,7 @@ mod tests {
         let (state, run) = simulate(&data(), &fencer(), &one("SparringDoll"), 10_000, 1).unwrap();
         assert!(run.dealt > 0);
         assert!(run.taken_per_turn() > 0.0);
-        assert!(!state.game_over && health(&state, state.player) > 0);
+        assert!(!state.game_over && health(&state, state.player()) > 0);
         assert!(run.ticks >= 10_000, "the doll neither flees nor dies");
         let (_, run) = simulate(&data(), &fencer(), &one("Doll"), 10_000, 1).unwrap();
         assert_eq!(run.taken_per_turn(), 0.0);
@@ -1131,7 +1131,7 @@ mod tests {
         let (state, _) = simulate(&data(), &fencer(), &one("Doll"), 3000, 1).unwrap();
         let sword = state.blueprints.skills().id("Sword").unwrap();
         assert_eq!(
-            skill::xp(state.reads(), state.player, sword),
+            skill::xp(state.reads(), state.player(), sword),
             skill::xp_for(5)
         );
     }
@@ -1341,7 +1341,7 @@ mod tests {
         duelist.style = Some("Fencing".into());
         let (state, done) = simulate(&data(), &duelist, &one("Doll"), 3000, 1).unwrap();
         assert!(done.dealt > 0);
-        let player = state.player;
+        let player = state.player();
         // What the origin declares, read from the data so its numbers can move.
         let blueprints = data();
         let origin = blueprints.get("Duelist").unwrap();

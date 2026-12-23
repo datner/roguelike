@@ -807,7 +807,7 @@ mod tests {
     /// The player at (1, 1) holding a torch of radius 11, after a turn.
     fn with_torch() -> (GameState, Entity) {
         let mut state = bare_state();
-        let player = state.player;
+        let player = state.player();
         let torch = thing("torch")
             .item()
             .equipped_on(player, 4)
@@ -837,7 +837,7 @@ mod tests {
         assert!(state.entity(torch).unwrap().has::<crate::entity::Doused>());
         assert_eq!(crate::testkit::last_log(&state), "You douse the torch.");
         assert!(sources(&state).is_empty(), "no light is left");
-        let dark = fov::eyes(state.reads(), state.player).dark;
+        let dark = fov::eyes(state.reads(), state.player()).dark;
         let me = Position { x: 1, y: 1 };
         let doused = seen(&state);
         assert!(!doused.is_empty());
@@ -868,7 +868,7 @@ mod tests {
             },
         );
         crate::time::take_turn(&mut state, PlayerAction::Light);
-        let dark = fov::eyes(state.reads(), state.player).dark;
+        let dark = fov::eyes(state.reads(), state.player()).dark;
         let me = Position { x: 1, y: 1 };
         let lit = lit_by(&state);
         let doused = seen(&state);
@@ -883,7 +883,7 @@ mod tests {
     #[test]
     fn dousing_and_lighting_each_cost_one_action() {
         let (mut state, _) = with_torch();
-        let player = state.player;
+        let player = state.player();
         for _ in 0..2 {
             state.give(player, crate::entity::Energy(0));
             state.run(crate::command::Command::from(crate::verbs::Douse(player)));
@@ -927,7 +927,7 @@ mod tests {
             .iter()
             .find(|creature| creature.at == (1, 1))
             .expect("the player is in view");
-        let who = *state.part::<SpawnSeq>(state.player).unwrap();
+        let who = *state.part::<SpawnSeq>(state.player()).unwrap();
         assert_eq!(player.who, who);
         let ground = *layers.cells.get(player.screen.0, player.screen.1).unwrap();
         assert!(
@@ -943,7 +943,7 @@ mod tests {
     #[test]
     fn a_held_light_fades_with_distance_and_stops_at_the_view() {
         let mut state = bare_state();
-        let player = state.player;
+        let player = state.player();
         let torch = thing("torch")
             .item()
             .equipped_on(player, 4)
@@ -1093,7 +1093,7 @@ mod tests {
     #[test]
     fn a_chasm_is_black_but_for_the_rim_where_it_meets_lit_ground() {
         let mut state = bare_state();
-        let player = state.player;
+        let player = state.player();
         let torch = thing("torch")
             .item()
             .equipped_on(player, 4)

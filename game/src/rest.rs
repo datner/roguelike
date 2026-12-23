@@ -246,7 +246,7 @@ mod tests {
     /// unscheduled so only timers move the clock.
     fn hurt(current: i32) -> GameState {
         let mut state = bare_state();
-        let player = state.player;
+        let player = state.player();
         state.take::<Energy>(player).unwrap();
         state.give(
             player,
@@ -263,7 +263,7 @@ mod tests {
     }
 
     fn health(state: &GameState) -> i32 {
-        state.part::<Health>(state.player).unwrap().current
+        state.part::<Health>(state.player()).unwrap().current
     }
 
     /// Steps the clock until `ticks` have passed and whatever was due then
@@ -280,17 +280,17 @@ mod tests {
     #[test]
     fn a_death_says_whether_it_came_in_a_rest_or_just_after_one() {
         let die = |state: &mut GameState| {
-            let player = state.player;
+            let player = state.player();
             state.run(Die { entity: player }.into());
             crate::view::death(state).unwrap().clone()
         };
         let mut sleeping = hurt(10);
-        sleeping.resting = true;
+        *sleeping.resting_mut() = true;
         let death = die(&mut sleeping);
         assert!(death.resting && !death.just_woken);
 
         let mut woken = hurt(10);
-        woken.last_rest = Some(woken.now.turn());
+        *woken.last_rest_mut() = Some(woken.now.turn());
         let death = die(&mut woken);
         assert!(!death.resting && death.just_woken);
 
@@ -298,7 +298,7 @@ mod tests {
         long_ago.now = long_ago
             .now
             .after((JUST_WOKEN + 1) * crate::cost::TICKS_PER_TURN);
-        long_ago.last_rest = Some(0);
+        *long_ago.last_rest_mut() = Some(0);
         let death = die(&mut long_ago);
         assert!(!death.resting && !death.just_woken);
 
@@ -337,7 +337,7 @@ mod tests {
     #[test]
     fn healing_stops_when_the_budget_is_spent() {
         let mut state = hurt(1);
-        let player = state.player;
+        let player = state.player();
         state.give(player, RestBudget { left: 2 });
         wait(&mut state, INTERVAL * 10);
         assert_eq!(health(&state), 3);
@@ -347,7 +347,7 @@ mod tests {
     #[test]
     fn arriving_refills_and_camp_heals_in_full() {
         let mut state = hurt(5);
-        let player = state.player;
+        let player = state.player();
         state.give(player, RestBudget { left: 0 });
         arrive(&mut state, &[player]);
         assert_eq!(budget(&state), Some(25));
@@ -360,7 +360,7 @@ mod tests {
     #[test]
     fn a_dead_holder_neither_heals_nor_ticks_again() {
         let mut state = hurt(5);
-        let player = state.player;
+        let player = state.player();
         state.give(player, Dead);
         state.run(crate::verbs::Regenerate(player).into());
         assert_eq!(health(&state), 5);
@@ -376,7 +376,7 @@ mod tests {
     #[test]
     fn resting_waits_until_rested_and_then_says_so() {
         let mut state = hurt(18);
-        let player = state.player;
+        let player = state.player();
         state.give(player, Energy(0));
         while rest_step(&mut state) {}
         assert_eq!(health(&state), 20);
@@ -386,7 +386,7 @@ mod tests {
     #[test]
     fn resting_is_refused_with_no_budget_or_an_enemy_in_view() {
         let mut state = hurt(10);
-        let player = state.player;
+        let player = state.player();
         state.give(player, RestBudget { left: 0 });
         let before = state.now;
         assert!(!rest_step(&mut state));
@@ -409,13 +409,13 @@ mod tests {
 
     fn recovery_xp(state: &GameState) -> u32 {
         let core = state.blueprints.skills().core().unwrap();
-        crate::skill::xp(state.reads(), state.player, core.recovery)
+        crate::skill::xp(state.reads(), state.player(), core.recovery)
     }
 
     #[test]
     fn a_tick_heals_a_share_of_max_health() {
         let mut state = hurt(10);
-        let player = state.player;
+        let player = state.player();
         state.parts::<&mut Health>(player).unwrap().max = 40;
         refill(&mut state, player);
         state.run(crate::verbs::Regenerate(player).into());
@@ -425,7 +425,7 @@ mod tests {
     #[test]
     fn healing_back_a_fights_wound_trains_recovery_and_idle_healing_does_not() {
         let mut state = hurt(15);
-        let player = state.player;
+        let player = state.player();
         state.give(player, crate::entity::Learner);
         state.run(crate::verbs::Regenerate(player).into());
         assert_eq!(recovery_xp(&state), 0, "nothing owed");
@@ -444,7 +444,7 @@ mod tests {
     #[test]
     fn recovery_quickens_the_ticks_and_deepens_the_budget() {
         let mut state = hurt(10);
-        let player = state.player;
+        let player = state.player();
         let core = state.blueprints.skills().core().unwrap();
         let mut skills = crate::entity::Skills::default();
         skills.set(core.recovery, crate::skill::xp_for(5));
@@ -464,7 +464,7 @@ mod tests {
     #[test]
     fn the_tick_runs_through_the_command_queue() {
         let mut state = hurt(5);
-        let player = state.player;
+        let player = state.player();
         state.run(crate::verbs::Regenerate(player).into());
         assert_eq!(health(&state), 6);
     }

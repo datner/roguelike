@@ -14,7 +14,7 @@ fn creature(state: &mut GameState, at: (i32, i32), hostile: bool) -> Entity {
 }
 
 fn cast_at(state: &mut GameState, spell: Entity, at: (i32, i32)) {
-    let player = state.player;
+    let player = state.player();
     state.run(Command::from(Cast {
         actor: player,
         spell,
@@ -26,7 +26,7 @@ fn cast_at(state: &mut GameState, spell: Entity, at: (i32, i32)) {
 fn with_spell(spell: crate::spawn::Spawn) -> (GameState, Entity) {
     let mut state = bare_state();
     see_everything(&mut state);
-    let player = state.player;
+    let player = state.player();
     state.give(
         player,
         CooldownCasting {
@@ -164,7 +164,7 @@ fn a_bolt_across_a_boulder_beside_its_victim_is_stopped_on_a_roll_under_cover() 
         crate::testkit::last_log(&state),
         "The firebolt strikes the boulder."
     );
-    let recharging = ready_cast(&state, state.player, spell).is_err();
+    let recharging = ready_cast(&state, state.player(), spell).is_err();
     assert!(recharging, "a stopped bolt is still paid for");
 
     let (mut state, spell, victim) = behind_a_boulder(bolt());
@@ -211,10 +211,10 @@ fn a_burst_a_beam_and_a_summons_ignore_cover() {
     for spell in spells {
         let (mut state, spell, victim) = behind_a_boulder(spell);
         let before = state.rngs.spell.clone();
-        let ready = ready_cast(&state, state.player, spell).unwrap();
+        let ready = ready_cast(&state, state.player(), spell).unwrap();
         assert!(!is_missile(&ready));
-        let aimed = footprint(&state, state.player, &ready, (5, 1), &mut before.clone());
-        assert_eq!(cover_bp(&state, state.player, &ready, &aimed.unwrap()), 0);
+        let aimed = footprint(&state, state.player(), &ready, (5, 1), &mut before.clone());
+        assert_eq!(cover_bp(&state, state.player(), &ready, &aimed.unwrap()), 0);
         cast_at(&mut state, spell, (5, 1));
         assert!(health(&state, victim) <= 10);
         assert!(
@@ -257,7 +257,7 @@ fn a_shaman_casts_at_the_player_in_view_and_range() {
     );
     state.run(command);
     assert_eq!(health(&state, shaman), 8, "two HP of blood");
-    assert!(health(&state, state.player) < 20);
+    assert!(health(&state, state.player()) < 20);
 }
 
 #[test]

@@ -123,7 +123,7 @@ mod tests {
 
     fn with_stamina(value: u32) -> GameState {
         let mut state = bare_state();
-        let player = state.player;
+        let player = state.player();
         state.give(
             player,
             Stamina(Pool {
@@ -138,13 +138,13 @@ mod tests {
     }
 
     fn energy(state: &GameState) -> i64 {
-        state.part::<Energy>(state.player).unwrap().0
+        state.part::<Energy>(state.player()).unwrap().0
     }
 
     #[test]
     fn a_sprinting_step_costs_half_and_a_point_of_stamina() {
         let mut state = with_stamina(5);
-        let player = state.player;
+        let player = state.player();
         state.run(Command::from(crate::verbs::Sprint(player)));
         assert!(sprinting(&state));
         state.give(player, Energy(0));
@@ -159,7 +159,7 @@ mod tests {
     #[test]
     fn sprinting_onto_rubble_costs_a_plain_step() {
         let mut state = with_stamina(5);
-        let player = state.player;
+        let player = state.player();
         state.map.set(2, 1, crate::map::Tile::Rubble);
         state.run(Command::from(crate::verbs::Sprint(player)));
         state.give(player, Energy(0));
@@ -173,7 +173,7 @@ mod tests {
     #[test]
     fn out_of_stamina_the_sprint_ends_and_the_step_is_a_walk() {
         let mut state = with_stamina(1);
-        let player = state.player;
+        let player = state.player();
         state.run(Command::from(crate::verbs::Sprint(player)));
         state.run(Command::from(Move {
             actor: player,
@@ -203,7 +203,7 @@ mod tests {
             .hostile()
             .at(2, 1)
             .make(&mut state);
-        let player = state.player;
+        let player = state.player();
         state.run(Command::from(crate::verbs::Sprint(player)));
         let before = state.now;
         take_turn(&mut state, PlayerAction::Move(Dir::E));

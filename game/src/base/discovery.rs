@@ -476,7 +476,7 @@ mod tests {
     /// The player as a learner at these levels.
     fn learner(levels: &[(&str, u32)]) -> GameState {
         let mut state = bare_state_with(data());
-        let player = state.player;
+        let player = state.player();
         let mut skills = Skills::default();
         for &(name, level) in levels {
             let id = state.blueprints.skills().id(name).unwrap();
@@ -491,7 +491,7 @@ mod tests {
         let melee = state.blueprints.skills().id("Melee").unwrap();
         let goblin = thing("goblin").hostile().make(state);
 
-        let player = state.player;
+        let player = state.player();
         skill::train(state, player, &[melee], goblin, 1);
     }
 
@@ -525,7 +525,7 @@ mod tests {
     #[test]
     fn an_armor_proficiency_states_its_armor_as_a_fact() {
         let mut state = learner(&[]);
-        let player = state.player;
+        let player = state.player();
         let id = state.blueprints.id("EmberHardened").unwrap();
         let held = state.spawn(Spawn::id(id).carried_by(player)).unwrap();
         let facts = crate::view::facts(&state, held);
@@ -540,7 +540,7 @@ mod tests {
         let mut state = learner(&[("Archery", 3), ("Unarmed", 2)]);
         train_once(&mut state);
         assert_eq!(last_log(&state), "Inspiration. You discover Bow dancing.");
-        let player = state.player;
+        let player = state.player();
         assert!(
             crate::style::known(state.reads(), player)
                 .into_iter()
@@ -557,7 +557,7 @@ mod tests {
     #[test]
     fn a_style_already_held_is_not_made_again() {
         let mut state = learner(&[("Archery", 3), ("Unarmed", 2)]);
-        let player = state.player;
+        let player = state.player();
         let id = state.blueprints.id("BowDancing").unwrap();
         state.spawn(Spawn::id(id).carried_by(player)).unwrap();
         let before = state.log.len();
@@ -575,7 +575,7 @@ mod tests {
     fn footwork_helps_only_its_holder_dodge() {
         let mut state = learner(&[("Dodge", 4), ("Poise", 2)]);
         train_once(&mut state);
-        let player = state.player;
+        let player = state.player();
         let goblin = thing("goblin")
             .melee(1, 1)
             .hostile()
@@ -618,7 +618,7 @@ mod tests {
     #[test]
     fn a_discovery_read_of_is_listed_with_all_it_needs_before_any_is_met() {
         let mut state = learner(&[]);
-        let player = state.player;
+        let player = state.player();
         state.give(player, Revealed(vec!["Footwork".into()]));
         let idea = ideas(&state)
             .into_iter()

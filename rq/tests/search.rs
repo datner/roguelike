@@ -32,7 +32,7 @@ fn refs_lists_data_then_rust() {
     let (code, out) = rq(&["refs", "Goblin"]);
     assert_eq!(code, 0);
     let data = out.find("data/entities/GoblinBrute.ron").expect(&out);
-    let rust = out.find("game/src/vault.rs").expect(&out);
+    let rust = out.find("game/src/base/vault.rs").expect(&out);
     assert!(data < rust, "{out}");
 }
 

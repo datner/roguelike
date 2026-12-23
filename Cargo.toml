@@ -1,5 +1,5 @@
 [workspace]
-members = ["game", "front", "gui", "bench", "rq", "camplab"]
+members = ["game", "game-core", "front", "gui", "bench", "rq", "camplab"]
 resolver = "3"
 
 [workspace.package]
@@ -42,4 +42,7 @@ lto = "off"
 opt-level = 3
 
 [profile.dev.package.game]
+opt-level = 1
+
+[profile.dev.package.game-core]
 opt-level = 1

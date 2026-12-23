@@ -153,7 +153,7 @@ mod tests {
 
     fn learner(levels: &[(&str, u32)]) -> GameState {
         let mut state = bare_state_with(data());
-        let player = state.player;
+        let player = state.player();
         let mut skills = Skills::default();
         for &(name, level) in levels {
             let id = state.blueprints.skills().id(name).unwrap();
@@ -165,12 +165,12 @@ mod tests {
 
     fn xp(state: &GameState, name: &str) -> u32 {
         let id = state.blueprints.skills().id(name).unwrap();
-        skill::xp(state.reads(), state.player, id)
+        skill::xp(state.reads(), state.player(), id)
     }
 
     fn study_a_manual(state: &mut GameState) {
         let manual = state.blueprints.id("FencingManual").unwrap();
-        let player = state.player;
+        let player = state.player();
         state.spawn(Spawn::id(manual).carried_by(player)).unwrap();
         let item: ItemRef = inventory_view(state)
             .into_iter()

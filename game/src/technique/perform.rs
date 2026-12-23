@@ -290,7 +290,7 @@ pub(crate) fn land(
         ) == Some(Outcome::Hit)
         {
             for rider in &ready.riders {
-                state.commands.push_back(
+                state.commands_mut().push_back(
                     Ride {
                         actor,
                         target,

@@ -129,7 +129,7 @@ fn craft(state: &GameState, act: &Act) -> Option<(u32, [Option<hecs::Entity>; MA
     let recipe = u32::try_from(recipe % recipes.max(1))
         .ok()
         .filter(|_| recipes > 0)?;
-    let carried = crate::holding::carried(state.reads(), state.player);
+    let carried = crate::holding::carried(state.reads(), state.player());
     let mut chosen = [None; MAX_SLOTS];
     chosen[0] = pick.and_then(|i| pick_one(&carried, i));
     Some((recipe, chosen))
@@ -165,7 +165,7 @@ fn action(state: &GameState, act: &Act) -> PlayerAction {
         Act::Close => PlayerAction::Close,
         Act::Sprint => PlayerAction::Sprint,
         Act::Salvage(thing) => {
-            let carried = crate::holding::carried(state.reads(), state.player);
+            let carried = crate::holding::carried(state.reads(), state.player());
             match pick_one(&carried, thing).and_then(|t| crate::view::ItemRef::of(state.reads(), t))
             {
                 Some(item) => PlayerAction::Salvage(item),
@@ -173,7 +173,7 @@ fn action(state: &GameState, act: &Act) -> PlayerAction {
             }
         }
         Act::Use(thing) => {
-            let carried = crate::holding::carried(state.reads(), state.player);
+            let carried = crate::holding::carried(state.reads(), state.player());
             match pick_one(&carried, thing).and_then(|t| crate::view::ItemRef::of(state.reads(), t))
             {
                 Some(item) => PlayerAction::Use(item),
@@ -186,7 +186,7 @@ fn action(state: &GameState, act: &Act) -> PlayerAction {
 
 fn alive(state: &GameState) -> bool {
     !state
-        .entity(state.player)
+        .entity(state.player())
         .is_some_and(|view| view.has::<Dead>())
 }
 
@@ -305,7 +305,7 @@ proptest! {
             }
             // A craft goes ahead exactly when `craft::ready` says it can.
             if let Some((recipe, chosen)) = craft(&state, act) {
-                let ready = crate::craft::ready(&state, state.player, recipe, chosen);
+                let ready = crate::craft::ready(&state, state.player(), recipe, chosen);
                 let before = state.now;
                 let action = action(&state, act);
                 take_turn(&mut state, action);
@@ -412,7 +412,7 @@ proptest! {
         play(&mut state, &acts, |_| Ok(()))?;
         // Generated floors seldom put an awake hostile in view, so one is
         // placed: a kind, a spot near the player, hurt or not.
-        let Some(player) = state.part::<Position>(state.player).map(|p| *p) else {
+        let Some(player) = state.part::<Position>(state.player()).map(|p| *p) else {
             return Ok(());
         };
         let spot = Position { x: player.x + dx, y: player.y + dy };
@@ -431,7 +431,7 @@ proptest! {
             .select::<hecs::Entity>()
             .with::<&Health>()
             .iter()
-            .filter(|&other| other != hostile && other != state.player)
+            .filter(|&other| other != hostile && other != state.player())
             .collect();
         for other in others {
             state.drop_entity(other);
@@ -544,7 +544,7 @@ proptest! {
         }
 
         let mut crafted = crate::testkit::bare_state_with(blueprints.clone());
-        let player = crafted.player;
+        let player = crafted.player();
         crafted.map.set(2, 2, Tile::Workbench);
         crafted.give(player, crate::entity::Recipes(vec![def.name.clone()]));
         let mut chosen = [None; MAX_SLOTS];

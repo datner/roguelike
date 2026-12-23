@@ -363,7 +363,7 @@ mod tests {
         let mut state = state();
         let goblin = sleeper(&mut state, 8, 1);
         assert_eq!(stir(&state, goblin), None);
-        state.give(state.player, Sprinting);
+        state.give(state.player(), Sprinting);
         assert!(stir(&state, goblin).is_some());
         let farther = sleeper(&mut state, 10, 1);
         assert_eq!(stir(&state, farther), None, "nine tiles is past even that");
@@ -389,7 +389,7 @@ mod tests {
         let goblin = goblin(&mut state, 2, 1);
         assert_eq!(stir(&state, goblin), None);
         assert!(harmed(&state, goblin).is_none());
-        assert!(state.commands.is_empty());
+        assert!(state.commands().is_empty());
         state.run(
             Wake {
                 actor: goblin,
@@ -405,11 +405,11 @@ mod tests {
         let mut state = state();
         let goblin = sleeper(&mut state, 2, 1);
         let strike =
-            combat::strike(state.reads(), state.blueprints.skills(), state.player).unwrap();
-        let _ = combat::odds_explained(&state, &strike, state.player, goblin);
+            combat::strike(state.reads(), state.blueprints.skills(), state.player()).unwrap();
+        let _ = combat::odds_explained(&state, &strike, state.player(), goblin);
         assert!(crate::view::hit_chance(&state, (2, 1)).is_some());
         assert!(dozing(&state, goblin));
-        assert!(state.commands.is_empty());
+        assert!(state.commands().is_empty());
     }
 
     #[test]
@@ -444,7 +444,7 @@ mod tests {
         let goblin = sleeper(&mut state, 2, 1);
         state.run(
             Attack {
-                attacker: state.player,
+                attacker: state.player(),
                 target: goblin,
             }
             .into(),
@@ -469,11 +469,11 @@ mod tests {
         let mut state = state();
         let goblin = goblin(&mut state, 2, 1);
         let strike =
-            combat::strike(state.reads(), state.blueprints.skills(), state.player).unwrap();
-        let (awake, reasons) = combat::odds_explained(&state, &strike, state.player, goblin);
+            combat::strike(state.reads(), state.blueprints.skills(), state.player()).unwrap();
+        let (awake, reasons) = combat::odds_explained(&state, &strike, state.player(), goblin);
         assert!(reasons.iter().all(|r| r.what != "asleep"));
         state.give_all(goblin, (SLEEPS, Dozing));
-        let (asleep, reasons) = combat::odds_explained(&state, &strike, state.player, goblin);
+        let (asleep, reasons) = combat::odds_explained(&state, &strike, state.player(), goblin);
         assert_eq!(asleep.hit_bp, awake.hit_bp + SLEEPS.hit_bp);
         assert_eq!(asleep.perfect_bp, 0);
         assert!(
@@ -490,7 +490,7 @@ mod tests {
         let caller = goblin(&mut state, 10, 5);
         let near = sleeper(&mut state, 10 + ALARM_RADIUS, 5);
         let far = sleeper(&mut state, 10 + ALARM_RADIUS + 1, 6);
-        let player = state.player;
+        let player = state.player();
         // A summon of the player's sleeping beside it is on the other side.
         let ally = sleeper(&mut state, 11, 5);
         state.give(ally, Summoned { owner: player });

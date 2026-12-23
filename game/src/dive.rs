@@ -972,7 +972,7 @@ mod tests {
     fn at_the_stairs(seed: u64) -> GameState {
         let mut state = crate::start::new(seed, test_blueprints()).unwrap();
         let stairs = stairs_down(&state);
-        let player = state.player;
+        let player = state.player();
         *state.parts::<&mut Position>(player).unwrap() = Position {
             x: stairs.0,
             y: stairs.1,
@@ -1032,7 +1032,7 @@ mod tests {
     #[test]
     fn the_player_brings_what_they_hold_and_their_summons_and_nothing_else() {
         let mut state = at_the_stairs(9);
-        let player = state.player;
+        let player = state.player();
         let knife = thing("knife").item().carried_by(player).make(&mut state);
         let at = player_position(&state);
         let wolf = thing("wolf")
@@ -1486,7 +1486,7 @@ mod tests {
     #[test]
     fn the_player_falls_a_floor_and_is_hurt() {
         let mut state = at_the_stairs(9);
-        let player = state.player;
+        let player = state.player();
         state.run(Command::from(crate::verbs::Fall(player)));
         assert!(matches!(state.place, Place::Floor { floor: 2, .. }));
         let health = state.part::<crate::entity::Health>(player).unwrap().current;
@@ -1548,7 +1548,7 @@ mod tests {
         teach(&mut state, &[Trigger::WayLanding, Trigger::ArrivalHome]);
         walk_to_the_entrance(&mut state);
         take_turn(&mut state, PlayerAction::Descend);
-        let player = state.player;
+        let player = state.player();
         // Down until a floor with a way back; a dungeon has one before its bottom.
         for _ in 0..12 {
             if shown(&state, Trigger::WayLanding) > 0 {
@@ -1571,18 +1571,18 @@ mod tests {
         let mut state = at_camp();
         walk_to_the_entrance(&mut state);
         take_turn(&mut state, PlayerAction::Descend);
-        let player = state.player;
+        let player = state.player();
         for _ in 0..12 {
-            if state.kept.reached_landing {
+            if state.kept().reached_landing {
                 break;
             }
             descend(&mut state, player);
         }
-        assert!(state.kept.reached_landing, "the dive reached a landing");
+        assert!(state.kept().reached_landing, "the dive reached a landing");
         assert_eq!(state.phase, "Still");
         ascend(&mut state, player);
         assert_eq!(state.phase, "Embers");
-        assert!(!state.kept.reached_landing, "the turn is spent");
+        assert!(!state.kept().reached_landing, "the turn is spent");
     }
 
     #[test]
@@ -1599,8 +1599,8 @@ mod tests {
         let mut state = crate::start::new(9, blueprints).unwrap();
         walk_to_the_entrance(&mut state);
         take_turn(&mut state, PlayerAction::Descend);
-        assert!(!state.kept.reached_landing, "floor 1 is no landing");
-        let player = state.player;
+        assert!(!state.kept().reached_landing, "floor 1 is no landing");
+        let player = state.player();
         ascend(&mut state, player);
         assert_eq!(state.phase, "Still");
     }
@@ -1737,7 +1737,7 @@ mod tests {
 
         // The dive keeps its phase all the way down.
         let stairs = stairs_down(&embers);
-        let player = embers.player;
+        let player = embers.player();
         *embers.parts::<&mut Position>(player).unwrap() = Position {
             x: stairs.0,
             y: stairs.1,
@@ -1775,7 +1775,7 @@ mod tests {
     fn dive_with_idol(state: &mut GameState, carried: bool) {
         walk_to_the_entrance(state);
         take_turn(state, PlayerAction::Descend);
-        let player = state.player;
+        let player = state.player();
         let spawn = crate::spawn::Spawn::blueprint("Idol");
         if carried {
             state.spawn(spawn.carried_by(player)).unwrap();

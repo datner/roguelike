@@ -1365,7 +1365,7 @@ pub(crate) mod tests {
         state.phase = phase.into();
         let camp = crate::base::camp::camp(&state.blueprints).unwrap();
         let (x, y) = camp.entrances.iter().find(|(_, d)| d == "Caves").unwrap().0;
-        let player = state.player;
+        let player = state.player();
         *state.parts::<&mut Position>(player).unwrap() = Position { x, y };
         state.run(crate::base::command::Command::from(
             crate::base::verbs::Descend(player),
@@ -1644,7 +1644,7 @@ pub(crate) mod tests {
         crate::time::take_turn(&mut state, PlayerAction::Move(Dir::E));
         assert_eq!(state.now, before, "no time spent");
         let player = state
-            .part::<crate::base::entity::Position>(state.player)
+            .part::<crate::base::entity::Position>(state.player())
             .unwrap();
         assert_eq!((player.x, player.y), (1, 1));
     }
@@ -1680,12 +1680,12 @@ pub(crate) mod tests {
                 break;
             }
             let player = state
-                .part::<crate::base::entity::Position>(state.player)
+                .part::<crate::base::entity::Position>(state.player())
                 .unwrap();
             assert_ne!((player.x, player.y), spot, "walked onto the fire");
         }
         let player = state
-            .part::<crate::base::entity::Position>(state.player)
+            .part::<crate::base::entity::Position>(state.player())
             .unwrap();
         assert_eq!((player.x, player.y), (12, 2), "went round to the stairs");
     }
@@ -1813,7 +1813,7 @@ pub(crate) mod tests {
                                 first: false,
                             }),
                         );
-                        let player = state.player;
+                        let player = state.player();
                         let others: Vec<_> = state
                             .select::<(hecs::Entity, &Position)>()
                             .iter()
@@ -1826,8 +1826,8 @@ pub(crate) mod tests {
                         let (x, y) = built.arrival;
                         *state.parts::<&mut Position>(player).unwrap() = Position { x, y };
                         state.map = built.map;
-                        state.vaults = built.vaults;
-                        state.halls = built.halls;
+                        *state.vaults_mut() = built.vaults;
+                        *state.halls_mut() = built.halls;
                         state.place = crate::base::dive::Place::Floor {
                             dungeon: key.clone(),
                             phase: phase.clone(),

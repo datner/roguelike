@@ -23,7 +23,7 @@ struct Slippery;
 /// The player, with natural 4-4, and a 1000 HP dummy beside them.
 fn duel() -> (GameState, Entity) {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     state.give(player, crate::entity::Melee { min: 4, max: 4 });
     let dummy = thing("dummy")
         .health(1000)
@@ -34,8 +34,8 @@ fn duel() -> (GameState, Entity) {
 }
 
 fn strike(state: &GameState, target: Entity) -> Strike {
-    let dice = combat::strike(state.reads(), state.blueprints.skills(), state.player).unwrap();
-    Strike::of(state.player, target, dice)
+    let dice = combat::strike(state.reads(), state.blueprints.skills(), state.player()).unwrap();
+    Strike::of(state.player(), target, dice)
 }
 
 fn health(state: &GameState, who: Entity) -> i32 {
@@ -45,7 +45,7 @@ fn health(state: &GameState, who: Entity) -> i32 {
 #[test]
 fn a_strike_that_lands_pushes_its_damage() {
     let (mut state, dummy) = duel();
-    let player = state.player;
+    let player = state.player();
     sure_hits(&mut state, player);
     state.run(strike(&state, dummy).into());
     assert_eq!(health(&state, dummy), 1000 - 4);
@@ -55,7 +55,7 @@ fn a_strike_that_lands_pushes_its_damage() {
 /// tiles east of them along open floor.
 fn wielding(reach: Option<i32>, apart: i32) -> (GameState, Entity) {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     state.give(player, crate::entity::Position { x: 1, y: 1 });
     let weapon = thing("pole")
         .item()
@@ -127,13 +127,15 @@ fn a_means_from_data_that_does_not_roll_always_lands() {
     let (mut state, dummy) = duel();
     // Odds that would never land a blow, and a dodge that never fails.
     state.give(dummy, Slippery);
-    state
-        .events
-        .on::<Consider<Strike>, Slippery>(prio::TEST_PART, Side::On, |_, _, mut ev| {
+    state.events_mut().on::<Consider<Strike>, Slippery>(
+        prio::TEST_PART,
+        Side::On,
+        |_, _, mut ev| {
             ev.ask.hit_bp = 0;
             ev.ask.perfect_bp = CERTAIN;
             ControlFlow::Continue(ev)
-        });
+        },
+    );
     let focus = psionic(&mut state);
     let mut plain = state.rngs.combat.clone();
     let _ = rand::RngExt::random_range(&mut plain, 4..=4);
@@ -162,16 +164,18 @@ fn a_means_from_data_that_does_not_roll_always_lands() {
 #[test]
 fn a_crit_adds_its_percent_and_draws_only_when_it_can_happen() {
     let (mut state, dummy) = duel();
-    let player = state.player;
+    let player = state.player();
     sure_hits(&mut state, player);
     state.give(player, Keen);
-    state
-        .events
-        .on::<Consider<Strike>, Keen>(prio::TEST_PART, Side::Actor, |_, _, mut ev| {
+    state.events_mut().on::<Consider<Strike>, Keen>(
+        prio::TEST_PART,
+        Side::Actor,
+        |_, _, mut ev| {
             ev.ask.crit_bp = CERTAIN;
             ev.ask.crit_pct = 100;
             ControlFlow::Continue(ev)
-        });
+        },
+    );
     state.run(strike(&state, dummy).into());
     assert_eq!(health(&state, dummy), 1000 - 8, "a crit doubles");
 
@@ -190,7 +194,7 @@ fn its_done_tells_the_defender_how_it_landed() {
     let heard = Rc::new(RefCell::new(Vec::new()));
     let log = Rc::clone(&heard);
     state
-        .events
+        .events_mut()
         .on::<Consider<Strike>, Slippery>(prio::TEST_PART, Side::On, |_, _, mut ev| {
             ev.ask.hit_bp = 0;
             ev.ask.perfect_bp = CERTAIN;
@@ -217,8 +221,8 @@ fn a_strike_at_the_gone_is_interrupted_and_draws_nothing() {
     let verb = strike(&state, dummy);
     state.drop_entity(dummy);
     let before = state.rngs.combat.clone();
-    let id = state.turn.next_id();
+    let id = state.turn().next_id();
     crate::command::bracket_with::<_, StrikeRules>(&mut state, verb, None);
-    assert_eq!(state.turn.exit::<Strike>(id), Some(Exit::Interrupted));
+    assert_eq!(state.turn().exit::<Strike>(id), Some(Exit::Interrupted));
     assert_eq!(state.rngs.combat, before);
 }

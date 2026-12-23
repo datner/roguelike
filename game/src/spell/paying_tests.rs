@@ -13,7 +13,7 @@ fn goblin(state: &mut GameState, x: i32) -> Entity {
 }
 
 fn cast_at(state: &mut GameState, spell: Entity, at: (i32, i32)) {
-    let player = state.player;
+    let player = state.player();
     state.run(Command::from(Cast {
         actor: player,
         spell,
@@ -25,7 +25,7 @@ fn cast_at(state: &mut GameState, spell: Entity, at: (i32, i32)) {
 fn blood_mage() -> (GameState, Entity) {
     let mut state = bare_state();
     see_everything(&mut state);
-    let player = state.player;
+    let player = state.player();
     state.give(
         player,
         BloodCasting {
@@ -45,7 +45,7 @@ fn blood_mage() -> (GameState, Entity) {
 #[test]
 fn blood_magic_costs_health_and_refuses_what_would_kill() {
     let (mut state, bolt) = blood_mage();
-    let player = state.player;
+    let player = state.player();
     let target = goblin(&mut state, 3);
     let before = health(&state, player);
     cast_at(&mut state, bolt, (3, 1));
@@ -67,7 +67,7 @@ fn blood_magic_costs_health_and_refuses_what_would_kill() {
 
 /// A carried scroll of a power-4 pyromancy burst.
 fn scroll(state: &mut GameState) -> Entity {
-    let player = state.player;
+    let player = state.player();
     thing("scroll of fireball")
         .item()
         .spell(School::Pyromancy, 6, 4)
@@ -83,12 +83,12 @@ fn learn(state: &mut GameState, levels: &[(&str, u32)]) {
     for &(name, level) in levels {
         learned.set(book.id(name).unwrap(), skill::xp_for(level));
     }
-    let player = state.player;
+    let player = state.player();
     state.give(player, learned);
 }
 
 fn price(state: &GameState, spell: Entity) -> u64 {
-    ready_cast(state, state.player, spell).unwrap().costs[0].amount
+    ready_cast(state, state.player(), spell).unwrap().costs[0].amount
 }
 
 #[test]
@@ -104,7 +104,7 @@ fn discipline_skills_ease_their_price_but_never_below_one() {
     assert_eq!(price(&state, bolt), 4);
     learn(&mut state, &[("Bloodletting", 4)]);
     assert_eq!(price(&state, bolt), 3);
-    let player = state.player;
+    let player = state.player();
     let before = health(&state, player);
     goblin(&mut state, 3);
     cast_at(&mut state, bolt, (3, 1));
@@ -118,7 +118,7 @@ fn discipline_skills_ease_their_price_but_never_below_one() {
 #[test]
 fn scroll_lore_steadies_a_scroll() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     let fizzle = Fizzle {
         base_bp: 3_000,
         per_armor_bp: 0,
@@ -135,7 +135,7 @@ fn scroll_lore_steadies_a_scroll() {
 #[test]
 fn paying_for_a_cast_that_counts_trains_the_discipline() {
     let (mut state, _, missile) = super::tests::mage();
-    let player = state.player;
+    let player = state.player();
     state.give(player, crate::entity::Learner);
     let channeling = state.blueprints.skills().id("Channeling").unwrap();
     cast_at(&mut state, missile, (6, 1));
@@ -153,7 +153,7 @@ fn paying_for_a_cast_that_counts_trains_the_discipline() {
 fn a_scroll_needs_no_discipline_and_is_used_up() {
     let mut state = bare_state();
     see_everything(&mut state);
-    let player = state.player;
+    let player = state.player();
     let scroll = scroll(&mut state);
     let target = goblin(&mut state, 3);
     assert_eq!(check_cast(&state, player, scroll, (3, 1)), Ok(()));
@@ -172,7 +172,7 @@ fn a_scroll_needs_no_discipline_and_is_used_up() {
 fn a_casters_discipline_never_pays_for_a_scroll() {
     let mut state = bare_state();
     see_everything(&mut state);
-    let player = state.player;
+    let player = state.player();
     state.give(
         player,
         CooldownCasting {
@@ -186,7 +186,7 @@ fn a_casters_discipline_never_pays_for_a_scroll() {
     assert_eq!(listed[0].preview.costs.len(), 1);
     assert_eq!(listed[0].preview.costs[0].resource, "scroll");
     cast_at(&mut state, scroll, (3, 1));
-    assert!(state.commands.is_empty());
+    assert!(state.commands().is_empty());
     assert!(
         !state.select::<&Recharging>().iter().any(|_| true),
         "nothing recharges"
@@ -196,7 +196,7 @@ fn a_casters_discipline_never_pays_for_a_scroll() {
 #[test]
 fn a_scroll_on_the_floor_or_in_someone_elses_pack_cannot_be_read() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     let lying = thing("scroll")
         .item()
         .spell(School::Pyromancy, 6, 1)
@@ -213,7 +213,7 @@ fn a_scroll_on_the_floor_or_in_someone_elses_pack_cannot_be_read() {
 #[test]
 fn a_worn_focus_changes_the_cast_and_a_carried_one_does_nothing() {
     let (mut state, bolt) = blood_mage();
-    let player = state.player;
+    let player = state.player();
     let focus = Focus {
         school: School::Hemomancy,
         range: 2,
@@ -237,7 +237,7 @@ fn a_worn_focus_changes_the_cast_and_a_carried_one_does_nothing() {
 }
 
 fn fizzling(state: &mut GameState) {
-    let player = state.player;
+    let player = state.player();
     state.give(
         player,
         Fizzle {
@@ -251,7 +251,7 @@ fn fizzling(state: &mut GameState) {
 #[test]
 fn armor_makes_casting_fizzle_and_a_fizzle_still_costs() {
     let (mut state, bolt) = blood_mage();
-    let player = state.player;
+    let player = state.player();
     fizzling(&mut state);
     assert_eq!(ready_cast(&state, player, bolt).unwrap().fizzle_bp, 0);
     state.give(player, Armor::uniform(2));

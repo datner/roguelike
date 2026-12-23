@@ -29,11 +29,11 @@ fn the_player_sees_through_a_slit_but_never_walks_onto_one() {
     state.run(Command::UpdateFov);
     assert_eq!(state.memory.visible.get(5, 1), Some(&true));
     state.run(Command::from(Move {
-        actor: state.player,
+        actor: state.player(),
         dir: crate::Dir::E,
     }));
     let at = state
-        .part::<crate::base::entity::Position>(state.player)
+        .part::<crate::base::entity::Position>(state.player())
         .unwrap();
     assert_eq!((at.x, at.y), (1, 1));
 }
@@ -42,7 +42,7 @@ fn the_player_sees_through_a_slit_but_never_walks_onto_one() {
 fn an_arrow_loosed_across_a_slit_lands_beyond_it() {
     let mut state = crate::testkit::bare_state();
     state.map.set(3, 1, Tile::Slit);
-    let flight = crate::ranged::flight(&state, state.player, (1, 1), (6, 1), 8);
+    let flight = crate::ranged::flight(&state, state.player(), (1, 1), (6, 1), 8);
     assert_eq!((flight.landing, flight.hit), ((6, 1), None));
 }
 

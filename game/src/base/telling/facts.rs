@@ -39,7 +39,7 @@ pub(crate) fn kind_of(
 fn best_skill(state: &GameState) -> Option<(String, u32, SkillKind)> {
     let book = state.blueprints.skills();
     let skills = state
-        .part::<crate::base::entity::Skills>(state.player)?
+        .part::<crate::base::entity::Skills>(state.player())?
         .0
         .clone();
     skills
@@ -70,7 +70,7 @@ pub const CAMP_KNOWS: [Key; 7] = [
 /// world as it was when they fell. Called once, from the death itself.
 pub(crate) fn of_death(state: &GameState, outnumbered: u32) -> Facts {
     let mut facts = Facts::default();
-    let player = state.player;
+    let player = state.player();
     let ledger = state
         .part::<Ledger>(player)
         .map(|ledger| (*ledger).clone())
@@ -97,7 +97,7 @@ pub(crate) fn of_death(state: &GameState, outnumbered: u32) -> Facts {
         .and_then(|seq| super::ledger::find(state.reads(), seq))
         .and_then(|entity| state.part::<Health>(entity).map(|health| *health));
     let (by, amount, fall, bled) = state
-        .last_hurt
+        .last_hurt()
         .clone()
         .unwrap_or_else(|| ("something unseen".to_string(), 0, false, false));
     let who = last.and_then(|blow| match &blow.striker {
@@ -138,9 +138,9 @@ pub(crate) fn of_death(state: &GameState, outnumbered: u32) -> Facts {
         }
     }
 
-    if state.resting {
+    if state.resting() {
         facts.add(Fact::Asleep, 90);
-    } else if state.death.as_ref().is_some_and(|death| death.just_woken) {
+    } else if state.death().as_ref().is_some_and(|death| death.just_woken) {
         facts.add(Fact::JustWoken, 70);
     }
 
@@ -441,7 +441,7 @@ pub(crate) fn of_arrival(state: &GameState) -> Facts {
     };
     let blueprints = &state.blueprints;
     let traces = &crate::base::telling::telling(blueprints).traces;
-    let player = state.player;
+    let player = state.player();
     let sighted = state
         .part::<Sighted>(player)
         .map(|sighted| sighted.0.clone())
@@ -560,7 +560,7 @@ fn ground(state: &GameState) -> Vec<(&'static str, usize)> {
         .filter(|at| seen(at.x, at.y))
         .count();
     let tunnel = state
-        .part::<Position>(state.player)
+        .part::<Position>(state.player())
         .is_some_and(|at| in_tunnel(map, (at.x, at.y)));
     [
         ("barricade", barricade),
@@ -624,12 +624,12 @@ mod tests {
     }
 
     fn ledger(state: &mut GameState) -> &mut Ledger {
-        let player = state.player;
+        let player = state.player();
         state.parts::<&mut Ledger>(player).unwrap()
     }
 
     fn max(state: &GameState) -> i32 {
-        state.part::<Health>(state.player).unwrap().max
+        state.part::<Health>(state.player()).unwrap().max
     }
 
     fn start(state: &GameState, health: i32, foes: Vec<(u64, i32)>, blows: u32) -> FightStart {
@@ -700,7 +700,7 @@ mod tests {
     #[test]
     fn an_emptied_quiver_is_spent_and_a_full_one_is_not() {
         let mut state = bare_state();
-        let player = state.player;
+        let player = state.player();
         let bow = thing("bow")
             .item()
             .launcher(5, AmmoKind::Arrow, Stat::Agility)
@@ -813,14 +813,14 @@ mod tests {
         assert!(!has(&state, |fact| *fact == Fact::OwnDoing));
         ledger(&mut state).exchanges = vec![blow(Who::World, Who::You, None, Landed::Unrolled, 2)];
         assert!(has(&state, |fact| *fact == Fact::OwnDoing));
-        state.resting = true;
+        *state.resting_mut() = true;
         assert!(has(&state, |fact| *fact == Fact::Asleep));
     }
 
     /// Bleeds the player at 1 health to death from a bleed `giver` gave, through
     /// the real `ApplyEffect` and `BleedTick`.
     fn bled_out(state: &mut GameState, giver: Option<hecs::Entity>) {
-        let player = state.player;
+        let player = state.player();
         state.parts::<&mut Health>(player).unwrap().current = 1;
         let blueprint = state.blueprints.id("Bleeding").unwrap();
         state.run(
@@ -844,7 +844,7 @@ mod tests {
         bled_out(&mut state, Some(brute));
         assert!(!has(&state, |fact| *fact == Fact::OwnDoing));
         let last = state
-            .part::<Ledger>(state.player)
+            .part::<Ledger>(state.player())
             .unwrap()
             .exchanges
             .last()
@@ -862,7 +862,7 @@ mod tests {
     #[test]
     fn a_bleed_the_character_gave_themselves_is_their_own_doing() {
         let mut state = bare_state();
-        let player = state.player;
+        let player = state.player();
         bled_out(&mut state, Some(player));
         assert!(has(&state, |fact| *fact == Fact::OwnDoing));
         assert!(has(&state, |fact| matches!(
@@ -883,9 +883,9 @@ mod tests {
         let mut state = bare_state();
         see_everything(&mut state);
         let (_, seq) = foe(&mut state, 2, 1, 50);
-        let player = state.player;
+        let player = state.player();
         crate::testkit::sure_hits(&mut state, player);
-        let player = state.player;
+        let player = state.player();
         crate::time::submit(
             &mut state,
             Command::from(Move {
@@ -893,7 +893,7 @@ mod tests {
                 dir: Dir::E,
             }),
         );
-        let ledger = state.part::<Ledger>(state.player).unwrap();
+        let ledger = state.part::<Ledger>(state.player()).unwrap();
         assert!(ledger.fight.is_some());
         let Some(Exchange::Blow(first)) = ledger.exchanges.first() else {
             panic!("no blow in {:?}", ledger.exchanges);
@@ -909,13 +909,13 @@ mod tests {
     fn fought(seed: u64, keep: bool) -> GameState {
         let mut state = bare_state_seeded(seed);
         if !keep {
-            let player = state.player;
+            let player = state.player();
             state.forget::<Ledger>(player);
         }
         see_everything(&mut state);
         foe(&mut state, 2, 1, 30);
         for _ in 0..6 {
-            let player = state.player;
+            let player = state.player();
             crate::time::submit(
                 &mut state,
                 Command::from(Move {
@@ -933,7 +933,7 @@ mod tests {
         assert_eq!(with.rngs, without.rngs);
         assert_eq!(with.log, without.log);
         let again = fought(7, true);
-        let ledger = |state: &GameState| (*state.part::<Ledger>(state.player).unwrap()).clone();
+        let ledger = |state: &GameState| (*state.part::<Ledger>(state.player()).unwrap()).clone();
         assert_eq!(ledger(&with), ledger(&again));
         assert!(!ledger(&with).exchanges.is_empty());
     }
@@ -943,7 +943,7 @@ mod tests {
         let state = fought(3, true);
         let text = crate::save::to_ron(&state).unwrap();
         let loaded = crate::save::from_ron(&text, crate::testkit::test_blueprints()).unwrap();
-        let ledger = |state: &GameState| (*state.part::<Ledger>(state.player).unwrap()).clone();
+        let ledger = |state: &GameState| (*state.part::<Ledger>(state.player()).unwrap()).clone();
         assert_eq!(ledger(&loaded), ledger(&state));
     }
 
@@ -1014,7 +1014,9 @@ mod tests {
     fn an_arrival_tells_no_ground_it_does_not_see() {
         use crate::map::Tile;
         let (mut state, _) = arrived();
-        let at = *state.part::<crate::entity::Position>(state.player).unwrap();
+        let at = *state
+            .part::<crate::entity::Position>(state.player())
+            .unwrap();
         let words =
             crate::testkit::table::<crate::telling::Words>(&crate::testkit::data()).unwrap();
         // Water everywhere but where the player stands, and none of it in sight.
@@ -1048,7 +1050,9 @@ mod tests {
     fn an_arrival_beside_a_barricade_tells_stacked_stone() {
         use crate::map::Tile;
         let (mut state, _) = arrived();
-        let at = *state.part::<crate::entity::Position>(state.player).unwrap();
+        let at = *state
+            .part::<crate::entity::Position>(state.player())
+            .unwrap();
         let words =
             crate::testkit::table::<crate::telling::Words>(&crate::testkit::data()).unwrap();
         blind_but(&mut state, (at.x, at.y));
@@ -1080,7 +1084,7 @@ mod tests {
     #[test]
     fn an_arrival_family_is_unknown_until_sighted() {
         let (mut state, _) = arrived();
-        let player = state.player;
+        let player = state.player();
         state.forget::<crate::entity::Sighted>(player);
         assert!(of_arrival(&state).of(Key::Unknown).is_some());
         state.give(player, crate::entity::Sighted(vec!["goblin".into()]));

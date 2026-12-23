@@ -34,7 +34,7 @@ fn a_loaded_full_log_takes_new_lines_without_underflow() {
 
 fn goblins(state: &GameState) -> Vec<(Position, Vec<Entity>)> {
     state
-        .world
+        .world()
         .query::<(&Name, &Position, &Attachments)>()
         .iter()
         .filter(|(name, _, _)| name.0 == "goblin")
@@ -54,7 +54,7 @@ fn new_spawns_armored_goblins_on_floor_away_from_the_player() {
             assert_eq!(state.map.get(at.x, at.y), Some(&Tile::Floor));
             let distance = (at.x - player.x).abs().max((at.y - player.y).abs());
             assert!(distance >= CREATURE_MIN_DISTANCE, "seed {seed}: {at:?}");
-            assert!(state.world.satisfies::<&Armor>(gear[0]));
+            assert!(state.world().satisfies::<&Armor>(gear[0]));
         }
     }
 }
@@ -65,7 +65,7 @@ fn new_scatters_unfound_items_and_places_a_reachable_exit() {
         let state = crate::start::new(seed, test_blueprints()).unwrap();
         let player = player_position(&state);
         let items: Vec<Position> = state
-            .world
+            .world()
             .query::<(&Position, &Item, Option<&Found>)>()
             .iter()
             .map(|(pos, _, found)| {
@@ -163,7 +163,7 @@ fn the_player_starts_nearest_the_centre_and_the_stairs_up_stand_beside_the_stair
 
 fn positions(state: &GameState) -> Vec<(Position, Option<String>)> {
     let mut all: Vec<_> = state
-        .world
+        .world()
         .query::<(&Position, Option<&Name>)>()
         .iter()
         .map(|(pos, name)| (*pos, name.map(|n| n.0.clone())))
@@ -173,18 +173,17 @@ fn positions(state: &GameState) -> Vec<(Position, Option<String>)> {
 }
 
 fn combat_rolls(state: &mut GameState) -> Vec<i32> {
-    (0..20)
+    let player = state.player();
+    let mut rng = state.rngs.combat.clone();
+    let rolls = (0..20)
         .map(|_| {
-            roll_melee(
-                Reads::of(&state.world),
-                state.blueprints.skills(),
-                &mut state.rngs.combat,
-                state.player,
-            )
-            .unwrap()
-            .amount
+            roll_melee(state.reads(), state.blueprints.skills(), &mut rng, player)
+                .unwrap()
+                .amount
         })
-        .collect()
+        .collect();
+    state.rngs.combat = rng;
+    rolls
 }
 
 #[test]
@@ -234,7 +233,7 @@ fn missing_player_blueprint_is_an_error() {
 fn move_onto_open_floor_succeeds() {
     let mut state = bare_state();
     state.run(Command::from(Move {
-        actor: state.player,
+        actor: state.player(),
         dir: Dir::E,
     }));
     assert_eq!(player_position(&state), Position { x: 2, y: 1 });
@@ -245,7 +244,7 @@ fn move_into_wall_is_blocked_and_logs_a_message() {
     let mut state = bare_state();
     // (1,1) -> north is (1,0), a wall in `room`.
     state.run(Command::from(Move {
-        actor: state.player,
+        actor: state.player(),
         dir: Dir::N,
     }));
     assert_eq!(player_position(&state), Position { x: 1, y: 1 });
@@ -257,7 +256,7 @@ fn move_into_blocking_entity_is_blocked_and_logs_a_message() {
     let mut state = bare_state();
     state.spawn(Spawn::blueprint("Rubble").at(2, 1)).unwrap();
     state.run(Command::from(Move {
-        actor: state.player,
+        actor: state.player(),
         dir: Dir::E,
     }));
     assert_eq!(player_position(&state), Position { x: 1, y: 1 });
@@ -304,7 +303,7 @@ fn remembered_terrain_renders_dimmed_without_creatures() {
 #[test]
 fn a_held_torch_sees_further_and_warms_what_it_lights() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     let torch = thing("torch")
         .item()
         .equipped_on(player, 4)
@@ -438,7 +437,7 @@ fn hostile_at(state: &mut GameState, name: &str, at: (i32, i32)) -> Entity {
     let quiver = crate::equipment::equipped(state.reads(), hostile)
         .into_iter()
         .map(|(item, _)| item)
-        .find(|&item| state.world.satisfies::<&crate::entity::Quiver>(item));
+        .find(|&item| state.world().satisfies::<&crate::entity::Quiver>(item));
     if let Some(quiver) = quiver {
         for _ in 0..4 {
             state
@@ -579,10 +578,10 @@ fn open_tiles(state: &GameState) -> Vec<(i32, i32)> {
 fn emptied_floor() -> GameState {
     let mut state = crate::start::new(3, test_blueprints()).unwrap();
     let others: Vec<_> = state
-        .world
+        .world()
         .iter()
         .map(|e| e.entity())
-        .filter(|&e| e != state.player)
+        .filter(|&e| e != state.player())
         .collect();
     for entity in others {
         state.drop_entity(entity);
@@ -598,7 +597,7 @@ fn a_placed_vaults_things_stand_where_it_put_them() {
         .into_iter()
         .find(|&(x, y)| state.map.get(x, y) == Some(&Tile::Floor) && (x, y) != (me.x, me.y))
         .unwrap();
-    state.vaults = vec![crate::vault::Placed {
+    *state.vaults_mut() = vec![crate::vault::Placed {
         key: "Test".to_string(),
         footprint: vec![at],
         things: vec![(
@@ -611,7 +610,7 @@ fn a_placed_vaults_things_stand_where_it_put_them() {
     }];
     crate::start::populate(&mut state).unwrap();
     let found = state
-        .world
+        .world()
         .query::<(&Position, &crate::entity::Name)>()
         .iter()
         .any(|(pos, name)| (pos.x, pos.y) == at && name.0 == "bone");
@@ -626,15 +625,15 @@ fn no_encounter_stands_in_a_vault() {
         .into_iter()
         .filter(|&(x, _)| x < half)
         .collect();
-    state.vaults = vec![crate::vault::Placed {
+    *state.vaults_mut() = vec![crate::vault::Placed {
         key: "Test".to_string(),
         footprint: footprint.clone(),
         things: Vec::new(),
     }];
     crate::start::populate(&mut state).unwrap();
-    let player = state.player;
+    let player = state.player();
     let others: Vec<_> = state
-        .world
+        .world()
         .query::<(hecs::Entity, &Position, &crate::entity::BlocksMovement)>()
         .iter()
         .filter(|&(e, ..)| e != player)
@@ -648,7 +647,7 @@ fn no_encounter_stands_in_a_vault() {
 fn diagonal_move_succeeds() {
     let mut state = bare_state();
     state.run(Command::from(Move {
-        actor: state.player,
+        actor: state.player(),
         dir: Dir::SE,
     }));
     assert_eq!(player_position(&state), Position { x: 2, y: 2 });

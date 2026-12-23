@@ -84,7 +84,7 @@ pub(crate) fn first_cast(state: &mut GameState, caster: Entity, spell: Entity) {
     let Some(core) = state.blueprints.skills().core() else {
         return;
     };
-    if caster != state.player
+    if caster != state.player()
         || !state
             .entity(caster)
             .is_some_and(|view| view.has::<Learner>())
@@ -439,7 +439,7 @@ mod tests {
 
     fn lore_xp(state: &GameState) -> u32 {
         let core = state.blueprints.skills().core().unwrap();
-        skill::xp(state.reads(), state.player, core.beast_lore)
+        skill::xp(state.reads(), state.player(), core.beast_lore)
     }
 
     #[test]
@@ -460,7 +460,7 @@ mod tests {
     #[test]
     fn the_first_sight_of_each_kind_teaches_beast_lore_once() {
         let mut state = bare_state();
-        let player = state.player;
+        let player = state.player();
         state.give(player, Learner);
         thing("goblin").health(5).at(3, 1).make(&mut state);
         thing("goblin").health(5).at(4, 1).make(&mut state);
@@ -506,7 +506,7 @@ mod tests {
     #[test]
     fn looking_at_the_player_forecasts_logical_effect_events_once() {
         let mut state = bare_state();
-        let player = state.player;
+        let player = state.player();
         let blueprint = state.blueprints.id("Bleeding").unwrap();
         state.run(
             crate::verbs::ApplyEffect {
@@ -571,7 +571,7 @@ mod tests {
         let core = state.blueprints.skills().core().unwrap();
         let mut skills = Skills::default();
         skills.set(core.beast_lore, skill::xp_for(ARMOR_FROM));
-        let player = state.player;
+        let player = state.player();
         state.give(player, skills);
         assert_eq!(look(&state).lines, ["health 8/8", "armor: slashing 2"]);
 
@@ -582,7 +582,7 @@ mod tests {
     #[test]
     fn the_first_cast_of_a_spell_teaches_arcana_which_reads_a_casters_spells() {
         let mut state = bare_state();
-        let player = state.player;
+        let player = state.player();
         state.give(player, Learner);
         let shaman = thing("shaman").health(9).at(3, 1).make(&mut state);
         thing("blood bolt")
@@ -597,7 +597,7 @@ mod tests {
             .make(&mut state);
         see_everything(&mut state);
         let core = state.blueprints.skills().core().unwrap();
-        let arcana = |state: &GameState| skill::xp(state.reads(), state.player, core.arcana);
+        let arcana = |state: &GameState| skill::xp(state.reads(), state.player(), core.arcana);
         let lines = |state: &GameState| inspect(state, (3, 1)).unwrap().lines;
         assert!(!lines(&state).iter().any(|l| l.starts_with("casts")));
 

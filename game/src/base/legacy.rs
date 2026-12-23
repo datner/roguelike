@@ -855,7 +855,7 @@ mod tests {
     #[test]
     fn a_death_records_its_cause_kit_and_skills() {
         let mut state = pit_fighter();
-        let player = state.player;
+        let player = state.player();
         state.run(
             Damage {
                 target: player,
@@ -887,13 +887,13 @@ mod tests {
 
     fn level(state: &GameState, skill: &str) -> u32 {
         let id = state.blueprints.skills().id(skill).unwrap();
-        crate::skill::level(crate::skill::xp(state.reads(), state.player, id))
+        crate::skill::level(crate::skill::xp(state.reads(), state.player(), id))
     }
 
     #[test]
     fn a_memoir_raises_skills_to_a_share_of_theirs_once_and_never_lowers_one() {
         let mut state = pit_fighter();
-        let player = state.player;
+        let player = state.player();
         let dodge = state.blueprints.skills().id("Dodge").unwrap();
         crate::base::resolve::Mutate::parts::<&mut Skills>(&mut state, player)
             .unwrap()
@@ -949,7 +949,7 @@ mod tests {
     #[test]
     fn a_journal_reveals_what_they_discovered_and_a_ruined_page_teaches_nothing() {
         let mut state = pit_fighter();
-        let player = state.player;
+        let player = state.player();
         let journal = Spawn::blueprint("Journal")
             .with(Name("journal of Ana".into()))
             .with(Reveals(vec!["Footwork".into()]))
@@ -981,7 +981,7 @@ mod tests {
     #[test]
     fn a_carried_journal_and_memoir_offer_study_and_a_ruined_page_does_not() {
         let mut state = pit_fighter();
-        let player = state.player;
+        let player = state.player();
         let journal = Spawn::blueprint("Journal")
             .with(Name("journal of Ana".into()))
             .with(Reveals(vec!["Footwork".into()]))
@@ -1045,7 +1045,7 @@ mod tests {
         let mut state = pit_fighter();
         assert_eq!(state.place, Place::Camp);
         let spot = crate::spawn::Spawn::blueprint("RustyKnife");
-        let at = state.part::<Position>(state.player).map(|p| *p).unwrap();
+        let at = state.part::<Position>(state.player()).map(|p| *p).unwrap();
         state.spawn(spot.at(at.x, at.y)).unwrap();
         let stashed = state
             .spawn(crate::spawn::Spawn::blueprint("Torch"))
@@ -1103,7 +1103,7 @@ mod tests {
             .select::<(hecs::Entity, &Made, &Position)>()
             .iter()
             .filter(|&(entity, made, _)| {
-                entity != state.player && !WRITINGS.contains(&made.0.as_str())
+                entity != state.player() && !WRITINGS.contains(&made.0.as_str())
             })
             .map(|(_, made, at)| (made.0.clone(), at.x, at.y))
             .collect();
@@ -1376,7 +1376,7 @@ mod tests {
         // Per the plan's Decisions: studying a `Crumbles` item that got past the `Studied`
         // check uses it up, whatever it taught; the page is gone either way.
         let mut state = pit_fighter();
-        let player = state.player;
+        let player = state.player();
         let journal = Spawn::blueprint("Journal")
             .with(Name("journal of Ana".into()))
             .with(Reveals(vec!["Footwork".into()]))
@@ -1418,7 +1418,7 @@ mod tests {
     #[test]
     fn studying_a_ruined_page_reveals_its_discovery_and_it_crumbles() {
         let mut state = pit_fighter();
-        let player = state.player;
+        let player = state.player();
         let study = |state: &mut GameState, who: &str| {
             let page = Spawn::blueprint("RuinedPage")
                 .with(Name(format!("ruined page of {who}")))
@@ -1588,7 +1588,7 @@ mod tests {
         let angle = telling_of(&blueprints, &loaded[0]).map(|told| told.angle);
         assert_eq!(after.recent, Vec::from_iter(angle.clone()));
         let state = new_game(1, &loaded);
-        let held = state.part::<crate::telling::Bar>(state.player).unwrap();
+        let held = state.part::<crate::telling::Bar>(state.player()).unwrap();
         assert_eq!(*held, after);
         // The next death records the bar it was told under.
         assert_eq!(record(&state, "Next").bar, held_bar);

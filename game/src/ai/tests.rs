@@ -29,7 +29,7 @@ fn position(state: &GameState, entity: Entity) -> Position {
 }
 
 fn player_health(state: &GameState) -> i32 {
-    state.part::<Health>(state.player).unwrap().current
+    state.part::<Health>(state.player()).unwrap().current
 }
 
 fn wait(state: &mut GameState) {
@@ -182,7 +182,7 @@ fn a_goblin_in_grass_is_not_drawn_beyond_the_next_tile() {
     state.run(Command::UpdateFov);
     let glyph_at = |state: &GameState, x| {
         let view = crate::state::render_view(state, state.map.width, state.map.height);
-        let me = *state.part::<Position>(state.player).unwrap();
+        let me = *state.part::<Position>(state.player()).unwrap();
         let camera = crate::camera::Camera::follow(
             (me.x, me.y),
             (state.map.width, state.map.height),
@@ -197,7 +197,7 @@ fn a_goblin_in_grass_is_not_drawn_beyond_the_next_tile() {
 }
 
 fn thing_moves(state: &mut GameState, to: (i32, i32)) {
-    let player = state.player;
+    let player = state.player();
     state.give(player, Position { x: to.0, y: to.1 });
     state.run(Command::UpdateFov);
 }
@@ -437,7 +437,7 @@ fn a_placed_archer_has_arrows() {
 #[test]
 fn an_adjacent_goblin_attacks() {
     let (mut state, goblin) = with_goblin(Position { x: 2, y: 2 });
-    let player = state.player;
+    let player = state.player();
     sure_hits(&mut state, player);
     assert_eq!(
         decide(&state, goblin),
@@ -557,12 +557,12 @@ fn non_hostile_actors_wait() {
 #[test]
 fn the_player_dying_ends_the_game() {
     let (mut state, goblin) = with_goblin(Position { x: 2, y: 1 });
-    let player = state.player;
+    let player = state.player();
     sure_hits(&mut state, player);
     state.give(goblin, Melee { min: 50, max: 50 });
     wait(&mut state);
     assert!(state.game_over);
-    assert!(state.part::<Dead>(state.player).is_some());
+    assert!(state.part::<Dead>(state.player()).is_some());
     assert_eq!(last_log(&state), "You die.");
 
     let now = state.now;
@@ -571,7 +571,7 @@ fn the_player_dying_ends_the_game() {
 }
 
 fn wolf(state: &mut GameState, at: (i32, i32)) -> Entity {
-    let player = state.player;
+    let player = state.player();
     thing("wolf")
         .at(at.0, at.1)
         .health(8)
@@ -657,10 +657,10 @@ fn the_player_trades_places_with_their_own_summon() {
     let mut state = bare_state();
     let wolf = wolf(&mut state, (2, 1));
     state.run(Command::from(Move {
-        actor: state.player,
+        actor: state.player(),
         dir: Dir::E,
     }));
-    assert_eq!(position(&state, state.player), Position { x: 2, y: 1 });
+    assert_eq!(position(&state, state.player()), Position { x: 2, y: 1 });
     assert_eq!(position(&state, wolf), Position { x: 1, y: 1 });
     assert_eq!(state.part::<Health>(wolf).unwrap().current, 8);
 }
@@ -781,7 +781,7 @@ fn a_fleeing_goblin_steps_away_though_not_skittish() {
 fn a_non_skittish_archer_beside_an_off_balance_foe_steps_away() {
     let (mut state, archer) = archer_at(Position { x: 2, y: 1 });
     state.forget::<crate::entity::Skittish>(archer);
-    let player = state.player;
+    let player = state.player();
     crate::effect::unbalance(&mut state, player);
     crate::command::apply_commands(&mut state);
     assert_eq!(kind_of(&state, archer), IntentKind::BackingOff);
@@ -875,7 +875,7 @@ fn intents_list_the_hostiles_in_view_nearest_first_and_no_summons() {
 }
 
 fn put_player(state: &mut GameState, at: (i32, i32)) {
-    let player = state.player;
+    let player = state.player();
     state.give(player, Position { x: at.0, y: at.1 });
     see_everything(state);
 }
@@ -930,7 +930,7 @@ fn a_player_in_a_corridor_is_shoved_out_unless_they_hold_a_ready_bow() {
         "no one behind"
     );
     at_data(&mut state, "Goblin", (12, 10));
-    let player = state.player;
+    let player = state.player();
     // The origin's kit may hold a bow: this foe has none.
     while let Some((launcher, _)) = crate::ammo::wielded_launcher(state.reads(), player) {
         state.drop_entity(launcher);
@@ -1082,7 +1082,7 @@ fn a_mourners_hunt_is_the_same_game_from_the_same_seed() {
         }
         (
             position(&state, mourner),
-            position(&state, state.player),
+            position(&state, state.player()),
             player_health(&state),
             state.now,
             state.map.get(4, 1).copied(),
@@ -1207,7 +1207,7 @@ fn cornered_goblin(state: &mut GameState, gap: i32) -> Entity {
 
 fn desperate_in_the_odds(state: &GameState, goblin: Entity) -> bool {
     let strike = crate::combat::strike(state.reads(), state.blueprints.skills(), goblin).unwrap();
-    let (_, reasons) = crate::combat::odds_explained(state, &strike, goblin, state.player);
+    let (_, reasons) = crate::combat::odds_explained(state, &strike, goblin, state.player());
     reasons.iter().any(|r| r.what == "desperate" && r.bp > 0)
 }
 
@@ -1485,7 +1485,7 @@ fn a_fleer_runs_through_an_open_door_but_not_a_closed_one_without_hands() {
 fn a_goblin_about_to_open_a_door_says_so() {
     let mut state = bare_state();
     wall_with_a_door(&mut state);
-    state.give(state.player, Position { x: 9, y: 5 });
+    state.give(state.player(), Position { x: 9, y: 5 });
     let goblin = handed(&mut state, (11, 5));
     see_everything(&mut state);
     assert_eq!(kind_of(&state, goblin), IntentKind::OpensDoor);
@@ -1498,7 +1498,7 @@ fn a_goblin_about_to_open_a_door_says_so() {
 fn doorway() -> (GameState, Entity) {
     let mut state = data_state();
     wall_with_a_door(&mut state);
-    state.give(state.player, Position { x: 9, y: 5 });
+    state.give(state.player(), Position { x: 9, y: 5 });
     let goblin = at_data(&mut state, "Goblin", (11, 5));
     crate::testkit::hide(&mut state, (11, 5));
     (state, goblin)
@@ -1517,13 +1517,13 @@ fn a_goblin_opening_onto_the_player_waiting_beside_the_door_is_caught() {
     }));
     assert_eq!(state.map.get(10, 5), Some(&Tile::DoorOpen));
     assert!(reeling(&state, goblin));
-    assert!(!reeling(&state, state.player));
+    assert!(!reeling(&state, state.player()));
 }
 
 #[test]
 fn the_player_opening_onto_an_awake_goblin_is_caught_and_a_lunge_spends_it() {
     let (mut state, goblin) = doorway();
-    let player = state.player;
+    let player = state.player();
     state.run(Command::from(Move {
         actor: player,
         dir: Dir::E,
@@ -1545,7 +1545,7 @@ fn the_player_opening_onto_an_awake_goblin_is_caught_and_a_lunge_spends_it() {
 fn a_dozer_beside_the_door_or_an_enemy_already_seen_is_no_ambush() {
     let (mut state, goblin) = doorway();
     state.give(goblin, Dozing);
-    let player = state.player;
+    let player = state.player();
     state.run(Command::from(Move {
         actor: player,
         dir: Dir::E,
@@ -1555,7 +1555,7 @@ fn a_dozer_beside_the_door_or_an_enemy_already_seen_is_no_ambush() {
     let (mut state, goblin) = doorway();
     state.memory.visible.set(11, 5, true);
     state.memory.los.set(11, 5, true);
-    let player = state.player;
+    let player = state.player();
     state.run(Command::from(Move {
         actor: player,
         dir: Dir::E,
@@ -1575,7 +1575,7 @@ fn a_dozer_beside_the_door_or_an_enemy_already_seen_is_no_ambush() {
 #[test]
 fn the_player_still_opens_doors() {
     let state = bare_state();
-    assert!(opens_doors(state.reads(), state.player));
+    assert!(opens_doors(state.reads(), state.player()));
 }
 
 /// A goblin that holds the ground within `radius` of `home`, standing at `at`.
@@ -1632,7 +1632,7 @@ fn a_holder_stops_chasing_at_its_radius_and_walks_home() {
 #[test]
 fn a_holder_with_you_inside_its_ground_bumps_as_before() {
     let (mut state, goblin) = holder((2, 2), (3, 3), 3);
-    let player = state.player;
+    let player = state.player();
     sure_hits(&mut state, player);
     assert_eq!(
         decide(&state, goblin),
@@ -1650,7 +1650,7 @@ fn dark_hall() -> GameState {
     for y in 3..6 {
         state.map.set(8, y, Tile::Floor);
     }
-    for (item, _) in crate::equipment::equipped(state.reads(), state.player) {
+    for (item, _) in crate::equipment::equipped(state.reads(), state.player()) {
         let _ = state.take::<crate::entity::Light>(item);
     }
     fov::update(&mut state);
@@ -1672,7 +1672,7 @@ fn in_the_dark_a_goblin_sees_the_player_who_does_not_see_it() {
     let goblin = state
         .spawn(Spawn::blueprint("Goblin").with(Position { x: 1, y: 1 }))
         .unwrap();
-    let (mine, its) = (eyes_of(&state, state.player), eyes_of(&state, goblin));
+    let (mine, its) = (eyes_of(&state, state.player()), eyes_of(&state, goblin));
     assert!(its.dark > mine.dark, "the content's premise");
     put(&mut state, goblin, 1 + its.dark);
     assert!(can_see_player(&state.sight(), goblin));
@@ -1687,7 +1687,7 @@ fn from_the_dark_the_player_sees_a_torch_bearer_that_does_not_see_them() {
     let scout = state
         .spawn(Spawn::blueprint("GoblinScout").with(Position { x: 1, y: 1 }))
         .unwrap();
-    let mine = eyes_of(&state, state.player);
+    let mine = eyes_of(&state, state.player());
     // Beyond its torch's pool: the player stands in the dark.
     let reach = crate::fov::held_light(state.reads(), scout).unwrap().radius;
     let x = 2 + reach.max(eyes_of(&state, scout).dark);
@@ -1707,7 +1707,7 @@ fn a_lit_player_is_made_out_within_clear_and_not_beyond() {
     let goblin = state
         .spawn(Spawn::blueprint("Goblin").with(Position { x: 1, y: 1 }))
         .unwrap();
-    state.lit_everywhere = true;
+    *state.lit_everywhere_mut() = true;
     let its = eyes_of(&state, goblin);
     put(&mut state, goblin, 1 + its.clear);
     assert!(can_see_player(&state.sight(), goblin));
@@ -1721,7 +1721,7 @@ fn out_of_line_nobody_sees_anybody_lit_or_near() {
     let goblin = state
         .spawn(Spawn::blueprint("Goblin").with(Position { x: 3, y: 1 }))
         .unwrap();
-    state.lit_everywhere = true;
+    *state.lit_everywhere_mut() = true;
     state.map.set(2, 1, Tile::Door);
     fov::update(&mut state);
     assert!(!can_see_player(&state.sight(), goblin));
@@ -1753,7 +1753,7 @@ fn two_creatures_in_line_see_each_other_by_dark_sight() {
 #[test]
 fn with_no_light_the_player_sees_only_their_dark_sight_and_lit_tiles() {
     let state = dark_hall();
-    let dark = eyes_of(&state, state.player).dark;
+    let dark = eyes_of(&state, state.player()).dark;
     let shown = |x: i32| state.memory.visible.get(x, 1) == Some(&true);
     assert!(shown(1 + dark));
     assert!(!shown(2 + dark));
@@ -1768,7 +1768,7 @@ fn with_no_light_the_player_sees_only_their_dark_sight_and_lit_tiles() {
 fn the_duelists_talisman_lights_steady_and_white_with_the_off_hand_free() {
     let data = crate::assembly::content::load(&crate::testkit::data()).unwrap();
     let mut state = crate::start::new_as(7, data, Some("Duelist")).unwrap();
-    let (light, steady) = crate::fov::held(state.reads(), state.player).expect("a light");
+    let (light, steady) = crate::fov::held(state.reads(), state.player()).expect("a light");
     assert!(steady, "no flame: it never flickers");
     let crate::Rgb(r, g, b) = light.tint;
     assert!(
@@ -1777,7 +1777,7 @@ fn the_duelists_talisman_lights_steady_and_white_with_the_off_hand_free() {
         light.tint
     );
     assert!(b >= 180, "white, not orange: {:?}", light.tint);
-    let hands_free = crate::equipment::equipped(state.reads(), state.player)
+    let hands_free = crate::equipment::equipped(state.reads(), state.player())
         .into_iter()
         .filter(|(item, _)| state.part::<crate::entity::Light>(*item).is_some())
         .all(|(item, _)| {
@@ -1786,7 +1786,7 @@ fn the_duelists_talisman_lights_steady_and_white_with_the_off_hand_free() {
         });
     assert!(hands_free, "the light is worn, not held");
     fov::update(&mut state);
-    let at = *state.part::<Position>(state.player).unwrap();
+    let at = *state.part::<Position>(state.player()).unwrap();
     assert!(state.memory.lit.get(at.x, at.y) == Some(&true));
 }
 
@@ -1809,7 +1809,7 @@ fn glimpser(state: &mut GameState, blueprint: &str, x: i32) -> Entity {
     let who = state
         .spawn(Spawn::blueprint(blueprint).with(Position { x: 1, y: 1 }))
         .unwrap();
-    state.lit_everywhere = true;
+    *state.lit_everywhere_mut() = true;
     put(state, who, x);
     who
 }

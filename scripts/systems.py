@@ -32,7 +32,12 @@ import re
 import subprocess
 import sys
 
-SRC = "game/src"
+# `--core` measures game-core itself (docs/plans/core-lift.md): its files are core.txt's
+# paths under game-core/src, and a use of a name defined outside the set is a missing edge
+# rustc would already refuse; the check stays as the readable proof.
+CORE_RUN = "--core" in sys.argv or "--core-max" in sys.argv
+CRATE = "game-core" if CORE_RUN else "game"
+SRC = CRATE + "/src"
 KERNEL = {
     "state", "command", "turn", "resolve", "event", "time", "rng", "content", "entity",
     "components", "blueprint", "blueprints", "save", "action", "holding", "spawn", "spawning",
@@ -48,7 +53,7 @@ TOP_TYPES = {
 }
 DEF = re.compile(r"^\s*pub(?:\([^)]*\))?\s+(?:struct|enum|trait|type)\s+([A-Z][A-Za-z0-9]*)", re.M)
 SITES = collections.defaultdict(set)  # (user system, type) -> path:line of each use
-SCIP = "target/systems.scip"
+SCIP = "target/systems-core.scip" if CORE_RUN else "target/systems.scip"
 FILE = {}  # base type -> its file under game/src
 
 
@@ -58,7 +63,7 @@ def index():
                  for d, _, names in os.walk(SRC) for f in names if f.endswith(".rs"))
     if not os.path.exists(SCIP) or os.path.getmtime(SCIP) < newest:
         print("indexing with rust-analyzer scip (about 20 s)...", file=sys.stderr)
-        subprocess.run(["rust-analyzer", "scip", "game", "--output", SCIP + ".tmp"],
+        subprocess.run(["rust-analyzer", "scip", CRATE, "--output", SCIP + ".tmp"],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
         os.replace(SCIP + ".tmp", SCIP)
     return SCIP
@@ -138,7 +143,7 @@ def resolved(defs):
         occs.extend((path, *o) for o in found)
     # rust-analyzer writes paths relative to the workspace root or to the crate; take both.
     def norm(p):
-        return p if p.startswith(SRC) else os.path.join("game", p)
+        return p if p.startswith(SRC) else os.path.join(CRATE, p)
     if defs is None:
         # Every symbol: its home is the file that defines it.
         where = {s: norm(p) for p, l, c, s, d in occs if d}
@@ -309,6 +314,7 @@ def main():
     if "--core" in sys.argv or "--core-max" in sys.argv:
         core = {line.strip() for line in open("scripts/core.txt", encoding="utf-8")
                 if line.strip() and not line.lstrip().startswith("#")}
+        core.add("lib.rs")
         seen = set()
         for row in raw_uses():
             user, _, sym, at = row.split("\t")

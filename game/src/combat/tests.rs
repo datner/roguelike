@@ -109,14 +109,14 @@ fn bleed_on_hit(state: &GameState, chance_bp: u32) -> OnHit {
 /// The player hits for exactly 3 and carries a bleed-on-hit themselves.
 fn armed_player(state: &mut GameState, chance_bp: u32) {
     let on_hit = bleed_on_hit(state, chance_bp);
-    let player = state.player;
+    let player = state.player();
     state.give_all(player, (Melee { min: 3, max: 3 }, on_hit));
 }
 
 fn player_hits(state: &mut GameState, target: Entity) {
     state.run(
         Attack {
-            attacker: state.player,
+            attacker: state.player(),
             target,
         }
         .into(),
@@ -137,7 +137,7 @@ fn bleeds(state: &GameState, entity: Entity) -> usize {
 #[test]
 fn a_certain_on_hit_applies_bleeding() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     sure_hits(&mut state, player);
     let (dummy, _) = armored_dummy(&mut state, 0);
     armed_player(&mut state, 10_000);
@@ -149,7 +149,7 @@ fn a_certain_on_hit_applies_bleeding() {
 #[test]
 fn a_kill_shot_logs_the_death_and_applies_nothing() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     sure_hits(&mut state, player);
     let (dummy, _) = armored_dummy(&mut state, 0);
     state.parts::<&mut Health>(dummy).unwrap().current = 3;
@@ -186,11 +186,11 @@ fn a_hit_fully_absorbed_by_armor_applies_nothing() {
 #[test]
 fn on_hit_on_equipment_triggers_for_its_wearers_hits() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     sure_hits(&mut state, player);
     let (dummy, _) = armored_dummy(&mut state, 0);
     let on_hit = bleed_on_hit(&state, 10_000);
-    let player = state.player;
+    let player = state.player();
     blank().with(on_hit).attached_to(player).make(&mut state);
     state.give(player, Melee { min: 3, max: 3 });
     player_hits(&mut state, dummy);
@@ -272,7 +272,7 @@ fn what_a_blow_did_is_an_effect_where_the_player_sees() {
         }
         .into(),
     );
-    let player = state.player;
+    let player = state.player();
     announce(&mut state, player, dummy, Outcome::Miss, "");
     let outcome = |kind| Fx::Outcome { at: (5, 5), kind };
     assert_eq!(
@@ -442,11 +442,11 @@ fn a_real_attack_is_resisted_by_the_weapons_kind() {
 #[test]
 fn preview_is_pure_and_matches_the_next_real_attack() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     sure_hits(&mut state, player);
     let (dummy, _) = armored_dummy(&mut state, 1);
     state.parts::<&mut Health>(dummy).unwrap().current = 1000;
-    state.give(state.player, Melee { min: 1, max: 20 });
+    state.give(state.player(), Melee { min: 1, max: 20 });
 
     for _ in 0..20 {
         let rng_before = state.rngs.clone();
@@ -454,17 +454,17 @@ fn preview_is_pure_and_matches_the_next_real_attack() {
         let entities_before = state.reads().len();
         let health_before = health(&state, dummy);
 
-        let preview = preview_damage(&state, state.player, dummy).expect("player can attack");
+        let preview = preview_damage(&state, state.player(), dummy).expect("player can attack");
 
         assert_eq!(state.rngs, rng_before);
         assert_eq!(state.log, log_before);
-        assert!(state.commands.is_empty());
+        assert!(state.commands().is_empty());
         assert_eq!(state.reads().len(), entities_before);
         assert_eq!(health(&state, dummy), health_before);
 
         state.run(
             Attack {
-                attacker: state.player,
+                attacker: state.player(),
                 target: dummy,
             }
             .into(),
@@ -482,7 +482,7 @@ fn a_leaning_phase_strengthens_its_element_for_anyone_and_the_preview_agrees() {
         dive: 1,
         floor: 1,
     };
-    let player = state.player;
+    let player = state.player();
     let goblin = thing("goblin").health(1000).at(2, 1).make(&mut state);
     state.parts::<&mut Health>(player).unwrap().current = 1000;
     for (from, to) in [(goblin, player), (player, goblin)] {
@@ -533,6 +533,6 @@ fn a_leaning_phase_strengthens_its_element_for_anyone_and_the_preview_agrees() {
 fn preview_needs_melee_and_health() {
     let mut state = bare_state();
     let rock = thing("rock").make(&mut state);
-    assert_eq!(preview_damage(&state, state.player, rock), None);
-    assert_eq!(preview_damage(&state, rock, state.player), None);
+    assert_eq!(preview_damage(&state, state.player(), rock), None);
+    assert_eq!(preview_damage(&state, rock, state.player()), None);
 }

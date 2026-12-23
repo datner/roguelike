@@ -16,7 +16,7 @@ use hecs::Entity;
 
 /// An item of `kind` in the player's pack.
 fn carry(state: &mut GameState, name: &str, kind: Option<PartKind>) -> Entity {
-    let item = thing(name).item().carried_by(state.player);
+    let item = thing(name).item().carried_by(state.player());
     match kind {
         Some(part) => item.fits(part),
         None => item,
@@ -26,7 +26,7 @@ fn carry(state: &mut GameState, name: &str, kind: Option<PartKind>) -> Entity {
 
 fn equip_cmd(state: &mut GameState, item: Entity, part: Option<u32>) {
     state.run(Command::from(crate::verbs::Equip {
-        actor: state.player,
+        actor: state.player(),
         item,
         part,
     }));
@@ -78,7 +78,7 @@ fn equipping_onto_a_taken_part_swaps_the_old_item_out() {
             "You unequip the knife."
         ]
     );
-    assert_eq!(equipped(state.reads(), state.player), [(dagger, 2)]);
+    assert_eq!(equipped(state.reads(), state.player()), [(dagger, 2)]);
     assert_eq!(
         inventory_view(&state)
             .into_iter()
@@ -95,7 +95,7 @@ fn equipping_refuses_what_cannot_go_on() {
     let boots = carry(&mut state, "boots", Some(PartKind::Feet));
     let knife = carry(&mut state, "knife", Some(PartKind::Hand));
     let floor = thing("helm").item().make(&mut state);
-    let player = state.player;
+    let player = state.player();
     let plan = |state: &GameState, item, part| plan_equip(state, player, item, part);
 
     assert_eq!(
@@ -126,16 +126,16 @@ fn unequipping_returns_the_item_to_the_pack() {
     let knife = carry(&mut state, "knife", Some(PartKind::Hand));
     equip_cmd(&mut state, knife, None);
     state.run(Command::from(crate::verbs::Unequip {
-        actor: state.player,
+        actor: state.player(),
         item: knife,
     }));
 
     assert_eq!(last_log(&state), "You unequip the knife.");
-    assert!(equipped(state.reads(), state.player).is_empty());
+    assert!(equipped(state.reads(), state.player()).is_empty());
     assert!(!state.entity(knife).is_some_and(|it| it.has::<EquippedOn>()));
     assert_eq!(inventory_view(&state).len(), 1);
     assert_eq!(
-        check_unequip(&state, state.player, knife),
+        check_unequip(&state, state.player(), knife),
         Err("You do not have that equipped.".to_string())
     );
 }
@@ -179,16 +179,16 @@ fn only_equipped_armor_protects() {
     let armor = carry(&mut state, "mail", Some(PartKind::Body));
     state.give(armor, Armor::uniform(1));
     let hit = |state: &mut GameState| {
-        let before = state.part::<Health>(state.player).unwrap().current;
+        let before = state.part::<Health>(state.player()).unwrap().current;
         state.run(
             Damage {
-                target: state.player,
+                target: state.player(),
                 amount: 3,
                 cause: BLOW,
             }
             .into(),
         );
-        before - state.part::<Health>(state.player).unwrap().current
+        before - state.part::<Health>(state.player()).unwrap().current
     };
 
     assert_eq!(hit(&mut state), 3, "carried armor is inert");

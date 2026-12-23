@@ -78,7 +78,7 @@ if [[ ${1:-} == --changed ]]; then
     if ((${#scope[@]} > 0)); then
       steps+=(fmt clippy test rules test-data units)
       hit "^($CRATES)/" && steps+=(map)
-      hit '^game/src/' && steps+=(cycles core)
+      hit '^game(-core)?/src/' && steps+=(cycles core)
       for crate in "${!scope[@]}"; do PKGS+=("$crate"); done
       mapfile -t PKGS < <(printf '%s\n' "${PKGS[@]}" | sort -u)
       for crate in "${PKGS[@]}"; do

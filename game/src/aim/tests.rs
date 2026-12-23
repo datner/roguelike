@@ -13,7 +13,7 @@ fn knife(state: &mut GameState) -> Shot {
             &[DamageTypeId::SLASHING, DamageTypeId::PIERCING],
         )
         .item()
-        .carried_by(state.player)
+        .carried_by(state.player())
         .make(state);
     Shot::Throw(ItemRef::of(state.reads(), item).unwrap())
 }
@@ -80,7 +80,7 @@ fn bow(state: &mut GameState) {
     thing("bow")
         .item()
         .launcher(8, AmmoKind::Arrow, Stat::Agility)
-        .equipped_on(state.player, 3)
+        .equipped_on(state.player(), 3)
         .make(state);
 }
 
@@ -102,14 +102,14 @@ fn pressing_fire_aims_nocks_or_explains() {
     bow(&mut state);
     assert_eq!(fire_step(&state), FireStep::Cannot("You have no arrows."));
 
-    let loose = arrow().carried_by(state.player).make(&mut state);
+    let loose = arrow().carried_by(state.player()).make(&mut state);
     let loose = ItemRef::of(state.reads(), loose).unwrap();
     assert_eq!(fire_step(&state), FireStep::Nock(loose));
 
     thing("quiver")
         .item()
         .quiver(AmmoKind::Arrow, 5)
-        .equipped_on(state.player, 2)
+        .equipped_on(state.player(), 2)
         .make(&mut state);
     assert_eq!(
         fire_step(&state),
@@ -125,7 +125,7 @@ fn a_fire_aim_previews_the_next_arrow() {
     let quiver = thing("quiver")
         .item()
         .quiver(AmmoKind::Arrow, 5)
-        .equipped_on(state.player, 2)
+        .equipped_on(state.player(), 2)
         .make(&mut state);
     let arrow = arrow().make(&mut state);
     state.stow(quiver, arrow);
@@ -147,7 +147,7 @@ fn shooting() -> (GameState, impl Fn(&GameState) -> (u32, bool)) {
     let quiver = thing("quiver")
         .item()
         .quiver(AmmoKind::Arrow, 5)
-        .equipped_on(state.player, 2)
+        .equipped_on(state.player(), 2)
         .make(&mut state);
     let arrow = arrow().make(&mut state);
     state.stow(quiver, arrow);
@@ -182,9 +182,9 @@ fn shooting_with_an_enemy_alongside_is_harder() {
     let close = goblin(&mut state, 2, 2);
     let (pressed, flagged) = chance(&state);
     assert!(flagged && pressed < open, "{pressed} vs {open}");
-    let ready = crate::ranged::ready_fire(&state, state.player).unwrap();
+    let ready = crate::ranged::ready_fire(&state, state.player()).unwrap();
     state.drop_entity(close);
-    let calm = crate::ranged::ready_fire(&state, state.player).unwrap();
+    let calm = crate::ranged::ready_fire(&state, state.player()).unwrap();
     assert!(
         ready.strike.point_blank && !calm.strike.point_blank,
         "the shot rolls the odds the preview shows"
@@ -210,7 +210,7 @@ fn a_thrown_knife_is_no_harder_up_close() {
 
 fn firebolt(state: &mut GameState) -> (Entity, Shot) {
     use crate::entity::{CooldownCasting, School, Stat};
-    let player = state.player;
+    let player = state.player();
     state.give(
         player,
         CooldownCasting {
@@ -222,7 +222,7 @@ fn firebolt(state: &mut GameState) -> (Entity, Shot) {
     let spell = thing("firebolt")
         .spell(School::Pyromancy, 6, 2)
         .spell_damage(4, 4)
-        .attached_to(state.player)
+        .attached_to(state.player())
         .make(state);
     (
         spell,

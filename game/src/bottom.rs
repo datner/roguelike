@@ -52,7 +52,7 @@ pub(crate) fn keep(kept: &mut crate::state::Kept, met: Vec<String>) {
 #[cfg(test)]
 pub(crate) fn meet(state: &mut GameState) {
     let met = look(state);
-    keep(&mut state.kept, met);
+    keep(state.kept_mut(), met);
 }
 
 #[cfg(test)]
@@ -86,7 +86,7 @@ mod tests {
             dive: 1,
             floor,
         };
-        let player = state.player;
+        let player = state.player();
         let at = *state.part::<Position>(player).unwrap();
         state
             .spawn(crate::spawn::Spawn::blueprint(&guardian).at(at.x + 1, at.y))
@@ -99,20 +99,20 @@ mod tests {
     fn bottom_meet_remembers_a_guardian_on_the_bottom_for_the_next_life() {
         let (mut state, guardian) = guarded(true);
         meet(&mut state);
-        assert!(state.kept.met_guardians.contains(&guardian));
+        assert!(state.kept().met_guardians.contains(&guardian));
         let mut record = crate::legacy::record(&state, "Ana");
         record.brought_home = vec!["Idol".into()];
         let blueprints = crate::assembly::content::load(&crate::testkit::data()).unwrap();
         let next = crate::start::new_in_lineage(1, blueprints, None, &[record]).unwrap();
-        assert!(next.kept.met_guardians.contains(&guardian));
-        assert!(next.kept.known_relics.contains("Idol"));
-        assert!(next.kept.brought_home.is_empty());
+        assert!(next.kept().met_guardians.contains(&guardian));
+        assert!(next.kept().known_relics.contains("Idol"));
+        assert!(next.kept().brought_home.is_empty());
     }
 
     #[test]
     fn bottom_meet_ignores_a_guardian_on_another_floor() {
         let (mut state, _) = guarded(false);
         meet(&mut state);
-        assert!(state.kept.met_guardians.is_empty());
+        assert!(state.kept().met_guardians.is_empty());
     }
 }

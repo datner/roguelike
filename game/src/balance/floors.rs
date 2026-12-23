@@ -1134,7 +1134,7 @@ mod tests {
     }
 
     fn despawn_enemies(state: &mut GameState) {
-        let player = state.player;
+        let player = state.player();
         let enemies: Vec<Entity> = state
             .select::<(Entity, &Position)>()
             .iter()
@@ -1165,7 +1165,7 @@ mod tests {
         for x in 9..=14 {
             state.map.set(x, 4, Tile::Floor);
         }
-        let player = state.player;
+        let player = state.player();
         state.give(player, Position { x: 6, y: 4 });
         for &(x, y) in foes {
             state
@@ -1191,7 +1191,7 @@ mod tests {
         for _ in 0..4 {
             assert!(retreat(&mut state, &build));
         }
-        assert_eq!(position(&state, state.player), Some((10, 4)));
+        assert_eq!(position(&state, state.player()), Some((10, 4)));
         assert!(!retreat(&mut state, &build), "it holds the corridor");
     }
 
@@ -1199,14 +1199,14 @@ mod tests {
     fn a_naive_bot_stays_where_it_is() {
         let mut state = room_and_corridor(&[(3, 2), (3, 6)]);
         assert!(!retreat(&mut state, &bumper()));
-        assert_eq!(position(&state, state.player), Some((6, 4)));
+        assert_eq!(position(&state, state.player()), Some((6, 4)));
     }
 
     #[test]
     fn a_careful_bot_does_not_retreat_from_one_foe() {
         let mut state = room_and_corridor(&[(3, 2)]);
         assert!(!retreat(&mut state, &careful()));
-        assert_eq!(position(&state, state.player), Some((6, 4)));
+        assert_eq!(position(&state, state.player()), Some((6, 4)));
     }
 
     fn competent() -> Build {
@@ -1228,7 +1228,7 @@ mod tests {
                 }
             }
         }
-        let player = state.player;
+        let player = state.player();
         let max = state.part::<crate::entity::Health>(player).unwrap().max;
         state.give(
             player,
@@ -1250,7 +1250,7 @@ mod tests {
         assert_eq!(kind.as_deref(), Some("flee"));
         assert!(fleeing);
         assert_eq!((run.flees, run.provoked), (1, 1));
-        let (x, _) = position(&state, state.player).unwrap();
+        let (x, _) = position(&state, state.player()).unwrap();
         assert_eq!(x, 7, "a step east, toward the corridor out of sight");
     }
 
@@ -1263,7 +1263,7 @@ mod tests {
             flee(&mut state, &careful(), &mut run, &mut false, goblin),
             None
         );
-        let player = state.player;
+        let player = state.player();
         let max = state.part::<crate::entity::Health>(player).unwrap().max;
         state.give(player, crate::entity::Health { current: max, max });
         assert_eq!(
@@ -1275,7 +1275,7 @@ mod tests {
     #[test]
     fn a_hurt_bot_beside_a_goblin_trips_it_first_when_it_can() {
         let mut state = hurt_beside_a_goblin((5, 4));
-        let player = state.player;
+        let player = state.player();
         state
             .spawn(crate::spawn::Spawn::blueprint("Trip").attached_to(player))
             .unwrap();
@@ -1289,7 +1289,7 @@ mod tests {
         assert_eq!(kind.as_deref(), Some("Trip"));
         assert_eq!(run.flees, 1);
         assert_eq!(run.provoked, 0, "the trip is no step");
-        assert_eq!(position(&state, state.player), Some((6, 4)));
+        assert_eq!(position(&state, state.player()), Some((6, 4)));
     }
 
     #[test]
@@ -1310,7 +1310,7 @@ mod tests {
 
     /// A carried piece for the feet slot, of the given armour.
     fn carry_boots(state: &mut GameState, armour: i32) -> Entity {
-        let player = state.player;
+        let player = state.player();
         crate::testkit::thing("boots")
             .item()
             .fits(crate::entity::PartKind::Feet)
@@ -1328,7 +1328,7 @@ mod tests {
             "a naive bot never does"
         );
         assert!(equip_better(&mut state, &competent()));
-        let worn = crate::equipment::equipped(state.reads(), state.player);
+        let worn = crate::equipment::equipped(state.reads(), state.player());
         assert!(worn.iter().any(|&(item, _)| item == boots));
         assert!(
             !equip_better(&mut state, &competent()),
@@ -1339,7 +1339,7 @@ mod tests {
     #[test]
     fn a_competent_bot_leaves_worse_armour_in_the_pack() {
         let mut state = room_and_corridor(&[]);
-        let player = state.player;
+        let player = state.player();
         let good = carry_boots(&mut state, 50);
         assert!(equip_better(&mut state, &competent()));
         let poor = carry_boots(&mut state, 1);
@@ -1353,7 +1353,7 @@ mod tests {
     fn archer_across_a_boulder() -> (GameState, Entity) {
         let mut state = room_and_corridor(&[]);
         state.map.set(3, 4, Tile::Boulder);
-        let player = state.player;
+        let player = state.player();
         state.give(player, Position { x: 5, y: 4 });
         let archer = state
             .spawn(crate::spawn::Spawn::blueprint("GoblinArcher").at(1, 4))
@@ -1378,7 +1378,7 @@ mod tests {
     /// the given place in the room.
     fn archer_with(arrows: usize, goblin: (i32, i32)) -> (GameState, Build, Entity) {
         let mut state = room_and_corridor(&[goblin]);
-        let player = state.player;
+        let player = state.player();
         for _ in 0..arrows {
             state
                 .spawn(crate::spawn::Spawn::blueprint("Arrow").carried_by(player))
@@ -1429,7 +1429,7 @@ mod tests {
         for _ in 0..6 {
             gather_missiles(&mut state, &build);
         }
-        assert_eq!(position(&state, state.player), Some((8, 4)));
+        assert_eq!(position(&state, state.player()), Some((8, 4)));
         assert_eq!(missiles(&state), 1);
         assert!(!gather_missiles(&mut state, &build));
     }
@@ -1454,14 +1454,14 @@ mod tests {
             crate::ranged::ready_fire(&state, archer).err()
         );
         assert!(close(&mut state, &competent(), archer));
-        assert_eq!(position(&state, state.player), Some((4, 4)));
+        assert_eq!(position(&state, state.player()), Some((4, 4)));
     }
 
     #[test]
     fn a_naive_bot_does_not_close() {
         let (mut state, archer) = archer_across_a_boulder();
         assert!(!close(&mut state, &bumper(), archer));
-        assert_eq!(position(&state, state.player), Some((5, 4)));
+        assert_eq!(position(&state, state.player()), Some((5, 4)));
     }
 
     /// Pairing builds by seed (balance-stats) holds only if the floors are the seed's.
@@ -1499,13 +1499,13 @@ mod tests {
         for frozen in [false, true] {
             let mut state = on_the_first_floor(&build, 5);
             if frozen {
-                state.forget::<Learner>(state.player);
+                state.forget::<Learner>(state.player());
             }
             despawn_enemies(&mut state);
             let mut layouts = vec![state.map.clone()];
             let run = play(&mut state, &build, 1);
             assert_eq!(run.ended, End::Depth);
-            state.run(Command::from(crate::verbs::Descend(state.player)));
+            state.run(Command::from(crate::verbs::Descend(state.player())));
             layouts.push(state.map.clone());
             maps.push(layouts);
         }
@@ -1554,7 +1554,7 @@ mod tests {
         assert_eq!(run.floors.len(), 1);
         assert!(run.floors[0].fights.is_empty());
         assert!(run.floors[0].turns > 0 && run.floors[0].keypresses < run.floors[0].turns);
-        state.run(Command::from(crate::verbs::Descend(state.player)));
+        state.run(Command::from(crate::verbs::Descend(state.player())));
         assert!(matches!(state.place, Place::Floor { floor: 2, .. }));
     }
 
@@ -1586,7 +1586,7 @@ mod tests {
     fn a_bot_that_dies_ends_the_dive_there() {
         let build = bumper();
         let mut state = on_the_first_floor(&build, 1);
-        let player = state.player;
+        let player = state.player();
         state.give(player, Health { current: 1, max: 1 });
         let run = play(&mut state, &build, 3);
         assert_eq!(run.ended, End::Died);
@@ -1638,12 +1638,12 @@ mod tests {
         let build = bumper();
         let mut state = on_the_first_floor(&build, 1);
         despawn_enemies(&mut state);
-        let player = state.player;
+        let player = state.player();
         let max = state.part::<Health>(player).unwrap().max;
         state.give(player, Health { current: 5, max });
         let run = play(&mut state, &build, 1);
         assert!(run.floors[0].rested > 0);
-        let max = state.part::<Health>(state.player).unwrap().max;
+        let max = state.part::<Health>(state.player()).unwrap().max;
         assert_eq!(
             run.floors[0].hp_left,
             u32::try_from(max).unwrap(),
@@ -1656,7 +1656,7 @@ mod tests {
         let build = bumper();
         let mut state = on_the_first_floor(&build, 1);
         despawn_enemies(&mut state);
-        let player = state.player;
+        let player = state.player();
         let max = state.part::<Health>(player).unwrap().max;
         state.give(player, Health { current: 5, max });
         state.give(player, crate::entity::RestBudget { left: 0 });

@@ -1,8 +1,8 @@
 
-## game/src/base/state/read.rs
+## game-core/src/base/state/read.rs
 - `pub struct Reads<'a>(&'a World)`
 - `impl<'a> Reads<'a>`
-  - `pub(crate) fn of(world: &'a World) -> Self`
+  - `pub fn of(world: &'a World) -> Self`
   - `pub fn part<T: Component>(&self, entity: Entity) -> Option<Ref<'a, T>>`
   - `pub fn len(&self) -> usize`
   - `pub fn is_empty(&self) -> bool`
@@ -27,17 +27,19 @@
   - `pub fn has<T: Component>(&self) -> bool`
   - `pub fn satisfies<Q: Query>(&self) -> bool`
 
-## game/src/base/resolve.rs
-- `pub(crate) trait Mutate`
-- `pub(crate) struct Beside<'a>`
-- `pub(crate) struct Building<'a>`
+## game-core/src/base/resolve.rs
+- `pub trait Mutate`
+- `pub struct Beside<'a>`
+- `pub struct Building<'a>`
 - `impl<'a> Building<'a>`
-  - `pub(crate) fn beside(&mut self) -> Beside<'_>`
-- `pub(crate) struct Resolve<'a>`
+  - `pub fn new(state: &'a mut GameState) -> Self`
+  - `pub fn beside(&mut self) -> Beside<'_>`
+- `pub struct Resolve<'a>`
 - `impl<'a> Resolve<'a>`
-  - `pub(crate) fn state(&self) -> &GameState`
-  - `pub(crate) fn beside(&mut self) -> Beside<'_>`
-  - `pub(crate) fn schedule(&mut self, at: Tick, timer: Timer)`
-  - `pub(crate) fn next_action_id(&self) -> ActionId`
-  - `pub(crate) fn spawn(&mut self, spawn: Spawn) -> Result<Entity, BlueprintError>`
-  - `pub(crate) fn push(&mut self, command: Command)`
+  - `pub fn new(state: &'a mut GameState) -> Self`
+  - `pub fn state(&self) -> &GameState`
+  - `pub fn beside(&mut self) -> Beside<'_>`
+  - `pub fn schedule(&mut self, at: Tick, timer: Timer)`
+  - `pub fn next_action_id(&self) -> ActionId`
+  - `pub fn spawn(&mut self, spawn: Spawn) -> Result<Entity, BlueprintError>`
+  - `pub fn push(&mut self, command: Command)`

@@ -116,7 +116,7 @@ mod tests {
     #[test]
     fn two_goblins_in_view_face_more_than_one() {
         let mut state = state();
-        let viewer = state.player;
+        let viewer = state.player();
         crate::testkit::see_everything(&mut state);
         spawn(&mut state, "Goblin", (1, 1));
         let one = faced(&state, viewer);
@@ -128,7 +128,7 @@ mod tests {
     #[test]
     fn a_hurt_viewer_rates_below_itself_at_full_health() {
         let mut state = state();
-        let player = state.player;
+        let player = state.player();
         let full = rating(&state, player);
         let Health { current, max } = *state.part::<Health>(player).unwrap();
         state.give(

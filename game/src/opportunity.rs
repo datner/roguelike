@@ -408,7 +408,7 @@ mod tests {
     /// The player at (5, 5) with a goblin that strikes at each of `foes`.
     fn standoff(foes: &[(i32, i32)]) -> (GameState, Vec<Entity>) {
         let mut state = bare_state();
-        let player = state.player;
+        let player = state.player();
         state.give(player, Position { x: 5, y: 5 });
         let foes = foes
             .iter()
@@ -441,23 +441,23 @@ mod tests {
     }
 
     fn step(state: &mut GameState, dir: Dir) {
-        let actor = state.player;
+        let actor = state.player();
         state.run(Move { actor, dir }.into());
     }
 
     #[test]
     fn stepping_away_from_an_awake_foe_draws_one_blow_before_the_step() {
         let (mut state, _) = standoff(&[(6, 5)]);
-        let before = health(&state, state.player);
-        state.fx.clear();
+        let before = health(&state, state.player());
+        state.fx_mut().clear();
         step(&mut state, Dir::W);
         assert_eq!(blows(&state), 1);
         // A contact strike from two tiles away is refused (`out_of_reach`):
         // that it landed says it was struck before the step.
-        assert!(health(&state, state.player) < before);
-        assert!(state.fx.iter().any(|fx| matches!(fx, Fx::Strike { .. })));
+        assert!(health(&state, state.player()) < before);
+        assert!(state.fx().iter().any(|fx| matches!(fx, Fx::Strike { .. })));
         assert_eq!(
-            *state.part::<Position>(state.player).unwrap(),
+            *state.part::<Position>(state.player()).unwrap(),
             Position { x: 4, y: 5 },
             "a hit does not stop the mover"
         );
@@ -471,7 +471,7 @@ mod tests {
         assert!(named.iter().all(|foe| foe.name == "the goblin"));
         assert!(named.iter().all(|foe| foe.hit_pct == 100), "sure hits");
         let fire = Fire {
-            actor: state.player,
+            actor: state.player(),
             at: (5, 9),
         };
         let shot = Action::of_verb::<_, crate::ranged::FireRules>(&state, &fire);
@@ -577,7 +577,7 @@ mod tests {
     #[test]
     fn a_push_out_of_reach_gives_no_blow() {
         let (mut state, foes) = standoff(&[(6, 5)]);
-        let player = state.player;
+        let player = state.player();
         state.give(player, Opportunist);
         let before = health(&state, foes[0]);
         crate::technique::shove_now(&mut state, player, foes[0], 2);
@@ -589,7 +589,7 @@ mod tests {
     #[test]
     fn a_throw_inside_reach_draws_one_blow() {
         let (mut state, _) = standoff(&[(6, 5)]);
-        let player = state.player;
+        let player = state.player();
         let rock = thing("rock")
             .item()
             .throwable(
@@ -623,7 +623,7 @@ mod tests {
     #[test]
     fn a_free_blow_that_kills_the_mover_interrupts_its_step() {
         let (mut state, _) = standoff(&[(6, 5)]);
-        let player = state.player;
+        let player = state.player();
         at_death_door(&mut state, player);
         step(&mut state, Dir::W);
         assert_eq!(blows(&state), 1);
@@ -638,7 +638,7 @@ mod tests {
     #[test]
     fn a_free_blow_that_kills_the_thrower_keeps_the_throw_in_hand() {
         let (mut state, _) = standoff(&[(6, 5)]);
-        let player = state.player;
+        let player = state.player();
         at_death_door(&mut state, player);
         let rock = thing("rock")
             .item()
@@ -669,7 +669,7 @@ mod tests {
     fn content_standoff() -> (GameState, Entity) {
         let blueprints = crate::assembly::content::load(&crate::testkit::data()).unwrap();
         let mut state = crate::testkit::bare_state_with(blueprints);
-        let player = state.player;
+        let player = state.player();
         state.give(player, Position { x: 5, y: 5 });
         sure_hits(&mut state, player);
         let foe = thing("goblin")
@@ -727,8 +727,8 @@ mod tests {
     fn a_pinning_blow_refuses_the_step_and_lets_the_next_turn_go() {
         let (mut state, foe) = content_standoff();
         follows(&mut state, foe, Does::Pins, 2);
-        let player = state.player;
-        let id = state.turn.next_id();
+        let player = state.player();
+        let id = state.turn().next_id();
         crate::command::bracket_with::<_, crate::assembly::movement::MoveRules>(
             &mut state,
             Move {
@@ -737,7 +737,7 @@ mod tests {
             },
             None,
         );
-        let refused = match state.turn.exit::<Move>(id) {
+        let refused = match state.turn().exit::<Move>(id) {
             Some(crate::action::Exit::Refused(why)) => {
                 Some(state.blueprints.reasons().name(why.reason).to_string())
             }
@@ -770,7 +770,7 @@ mod tests {
         follows(&mut state, foe, Does::Pins, 1);
         step(&mut state, Dir::W);
         assert_eq!(blows(&state), 1);
-        assert_eq!(at(&state, state.player), Position { x: 4, y: 5 });
+        assert_eq!(at(&state, state.player()), Position { x: 4, y: 5 });
     }
 
     #[test]
@@ -778,7 +778,7 @@ mod tests {
         for (level, open) in [(2, true), (1, false)] {
             let (mut state, foe) = content_standoff();
             follows(&mut state, foe, Does::Opens, level);
-            let player = state.player;
+            let player = state.player();
             step(&mut state, Dir::W);
             assert_eq!(blows(&state), 1);
             assert_eq!(at(&state, player), Position { x: 4, y: 5 });
@@ -821,7 +821,7 @@ mod tests {
     fn a_bow_dancers_shot_inside_reach_draws_no_blow_nor_warning() {
         for (level, drawn) in [(2, 0), (1, 1)] {
             let (mut state, _) = content_standoff();
-            let player = state.player;
+            let player = state.player();
             follows(&mut state, player, Does::ShootsFree, level);
             let fire = Fire {
                 actor: player,
@@ -843,7 +843,7 @@ mod tests {
     fn a_bow_dancers_free_blow_is_a_shot_that_spends_an_arrow() {
         for (level, shot) in [(2, true), (1, false)] {
             let (mut state, foe) = content_standoff();
-            let player = state.player;
+            let player = state.player();
             state.forget::<Opportunist>(foe);
             state.give(player, Opportunist);
             follows(&mut state, player, Does::PointBlank, level);

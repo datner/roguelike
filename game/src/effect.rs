@@ -28,11 +28,11 @@ pub use crate::base::effect::{BASIS_POINTS, DurationChange};
 /// re-applying does what `ApplyEffect` does for any effect.
 #[cfg(test)]
 pub(crate) fn unbalance(state: &mut GameState, creature: Entity) {
-    if creature != state.player {
+    if creature != state.player() {
         crate::hint::fire(state, crate::hint::Trigger::Opening);
     }
     if let Some(reeling) = state.blueprints.id("OffBalance") {
-        state.commands.push_back(
+        state.commands_mut().push_back(
             ApplyEffect {
                 target: creature,
                 blueprint: reeling,
@@ -201,7 +201,7 @@ fn make_effect(
         return;
     }
     if let Some(command) = crate::sleep::harmed(state, target) {
-        state.commands.push_back(command);
+        state.commands_mut().push_back(command);
     }
     let opening = state
         .blueprints
@@ -538,7 +538,7 @@ pub(crate) fn expire_effect(
     state.drop_entity(effect);
     if binding {
         state
-            .commands
+            .commands_mut()
             .push_back(Command::from(crate::verbs::Dismiss(target)));
     }
     if let Some(telegraph) = telegraph {
@@ -688,12 +688,12 @@ mod tests {
     /// Bare state with an unscheduled player, so only timers move the clock.
     fn quiet_state() -> GameState {
         let mut state = bare_state();
-        state.take::<Energy>(state.player).unwrap();
+        state.take::<Energy>(state.player()).unwrap();
         state
     }
 
     fn apply_bleeding(state: &mut GameState) -> Entity {
-        let target = state.player;
+        let target = state.player();
         apply_bleeding_to(state, target)
     }
 
@@ -731,7 +731,7 @@ mod tests {
     }
 
     fn health(state: &GameState) -> i32 {
-        state.part::<Health>(state.player).unwrap().current
+        state.part::<Health>(state.player()).unwrap().current
     }
 
     #[test]
@@ -746,7 +746,10 @@ mod tests {
                 duration: 500
             }
         );
-        assert_eq!(state.part::<EffectTarget>(effect).unwrap().0, state.player);
+        assert_eq!(
+            state.part::<EffectTarget>(effect).unwrap().0,
+            state.player()
+        );
         assert!(!state.entity(effect).unwrap().has::<Duration>());
     }
 
@@ -785,7 +788,7 @@ mod tests {
         assert!(state.entity(effect).is_some());
         run_until(&mut state, 500);
         assert!(state.entity(effect).is_none());
-        assert!(holding::attached(state.reads(), state.player).is_empty());
+        assert!(holding::attached(state.reads(), state.player()).is_empty());
         assert!(state.log.recent(3).any(|m| m == "You stop bleeding."));
     }
 
@@ -844,25 +847,23 @@ mod tests {
     fn shortening_to_zero_expires_before_later_queued_commands() {
         let mut state = quiet_state();
         let effect = apply_bleeding(&mut state);
-        state.commands.push_back(
+        state.commands_mut().push_back(
             crate::verbs::ModifyDuration {
                 effect,
                 change: DurationChange::ScaleTotal(0),
             }
             .into(),
         );
-        state.commands.push_back(
-            Die {
-                entity: state.player,
-            }
-            .into(),
-        );
+        let player = state.player();
+        state
+            .commands_mut()
+            .push_back(Die { entity: player }.into());
         crate::command::apply_commands(&mut state);
 
         assert!(state.entity(effect).is_none());
         assert!(
             state
-                .entity(state.player)
+                .entity(state.player())
                 .unwrap()
                 .has::<crate::entity::Dead>()
         );
@@ -891,7 +892,9 @@ mod tests {
             .into(),
         );
         spend(&mut state, target);
-        state.commands.push_back(Die { entity: target }.into());
+        state
+            .commands_mut()
+            .push_back(Die { entity: target }.into());
         crate::command::apply_commands(&mut state);
 
         let log: Vec<_> = state.log.recent(6).collect();
@@ -1009,7 +1012,7 @@ mod tests {
     /// makes the victim bleed.
     fn bleeding_striker() -> (GameState, Entity) {
         let mut state = quiet_state();
-        let player = state.player;
+        let player = state.player();
         sure_hits(&mut state, player);
         let dummy = thing("dummy").health(100).make(&mut state);
         let certain_bleed = OnHit(vec![OnHitEntry {
@@ -1017,13 +1020,13 @@ mod tests {
             chance_bp: 10_000,
             on_graze: false,
         }]);
-        let player = state.player;
+        let player = state.player();
         state.give_all(player, (Melee { min: 1, max: 1 }, certain_bleed));
         (state, dummy)
     }
 
     fn player_hits(state: &mut GameState, target: Entity) {
-        let attacker = state.player;
+        let attacker = state.player();
         state.run(Attack { attacker, target }.into());
     }
 
@@ -1056,7 +1059,7 @@ mod tests {
     fn bleed_damage_does_not_trigger_on_hit_effects() {
         let (mut state, dummy) = bleeding_striker();
         // On the victim too, so neither side of a bleed tick may fire it.
-        let on_hit = OnHit::clone(&state.part::<OnHit>(state.player).unwrap());
+        let on_hit = OnHit::clone(&state.part::<OnHit>(state.player()).unwrap());
         state.give(dummy, on_hit);
         player_hits(&mut state, dummy);
         for tick in 1..=1000 {
@@ -1146,7 +1149,7 @@ mod openings {
     }
 
     fn shove(state: &mut GameState, target: Entity, tiles: i32) {
-        let actor = state.player;
+        let actor = state.player();
         state.run(
             Ride {
                 actor,
@@ -1164,7 +1167,7 @@ mod openings {
     #[test]
     fn a_deflected_blow_leaves_its_attacker_reeling_for_what_the_data_says() {
         let mut state = state();
-        let player = state.player;
+        let player = state.player();
         state.give(player, Melee { min: 1, max: 1 });
         let dummy = goblin(&mut state, 2, 1);
         thing("buckler")
@@ -1193,7 +1196,7 @@ mod openings {
     #[test]
     fn blows_that_are_not_deflected_leave_no_one_reeling() {
         let mut state = state();
-        let player = state.player;
+        let player = state.player();
         state.give(player, Melee { min: 1, max: 1 });
         let dummy = goblin(&mut state, 2, 1);
         for _ in 0..60 {
@@ -1211,7 +1214,7 @@ mod openings {
     #[test]
     fn a_step_onto_rubble_leaves_the_stepper_reeling_but_floor_does_not() {
         let mut state = state();
-        let player = state.player;
+        let player = state.player();
         state.map.set(3, 1, Tile::Rubble);
         state.run(Command::from(crate::command::Move {
             actor: player,

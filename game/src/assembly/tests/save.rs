@@ -69,7 +69,7 @@ fn select_iterates_in_spawn_order_after_a_reload() {
 #[test]
 fn vaults_survive_a_round_trip() {
     let mut state = new_game(1);
-    state.vaults = vec![crate::vault::Placed {
+    *state.vaults_mut() = vec![crate::vault::Placed {
         key: "Test".to_string(),
         footprint: vec![(3, 4), (4, 4)],
         things: vec![(
@@ -85,14 +85,14 @@ fn vaults_survive_a_round_trip() {
         &state,
         crate::base::camp::with_camp(data_blueprints(), None),
     );
-    assert_eq!(back.vaults, state.vaults);
+    assert_eq!(back.vaults(), state.vaults());
 }
 
 #[test]
 fn a_rope_tile_survives_a_round_trip() {
     let mut state = new_game(1);
     let at = *state
-        .part::<crate::entity::Position>(state.player)
+        .part::<crate::entity::Position>(state.player())
         .expect("the player has a position");
     state.map.set(at.x, at.y, crate::map::Tile::Rope);
     let loaded = reload(
@@ -125,7 +125,7 @@ fn goblins(state: &GameState) -> Vec<Position> {
 /// same inputs.
 fn scripted_turn(state: &mut GameState) {
     let toward = state
-        .part::<Position>(state.player)
+        .part::<Position>(state.player())
         .and_then(|from| first_step((from.x, from.y), state, &goblins(state)));
     let action = match toward {
         Some(dir) => PlayerAction::Move(dir),
@@ -221,20 +221,20 @@ fn the_rest_budget_and_the_pending_tick_survive_a_round_trip() {
     let mut state = new_game(4);
     // Loading looks around; so must the game it is compared with.
     state.run(crate::base::command::Command::UpdateFov);
-    let player = state.player;
+    let player = state.player();
     state.give(player, RestBudget { left: 7 });
     let loaded = reload(
         &state,
         crate::base::camp::with_camp(data_blueprints(), None),
     );
-    let budget = *loaded.part::<RestBudget>(loaded.player).unwrap();
+    let budget = *loaded.part::<RestBudget>(loaded.player()).unwrap();
     assert_eq!(budget, RestBudget { left: 7 });
     assert!(
         loaded
             .timers
             .queue
             .values()
-            .any(|&timer| timer == Timer::Regenerate(loaded.player))
+            .any(|&timer| timer == Timer::Regenerate(loaded.player()))
     );
     assert_eq!(to_ron(&loaded).unwrap(), to_ron(&state).unwrap());
 }
@@ -299,12 +299,12 @@ fn a_quiver_its_arrows_and_a_nocked_arrow_survive_a_round_trip() {
     let bow = thing("bow")
         .item()
         .launcher(8, AmmoKind::Arrow, Stat::Agility)
-        .equipped_on(state.player, 3)
+        .equipped_on(state.player(), 3)
         .make(&mut state);
     let quiver = thing("quiver")
         .item()
         .quiver(AmmoKind::Arrow, 10)
-        .equipped_on(state.player, 2)
+        .equipped_on(state.player(), 2)
         .make(&mut state);
     for _ in 0..2 {
         let loaded = arrow().make(&mut state);
@@ -314,7 +314,7 @@ fn a_quiver_its_arrows_and_a_nocked_arrow_survive_a_round_trip() {
     state.stow(bow, nocked);
 
     let loaded = reload(&state, test_blueprints());
-    let worn = crate::equipment::equipped(loaded.reads(), loaded.player);
+    let worn = crate::equipment::equipped(loaded.reads(), loaded.player());
     let find = |has: fn(crate::base::state::EntityView<'_>) -> bool| {
         worn.iter()
             .map(|&(item, _)| item)
@@ -333,7 +333,7 @@ fn a_quiver_its_arrows_and_a_nocked_arrow_survive_a_round_trip() {
 #[test]
 fn a_recharging_technique_survives_a_round_trip() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     let book = state.blueprints.skills();
     let technique = Technique {
         domain: crate::skill::Domain::Martial,
@@ -416,7 +416,7 @@ fn a_recharging_technique_survives_a_round_trip() {
         .make(&mut state);
 
     let loaded = reload(&state, test_blueprints());
-    let known = crate::technique::known(loaded.reads(), loaded.player);
+    let known = crate::technique::known(loaded.reads(), loaded.player());
     assert_eq!(known.len(), 1);
     assert_eq!(*loaded.part::<Technique>(known[0]).unwrap(), technique);
     assert!(
@@ -432,7 +432,7 @@ fn a_recharging_technique_survives_a_round_trip() {
 #[test]
 fn a_known_and_a_followed_style_survive_a_round_trip() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     let book = state.blueprints.skills();
     let style = Style {
         domains: vec![crate::skill::Domain::Martial],
@@ -456,13 +456,13 @@ fn a_known_and_a_followed_style_survive_a_round_trip() {
         .make(&mut state);
 
     let loaded = reload(&state, test_blueprints());
-    let known = crate::style::known(loaded.reads(), loaded.player);
+    let known = crate::style::known(loaded.reads(), loaded.player());
     assert_eq!(known.len(), 2);
     for thing in known {
         assert_eq!(*loaded.part::<Style>(thing).unwrap(), style);
     }
     assert_eq!(
-        crate::style::followed(loaded.reads(), loaded.player).len(),
+        crate::style::followed(loaded.reads(), loaded.player()).len(),
         1
     );
     assert_eq!(to_ron(&loaded).unwrap(), to_ron(&state).unwrap());
@@ -471,7 +471,7 @@ fn a_known_and_a_followed_style_survive_a_round_trip() {
 #[test]
 fn a_lesson_and_what_was_studied_survive_a_round_trip() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     let dagger = state.blueprints.skills().id("Dagger").unwrap();
     thing("manual")
         .item()
@@ -483,21 +483,21 @@ fn a_lesson_and_what_was_studied_survive_a_round_trip() {
     state.give(player, Attuned(vec!["firebolt".into()]));
 
     let loaded = reload(&state, test_blueprints());
-    let manual = crate::holding::carried(loaded.reads(), loaded.player)[0];
+    let manual = crate::holding::carried(loaded.reads(), loaded.player())[0];
     assert_eq!(
         *loaded.part::<Lesson>(manual).unwrap(),
         Lesson(vec![(dagger, 150)])
     );
     assert_eq!(
-        *loaded.part::<Studied>(loaded.player).unwrap(),
+        *loaded.part::<Studied>(loaded.player()).unwrap(),
         Studied(vec!["primer".into()])
     );
     assert_eq!(
-        *loaded.part::<Sighted>(loaded.player).unwrap(),
+        *loaded.part::<Sighted>(loaded.player()).unwrap(),
         Sighted(vec!["goblin".into()])
     );
     assert_eq!(
-        *loaded.part::<Attuned>(loaded.player).unwrap(),
+        *loaded.part::<Attuned>(loaded.player()).unwrap(),
         Attuned(vec!["firebolt".into()])
     );
 }
@@ -505,7 +505,7 @@ fn a_lesson_and_what_was_studied_survive_a_round_trip() {
 #[test]
 fn discoveries_and_proficiencies_survive_a_round_trip() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     state.give(player, Discovered(vec!["Footwork".into()]));
     thing("footwork")
         .with(Proficiency)
@@ -514,7 +514,7 @@ fn discoveries_and_proficiencies_survive_a_round_trip() {
         .make(&mut state);
 
     let loaded = reload(&state, test_blueprints());
-    let player = loaded.player;
+    let player = loaded.player();
     assert_eq!(
         *loaded.part::<Discovered>(player).unwrap(),
         Discovered(vec!["Footwork".into()])
@@ -530,7 +530,7 @@ fn discoveries_and_proficiencies_survive_a_round_trip() {
 #[test]
 fn graze_and_deflect_chances_survive_a_round_trip() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     thing("rapier")
         .weapon(1, 6, Stat::Agility)
         .with(Graze(4_000))
@@ -542,7 +542,7 @@ fn graze_and_deflect_chances_survive_a_round_trip() {
         .make(&mut state);
 
     let loaded = reload(&state, test_blueprints());
-    let worn = crate::equipment::equipped(loaded.reads(), loaded.player);
+    let worn = crate::equipment::equipped(loaded.reads(), loaded.player());
     let has = |part| worn.iter().find(|&&(_, on)| on == part).unwrap().0;
     assert_eq!(*loaded.part::<Graze>(has(2)).unwrap(), Graze(4_000));
     assert_eq!(*loaded.part::<Deflect>(has(3)).unwrap(), Deflect(2_000));
@@ -551,7 +551,7 @@ fn graze_and_deflect_chances_survive_a_round_trip() {
 #[test]
 fn skills_familiarity_and_what_a_weapon_trains_survive_a_round_trip() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     let book = state.blueprints.skills();
     let (melee, dagger) = (book.id("Melee").unwrap(), book.id("Dagger").unwrap());
     state.give(player, Learner);
@@ -577,7 +577,7 @@ fn skills_familiarity_and_what_a_weapon_trains_survive_a_round_trip() {
     assert!(skills.xp(melee) > 0 && skills.xp(dagger) > 0);
 
     let loaded = reload(&state, test_blueprints());
-    let player = loaded.player;
+    let player = loaded.player();
     assert!(loaded.part::<Learner>(player).is_some());
     assert_eq!(*loaded.part::<Skills>(player).unwrap(), skills);
     assert_eq!(*loaded.part::<Familiarity>(player).unwrap(), familiarity);
@@ -617,19 +617,19 @@ fn a_throwable_item_and_its_damage_kinds_survive_a_round_trip() {
             Stat::Agility,
             &[DamageTypeId::SLASHING, DamageTypeId::PIERCING],
         )
-        .carried_by(state.player)
+        .carried_by(state.player())
         .make(&mut state);
     let before = *state.part::<Throwable>(dagger).unwrap();
 
     let loaded = reload(&state, test_blueprints());
-    let carried = crate::holding::carried(loaded.reads(), loaded.player);
+    let carried = crate::holding::carried(loaded.reads(), loaded.player());
     assert_eq!(*loaded.part::<Throwable>(carried[0]).unwrap(), before);
 }
 
 #[test]
 fn a_recharging_spell_and_its_discipline_survive_a_round_trip() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     state.give(
         player,
         CooldownCasting {
@@ -651,7 +651,7 @@ fn a_recharging_spell_and_its_discipline_survive_a_round_trip() {
     let recharging = *loaded.part::<Recharging>(known[0]).unwrap();
     assert_eq!(recharging.0.duration, 600);
     assert_eq!(
-        crate::spell::check_cast(&loaded, loaded.player, known[0], (3, 1)),
+        crate::spell::check_cast(&loaded, loaded.player(), known[0], (3, 1)),
         Err("Your firebolt is not ready.".to_string())
     );
 }
@@ -659,7 +659,7 @@ fn a_recharging_spell_and_its_discipline_survive_a_round_trip() {
 #[test]
 fn a_summon_its_binding_and_the_spell_that_called_it_survive_a_round_trip() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     let wolf_id = state.blueprints.id("SpiritWolf").unwrap();
     let summon = Summon {
         blueprint: wolf_id,
@@ -695,7 +695,7 @@ fn a_summon_its_binding_and_the_spell_that_called_it_survive_a_round_trip() {
         .map(|(entity, summoned)| (entity, *summoned))
         .next()
         .unwrap();
-    assert_eq!(summoned.owner, loaded.player);
+    assert_eq!(summoned.owner, loaded.player());
     let bound = crate::holding::attached(loaded.reads(), wolf)
         .into_iter()
         .any(|effect| {
@@ -704,13 +704,13 @@ fn a_summon_its_binding_and_the_spell_that_called_it_survive_a_round_trip() {
                 .is_some_and(|e| e.satisfies::<(&Binding, &Timed)>())
         });
     assert!(bound);
-    assert_eq!(loaded.part::<SummonLimit>(loaded.player).unwrap().max, 2);
+    assert_eq!(loaded.part::<SummonLimit>(loaded.player()).unwrap().max, 2);
 }
 
 #[test]
 fn a_spells_area_survives_a_round_trip() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     let spell = thing("fireball")
         .spell(crate::entity::School::Pyromancy, 6, 4)
         .spell_damage(3, 6)
@@ -731,7 +731,7 @@ fn a_spells_area_survives_a_round_trip() {
 #[test]
 fn a_part_spent_mana_pool_and_its_discipline_survive_a_round_trip() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     let rule = ManaCasting {
         school: crate::entity::School::Arcane,
         mana_per_power: 3,
@@ -754,8 +754,8 @@ fn a_part_spent_mana_pool_and_its_discipline_survive_a_round_trip() {
     state.now = state.now.after(250);
 
     let loaded = reload(&state, test_blueprints());
-    let (mana, rates) = crate::spell::pool(loaded.reads(), loaded.player).unwrap();
-    assert_eq!(*loaded.part::<ManaCasting>(loaded.player).unwrap(), rule);
+    let (mana, rates) = crate::spell::pool(loaded.reads(), loaded.player()).unwrap();
+    assert_eq!(*loaded.part::<ManaCasting>(loaded.player()).unwrap(), rule);
     assert_eq!(mana, state.part::<Mana>(player).unwrap().0);
     assert_eq!(mana.growth.len(), 1);
     assert_eq!(mana.current(rates, loaded.now), 7);
@@ -764,7 +764,7 @@ fn a_part_spent_mana_pool_and_its_discipline_survive_a_round_trip() {
 #[test]
 fn heat_and_its_discipline_survive_a_round_trip() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     let rule = crate::entity::HeatCasting {
         school: crate::entity::School::Pyromancy,
         heat_per_power: 4,
@@ -782,11 +782,11 @@ fn heat_and_its_discipline_survive_a_round_trip() {
     let loaded = reload(&state, test_blueprints());
     assert_eq!(
         *loaded
-            .part::<crate::entity::HeatCasting>(loaded.player)
+            .part::<crate::entity::HeatCasting>(loaded.player())
             .unwrap(),
         rule
     );
-    let read = *loaded.part::<crate::entity::Heat>(loaded.player).unwrap();
+    let read = *loaded.part::<crate::entity::Heat>(loaded.player()).unwrap();
     assert_eq!(read, heat);
     assert_eq!(read.current(loaded.now), 7);
 }
@@ -893,9 +893,10 @@ fn a_save_naming_an_unknown_blueprint_is_refused() {
 #[test]
 fn saving_mid_turn_is_refused() {
     let mut state = bare_state();
-    state.commands.push_back(Command::from(Wait {
-        actor: state.player,
-    }));
+    let player = state.player();
+    state
+        .commands_mut()
+        .push_back(Command::from(Wait { actor: player }));
     assert!(matches!(to_ron(&state), Err(SaveError::CommandsPending(1))));
 }
 
@@ -941,7 +942,7 @@ fn a_save_with_an_entity_missing_its_spawn_seq_is_refused() {
 #[test]
 fn a_component_the_format_does_not_know_fails_the_save() {
     let mut state = bare_state();
-    state.give(state.player, 7_u8);
+    state.give(state.player(), 7_u8);
     assert!(matches!(
         to_ron(&state),
         Err(SaveError::UnknownComponent(0))
@@ -953,7 +954,7 @@ fn a_timer_for_a_despawned_entity_stays_queued() {
     let mut state = bare_state();
     let goblin_entity = state.spawn(Spawn::blueprint("Goblin").at(12, 10)).unwrap();
     let blueprint = state.blueprints.id("Bleeding").unwrap();
-    state.commands.push_back(
+    state.commands_mut().push_back(
         ApplyEffect {
             target: goblin_entity,
             blueprint,
@@ -983,14 +984,14 @@ fn a_timer_for_a_despawned_entity_stays_queued() {
 fn a_holders_home_survives_a_round_trip() {
     let mut state = new_game(4);
     state.run(crate::base::command::Command::UpdateFov);
-    let player = state.player;
+    let player = state.player();
     state.give(player, crate::entity::Home { x: 3, y: 4 });
     let loaded = reload(
         &state,
         crate::base::camp::with_camp(data_blueprints(), None),
     );
     assert_eq!(
-        *loaded.part::<crate::entity::Home>(loaded.player).unwrap(),
+        *loaded.part::<crate::entity::Home>(loaded.player()).unwrap(),
         crate::entity::Home { x: 3, y: 4 }
     );
     assert_eq!(to_ron(&loaded).unwrap(), to_ron(&state).unwrap());
@@ -1000,7 +1001,7 @@ fn a_holders_home_survives_a_round_trip() {
 fn a_flight_and_a_steadied_nerve_survive_a_round_trip() {
     let mut state = new_game(4);
     state.run(crate::base::command::Command::UpdateFov);
-    let player = state.player;
+    let player = state.player();
     let fleeing = crate::entity::Fleeing {
         chased: Tick(250),
         toward: Some((4, 5)),
@@ -1013,13 +1014,13 @@ fn a_flight_and_a_steadied_nerve_survive_a_round_trip() {
     );
     assert_eq!(
         *loaded
-            .part::<crate::entity::Fleeing>(loaded.player)
+            .part::<crate::entity::Fleeing>(loaded.player())
             .unwrap(),
         fleeing
     );
     assert!(
         loaded
-            .part::<crate::entity::Steadied>(loaded.player)
+            .part::<crate::entity::Steadied>(loaded.player())
             .is_some()
     );
     assert_eq!(to_ron(&loaded).unwrap(), to_ron(&state).unwrap());

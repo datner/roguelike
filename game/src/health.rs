@@ -188,13 +188,13 @@ mod tests {
     }
 
     fn health(state: &GameState) -> (i32, i32) {
-        let health = *state.part::<Health>(state.player).unwrap();
+        let health = *state.part::<Health>(state.player()).unwrap();
         (health.current, health.max)
     }
 
     fn toughness_xp(state: &GameState) -> u32 {
         let core = state.blueprints.skills().core().unwrap();
-        skill::xp(state.reads(), state.player, core.toughness)
+        skill::xp(state.reads(), state.player(), core.toughness)
     }
 
     #[test]
@@ -217,7 +217,7 @@ mod tests {
                 + from_toughness(
                     state.reads(),
                     state.blueprints.skills().core().map(|core| core.toughness),
-                    state.player,
+                    state.player(),
                 );
             assert_eq!(health(&state), (max, max), "{}", origin.key);
         }
@@ -229,7 +229,7 @@ mod tests {
         let goblin = state
             .spawn(crate::spawn::Spawn::blueprint("Goblin").at(2, 1))
             .unwrap();
-        let player = state.player;
+        let player = state.player();
         state.run(
             Damage {
                 target: player,
@@ -262,7 +262,7 @@ mod tests {
         let goblin = state
             .spawn(crate::spawn::Spawn::blueprint("Goblin").at(2, 1))
             .unwrap();
-        let player = state.player;
+        let player = state.player();
         state.run(
             Damage {
                 target: player,
@@ -280,7 +280,7 @@ mod tests {
 
     fn xp_of(state: &GameState, name: &str) -> u32 {
         let id = state.blueprints.skills().id(name).unwrap();
-        skill::xp(state.reads(), state.player, id)
+        skill::xp(state.reads(), state.player(), id)
     }
 
     #[test]
@@ -315,7 +315,7 @@ mod tests {
     #[test]
     fn being_knocked_off_balance_trains_poise() {
         let mut state = bare_state_with(data());
-        let player = state.player;
+        let player = state.player();
         let blueprint = state.blueprints.id("OffBalance").unwrap();
         assert_eq!(xp_of(&state, "Poise"), 0);
         state.run(
@@ -332,7 +332,7 @@ mod tests {
     #[test]
     fn a_level_of_toughness_raises_max_health_and_heals_the_gain() {
         let mut state = bare_state_with(data());
-        let player = state.player;
+        let player = state.player();
         state.parts::<&mut Health>(player).unwrap().current = 10;
         let base = state.part::<BaseHealth>(player).unwrap().0;
         let per_level = state.part::<Hardiness>(player).unwrap().per_level;

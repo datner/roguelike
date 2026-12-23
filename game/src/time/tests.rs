@@ -17,7 +17,7 @@ use crate::verbs::Die;
 /// A state whose player is not scheduled, so `step` never stops for input.
 fn unscheduled_player() -> GameState {
     let mut state = bare_state();
-    state.take::<Energy>(state.player).unwrap();
+    state.take::<Energy>(state.player()).unwrap();
     state
 }
 
@@ -132,7 +132,7 @@ fn the_scheduler_stops_when_the_player_is_ready() {
     take_turn(&mut state, PlayerAction::Wait);
     assert_eq!(state.now, Tick(100));
     assert_eq!(state.now.turn(), 1);
-    assert_eq!(state.part::<Energy>(state.player).unwrap().0, 0);
+    assert_eq!(state.part::<Energy>(state.player()).unwrap().0, 0);
 }
 
 #[test]
@@ -140,12 +140,12 @@ fn a_bump_attack_costs_one_standard_action() {
     let mut state = bare_state();
     let dummy = blank().at(2, 1).health(100).make(&mut state);
     state.run(Command::from(Move {
-        actor: state.player,
+        actor: state.player(),
         dir: Dir::E,
     }));
     assert!(state.entity(dummy).is_some());
     assert_eq!(
-        state.part::<Energy>(state.player).unwrap().0,
+        state.part::<Energy>(state.player()).unwrap().0,
         -cost::STANDARD
     );
 }
@@ -159,7 +159,7 @@ fn nothing_scheduled_is_idle() {
 #[test]
 fn a_dead_player_is_kept_but_never_scheduled() {
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
 
     state.run(Die { entity: player }.into());
 
@@ -195,7 +195,7 @@ fn walking_into_a_wall_is_refused_without_spending_time() {
 
     assert_eq!(state.now, now);
     assert_eq!(snapshot(&state), before);
-    assert!(state.commands.is_empty());
+    assert!(state.commands().is_empty());
     assert_eq!(last_log(&state), "You bump into a wall.");
 }
 
@@ -206,9 +206,10 @@ fn logged_an_error(state: &GameState) -> bool {
 /// `per_hit` extra no-op commands for every hit landed, to make each
 /// attack step as long as the test needs.
 fn pad_hits(state: &mut GameState, per_hit: usize) {
-    state
-        .events
-        .on::<Done<Damage>, Health>(i32::MAX, crate::event::Side::On, move |ctx, _, ev| {
+    state.events_mut().on::<Done<Damage>, Health>(
+        i32::MAX,
+        crate::event::Side::On,
+        move |ctx, _, ev| {
             // A hit that dealt something, as `Damaged` was.
             let hit = matches!(ev.exit, Exit::Did(dealt) if dealt > 0);
             for _ in 0..if hit { per_hit } else { 0 } {
@@ -217,14 +218,15 @@ fn pad_hits(state: &mut GameState, per_hit: usize) {
                 }));
             }
             ControlFlow::Continue(ev)
-        });
+        },
+    );
 }
 
 #[test]
 fn a_crowd_acting_between_player_turns_does_not_share_one_budget() {
     const HOSTILES: u64 = 300;
     let mut state = bare_state();
-    let player = state.player;
+    let player = state.player();
     state.give(
         player,
         Health {
@@ -255,12 +257,13 @@ fn a_crowd_acting_between_player_turns_does_not_share_one_budget() {
 #[test]
 fn a_self_feeding_loop_within_one_step_still_hits_the_cap() {
     let mut state = unscheduled_player();
-    let player = state.player;
+    let player = state.player();
     sure_hits(&mut state, player);
     // Every hit queues another hit: an endless chain inside one action.
-    state
-        .events
-        .on::<Done<Damage>, Health>(i32::MAX, crate::event::Side::On, |ctx, _, ev| {
+    state.events_mut().on::<Done<Damage>, Health>(
+        i32::MAX,
+        crate::event::Side::On,
+        |ctx, _, ev| {
             ctx.out.push(
                 Damage {
                     target: ev.verb.target,
@@ -270,7 +273,8 @@ fn a_self_feeding_loop_within_one_step_still_hits_the_cap() {
                 .into(),
             );
             ControlFlow::Continue(ev)
-        });
+        },
+    );
     state.give(
         player,
         Health {
@@ -287,7 +291,7 @@ fn a_self_feeding_loop_within_one_step_still_hits_the_cap() {
 
     assert_eq!(step(&mut state), Step::Actor(hostile));
     assert!(logged_an_error(&state));
-    assert!(state.commands.is_empty());
+    assert!(state.commands().is_empty());
 }
 
 fn play(seed: u64, script: &[InputEvent]) -> GameState {

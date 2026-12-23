@@ -7,7 +7,7 @@
 pub mod epitaph;
 pub mod facts;
 pub mod ledger;
-pub mod record;
+pub use game_core::base::telling::record;
 pub mod samples;
 pub mod tell;
 pub mod traces;

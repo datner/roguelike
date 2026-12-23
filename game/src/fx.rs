@@ -78,7 +78,7 @@ pub(crate) fn strike(state: &mut GameState, attacker: Entity, target: Entity, we
         return;
     };
     if seen(state, from) || seen(state, at) {
-        state.fx.push(Fx::Strike {
+        state.fx_mut().push(Fx::Strike {
             who,
             whom,
             from,
@@ -137,11 +137,11 @@ pub(crate) fn strike_resolve(
 /// `EARSHOT` of them.
 #[cfg(test)]
 fn heard(state: &mut GameState, from: (i32, i32), kind: Noise) {
-    let Some(player) = crate::ranged::position(state, state.player) else {
+    let Some(player) = crate::ranged::position(state, state.player()) else {
         return;
     };
     if crate::ranged::distance(player, from) <= EARSHOT {
-        state.fx.push(Fx::Heard { from, kind });
+        state.fx_mut().push(Fx::Heard { from, kind });
     }
 }
 
@@ -310,7 +310,7 @@ mod tests {
     #[test]
     fn a_step_is_one_move_with_its_ends_and_an_unseen_one_is_nothing() {
         let mut state = bare_state();
-        let player = state.player;
+        let player = state.player();
         let who = *state.part::<SpawnSeq>(player).unwrap();
         state.memory.visible.set(1, 1, true);
         state.run(Command::from(Move {
@@ -350,7 +350,7 @@ mod tests {
         // The same fight with the whole room in view and with none of it.
         let fight = |seen: bool| {
             let mut state = bare_state();
-            let player = state.player;
+            let player = state.player();
             thing("goblin")
                 .at(2, 1)
                 .health(500)
@@ -436,7 +436,7 @@ mod tests {
         use crate::entity::{Armor, DamageTypeId, DamageTypes, Health, Ripples};
 
         let mut state = bare_state();
-        let player = state.player;
+        let player = state.player();
         let types = DamageTypes::of(&[DamageTypeId::BLUNT]);
         let armor = Armor::only(DamageTypeId::BLUNT, 3);
         let health = Health {
@@ -527,13 +527,13 @@ mod tests {
         let mut state = bare_state();
         let player = player_at(&state).unwrap();
         let east = (player.0 + 5, player.1);
-        state.fx.push(Fx::Outcome {
+        state.fx_mut().push(Fx::Outcome {
             at: east,
             kind: Outcome::Miss,
         });
-        let turn = state.fx.len();
+        let turn = state.fx().len();
         for _ in 0..3 {
-            state.fx.push(Fx::Heard {
+            state.fx_mut().push(Fx::Heard {
                 from: east,
                 kind: Noise::Blow,
             });
@@ -543,14 +543,14 @@ mod tests {
         tell_heard(&mut state, turn..);
         assert_eq!(lines(&state), before + 1, "one line for three blows");
         assert_eq!(last_log(&state), "You hear fighting to the east.");
-        state.fx.push(Fx::Heard {
+        state.fx_mut().push(Fx::Heard {
             from: (player.0, player.1 + 5),
             kind: Noise::Death,
         });
         tell_heard(&mut state, turn..);
         assert_eq!(last_log(&state), "You hear something fall to the south.");
         // A turn that heard nothing says nothing.
-        let quiet = state.fx.len();
+        let quiet = state.fx().len();
         tell_heard(&mut state, quiet..);
         assert_eq!(lines(&state), before + 2);
     }

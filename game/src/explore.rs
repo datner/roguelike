@@ -842,10 +842,10 @@ mod tests {
         state.explore_items = ExploreItems::PickUp;
         let knife = item(&mut state, (1, 1));
         state.run(crate::command::Command::from(crate::verbs::PickUp(
-            state.player,
+            state.player(),
         )));
         state.run(crate::command::Command::from(crate::verbs::Drop {
-            actor: state.player,
+            actor: state.player(),
             item: knife,
         }));
         assert!(
@@ -976,7 +976,7 @@ mod tests {
                 .iter()
                 .map(|(entity, _)| entity)
                 .filter(|&entity| {
-                    entity != state.player
+                    entity != state.player()
                         && !state
                             .entity(entity)
                             .is_some_and(|view| view.satisfies::<&Item>())

@@ -228,7 +228,7 @@ mod tests {
         thing("bow")
             .item()
             .launcher(8, AmmoKind::Arrow, Stat::Agility)
-            .equipped_on(state.player, 3)
+            .equipped_on(state.player(), 3)
             .make(state)
     }
 
@@ -236,7 +236,7 @@ mod tests {
         thing("quiver")
             .item()
             .quiver(AmmoKind::Arrow, capacity)
-            .equipped_on(state.player, 2)
+            .equipped_on(state.player(), 2)
             .make(state)
     }
 
@@ -251,13 +251,13 @@ mod tests {
     fn nocking_moves_an_arrow_from_the_pack_to_the_bow() {
         let mut state = bare_state();
         let bow = bow(&mut state);
-        let spec = arrow().carried_by(state.player).make(&mut state);
+        let spec = arrow().carried_by(state.player()).make(&mut state);
         state.run(Command::from(crate::verbs::Nock {
-            actor: state.player,
+            actor: state.player(),
             arrow: spec,
         }));
         assert_eq!(nocked(state.reads(), bow), Some(spec));
-        assert!(holding::carried(state.reads(), state.player).is_empty());
+        assert!(holding::carried(state.reads(), state.player()).is_empty());
         assert_eq!(last_log(&state), "You nock the arrow.");
     }
 
@@ -265,16 +265,16 @@ mod tests {
     fn nocking_over_a_nocked_arrow_swaps_it_back_to_the_pack() {
         let mut state = bare_state();
         let bow = bow(&mut state);
-        let first = arrow().carried_by(state.player).make(&mut state);
-        let second = arrow().carried_by(state.player).make(&mut state);
+        let first = arrow().carried_by(state.player()).make(&mut state);
+        let second = arrow().carried_by(state.player()).make(&mut state);
         for arrow in [first, second] {
             state.run(Command::from(crate::verbs::Nock {
-                actor: state.player,
+                actor: state.player(),
                 arrow,
             }));
         }
         assert_eq!(nocked(state.reads(), bow), Some(second));
-        assert_eq!(holding::carried(state.reads(), state.player), [first]);
+        assert_eq!(holding::carried(state.reads(), state.player()), [first]);
     }
 
     #[test]
@@ -283,10 +283,10 @@ mod tests {
         bow(&mut state);
         let lump = thing("lump")
             .item()
-            .carried_by(state.player)
+            .carried_by(state.player())
             .make(&mut state);
         let loose = arrow().at(3, 3).make(&mut state);
-        let player = state.player;
+        let player = state.player();
         assert_eq!(
             check_nock(&state, player, lump),
             Err("You can't nock that.".to_string())
@@ -300,9 +300,9 @@ mod tests {
     #[test]
     fn there_is_nothing_to_nock_to_without_a_launcher() {
         let mut state = bare_state();
-        let spec = arrow().carried_by(state.player).make(&mut state);
+        let spec = arrow().carried_by(state.player()).make(&mut state);
         assert_eq!(
-            check_nock(&state, state.player, spec),
+            check_nock(&state, state.player(), spec),
             Err("You have nothing to nock it to.".to_string())
         );
     }
@@ -312,18 +312,18 @@ mod tests {
         let mut state = bare_state();
         let quiver = quiver_of(&mut state, 2);
         let arrows: Vec<Entity> = (0..3)
-            .map(|_| arrow().carried_by(state.player).make(&mut state))
+            .map(|_| arrow().carried_by(state.player()).make(&mut state))
             .collect();
         for &arrow in &arrows {
             state.run(Command::from(crate::verbs::Quiver {
-                actor: state.player,
+                actor: state.player(),
                 arrow,
             }));
         }
         assert_eq!(stored(state.reads(), quiver), 2);
-        assert_eq!(holding::carried(state.reads(), state.player), [arrows[2]]);
+        assert_eq!(holding::carried(state.reads(), state.player()), [arrows[2]]);
         assert_eq!(
-            check_quiver(&state, state.player, arrows[2]),
+            check_quiver(&state, state.player(), arrows[2]),
             Err("You have no quiver with room for that.".to_string())
         );
     }
@@ -334,10 +334,10 @@ mod tests {
         thing("quiver")
             .item()
             .quiver(AmmoKind::Arrow, 5)
-            .carried_by(state.player)
+            .carried_by(state.player())
             .make(&mut state);
-        let loose = arrow().carried_by(state.player).make(&mut state);
-        assert_eq!(quiver_with_room(state.reads(), state.player, loose), None);
+        let loose = arrow().carried_by(state.player()).make(&mut state);
+        assert_eq!(quiver_with_room(state.reads(), state.player(), loose), None);
     }
 
     #[test]
@@ -347,7 +347,7 @@ mod tests {
         let quiver = quiver_of(&mut state, 5);
         let quivered = arrow().make(&mut state);
         state.stow(quiver, quivered);
-        let player = state.player;
+        let player = state.player();
         assert_eq!(
             next_arrow(state.reads(), player, bow, AmmoKind::Arrow),
             Some((quivered, quiver))
@@ -368,17 +368,17 @@ mod tests {
     fn a_launcher_leaving_the_hands_returns_its_nocked_arrow() {
         let mut state = bare_state();
         let bow = bow(&mut state);
-        let spec = arrow().carried_by(state.player).make(&mut state);
+        let spec = arrow().carried_by(state.player()).make(&mut state);
         state.run(Command::from(crate::verbs::Nock {
-            actor: state.player,
+            actor: state.player(),
             arrow: spec,
         }));
         state.run(Command::from(crate::verbs::Unequip {
-            actor: state.player,
+            actor: state.player(),
             item: bow,
         }));
         assert_eq!(nocked(state.reads(), bow), None);
-        assert!(holding::carried(state.reads(), state.player).contains(&spec));
+        assert!(holding::carried(state.reads(), state.player()).contains(&spec));
     }
     #[test]
     fn picked_up_arrows_go_into_an_equipped_quiver_until_it_is_full() {
@@ -386,9 +386,9 @@ mod tests {
         let quiver = quiver_of(&mut state, 1);
         let first = arrow().at(1, 1).make(&mut state);
         let second = arrow().at(1, 1).make(&mut state);
-        state.run(Command::from(crate::verbs::PickUp(state.player)));
+        state.run(Command::from(crate::verbs::PickUp(state.player())));
         assert_eq!(holding::carried(state.reads(), quiver), [first]);
-        assert_eq!(holding::carried(state.reads(), state.player), [second]);
+        assert_eq!(holding::carried(state.reads(), state.player()), [second]);
         assert!(state.part::<crate::entity::Position>(first).is_none());
         let log: Vec<_> = state.log.recent(2).cloned().collect();
         assert_eq!(
@@ -404,7 +404,7 @@ mod tests {
     fn without_a_quiver_picked_up_arrows_go_to_the_pack() {
         let mut state = bare_state();
         let loose = arrow().at(1, 1).make(&mut state);
-        state.run(Command::from(crate::verbs::PickUp(state.player)));
-        assert_eq!(holding::carried(state.reads(), state.player), [loose]);
+        state.run(Command::from(crate::verbs::PickUp(state.player())));
+        assert_eq!(holding::carried(state.reads(), state.player()), [loose]);
     }
 }

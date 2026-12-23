@@ -317,7 +317,7 @@ pub(crate) fn to_stairs_up(state: &mut GameState) {
         .flat_map(|y| (0..state.map.width).map(move |x| (x, y)))
         .find(|&(x, y)| state.map.get(x, y) == Some(&crate::map::Tile::StairsUp));
     if let Some((x, y)) = at {
-        let player = state.player;
+        let player = state.player();
         state.give(player, crate::entity::Position { x, y });
     }
 }
@@ -455,21 +455,8 @@ pub(crate) fn open(state: &mut GameState, creature: Entity) -> Entity {
 // would be a missing hook.
 
 use crate::action::{Action, Asked, On};
-use crate::cost;
 
 pub(crate) use crate::base::testkit_verbs::{Eat, Eaten, Pass, Resist};
-
-impl Eat {
-    pub(crate) fn on(&self, _state: &GameState) -> On {
-        On::Item(self.food)
-    }
-
-    pub(crate) fn cost(&self, _state: &GameState) -> Option<i64> {
-        Some(cost::WAIT)
-    }
-
-    pub(crate) fn ask(&self, _state: &GameState) {}
-}
 
 crate::action::rules_with_act!(
     EatRules for Eat, |v, r, _action| {
@@ -567,10 +554,12 @@ mod tests {
     ) -> Rc<RefCell<Vec<T>>> {
         let heard = Rc::new(RefCell::new(Vec::new()));
         let log = Rc::clone(&heard);
-        state.events.on::<E, Heard>(WATCH, side, move |ctx, _, ev| {
-            log.borrow_mut().push(seen(ctx, &ev));
-            Continue(ev)
-        });
+        state
+            .events_mut()
+            .on::<E, Heard>(WATCH, side, move |ctx, _, ev| {
+                log.borrow_mut().push(seen(ctx, &ev));
+                Continue(ev)
+            });
         heard
     }
 
@@ -601,7 +590,7 @@ mod tests {
     fn arena() -> GameState {
         let mut state = bare_state();
         see_everything(&mut state);
-        let player = state.player;
+        let player = state.player();
         state.give(player, Melee { min: 4, max: 4 });
         state
     }
@@ -617,7 +606,7 @@ mod tests {
     /// The player knows pyromancy under the cooldown discipline, as the spell
     /// tests have them.
     fn pyromancer(state: &mut GameState) {
-        let player = state.player;
+        let player = state.player();
         state.give(
             player,
             CooldownCasting {
@@ -630,7 +619,7 @@ mod tests {
 
     /// A bolt the player knows: 10 damage, its means `delivers` if named.
     fn bolt(state: &mut GameState, delivers: Option<&str>) -> Entity {
-        let player = state.player;
+        let player = state.player();
         let mut spell = thing("bolt")
             .spell(School::Pyromancy, 6, 2)
             .spell_damage(10, 10)
@@ -642,7 +631,7 @@ mod tests {
     }
 
     fn cast(state: &mut GameState, spell: Entity, at: (i32, i32)) {
-        let player = state.player;
+        let player = state.player();
         state.run(Command::from(Cast {
             actor: player,
             spell,
@@ -676,7 +665,7 @@ mod tests {
         sure_dodges(&mut state, bare);
         sure_dodges(&mut state, helmed);
         state
-            .events
+            .events_mut()
             .on::<Consider<Damage>, Helm>(PART, Side::On, |_, _, mut ev| {
                 ev.ask.amount /= 2;
                 Continue(ev)
@@ -698,7 +687,7 @@ mod tests {
     fn a_psionic_blade_lands_where_the_same_blade_is_dodged() {
         let mut state = arena();
         psionic(&mut state);
-        let player = state.player;
+        let player = state.player();
         let blade = thing("mind blade")
             .item()
             .weapon(5, 5, Stat::Strength)
@@ -731,9 +720,9 @@ mod tests {
     #[test]
     fn lava_strikes_whoever_steps_onto_it() {
         let mut state = arena();
-        let player = state.player;
+        let player = state.player();
         state
-            .events
+            .events_mut()
             .on::<Done<Move>, Lava>(PART, Side::On, |ctx, _, ev| {
                 let lava = ctx.holder;
                 if let Exit::Did(_) = ev.exit
@@ -794,11 +783,11 @@ mod tests {
     #[test]
     fn tainted_food_poisons_its_eater_with_ticks_that_act_as_the_effect() {
         let mut state = bare_state();
-        let player = state.player;
+        let player = state.player();
         // Only timers move the clock.
         state.forget::<Energy>(player);
         state
-            .events
+            .events_mut()
             .on::<Done<Eat>, Tainted>(PART, Side::On, |ctx, tainted, ev| {
                 if let Exit::Did(()) = ev.exit
                     && let Some(poison) = ctx.blueprints.id(&tainted.0)
@@ -875,9 +864,10 @@ mod tests {
     struct Keen;
 
     fn spellwise(state: &mut GameState) {
-        state
-            .events
-            .on::<Consider<Strike>, Spellwise>(PART_THEN, Side::Actor, |ctx, _, mut ev| {
+        state.events_mut().on::<Consider<Strike>, Spellwise>(
+            PART_THEN,
+            Side::Actor,
+            |ctx, _, mut ev| {
                 let spell = ctx
                     .during
                     .is_some_and(|a| ctx.blueprints.means().hurt(&a.means) == HurtBy::Spell);
@@ -886,11 +876,12 @@ mod tests {
                     ev.ask.crit_pct = 50;
                 }
                 Continue(ev)
-            });
+            },
+        );
     }
 
     fn crits(state: &mut GameState) -> Rc<RefCell<Vec<Option<bool>>>> {
-        let player = state.player;
+        let player = state.player();
         state.give(player, Heard);
         hear(state, Side::Actor, |_, ev: &Done<Strike>| match ev.exit {
             Exit::Did(Struck { crit, .. }) => Some(crit),
@@ -902,7 +893,7 @@ mod tests {
     fn a_spell_crit_part_answers_spells_and_not_blows() {
         let mut state = arena();
         pyromancer(&mut state);
-        let player = state.player;
+        let player = state.player();
         sure_hits(&mut state, player);
         let (target, other) = (dummy(&mut state, (3, 3)), dummy(&mut state, (2, 1)));
         state.give(player, Spellwise);
@@ -927,7 +918,7 @@ mod tests {
 
     fn cutting(state: &mut GameState) {
         state
-            .events
+            .events_mut()
             .on::<Done<Strike>, Cutting>(PART, Side::Actor, |ctx, _, ev| {
                 if let Exit::Did(Struck { crit: true, .. }) = ev.exit
                     && let Some(blueprint) = ctx.blueprints.id("Bleeding")
@@ -944,7 +935,7 @@ mod tests {
                 Continue(ev)
             });
         state
-            .events
+            .events_mut()
             .on::<Consider<Strike>, Keen>(PART, Side::Actor, |_, _, mut ev| {
                 ev.ask.crit_bp = CERTAIN;
                 ev.ask.crit_pct = 100;
@@ -958,7 +949,7 @@ mod tests {
     fn a_blow_logs_struck_when_it_lands_and_missed_when_it_does_not() {
         use crate::state::LineClass;
         let mut state = arena();
-        let player = state.player;
+        let player = state.player();
         sure_hits(&mut state, player);
         let hit = dummy(&mut state, (2, 1));
         let dodger = dummy(&mut state, (1, 2));
@@ -980,7 +971,7 @@ mod tests {
     fn a_crit_of_any_means_makes_its_target_bleed() {
         let mut state = arena();
         pyromancer(&mut state);
-        let player = state.player;
+        let player = state.player();
         sure_hits(&mut state, player);
         state.give(player, Cutting);
         cutting(&mut state);
@@ -1022,7 +1013,7 @@ mod tests {
         let fencing = skills.id("Fencing").expect("a style skill");
         let bow_dancing = skills.id("Bow dancing").expect("another");
         state
-            .events
+            .events_mut()
             .on::<Done<Strike>, Duelist>(PART, Side::Actor, |ctx, duelist, ev| {
                 let follows = ctx
                     .during
@@ -1102,7 +1093,7 @@ mod tests {
             .blueprints
             .clone()
             .with_reasons(Reasons::listing(&[SHIELDED]));
-        let player = state.player;
+        let player = state.player();
         sure_hits(&mut state, player);
         let target = dummy(&mut state, (2, 1));
         let shield = thing("shield")
@@ -1119,7 +1110,7 @@ mod tests {
 
         // The check is pure: it reads the turn for a strike it already refused.
         state
-            .events
+            .events_mut()
             .on::<Consider<Strike>, Shield>(PART, Side::On, |ctx, _, ev| {
                 let Some(during) = ctx.during else {
                     return Continue(ev);
@@ -1141,7 +1132,7 @@ mod tests {
             });
         // The spending is a Do: its end is pushed by its own refusal's Done.
         state
-            .events
+            .events_mut()
             .on::<Done<Strike>, Shield>(PART, Side::On, |ctx, _, ev| {
                 let shielded = ctx.blueprints.reasons().id(SHIELDED).expect("listed");
                 if let Exit::Refused(Why { by, reason }) = ev.exit
@@ -1159,7 +1150,7 @@ mod tests {
                 Continue(ev)
             });
         state
-            .events
+            .events_mut()
             .on::<Done<Wait>, Volley>(PART, Side::Actor, |ctx, volley, ev| {
                 let attacker = ev.verb.actor;
                 if let Some(dice) = combat::strike(ctx.reads, ctx.blueprints.skills(), attacker) {
@@ -1232,7 +1223,7 @@ mod tests {
             .clone()
             .with_reasons(Reasons::listing(&[TESTED]));
         state
-            .events
+            .events_mut()
             .on::<Consider<Strike>, Beguiling>(PART, Side::On, |ctx, _, ev| {
                 let Some(during) = ctx.during else {
                     return Continue(ev);
@@ -1252,7 +1243,7 @@ mod tests {
                 }
             });
         state
-            .events
+            .events_mut()
             .on::<Done<Strike>, Beguiling>(PART, Side::On, |ctx, _, ev| {
                 if let Exit::Refused(Why { by, reason }) = ev.exit
                     && Some(reason) == ctx.blueprints.reasons().id(TESTED)
@@ -1268,7 +1259,7 @@ mod tests {
                 Continue(ev)
             });
         state
-            .events
+            .events_mut()
             .on::<Done<Resist>, Beguiling>(PART, Side::On, |ctx, beguiling, ev| {
                 let Resist { who, against } = ev.verb;
                 let Some(dice) = combat::strike(ctx.reads, ctx.blueprints.skills(), who) else {
@@ -1305,7 +1296,7 @@ mod tests {
                 Continue(ev)
             });
         state
-            .events
+            .events_mut()
             .on::<Consider<Resist>, Willful>(PART, Side::Actor, |_, will, mut ev| {
                 ev.ask.pass_bp = will.0;
                 Continue(ev)
@@ -1316,7 +1307,7 @@ mod tests {
     /// side, all on sure ground.
     fn temptation(will: u32) -> (GameState, Entity, Entity) {
         let mut state = arena();
-        let player = state.player;
+        let player = state.player();
         sure_hits(&mut state, player);
         state.give(player, Willful(will));
         let succubus = thing("succubus")
@@ -1335,8 +1326,10 @@ mod tests {
     #[test]
     fn the_preview_names_the_check_before_the_blow() {
         let (state, succubus, _) = temptation(CERTAIN);
-        let asked =
-            preview::<_, crate::strike::StrikeRules>(&state, blow(&state, state.player, succubus));
+        let asked = preview::<_, crate::strike::StrikeRules>(
+            &state,
+            blow(&state, state.player(), succubus),
+        );
         let why = asked.refused.expect("she refuses the blow as it stands");
         assert_eq!(why.by, succubus);
         assert_eq!(state.blueprints.reasons().says(why.reason), TESTED);
@@ -1345,7 +1338,7 @@ mod tests {
     #[test]
     fn a_passed_check_lets_the_blow_through() {
         let (mut state, succubus, bystander) = temptation(CERTAIN);
-        let player = state.player;
+        let player = state.player();
 
         state.run(blow(&state, player, succubus).into());
 
@@ -1357,7 +1350,7 @@ mod tests {
     #[test]
     fn a_failed_check_charms_the_attacker_and_turns_the_blow() {
         let (mut state, succubus, bystander) = temptation(0);
-        let player = state.player;
+        let player = state.player();
         let before = health(&state, player);
 
         state.run(blow(&state, player, succubus).into());
@@ -1386,11 +1379,11 @@ mod tests {
             .with_reasons(Reasons::listing(&[SOUND]));
         let sleeper = dummy(&mut state, (3, 1));
         state.give_all(sleeper, (crate::entity::Dozing, Deep, Heard));
-        state
-            .events
-            .on::<Consider<crate::verbs::Wake>, Deep>(PART, Side::Actor, |ctx, _, ev| {
-                ev.refuse(ctx.blueprints.reasons().id(SOUND).expect("listed"))
-            });
+        state.events_mut().on::<Consider<crate::verbs::Wake>, Deep>(
+            PART,
+            Side::Actor,
+            |ctx, _, ev| ev.refuse(ctx.blueprints.reasons().id(SOUND).expect("listed")),
+        );
         let exits = hear(
             &mut state,
             Side::Actor,
@@ -1398,7 +1391,7 @@ mod tests {
         );
 
         if let Some(command) = crate::sleep::harmed(&state, sleeper) {
-            state.commands.push_back(command);
+            state.commands_mut().push_back(command);
         }
         crate::command::apply_commands(&mut state);
 

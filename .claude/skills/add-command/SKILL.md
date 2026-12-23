@@ -20,7 +20,7 @@ Worked examples: `Move`/`Wait` (`assembly/movement.rs`) and `Attack` (`assembly/
 2. **The Do** is the one mutation: read into locals, then write; read what parts decided only from `asked`; on failure log a player-facing message and return; a step a part might hook is its own verb pushed by this Do, never a hook; return the verb's `Result`.
 3. **Parts** answer the verb's `Attempt<V>` (`ev.refuse(reason)` from `data/reasons.ron`, or rewrite `ev.ask`) or its `Done<V>` (`ctx.out.push` a consequence, `ctx.out.react` a reaction). Register with the side they hear (`Actor`, `On`, `Both`).
 4. **Previews.** `action::preview(state, verb)` is the Attempt alone, so preview and Do agree. A refusal before it costs time goes in `reject_input` from the same function the Attempt uses; no refusal message is written in two places.
-5. **Player input** (if the player triggers it): a `PlayerAction` variant in `game/src/base/input.rs` (items cross as `ItemRef`), translated in `time::take_turn`. The key and chooser are the `add-ui` skill.
+5. **Player input** (if the player triggers it): a `PlayerAction` variant in `game-core/src/base/input.rs` (items cross as `ItemRef`), translated in `time::take_turn`. The key and chooser are the `add-ui` skill.
 6. Re-export from `game/src/lib.rs` what `front` and `gui` need.
 7. **Tests** beside the verb: the success path and each refusal asserting unchanged state and the exact log line (`testkit::last_log`), on `bare_state()` with `state.run(verb.into())`; a player action also gets one through `take_turn`.
 8. `scripts/check.sh` passes.

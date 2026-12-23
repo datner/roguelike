@@ -8,8 +8,8 @@
 //! performing against the fight's rules are in the top-level `technique`,
 //! which re-exports this (docs/plans/game-split.md, 11j).
 
-pub(crate) mod defs;
-pub(crate) mod perform;
+pub use game_core::base::technique::defs;
+pub use game_core::base::technique::perform;
 mod ready;
 mod shove;
 mod view;

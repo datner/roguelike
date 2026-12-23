@@ -305,9 +305,9 @@ fn deal(strike: &Strike, r: &mut Resolve<'_>, odds: Odds, outcome: Outcome, hurt
 /// technique's or spell's riders). `None` if it was refused or interrupted.
 #[cfg(test)]
 pub(crate) fn run(state: &mut GameState, strike: Strike, cause: Option<Cause>) -> Option<Struck> {
-    let id = state.turn.next_id();
+    let id = state.turn().next_id();
     crate::command::bracket_with::<_, StrikeRules>(state, strike, cause);
-    match state.turn.exit::<Strike>(id)? {
+    match state.turn().exit::<Strike>(id)? {
         Exit::Did(struck) => Some(struck),
         Exit::Refused(_) | Exit::Interrupted => None,
     }
