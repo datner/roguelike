@@ -88,6 +88,14 @@ Layer 0: the kernel, closed lists and core vocabulary (docs/plans/core-lift.md)
 - [module] `game-core/src/base/zone.rs` (~400) — Zones (ADR 0009): fixed-size areas larger than the screen, each seeded from the world seed and its coordinates, and the cellular-automata cave generator that fills them.
 - [module] `game-core/src/lib.rs` (~100) — The kernel, the closed lists and the core vocabulary (docs/plans/core-lift.md).
 
+## game-base
+
+Layer 1: the base systems over game-core (docs/plans/base-lift.md)
+
+- [module] `game-base/src/dungeon.rs` (~1000) — Dungeons (docs/plans/dives.md): `data/dungeons/<Name>.ron`, one per themed dungeon: what it is called, what you hear arriving, how its floors are generated and what lives on them. Loaded and checked with the blueprints, so a missing name fails at load, never on a floor.
+- [module] `game-base/src/lib.rs` (~100) — The base systems: body, space and words over `game-core` (docs/plans/base-lift.md).
+- [module] `game-base/src/phase.rs` (~600) — Phases (`docs/gdd.md`, docs/plans/dives.md): the world turns through phases, and at camp you choose which one to wait for. A dive is fixed to the phase it began in; a dungeon's spawn entries may belong to some phases only. Listed in `data/phases.ron`; the first is where the world starts.
+
 ## game
 
 Layer 9: the systems, over game-core (docs/plans/core-lift.md)
@@ -148,14 +156,14 @@ Layer 9: the systems, over game-core (docs/plans/core-lift.md)
 - [module] `game/src/base/combat.rs` (~100) — The path is kept for callers; the vocabulary lives in `blow`.
 - [module] `game/src/base/craft.rs` (~2900) — Crafting (docs/plans/crafting.md): materials with properties, what creatures yield, and recipes over properties. Properties are listed in `data/properties.ron`, recipes in `data/recipes.ron`; a material names its own properties, and a product takes those of what went in.
 - [module] `game/src/base/discovery.rs` (~700) — Discovery (ADR 0018): combinations of skills that, once reached, inspire the learner with something new. Listed in `data/discoveries.ron`; checked only after a use with stakes, so a lesson never inspires.
-- [module] `game/src/base/dungeon.rs` (~2100) — Dungeons (docs/plans/dives.md): `data/dungeons/<Name>.ron`, one per themed dungeon: what it is called, what you hear arriving, how its floors are generated and what lives on them. Loaded and checked with the blueprints, so a missing name fails at load, never on a floor.
+- [module] `game/src/base/dungeon.rs` (~1200) — Kept path: this module lives in `game-base` now; its tests stay here, where the test kit is.
 - [module] `game/src/base/explain.rs` (~500) — Explanations (docs/plans/self-explaining.md): what each skill, proficiency, style and principle does, in their own data because they have no one home (skills in `skills.ron`, blueprints, `Does` in code). Load checks structure only (everything has one, nothing else does, none empty); the rules of voice are `words_keep_their_rules`, a test.
 - [module] `game/src/base/find.rs` (~700) — The find table (docs/plans/finds.md, Decisions): everything that can lie about, one entry each, rolled by rarity through `rarity::roll`. A floor's unnamed scatter asks it "what is found here"; a cache and a guardian's hoard will ask the same question.
 - [module] `game/src/base/hint.rs` (~500) — Hints (docs/plans/first-hour.md): a log line shown once, the first time the thing it explains happens. A hint is data (`data/hints.ron`: a key, a trigger, the text); the triggers are a closed list here, and each is fired from where the game already decides the thing, a verb's Do or a command's applier, never from a handler (they never mutate) or a view. The keys seen are saved with the character and written into their `Record`, so a lineage's next character starts having seen what the last one did.
 - [module] `game/src/base/legacy.rs` (~1900) — Legacy (docs/plans/legacy.md, ADR 0026): what a life leaves when it ends, as a plain record the next characters of the same lineage are built from. Everything in it is a name, never an id, so content can change under it: a name that no longer exists is skipped, never an error.
 - [module] `game/src/base/mod.rs` (~100) — The core set: the small modules every other module stands on (docs/plans/game-split.md). Each is re-exported at the crate root under its old path, so no call site names `base`. Edges leaving the set are listed in `scripts/cut-edges.tsv`, which only shrinks.
 - [module] `game/src/base/origin.rs` (~600) — Origins (docs/plans/origins.md, ADR 0025): what a character is when it starts, in place of a class. An origin names the blueprint the character is made from, which inherits `Player` and adds the kit, skills and techniques, and the styles it starts knowing. Listed in `data/origins.ron`; the first is the default.
-- [module] `game/src/base/phase.rs` (~1000) — Phases (`docs/gdd.md`, docs/plans/dives.md): the world turns through phases, and at camp you choose which one to wait for. A dive is fixed to the phase it began in; a dungeon's spawn entries may belong to some phases only. Listed in `data/phases.ron`; the first is where the world starts.
+- [module] `game/src/base/phase.rs` (~500) — Kept path: this module lives in `game-base` now; its tests stay here, where the test kit is.
 - [module] `game/src/base/rest.rs` (~100) — What rest reads as a value. The rules that spend and schedule rest stay in `rest`, which re-exports this.
 - [module] `game/src/base/spark.rs` (~400) — What a spark brings (docs/plans/sparks.md, Decisions): a spark entry is a grant and its requirements, listed per domain in `data/sparks.ron` and on the `Sparks` part of creatures, items, styles and spells. A grant goes through discovery's granting, so a technique or style arrives exactly as a discovered one does.
 - [module] `game/src/base/style.rs` (~400) — Styles (ADR 0019): practices a creature discovers and follows. A style grows by uses that follow it; its principles switch on at levels of its skill, so a fresh style changes nothing. Known styles are carried and inert; the followed one is attached.
@@ -388,6 +396,7 @@ Layer 10: the campaign lab
 - documents [[0042-content-loads-in-one-phase]]
 - documents [[balance]]
 - documents [[balance-stats]]
+- documents [[base-lift]]
 - documents [[bench-cli]]
 - documents [[bottoms]]
 - documents [[calibration]]

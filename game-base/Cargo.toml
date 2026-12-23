@@ -1,0 +1,19 @@
+[package]
+name = "game-base"
+edition.workspace = true
+
+[dependencies]
+game-core = { path = "../game-core" }
+hecs.workspace = true
+serde.workspace = true
+ron.workspace = true
+rand.workspace = true
+rand_pcg.workspace = true
+
+[dev-dependencies]
+game-core = { path = "../game-core", features = ["testing"] }
+proptest.workspace = true
+
+[features]
+# Helpers for `game`'s tests; never on in play.
+testing = ["game-core/testing"]

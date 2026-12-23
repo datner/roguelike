@@ -1458,6 +1458,20 @@ dependencies = [
 name = "game"
 version = "0.0.0"
 dependencies = [
+ "game-base",
+ "game-core",
+ "hecs",
+ "proptest",
+ "rand",
+ "rand_pcg",
+ "ron",
+ "serde",
+]
+
+[[package]]
+name = "game-base"
+version = "0.0.0"
+dependencies = [
  "game-core",
  "hecs",
  "proptest",

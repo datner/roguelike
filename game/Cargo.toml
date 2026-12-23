@@ -4,6 +4,7 @@ edition.workspace = true
 
 [dependencies]
 game-core = { path = "../game-core" }
+game-base = { path = "../game-base" }
 hecs.workspace = true
 serde.workspace = true
 ron.workspace = true
@@ -12,8 +13,9 @@ rand_pcg.workspace = true
 
 [dev-dependencies]
 game-core = { path = "../game-core", features = ["testing"] }
+game-base = { path = "../game-base", features = ["testing"] }
 proptest.workspace = true
 
 [features]
 # Helpers for other crates' tests (`game::testing`); never on in play.
-testing = ["game-core/testing"]
+testing = ["game-core/testing", "game-base/testing"]

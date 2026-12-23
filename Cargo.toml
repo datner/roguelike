@@ -1,5 +1,5 @@
 [workspace]
-members = ["game", "game-core", "front", "gui", "bench", "rq", "camplab"]
+members = ["game", "game-core", "game-base", "front", "gui", "bench", "rq", "camplab"]
 resolver = "3"
 
 [workspace.package]

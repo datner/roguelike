@@ -3,7 +3,7 @@ permalink: roguelike/plans/base-lift
 title: base-lift
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: base-lift
@@ -28,7 +28,7 @@ ADR 0046 now has tiers: kernel (`game-core`), base, primary, auxiliary. The base
 
 ## Slices
 
-### 1. Lift phase and dungeon into `game-base` — open (development)
+### 1. Lift phase and dungeon into `game-base` — done (development)
 
 Needs: none
 Task: T153
@@ -64,6 +64,13 @@ Writes: `docs/plans/base-lift.md`
 Done when: slices 3 on are written from the measured errors; `scripts/plans.sh --lint` passes; committed.
 
 ## Measured
+
+Slice 1:
+
+- Moved: `phase` and `dungeon` (non-test halves, 554 and 961 lines) to `game-base/src/`. `game/src/base/{phase,dungeon}.rs` keep a `pub use game_base::…::*` and the test modules (they need `testkit`, `assembly::tests` and `start`, all in `game`).
+- Edges fixed: none. Both compiled against `game-core` alone. Only visibility changed: `pub(crate)` became `pub` for what `game` calls (`install`, `palette`, `rule`, `current`, `leaned`, `turn`, `grown`, `attuning`, `on_dive`, `check`, `gather`, `candidates`, `check_floors_change`), and `Encounter::of` is behind `cfg(any(test, feature = "testing"))`.
+- `health`, `grammar`, `skill`, `tiles` already live in `game-core`; nothing left to take along.
+- `game-base` re-exports `game_core::*` and a `base` module, so moved files keep their `crate::` paths. It has no tests of its own yet.
 
 ## Out of scope
 
