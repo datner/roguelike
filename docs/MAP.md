@@ -38,7 +38,7 @@ Layer 0: the kernel, closed lists and core vocabulary (docs/plans/core-lift.md)
 - [module] `game-core/src/base/explore.rs` (~100) — What auto-explore does, a player setting saved with the game.
 - [module] `game-core/src/base/fixture.rs` (~100) — Test fixtures that core alone can build, behind the `testing` feature so `game`'s tests use them too (docs/plans/core-lift.md, Where test support lives). Fixtures that need a start, phases or dungeons live in `game`'s testkit.
 - [module] `game-core/src/base/floor.rs` (~100) — What is laid on this floor, as saved.
-- [module] `game-core/src/base/fov.rs` (~100) — What perception reads. The rules that compute it stay in `fov`, which re-exports this (ADR 0038).
+- [module] `game-core/src/base/fov.rs` (~200) — What perception reads. The rules that compute it stay in `fov`, which re-exports this (ADR 0038).
 - [module] `game-core/src/base/fx.rs` (~200) — What a turn showed, as values. The rules that fill a `Fx` stay in `fx`.
 - [module] `game-core/src/base/grammar.rs` (~100) — Log-message grammar: every sentence about an entity goes through a `Subject`. The rest of the grammar stays in `grammar`, which re-exports this.
 - [module] `game-core/src/base/health.rs` (~100) — The health types. Their rules (growing with Toughness, taking, healing, recovery) are `crate::health`, the one writer (`scripts/owners.tsv`).
@@ -92,6 +92,7 @@ Layer 0: the kernel, closed lists and core vocabulary (docs/plans/core-lift.md)
 
 Layer 1: the base systems over game-core (docs/plans/base-lift.md)
 
+- [module] `game-base/src/area.rs` (~100) — Which tiles a spell's `Shape` covers (ADR 0014): pure functions of the map, the caster's tile and the aimed tile, so a cast and its preview cover the same ground. Walls block. Tiles come nearest the centre first (ties by row, then column), which is also the order an area is animated in.
 - [module] `game-base/src/dungeon.rs` (~1000) — Dungeons (docs/plans/dives.md): `data/dungeons/<Name>.ron`, one per themed dungeon: what it is called, what you hear arriving, how its floors are generated and what lives on them. Loaded and checked with the blueprints, so a missing name fails at load, never on a floor.
 - [module] `game-base/src/health.rs` (~200) — Health that grows (docs/plans/sturdiness.md): max health is the blueprint's base plus what Toughness adds, and Toughness grows by being hurt in a fight. One place pays the skill off, as ADR 0017 asks. Sturdiness stays a composite: armor, resistances and avoidance are their own layers, grown elsewhere.
 - [module] `game-base/src/lib.rs` (~100) — The base systems: body, space and words over `game-core` (docs/plans/base-lift.md).
@@ -114,7 +115,7 @@ Layer 9: the systems, over game-core (docs/plans/core-lift.md)
 - [module] `game/src/aim.rs` (~600) — Aiming, for frontends (ADR 0013): which tiles are worth targeting and what a shot at one would do, in plain data. Computed with the same functions the commands use, so the preview cannot disagree with the shot.
 - [module] `game/src/aim/tests.rs` (~300) — (no module doc).
 - [module] `game/src/ammo.rs` (~400) — Ammunition handling (ADR 0013): which launcher is wielded, nocking an arrow, and the quiver. A nocked arrow is the only thing in its launcher's `Inventory`; a quiver's arrows are its `Inventory`, so both stay inert and are saved and despawned with their holder.
-- [module] `game/src/area.rs` (~200) — Which tiles a spell's `Shape` covers (ADR 0014): pure functions of the map, the caster's tile and the aimed tile, so a cast and its preview cover the same ground. Walls block. Tiles come nearest the centre first (ties by row, then column), which is also the order an area is animated in.
+- [module] `game/src/area.rs` (~100) — Kept path: this module lives in `game-base` now; its tests stay here, where the test room is.
 - [module] `game/src/assembly/attack.rs` (~100) — (no module doc).
 - [module] `game/src/assembly/content.rs` (~100) — The list of every content table and the order the auxiliary tables are checked in: the assembly names every system, so the core loads its own tables and leaves the rest here (ADR 0042, superseding note; docs/plans/core-free.md, Decisions).
 - [module] `game/src/assembly/death.rs` (~100) — (no module doc).
@@ -205,7 +206,7 @@ Layer 9: the systems, over game-core (docs/plans/core-lift.md)
 - [module] `game/src/figure.rs` (~700) — Figures (docs/plans/strata.md): pieces of the deep Caves laid out to a rule, each framing something. A **hall** is a round chamber cut into solid rock, holding a ring of pillars, a round pool or nothing but the beast that takes it (`Spot::Hall`); an **approach** is a straight way, 2 or 3 wide, from the cave to a hall's mouth or to the stairs down, never alone. They are dug in the ordinary floor, wall and water tiles, so the shape alone is the sign that the rock was made, and nothing remarks on it (bible: the wrong detail is never remarked on).
 - [module] `game/src/find.rs` (~100) — Kept path: this module lives in `base` now (docs/plans/game-split.md).
 - [module] `game/src/fix.rs` (~200) — Holds (docs/plans/lineage-first.md): a consumable fixed on the way-landing its character stands on, so that character may start later dives there. The hold stays on the tile as a sign, spent. What is kept lives on the character (`Kept.held`) and is never written into the `Record`: a hold dies with its character.
-- [module] `game/src/fov.rs` (~400) — The player's field of view: Albert Ford's symmetric shadowcasting (ADR 0007). Symmetry — A sees B iff B sees A, between floor tiles — is what lets one line-of-sight set from the player (`Memory::los`) answer for every creature, which adds its own eyes and the light (ADR 0041).
+- [module] `game/src/fov.rs` (~300) — The player's field of view: Albert Ford's symmetric shadowcasting (ADR 0007). Symmetry — A sees B iff B sees A, between floor tiles — is what lets one line-of-sight set from the player (`Memory::los`) answer for every creature, which adds its own eyes and the light (ADR 0041).
 - [module] `game/src/fx.rs` (~600) — Effects (ADR 0022): what just happened, for a frontend to animate: missiles in flight, damage dealt, misses and the like, deaths. The world has already moved on by the time they are read; nothing in the simulation reads them and they are never saved.
 - [module] `game/src/grammar.rs` (~100) — Log-message grammar: every sentence about an entity goes through a `Subject`, so the player reads "You take 3 damage." and everyone else "The goblin takes 3 damage."
 - [module] `game/src/health.rs` (~200) — Health lives in `game-base` (docs/plans/base-lift.md); its tests stay here, where `testkit`, `start` and the assembled game live.

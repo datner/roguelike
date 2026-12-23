@@ -3,7 +3,7 @@ permalink: roguelike/plans/base-lift
 title: base-lift
 type: plan
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: base-lift
@@ -92,7 +92,7 @@ Writes: `game-base/src/surface.rs`, `game-base/src/lib.rs`, `game/src/surface.rs
 
 Done when: `cargo test -p game-base` and `cargo test -p game` pass; `scripts/check.sh --changed` is green; `## Measured` says what moved; committed.
 
-### 5. Lift area; geometry to the kernel — open (development)
+### 5. Lift area; geometry to the kernel — done (development)
 
 Needs: 2
 Task: T157
@@ -206,6 +206,12 @@ Slice 4:
 - Moved: `surface` (the still look: `Look`, `look`, their glyph helpers, and the 10 tests) to `game-base/src/surface.rs`; the tests use only `map` and moved with it. `game/src/surface.rs` keeps `pub use game_base::surface::*;` and `of_place`.
 - Edge fixed (misfiled, stays up): `of_place` reads camp's walls for where the player is, so it stays in `game/src/surface.rs`.
 - Visibility: `Look` and `look` became `pub` for `game`'s rendering; `Walls` stays core's `base::surface::Walls` and is re-exported by `game_base::surface`. `EVEN_SHADE` and the glyph helpers stay private.
+
+Slice 5:
+
+- Moved to core (`base/ranged.rs`, `base/fov.rs`): `ranged::line` (`distance` and `position` were already there) and `fov::compute` with the shadowcast it calls (`scan`, `Slope`, `Row`, `Quadrant`, `Scan`). `game`'s `ranged` and `fov` re-export them (`scan` is `pub` now, for `fov::look`'s covered line); no caller changed a `use`.
+- Moved: `area` (non-test half) to `game-base/src/area.rs`; `tiles` and `centre` became `pub`. `game/src/area.rs` keeps `pub use game_base::area::*;` and its 8 tests (they need `assembly::tests::map::room`).
+- Edges fixed: both of area's (`ranged::line`, `fov::compute`), by the move to the kernel.
 
 ## Out of scope
 

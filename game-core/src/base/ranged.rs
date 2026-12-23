@@ -101,3 +101,26 @@ pub struct Trail {
 pub fn distance(from: (i32, i32), to: (i32, i32)) -> i32 {
     (to.0 - from.0).abs().max((to.1 - from.1).abs())
 }
+
+/// The tiles from `from` (not included) to `to` (included): Bresenham's
+/// line, integer only. Empty when the two are the same tile.
+pub fn line(from: (i32, i32), to: (i32, i32)) -> Vec<(i32, i32)> {
+    let (dx, dy) = ((to.0 - from.0).abs(), -(to.1 - from.1).abs());
+    let (step_x, step_y) = ((to.0 - from.0).signum(), (to.1 - from.1).signum());
+    let (mut x, mut y) = from;
+    let mut error = dx + dy;
+    let mut tiles = Vec::new();
+    while (x, y) != to {
+        let doubled = 2 * error;
+        if doubled >= dy {
+            error += dy;
+            x += step_x;
+        }
+        if doubled <= dx {
+            error += dx;
+            y += step_y;
+        }
+        tiles.push((x, y));
+    }
+    tiles
+}
