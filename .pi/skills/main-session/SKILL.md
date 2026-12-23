@@ -22,7 +22,7 @@ Work the board through the `tsk` tool, not the CLI: `board`, `show`, `dispatch` 
 
 1. `scripts/plans.sh --ready NAME` names the open slices. One that waits on a `Scout:` or `Writes:` line it lacks is not ready: fix the plan first.
 2. `origin/main` must carry the plan and `.pi/skills/slice/SKILL.md` as `main` has them: `git push origin main` first (never force).
-3. Add the task: `tsk add -t "N. Slice title" -n "Plan: docs/plans/NAME.md, slice N (scripts/plans.sh NAME N)\nTier: TIER" --thread NAME --assignee PROFILE -p <repo root>`. One `Tier:` line, the slice heading's; the profile is the tier's (`docs/plans/README.md`, Tiers). Tag every slice. Add `after` only if the board needs it.
+3. Put the slices on the board with `scripts/plans.sh --board NAME`, never `tsk add` by hand: it creates a task for each open slice, writes the plan's `Task:` line, and sets the title, brief, steps, tier assignee and `--after`. Commit and push the plan's new `Task:` lines before dispatching. `scripts/plans.sh --drift` shows where plan and board disagree.
 4. `tsk dispatch` (the tool). A slice that needs an earlier one is created and dispatched after that one lands, and its brief names departures the earlier one made.
 5. A slice with no plan (a one-off fix) still carries a `Tier:` line and its Done when.
 
