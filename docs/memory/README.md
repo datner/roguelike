@@ -15,6 +15,7 @@ How to write one: the `knowledge-base` skill.
 - [[Best tool, not the owner's taste]] — recommend the technically best design and hold it; a stated preference of the owner's is not an argument
 - [[Closed lists stay closed]] — Command, the component list, Blueprints, Rngs stay enums and fields naming every system; never propose a trait registry in their place
 - [[Commits and breaking changes]] — commit at slice ends without asking; land by rebase, never a merge commit; breaking changes need no permission
+- [[Design for the invariants]] — design for the system's guarantees (all writes through commands, deterministic); never hedge a design around tests, hypothetical rule-breakers or defensive cases the system rules out
 - [[Design talk with the owner]] — search the GDD and bible before asking; its words are terms; a story is feeling, not rules
 - [[Engine line]] — gui stays on eframe (ADR 0031); stop and ask only at its two lines
 - [[Fix the need for batch edits]] — repeated multi-site edits mean the design is wrong
