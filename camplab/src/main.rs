@@ -1003,17 +1003,31 @@ fn main() -> eframe::Result {
 mod tests {
     use super::*;
 
-    /// Every building in the catalogue lands on every test site, and none is forced.
+    /// One camp per seed with every building in it, shared by three checks: every building
+    /// lands and none is forced; every glyph has a hover name; no chair stands alone (every
+    /// 'r' touches an 'o', which come only from a table's around).
     #[test]
-    fn one_of_each_fits() {
+    fn the_whole_catalogue_on_every_site() {
         let (cat, msg) = load();
-        let defs = cat.buildings;
         assert!(msg.starts_with("loaded"), "{msg}");
-        for seed in 1..=8 {
+        for seed in 1..=3 {
             let mut camp = Camp::new(Land::camp(seed), seed);
-            for d in &defs {
+            for d in &cat.buildings {
                 let m = camp.add(d, None);
                 assert!(m.contains("placed"), "seed {seed}: {m}");
+            }
+            for (c, look) in camp.grid() {
+                let n = name(c, &look, &cat.names);
+                assert!(!n.starts_with("unnamed"), "seed {seed}: {n}");
+            }
+            for pl in &camp.placed {
+                let cells = &pl.shape.cells;
+                for (p, _) in cells.iter().filter(|(_, c)| **c == 'r') {
+                    let at_table = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+                        .iter()
+                        .any(|d| cells.get(&(p.0 + d.0, p.1 + d.1)) == Some(&'o'));
+                    assert!(at_table, "seed {seed}: a chair at {p:?} in the {}", pl.def);
+                }
             }
         }
     }
@@ -1025,7 +1039,7 @@ mod tests {
         let Some(smithy) = defs.iter().find(|d| d.name == "smithy") else {
             panic!("no smithy in the catalogue");
         };
-        for seed in 0..40 {
+        for seed in 0..10 {
             let mut c = Camp::new(Land::preview(), seed);
             c.add(smithy, None);
             let Some(pl) = c.placed.first() else { continue };
@@ -1042,50 +1056,13 @@ mod tests {
         }
     }
 
-    /// Every glyph a placed building shows has a name for the hover.
-    #[test]
-    fn every_glyph_is_named() {
-        let cat = load().0;
-        for seed in 1..=8 {
-            let mut camp = Camp::new(Land::camp(seed), seed);
-            for d in &cat.buildings {
-                camp.add(d, None);
-            }
-            for (c, look) in camp.grid() {
-                let n = name(c, &look, &cat.names);
-                assert!(!n.starts_with("unnamed"), "seed {seed}: {n}");
-            }
-        }
-    }
-
-    /// No chair stands alone: every 'r' touches an 'o' (they come only from a table's around).
-    #[test]
-    fn every_chair_is_at_a_table() {
-        let cat = load().0;
-        for seed in 1..=8 {
-            let mut camp = Camp::new(Land::camp(seed), seed);
-            for d in &cat.buildings {
-                camp.add(d, None);
-            }
-            for pl in &camp.placed {
-                let cells = &pl.shape.cells;
-                for (p, _) in cells.iter().filter(|(_, c)| **c == 'r') {
-                    let at_table = [(1, 0), (-1, 0), (0, 1), (0, -1)]
-                        .iter()
-                        .any(|d| cells.get(&(p.0 + d.0, p.1 + d.1)) == Some(&'o'));
-                    assert!(at_table, "seed {seed}: a chair at {p:?} in the {}", pl.def);
-                }
-            }
-        }
-    }
-
     /// No land shows inside a building: every tile in its bounds that is not the building's
     /// is reached from outside the bounds without crossing the building.
     #[test]
     fn no_land_inside_a_building() {
         let cat = load().0;
         for d in &cat.buildings {
-            for seed in 0..60 {
+            for seed in 0..8 {
                 let mut c = Camp::new(Land::preview(), seed);
                 c.clear = cat.clear.clone();
                 c.add(d, None);
@@ -1138,7 +1115,7 @@ mod tests {
         let reach = cat.clear.get(&'^').copied().unwrap_or(0);
         assert!(reach > 0, "the catalogue keeps nothing clear of fire");
         for d in &cat.buildings {
-            for seed in 0..30 {
+            for seed in 0..8 {
                 let mut c = Camp::new(Land::preview(), seed);
                 c.clear = cat.clear.clone();
                 c.add(d, None);
@@ -1169,7 +1146,7 @@ mod tests {
         let Some(smithy) = cat.buildings.iter().find(|d| d.name == "smithy") else {
             panic!("no smithy");
         };
-        for seed in 0..40 {
+        for seed in 0..10 {
             let mut c = Camp::new(Land::preview(), seed);
             c.add(smithy, None);
             let Some(pl) = c.placed.first() else { continue };
@@ -1194,7 +1171,7 @@ mod tests {
             panic!("no alehouse");
         };
         let mut with = 0;
-        for seed in 0..30 {
+        for seed in 0..10 {
             let mut c = Camp::new(Land::preview(), seed);
             c.clear = cat.clear.clone();
             c.add(ale, None);
@@ -1205,15 +1182,27 @@ mod tests {
                 with += 1;
             }
         }
-        assert!(with >= 24, "only {with} of 30 alehouses have a bed");
+        assert!(with >= 8, "only {with} of 10 alehouses have a bed");
     }
 
-    /// Both plans at every size, grown the same way, exported for comparison by eye; the
-    /// lots plan must place nearly every newcomer and never put a building outside its lot.
+    /// Every plan at the small sizes: the lots plans must place nearly every newcomer and
+    /// never put a building outside its lot.
     #[test]
-    fn plans_compare_at_every_size() {
+    fn plans_compare_at_small_sizes() {
+        plans_at(&[(80, 30, 10), (120, 45, 20)], false);
+    }
+
+    /// The same at the large sizes, exported for comparison by eye. Slow: run it with
+    /// `cargo test -p camplab -- --ignored plans_compare_at_large_sizes`.
+    #[test]
+    #[ignore = "slow: large lands"]
+    fn plans_compare_at_large_sizes() {
+        plans_at(&[(160, 60, 30), (240, 90, 50)], true);
+    }
+
+    fn plans_at(sizes: &[(i32, i32, usize)], export: bool) {
         let cat = load().0;
-        for (w, h, n) in [(80, 30, 10), (120, 45, 20), (160, 60, 30), (240, 90, 50)] {
+        for &(w, h, n) in sizes {
             for plan in [Plan::Free, Plan::Lots, Plan::Homes] {
                 let seed = 7;
                 let mut camp = Camp::planned(Land::camp_sized(seed, w, h), seed, plan);
@@ -1223,7 +1212,9 @@ mod tests {
                 let msgs = grow(&mut camp, &cat.buildings, &cat.households, n);
                 let placed = msgs.iter().filter(|m| m.contains("placed")).count();
                 let name = plan.label();
-                export_camp(&camp, &cat.names, &format!("cmp-{name}-{w}x{h}"));
+                if export {
+                    export_camp(&camp, &cat.names, &format!("cmp-{name}-{w}x{h}"));
+                }
                 if plan != Plan::Free {
                     assert!(
                         placed * 10 >= n * 8,

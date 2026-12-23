@@ -46,3 +46,8 @@ opt-level = 1
 
 [profile.dev.package.game-core]
 opt-level = 1
+
+# camplab's tests grow whole camps (a flood fill over the land per try); unoptimized, each
+# took over a minute.
+[profile.dev.package.camplab]
+opt-level = 3
