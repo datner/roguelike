@@ -66,6 +66,7 @@ Done when: slices 3 on are written from the measured errors; `scripts/plans.sh -
 ### 3. Lift health — open (mechanical)
 
 Needs: 2
+Task: T155
 
 Scout: `## Measured` (health), slice 1's moves, `scripts/item.sh level train_resolve BASE_XP`
 
@@ -80,6 +81,7 @@ Done when: `cargo test -p game-base` and `cargo test -p game` pass; `scripts/che
 ### 4. Lift surface — open (mechanical)
 
 Needs: 2
+Task: T156
 
 Scout: `## Measured` (surface), `scripts/item.sh of_place`
 
@@ -93,6 +95,7 @@ Done when: `cargo test -p game-base` and `cargo test -p game` pass; `scripts/che
 ### 5. Lift area; geometry to the kernel — open (development)
 
 Needs: 2
+Task: T157
 
 Scout: `## Measured` (area), `scripts/item.sh distance position line compute scan`, `rust_lsp_references` on each
 
@@ -106,6 +109,7 @@ Done when: `cargo test -p game-core`, `-p game-base` and `-p game` pass; `script
 ### 6. Lift the ledger's facts — open (development)
 
 Needs: 2
+Task: T158
 
 Scout: `## Measured` (the ledger's facts), `scripts/item.sh budget stamina new_here of_arrival`, `rust_lsp_references` on `of_arrival`
 
@@ -121,6 +125,7 @@ Done when: `cargo test -p game-base` and `cargo test -p game` pass; `scripts/che
 ### 7. Lift damage — open (development)
 
 Needs: 3, 5, 6
+Task: T159
 
 Scout: `## Measured` (damage), `scripts/item.sh weigh strike_resolve`
 
@@ -136,6 +141,7 @@ Done when: `cargo test -p game-core`, `-p game-base` and `-p game` pass; `script
 ### 8. Lift fov with light — open (development)
 
 Needs: 5
+Task: T160
 
 Scout: `## Measured` (fov with light), `scripts/map.sh --sigs game/src/light.rs`, `rust_lsp_references` on `render_layers`, `render_view`, `obscured`
 
@@ -151,6 +157,7 @@ Done when: `cargo test -p game-base` and `cargo test -p game` pass; `scripts/che
 ### 9. Lift effect — open (design)
 
 Needs: 3, 7
+Task: T161
 
 Gate: the owner approves the four events below before this slice is dispatched.
 
