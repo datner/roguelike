@@ -31,6 +31,7 @@ ADR 0046 now has tiers: kernel (`game-core`), base, primary, auxiliary. The base
 ### 1. Lift phase and dungeon into `game-base` — open (development)
 
 Needs: none
+Task: T153
 
 Scout: `scripts/probe.sh core` (how the core probe stages a cut), `scripts/systems.py --uses` (what phase and dungeon name), `rg -n 'game-core' Cargo.toml game/Cargo.toml scripts/units.tsv`, `fd '^(phase|dungeon)(\.rs)?$' game/src`
 
@@ -51,6 +52,7 @@ Done when: `cargo test -p game-base` and `cargo test -p game` pass; `scripts/che
 ### 2. Probe the rest of base; write its slices — open (design)
 
 Needs: 1
+Task: T154
 
 Scout: `scripts/systems.py --uses`, slice 1's `## Measured`, `docs/briefs/system-hierarchy.md` (Edges against the tiers)
 
