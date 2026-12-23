@@ -76,6 +76,12 @@ impl GameState {
             builder.add(spark);
         }
         let entity = self.world.spawn(builder.build());
+        if let Some(at) = self
+            .part::<crate::base::entity::Position>(entity)
+            .map(|at| (at.x, at.y))
+        {
+            self.stands.put(entity, at);
+        }
 
         if let Some(id) = blueprint {
             self.blueprints.spawn_held(&mut self.world, id, entity)?;
@@ -166,6 +172,7 @@ impl GameState {
         reason = "the one checked despawn: absence is expected"
     )]
     pub fn drop_entity(&mut self, entity: Entity) {
+        self.stands.leave(entity);
         if self.world.contains(entity) {
             let _ = self.world.despawn(entity);
         }

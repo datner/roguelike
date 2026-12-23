@@ -517,7 +517,14 @@ fn echoing(state: &mut GameState) -> std::rc::Rc<std::cell::RefCell<Vec<&'static
         |ctx, _, ev| {
             let Cast { actor, spell, at } = ev.verb;
             if let crate::action::Exit::Did(()) = ev.exit
-                && let Some(target) = crate::technique::creature_at(ctx.reads, at)
+                && let Some(target) = ctx
+                    .reads
+                    .select::<(Entity, &Position)>()
+                    .with::<&Health>()
+                    .without::<&crate::entity::Dead>()
+                    .iter()
+                    .find(|&(_, pos)| (pos.x, pos.y) == at)
+                    .map(|(target, _)| target)
                 && let Some(dice) = strike(ctx.reads, actor, spell, None, 1)
             {
                 ctx.out
@@ -948,7 +955,7 @@ fn a_burst_hits_everyone_in_its_radius_and_no_one_outside() {
     let (mut state, _) = caster();
     let blast = shaped(&mut state, Shape::Burst { radius: 1 }, Hits::All);
     let below = goblin(&mut state, 5);
-    state.give(below, Position { x: 5, y: 2 });
+    state.stand(below, (5, 2));
     let beside = goblin(&mut state, 6);
     let outside = goblin(&mut state, 8);
     cast_at(&mut state, blast, (5, 1));
@@ -1088,7 +1095,7 @@ fn everyone_caught_rolls_in_spawn_order_from_the_combat_stream() {
             .attached_to(state.player())
             .make(&mut state);
         let goblins: Vec<Entity> = (4..=6).map(|x| goblin(&mut state, x)).collect();
-        state.give(goblins[0], Position { x: 5, y: 2 });
+        state.stand(goblins[0], (5, 2));
         cast_at(&mut state, blast, (5, 1));
         goblins
             .iter()

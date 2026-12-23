@@ -416,7 +416,7 @@ proptest! {
             return Ok(());
         };
         let spot = Position { x: player.x + dx, y: player.y + dy };
-        let taken = crate::spell::occupied(state.reads(), (spot.x, spot.y));
+        let taken = state.at((spot.x, spot.y)).occupied();
         if !Tile::is_open(state.map.get(spot.x, spot.y)) || taken {
             return Ok(());
         }

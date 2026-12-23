@@ -1,12 +1,11 @@
 use hecs::Entity;
 
 use crate::base::reasons as reason;
-use crate::entity::{Area, Position, Shape};
-use crate::map::Tile;
+use crate::entity::{Area, Shape};
 use crate::ranged;
 use crate::side;
 use crate::spell;
-use crate::state::{GameState, Reads};
+use crate::state::GameState;
 
 use super::ready::ready;
 use super::{Ready, Refusal};
@@ -72,11 +71,11 @@ pub(crate) fn footprint(
     let step = (dx.signum(), dy.signum());
     let between = (1..distance).map(|k| (from.0 + step.0 * k, from.1 + step.1 * k));
     for tile in between {
-        if !Tile::is_open(state.map.get(tile.0, tile.1)) || spell::occupied(state.reads(), tile) {
+        if !state.at(tile).can_enter() {
             return Err(Refusal::of(state, reason::IN_THE_WAY));
         }
     }
-    let target = creature_at(state.reads(), at)
+    let target = creature_at(state, at)
         .filter(|&target| side::enemies(state.reads(), actor, target))
         .ok_or_else(|| Refusal::of(state, reason::NO_ENEMY))?;
     let moves = ready
@@ -158,8 +157,7 @@ pub(crate) fn loosed(
         let back = ((from.0 - at.0).signum(), (from.1 - at.1).signum());
         for _ in 0..dash.tiles {
             let next = (stand.0 + back.0, stand.1 + back.1);
-            if !Tile::is_open(state.map.get(next.0, next.1)) || spell::occupied(state.reads(), next)
-            {
+            if !state.at(next).can_enter() {
                 return Err(Refusal::of(state, reason::NO_ROOM_BEHIND));
             }
             stand = next;
@@ -252,13 +250,8 @@ fn swept(
 }
 
 /// The living creature standing on `at`, if any.
-pub(crate) fn creature_at(reads: Reads<'_>, at: (i32, i32)) -> Option<Entity> {
-    reads
-        .select::<(Entity, &Position, &crate::entity::Health)>()
-        .without::<&crate::entity::Dead>()
-        .iter()
-        .find(|&(_, pos, _)| (pos.x, pos.y) == at)
-        .map(|(entity, _, _)| entity)
+pub(crate) fn creature_at(state: &GameState, at: (i32, i32)) -> Option<Entity> {
+    state.at(at).creature()
 }
 
 /// Why `Perform` can't go: readiness first, then where it is aimed.

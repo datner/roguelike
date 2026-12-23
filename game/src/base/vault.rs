@@ -555,7 +555,6 @@ pub(crate) fn stamp_floor(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::base::resolve::Mutate;
     use crate::blueprint::ron_options;
     use crate::testkit::test_blueprints;
 
@@ -874,10 +873,7 @@ mod tests {
             let mut state = crate::start::new(seed, blueprints.clone()).unwrap();
             let stairs = stairs_of(&state.map).unwrap();
             let player = state.player();
-            *state.parts::<&mut Position>(player).unwrap() = Position {
-                x: stairs.0,
-                y: stairs.1,
-            };
+            state.stand(player, stairs);
             let player = state.player();
             crate::dive::descend(&mut state, player);
             let Some(placed) = state.vaults().first() else {

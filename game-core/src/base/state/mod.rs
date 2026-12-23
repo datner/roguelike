@@ -9,6 +9,7 @@ use crate::base::command::Command;
 use crate::base::command::bracket::Routing;
 use crate::base::entity::{Energy, SpawnSeq, Speed};
 use crate::base::explore::ExploreItems;
+use crate::base::stands::Stands;
 use crate::base::time::{Tick, Timers};
 use crate::base::view;
 use crate::event::EventRegistry;
@@ -16,10 +17,12 @@ use crate::holding;
 use crate::map::{Grid, Map};
 use crate::rng::Rngs;
 
+mod here;
 mod log;
 mod mutation;
 mod read;
 
+pub use here::Here;
 pub use log::Stamp;
 pub use log::{LineClass, LineKind, Mark, MessageLog, Source};
 pub use read::{EntityView, Reads};
@@ -169,6 +172,9 @@ pub struct GameState {
     pub(crate) death: Option<view::DeathView>,
     /// What the player sees now and remembers of this floor.
     pub memory: Memory,
+    /// Who stands where, both ways: derived from `Position`, rebuilt on load, never saved.
+    #[serde(skip)]
+    pub(crate) stands: Stands,
     pub(crate) next_spawn_seq: u64,
     /// What auto-explore does on reaching a floor item. A player setting,
     /// but it decides actions, so it is game state and saved.
@@ -339,6 +345,12 @@ impl GameState {
         &mut self.turn
     }
     /// The player, for a test to set.
+    /// Stands `entity` on `at`, the index told: what a test uses where play uses `place`.
+    pub fn stand(&mut self, entity: Entity, at: (i32, i32)) {
+        self.give(entity, crate::base::entity::Position { x: at.0, y: at.1 });
+        self.stands.put(entity, at);
+    }
+
     pub fn player_mut(&mut self) -> &mut Entity {
         &mut self.player
     }
@@ -396,6 +408,7 @@ impl GameState {
         Self {
             world: World::new(),
             memory: Memory::unseen(&map),
+            stands: Stands::default(),
             map,
             log: MessageLog::default(),
             rngs,

@@ -66,6 +66,8 @@ Layer 0: the kernel, closed lists and core vocabulary (docs/plans/core-lift.md)
 - [module] `game-core/src/base/spawn.rs` (~100) — `Spawn`: what to create and where it goes (ADR 0008). The rules that register and place it stay in `spawn`, which re-exports these.
 - [module] `game-core/src/base/spawning.rs` (~100) — Spawning a blueprint's own parts and what it holds, into a bare `World`. They sit in `base` so their holding calls do (no function outside `base` takes `&mut World` for holding); the type stays in `blueprint` until 11b (`scripts/cut-edges.tsv`).
 - [module] `game-core/src/base/spell.rs` (~200) — What a cast costs and the price-taking payload, as values. The rules that price a cast and take it stay in `spell`, which re-exports these.
+- [module] `game-core/src/base/stands.rs` (~100) — Who stands where, both ways: a tile's things and a thing's tile. Derived from `Position`, never saved (`save::read` rebuilds it), and written only where `Position` is: `GameState`'s spawn and `drop_entity`, and the owner's `place`, `lift` and `relocate` (`assembly/movement.rs`, the `position-owner` rule, ADR 0043).
+- [module] `game-core/src/base/state/here.rs` (~100) — A tile and what stands on it: the one handle for "what is here", over the terrain (`map`) and who stands where (`stands`), so a question about a tile is a lookup and not a scan.
 - [module] `game-core/src/base/state/log.rs` (~500) — The message log: one line type, so a line's text, why, kind and mark can never drift apart. Only the texts are saved.
 - [module] `game-core/src/base/state/mod.rs` (~500) — `GameState`, the message log, and `render_view`, which turns what the player knows into a `Grid<Cell>`.
 - [module] `game-core/src/base/state/mutation.rs` (~200) — Changing the world: `Spawn` creates, the checked helpers change.
@@ -144,6 +146,7 @@ Layer 9: the systems, over game-core (docs/plans/core-lift.md)
 - [module] `game/src/assembly/tests/save.rs` (~1000) — (no module doc).
 - [module] `game/src/assembly/tests/side.rs` (~100) — (no module doc).
 - [module] `game/src/assembly/tests/skill_book.rs` (~500) — (no module doc).
+- [module] `game/src/assembly/tests/stands.rs` (~100) — `Stands`, who stands where: the index answers as the world does, after every way a thing comes to a tile, leaves one, or goes.
 - [module] `game/src/assembly/tests/state.rs` (~700) — (no module doc).
 - [module] `game/src/assembly/tests/state_mutation.rs` (~100) — (no module doc).
 - [module] `game/src/assembly/tests/tiles.rs` (~100) — (no module doc).
@@ -403,6 +406,7 @@ Layer 10: the campaign lab
 - documents [[0039-a-scene-is-presentation]]
 - documents [[0041-sight-is-line-and-light]]
 - documents [[0042-content-loads-in-one-phase]]
+- documents [[0043-one-writer-per-component-with-an-invariant]]
 - documents [[balance]]
 - documents [[balance-stats]]
 - documents [[base-lift]]

@@ -10,7 +10,8 @@ use serde::Deserialize;
 use crate::base::blueprint::{BlueprintError, BlueprintId};
 use crate::base::blueprints::{Blueprints, ComponentDef};
 use crate::base::craft;
-use crate::base::entity::{Position, Quality};
+use crate::base::entity::Quality;
+use crate::base::resolve::Mutate;
 use crate::base::spawn::Spawn;
 use crate::base::state::GameState;
 
@@ -243,7 +244,7 @@ pub(crate) fn make(
         chosen.push(fits[state.rngs.spawn.random_range(0..fits.len())]);
     }
     let product = craft::make(state, &recipe, &chosen, Quality::Plain, None)?;
-    state.give(product, Position { x: at.0, y: at.1 });
+    state.place(product, at);
     Some(product)
 }
 
@@ -598,6 +599,7 @@ mod tests {
 
     #[test]
     fn a_staff_found_in_the_embers_is_a_pyromancy_focus() {
+        use crate::base::entity::Position;
         let mut state = embers(1, false);
         let staff = found(&mut state, &here(), None, &[], (3, 3)).expect("a staff");
         let school = state.part::<Focus>(staff).expect("a focus").school;

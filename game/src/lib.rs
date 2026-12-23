@@ -113,8 +113,8 @@ pub mod command {
     #[cfg(test)]
     pub(crate) use crate::assembly::movement::Step;
     pub(crate) use crate::assembly::movement::{
-        Move, Wait, close_door, drop_item, fall, fightable_at, floor_items_under, pick_up, place,
-        relocate, sink, thing_blocks, walks_to,
+        Move, Wait, close_door, drop_item, fall, fightable_at, floor_items_under, lift, pick_up,
+        place, relocate, sink, thing_blocks, walks_to,
     };
     #[cfg(test)]
     pub(crate) use crate::assembly::route::apply_commands;

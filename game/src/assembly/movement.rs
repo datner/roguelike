@@ -7,7 +7,7 @@ use crate::base::resolve::{Mutate, Resolve};
 use crate::cost;
 use crate::damage::Damage;
 use crate::effect;
-use crate::entity::{BlocksMovement, Dead, Found, Health, Item, Position, Summoned};
+use crate::entity::{Dead, Found, Health, Item, Position, Summoned};
 use crate::fx;
 use crate::grammar::Subject;
 use crate::holding;
@@ -33,8 +33,7 @@ fn onto_rubble(state: &GameState, actor: Entity, dir: Dir) -> bool {
 /// A creature other than one's own summon stands at `to`: walking there is
 /// an attack.
 pub(crate) fn fightable_at(state: &GameState, entity: Entity, to: (i32, i32)) -> bool {
-    creature_at(state.reads(), to)
-        .is_some_and(|other| other != entity && !own_summon(state, entity, other))
+    creature_at(state, to).is_some_and(|other| other != entity && !own_summon(state, entity, other))
 }
 
 /// Whether a step to `to` would put `entity` there: open ground, or your own
@@ -44,23 +43,16 @@ pub(crate) fn walks_to(state: &GameState, entity: Entity, to: (i32, i32)) -> boo
     if is_wall(state, to) || state.map.get(to.0, to.1) == Some(&Tile::Door) {
         return false;
     }
-    match creature_at(state.reads(), to).filter(|&other| other != entity) {
+    match creature_at(state, to).filter(|&other| other != entity) {
         Some(other) => own_summon(state, entity, other),
-        None => !state
-            .select::<(&Position, &BlocksMovement)>()
-            .iter()
-            .any(|(pos, _)| (pos.x, pos.y) == to),
+        None => !state.at(to).blocker(),
     }
 }
 
 /// Whether a blocking thing that is no creature (a fixture such as a campfire,
 /// rubble) stands on `at`: a creature there is bumped, a thing is not.
 pub(crate) fn thing_blocks(state: &GameState, at: (i32, i32)) -> bool {
-    creature_at(state.reads(), at).is_none()
-        && state
-            .select::<(&Position, &BlocksMovement)>()
-            .iter()
-            .any(|(pos, _)| (pos.x, pos.y) == at)
+    creature_at(state, at).is_none() && state.at(at).blocker()
 }
 
 /// Walking into your own summon trades places with it.
@@ -251,25 +243,28 @@ pub(crate) fn relocate(
     fx::moved(state, entity, from, to, how);
 }
 
-/// Puts `entity` on tile `to` with no move to show: arriving on a new floor,
-/// where there is no tile it came from.
+/// Puts `entity` on tile `to` with no move to show: arriving on a new floor, a thing set down,
+/// where there is no tile it came from. It may have no tile yet.
 pub(crate) fn place(state: &mut impl crate::base::resolve::Mutate, entity: Entity, to: (i32, i32)) {
-    set_tile(state, entity, to);
+    state.place(entity, to);
 }
 
-/// The one writer of `Position` (the `position-owner` rule), so whatever
-/// comes to index where things are has a single place to keep up to date.
-/// Returns the tile it was on.
+/// Takes `entity` off the ground: picked up, spent, or stashed. It stands nowhere after.
+pub(crate) fn lift(state: &mut impl crate::base::resolve::Mutate, entity: Entity) {
+    state.lift(entity);
+}
+
+/// A creature's one step to another tile (the `position-owner` rule; `place` and `lift` are the
+/// rest of the owner), so `Stands` has these three places to keep up to date. Returns the tile
+/// it was on, `None` for what stands nowhere.
 fn set_tile(
     state: &mut impl crate::base::resolve::Mutate,
     entity: Entity,
     to: (i32, i32),
 ) -> Option<(i32, i32)> {
-    let from = state
-        .reads()
-        .part::<Position>(entity)
-        .map(|pos| (pos.x, pos.y))?;
+    let from = state.beside().stands.tile_of(entity)?;
     state.give(entity, Position { x: to.0, y: to.1 });
+    state.beside().stands.put(entity, to);
     Some(from)
 }
 
@@ -375,7 +370,7 @@ fn try_move_resolve(
         open_door_resolve(r, entity, target);
         return;
     }
-    if let Some(victim) = creature_at(r.state().reads(), target).filter(|&other| other != entity) {
+    if let Some(victim) = creature_at(r.state(), target).filter(|&other| other != entity) {
         if own_summon(r.state(), entity, victim) {
             swap_places_resolve(r, entity, victim);
             return;
@@ -391,12 +386,7 @@ fn try_move_resolve(
         }
         return;
     }
-    let blocked = r
-        .state()
-        .select::<(&Position, &BlocksMovement)>()
-        .iter()
-        .any(|(pos, _)| (pos.x, pos.y) == target);
-    if blocked {
+    if r.state().at(target).blocker() {
         let mover = Subject::of(r.state().reads(), entity);
         r.beside()
             .log
@@ -465,7 +455,7 @@ pub(crate) fn floor_items_under(state: &GameState, entity: Entity) -> Vec<Entity
 
 pub(crate) fn pick_up(r: &mut Resolve<'_>, actor: Entity) {
     for item in floor_items_under(r.state(), actor) {
-        r.forget::<Position>(item);
+        lift(r, item);
         if ammo::stow_found(r, actor, item) {
             continue;
         }

@@ -50,6 +50,7 @@ pub mod skill_book;
 pub mod spawn;
 pub mod spawning;
 pub mod spell;
+pub mod stands;
 pub mod state;
 pub mod strike;
 pub mod style_def;

@@ -102,6 +102,19 @@ fn a_rope_tile_survives_a_round_trip() {
     assert_eq!(loaded.map, state.map);
 }
 
+#[test]
+fn a_reloaded_game_stands_where_the_saved_one_did() {
+    let state = new_game(1);
+    let loaded = reload(
+        &state,
+        crate::base::camp::with_camp(data_blueprints(), None),
+    );
+    super::stands::agrees(&loaded);
+    for (entity, at) in loaded.select::<(Entity, &crate::entity::Position)>().iter() {
+        assert!(loaded.at((at.x, at.y)).things().any(|e| e == entity));
+    }
+}
+
 fn goblin(state: &GameState) -> Option<Entity> {
     state
         .select::<(Entity, &Name)>()

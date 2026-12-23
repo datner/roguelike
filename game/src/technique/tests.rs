@@ -173,7 +173,7 @@ fn stepping_out_of_the_marked_tiles_avoids_the_blow() {
     swing(&mut state, brute);
     let telegraph = winding_up(state.reads(), brute).unwrap();
     let player = state.player();
-    state.give(player, Position { x: 5, y: 1 });
+    state.stand(player, (5, 1));
     state.now = state.now.after(150);
     crate::effect::expire_effect(&mut state, telegraph, None);
     crate::command::apply_commands(&mut state);
@@ -185,7 +185,7 @@ fn a_step_onto_a_marked_tile_is_warned_and_others_are_not() {
     let (mut state, brute) = brute_beside_player();
     swing(&mut state, brute);
     let player = state.player();
-    state.give(player, Position { x: 4, y: 1 });
+    state.stand(player, (4, 1));
     assert!(step_warning(&state, Dir::W).is_some(), "into the swing");
     assert_eq!(step_warning(&state, Dir::E), None, "away from it");
     state.memory.visible.set(3, 1, false);
@@ -435,7 +435,7 @@ fn the_player_shoved_into_deep_water_hauls_out_a_turn_down() {
         .at(1, 1)
         .make(&mut state);
     let player = state.player();
-    state.give(player, Position { x: 2, y: 1 });
+    state.stand(player, (2, 1));
     state.give(player, crate::entity::Energy(0));
     shove(&mut state, goblin, player, 2);
     crate::command::apply_commands(&mut state);
@@ -714,7 +714,7 @@ fn performing_starts_a_recharge_read_from_the_timestamps() {
     let player = state.player();
     goblin(&mut state, (3, 1));
     perform(&mut state, technique, (3, 1));
-    state.give(player, Position { x: 1, y: 1 });
+    state.stand(player, (1, 1));
 
     refused(&mut state, technique, (3, 1), "Your lunge is not ready.");
     assert_eq!(techniques(&state)[0].recharging, 4);
@@ -770,7 +770,7 @@ fn a_plain_lunge_rolls_like_a_bump_from_the_same_stream() {
     let (mut lunging, technique) = lunger();
     let (mut bumping, _) = lunger();
     let player = lunging.player();
-    bumping.give(player, Position { x: 2, y: 1 });
+    bumping.stand(player, (2, 1));
     let a = goblin(&mut lunging, (3, 1));
     let b = goblin(&mut bumping, (3, 1));
 
@@ -1890,7 +1890,7 @@ fn a_kick_needs_feet() {
 fn parting(goblin: (i32, i32)) -> (GameState, Entity, Entity) {
     let mut state = real();
     let player = state.player();
-    state.give(player, Position { x: 5, y: 5 });
+    state.stand(player, (5, 5));
     let id = state.blueprints.id("PartingShot").unwrap();
     let shot = state
         .spawn(crate::spawn::Spawn::id(id).attached_to(player))

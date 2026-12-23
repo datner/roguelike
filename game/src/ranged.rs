@@ -581,7 +581,8 @@ impl Rules<Land> for LandRules {
                 .push(format!("{} breaks.", capitalize(what.noun())));
         } else {
             let (x, y) = verb.at;
-            r.give_all(verb.missile, (Position { x, y }, Found));
+            crate::command::place(r, verb.missile, (x, y));
+            r.give(verb.missile, Found);
         }
     }
 }

@@ -173,7 +173,7 @@ fn placement(state: &GameState, at: (i32, i32), count: u32, rng: &mut Pcg64) -> 
         0,
     )
     .into_iter()
-    .filter(|&tile| !occupied(state.reads(), tile))
+    .filter(|&tile| !state.at(tile).occupied())
     .collect();
     let mut start = 0;
     while start < free.len() && start < count {
@@ -191,8 +191,6 @@ fn placement(state: &GameState, at: (i32, i32), count: u32, rng: &mut Pcg64) -> 
     free.truncate(count);
     free
 }
-
-pub(crate) use crate::base::spell::occupied;
 
 /// The ground an area covers and who it affects there.
 pub(crate) struct Cover {

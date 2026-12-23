@@ -121,7 +121,7 @@ pub fn hold_landing(state: &mut GameState, dungeon: &str, floor: u32) {
 /// The player stands at `at`, on whatever is there.
 pub fn put_player(state: &mut GameState, at: (i32, i32)) {
     let player = state.player();
-    state.give(player, crate::entity::Position { x: at.0, y: at.1 });
+    state.stand(player, at);
 }
 
 /// A wall sconce on the wall at `at` (docs/plans/fixed-lights.md)
@@ -310,7 +310,7 @@ pub fn lay_shapes(state: &mut GameState, at: (i32, i32), seed: u64) -> (i32, i32
 /// The creature at `at` left open (an `OffBalance` on it, as a trip leaves
 /// it): a frontend's shot of the `!` over it. Whether one stood there.
 pub fn unbalance(state: &mut GameState, at: (i32, i32)) -> bool {
-    let Some(creature) = crate::technique::creature_at(state.reads(), at) else {
+    let Some(creature) = crate::technique::creature_at(state, at) else {
         return false;
     };
     if let Some(reeling) = state.blueprints.id("OffBalance") {
@@ -366,7 +366,7 @@ pub fn sleeping_group_toward(
             && crate::map::Tile::is_open(state.map.get(x, y))
             && crate::map::Tile::is_transparent(state.map.get(x, y))
             && state.memory.visible.get(x, y) == Some(&true)
-            && !crate::spell::occupied(state.reads(), (x, y))
+            && !state.at((x, y)).occupied()
     };
     // Tiles round `center` from ring `start` outward, each ring by rows.
     let reach = state.map.width.max(state.map.height);

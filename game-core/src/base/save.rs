@@ -535,6 +535,7 @@ pub fn read_raw(
         return Err(LoadError::BadGrid("visible"));
     }
     state.world = world;
+    state.stands = crate::base::stands::Stands::of(state.reads());
     state.player = entity(save.player)?;
     state.timers = Timers {
         queue,

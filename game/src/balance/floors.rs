@@ -1166,7 +1166,7 @@ mod tests {
             state.map.set(x, 4, Tile::Floor);
         }
         let player = state.player();
-        state.give(player, Position { x: 6, y: 4 });
+        state.stand(player, (6, 4));
         for &(x, y) in foes {
             state
                 .spawn(crate::spawn::Spawn::blueprint("Goblin").at(x, y))
@@ -1354,7 +1354,7 @@ mod tests {
         let mut state = room_and_corridor(&[]);
         state.map.set(3, 4, Tile::Boulder);
         let player = state.player();
-        state.give(player, Position { x: 5, y: 4 });
+        state.stand(player, (5, 4));
         let archer = state
             .spawn(crate::spawn::Spawn::blueprint("GoblinArcher").at(1, 4))
             .unwrap();

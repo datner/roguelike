@@ -53,7 +53,7 @@ fn a_goblin_that_loses_sight_goes_where_it_last_saw_you_then_forgets() {
             dir: Dir::W
         })
     );
-    state.give(goblin, Position { x: 1, y: 1 });
+    state.stand(goblin, (1, 1));
     assert_eq!(
         notice(&state, goblin),
         Some(Command::Notice {
@@ -143,7 +143,7 @@ fn a_roamer_patrols_to_the_far_end_and_back() {
     state.run(Command::SetRoute { actor: scout, to });
     assert_eq!(route(&state, scout), None, "on its way");
     assert!(matches!(decide(&state, scout), Command::Move(..)));
-    state.give(scout, Position { x: to.0, y: to.1 });
+    state.stand(scout, to);
     let Some(Command::SetRoute { to: back, .. }) = route(&state, scout) else {
         panic!("it turns around");
     };
@@ -171,7 +171,7 @@ fn in_tall_grass_you_are_seen_only_from_the_next_tile() {
     see_everything(&mut state);
     state.map.set(1, 1, Tile::Grass);
     assert_eq!(nearest_enemy(&state, goblin, Position { x: 3, y: 1 }), None);
-    state.give(goblin, Position { x: 2, y: 1 });
+    state.stand(goblin, (2, 1));
     assert!(nearest_enemy(&state, goblin, Position { x: 2, y: 1 }).is_some());
 }
 
@@ -198,7 +198,7 @@ fn a_goblin_in_grass_is_not_drawn_beyond_the_next_tile() {
 
 fn thing_moves(state: &mut GameState, to: (i32, i32)) {
     let player = state.player();
-    state.give(player, Position { x: to.0, y: to.1 });
+    state.stand(player, to);
     state.run(Command::UpdateFov);
 }
 
@@ -287,7 +287,7 @@ fn an_archer_in_the_open_steps_behind_a_boulder_then_draws() {
     assert_eq!(kind_of(&state, archer), IntentKind::TakingCover);
     let to = step_of(&state, archer).expect("it steps");
     assert!(crate::ranged::in_cover(&state, player, to));
-    state.give(archer, Position { x: to.0, y: to.1 });
+    state.stand(archer, to);
     assert_eq!(
         decide(&state, archer),
         Command::from(crate::verbs::Draw(archer))
@@ -709,7 +709,7 @@ fn one_that_sees_you_closes_in_or_strikes_when_adjacent() {
     let closing = intent(&state, goblin).unwrap();
     assert_eq!(closing.kind, IntentKind::Closing);
     assert!(closing.tiles.is_empty(), "a move marks nothing");
-    state.give(goblin, Position { x: 2, y: 1 });
+    state.stand(goblin, (2, 1));
     let bump = intent(&state, goblin).unwrap();
     assert_eq!(bump.kind, IntentKind::Strikes);
     assert_eq!(bump.target, Some(Subject::you()));
@@ -876,7 +876,7 @@ fn intents_list_the_hostiles_in_view_nearest_first_and_no_summons() {
 
 fn put_player(state: &mut GameState, at: (i32, i32)) {
     let player = state.player();
-    state.give(player, Position { x: at.0, y: at.1 });
+    state.stand(player, at);
     see_everything(state);
 }
 
@@ -1280,7 +1280,7 @@ fn a_fleer_runs_to_its_kin_and_on_arrival_the_kin_hunt_the_quarry() {
 fn a_dozer_the_alarm_wakes_is_handed_the_quarry() {
     let mut state = data_state();
     let goblin = far_shaken_goblin(&mut state);
-    state.give(goblin, Position { x: 12, y: 10 });
+    state.stand(goblin, (12, 10));
     let sleeper = at_data(&mut state, "Goblin", (14, 10));
     state.give(sleeper, Dozing);
     state.give(
@@ -1299,7 +1299,7 @@ fn a_dozer_the_alarm_wakes_is_handed_the_quarry() {
 fn a_dead_a_fleeing_and_a_hunting_ally_are_not_handed_the_quarry() {
     let mut state = data_state();
     let goblin = far_shaken_goblin(&mut state);
-    state.give(goblin, Position { x: 12, y: 10 });
+    state.stand(goblin, (12, 10));
     let dead = at_data(&mut state, "Goblin", (13, 10));
     state.give(dead, Dead);
     let fleer = at_data(&mut state, "Goblin", (14, 10));
@@ -1485,7 +1485,8 @@ fn a_fleer_runs_through_an_open_door_but_not_a_closed_one_without_hands() {
 fn a_goblin_about_to_open_a_door_says_so() {
     let mut state = bare_state();
     wall_with_a_door(&mut state);
-    state.give(state.player(), Position { x: 9, y: 5 });
+    let player = state.player();
+    state.stand(player, (9, 5));
     let goblin = handed(&mut state, (11, 5));
     see_everything(&mut state);
     assert_eq!(kind_of(&state, goblin), IntentKind::OpensDoor);
@@ -1498,7 +1499,8 @@ fn a_goblin_about_to_open_a_door_says_so() {
 fn doorway() -> (GameState, Entity) {
     let mut state = data_state();
     wall_with_a_door(&mut state);
-    state.give(state.player(), Position { x: 9, y: 5 });
+    let player = state.player();
+    state.stand(player, (9, 5));
     let goblin = at_data(&mut state, "Goblin", (11, 5));
     crate::testkit::hide(&mut state, (11, 5));
     (state, goblin)
@@ -1602,7 +1604,7 @@ fn a_holder_stops_chasing_at_its_radius_and_walks_home() {
     assert!(state.part::<Quarry>(goblin).is_some());
     // The chase has led it to the edge of its ground and the player stands
     // beyond: the foe is absent and the memory of it goes.
-    state.give(goblin, Position { x: 7, y: 1 });
+    state.stand(goblin, (7, 1));
     thing_moves(&mut state, (9, 1));
     see_everything(&mut state);
     assert_eq!(
@@ -1622,7 +1624,7 @@ fn a_holder_stops_chasing_at_its_radius_and_walks_home() {
         })
     );
     // Home at last, it waits.
-    state.give(goblin, Position { x: 5, y: 1 });
+    state.stand(goblin, (5, 1));
     assert_eq!(
         decide(&state, goblin),
         Command::from(Wait { actor: goblin })
@@ -1662,7 +1664,7 @@ fn eyes_of(state: &GameState, who: Entity) -> crate::entity::Eyes {
 }
 
 fn put(state: &mut GameState, who: Entity, x: i32) {
-    state.give(who, Position { x, y: 1 });
+    state.stand(who, (x, 1));
     fov::update(state);
 }
 

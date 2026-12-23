@@ -108,7 +108,8 @@ mod tests {
             .find(|(_, d)| *d == "Caves")
             .unwrap()
             .0;
-        state.give(state.player(), Position { x, y });
+        let player = state.player();
+        state.stand(player, (x, y));
     }
 
     /// A character on the first way-landing of the Caves, carrying one hold.

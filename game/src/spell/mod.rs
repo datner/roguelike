@@ -75,7 +75,7 @@ pub(crate) use effect::detonate;
 pub(crate) use effect::{blast_cover, blast_of, detonate_resolve, shatter_resolve};
 #[expect(unused_imports, reason = "kept at its crate::spell path")]
 pub(crate) use footprint::Footprint;
-pub(crate) use footprint::{Cover, caught, cover, cover_bp, footprint, is_missile, occupied};
+pub(crate) use footprint::{Cover, caught, cover, cover_bp, footprint, is_missile};
 pub(crate) use handlers::register;
 pub(crate) use ready::{Ready, check_cast, check_target, inspect_cast, name, ready_cast};
 #[cfg(test)]

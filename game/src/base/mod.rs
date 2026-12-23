@@ -66,6 +66,7 @@ pub mod spark;
 pub use game_core::base::spawn;
 pub use game_core::base::spawning;
 pub use game_core::base::spell;
+pub use game_core::base::stands;
 pub use game_core::base::state;
 pub use game_core::base::strike;
 pub(crate) mod style;

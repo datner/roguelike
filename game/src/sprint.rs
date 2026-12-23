@@ -112,7 +112,6 @@ pub(crate) fn decide(state: &GameState, actor: Entity) -> Option<Command> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::base::resolve::Mutate;
     use crate::command::Move;
     use crate::entity::{Energy, Pool};
     use crate::input::{Dir, PlayerAction};
@@ -233,7 +232,7 @@ mod tests {
         );
         state.run(Command::from(crate::verbs::Sprint(wolf)));
         assert_eq!(decide(&state, wolf), None, "still far");
-        *state.parts::<&mut Position>(wolf).unwrap() = Position { x: 3, y: 1 };
+        state.stand(wolf, (3, 1));
         assert_eq!(
             decide(&state, wolf),
             Some(Command::from(crate::verbs::Sprint(wolf))),

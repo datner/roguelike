@@ -273,7 +273,6 @@ pub(crate) fn register(registry: &mut EventRegistry) {
 mod tests {
     use super::*;
     use crate::ai;
-    use crate::base::resolve::Mutate;
     use crate::combat;
     use crate::command::DamageCause;
     use crate::command::{Attack, Wait};
@@ -376,7 +375,7 @@ mod tests {
         assert!(stir(&state, goblin).is_some());
         state.map.set(1, 1, Tile::Grass);
         assert_eq!(stir(&state, goblin), None);
-        *state.parts::<&mut Position>(goblin).unwrap() = Position { x: 2, y: 1 };
+        state.stand(goblin, (2, 1));
         assert!(
             stir(&state, goblin).is_some(),
             "beside you, grass hides nothing"

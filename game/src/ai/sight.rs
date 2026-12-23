@@ -1,11 +1,9 @@
 use hecs::Entity;
 
-use super::chebyshev;
-use crate::entity::{Dead, Health, Position, SpawnSeq};
+use crate::entity::{Position, SpawnSeq};
 use crate::fov;
 use crate::map::Tile;
 use crate::ranged::line;
-use crate::side;
 use crate::state::GameState;
 
 /// Where the nearest living enemy `actor` perceives stands.
@@ -14,19 +12,17 @@ pub(super) fn nearest_enemy(
     actor: Entity,
     me: Position,
 ) -> Option<(Entity, Position)> {
-    let candidates: Vec<(Entity, Position, SpawnSeq)> = state
-        .select::<(Entity, &Position, &SpawnSeq)>()
-        .with::<&Health>()
-        .without::<&Dead>()
-        .iter()
-        .filter(|&(other, _, _)| other != actor && side::enemies(state.reads(), actor, other))
-        .map(|(other, pos, seq)| (other, *pos, *seq))
-        .collect();
-    candidates
-        .into_iter()
-        .filter(|&(other, at, _)| perceives(&state.sight(), actor, me, other, at))
-        .min_by_key(|&(_, at, seq)| (chebyshev(me, at), seq))
-        .map(|(other, at, _)| (other, at))
+    let sight = state.sight();
+    let here = state.at((me.x, me.y));
+    // The first ring with a perceived enemy: no creature's eyes reach past `FAR`. Two on one ring
+    // are the same distance apart, so the lower `SpawnSeq` wins, as it did sorted over the world.
+    (1..=crate::fov::FAR).find_map(|r| {
+        here.ring(r)
+            .filter_map(|tile| tile.enemy_of(actor).map(|enemy| (enemy, tile.pos())))
+            .map(|(enemy, (x, y))| (enemy, Position { x, y }))
+            .filter(|&(enemy, at)| perceives(&sight, actor, me, enemy, at))
+            .min_by_key(|&(enemy, _)| state.part::<SpawnSeq>(enemy).map(|seq| *seq))
+    })
 }
 
 /// Whether `actor`, standing at `me`, perceives `other` at `at`: sight is line

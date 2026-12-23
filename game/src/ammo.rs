@@ -199,7 +199,7 @@ pub(crate) fn gather(state: &mut GameState, actor: Entity) {
         let Some(quiver) = quiver_with_room(state.reads(), actor, arrow) else {
             continue;
         };
-        state.forget::<Position>(arrow);
+        crate::command::lift(state, arrow);
         state.stow(quiver, arrow);
         gathered += 1;
     }

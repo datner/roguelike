@@ -11,9 +11,11 @@ use hecs::{Component, DynamicBundle, Entity, Query};
 use crate::base::action::ActionId;
 use crate::base::blueprint::BlueprintError;
 use crate::base::command::Command;
+use crate::base::entity::Position;
 use crate::base::fx::Fx;
 use crate::base::skill_book::SkillBook;
 use crate::base::spawn::Spawn;
+use crate::base::stands::Stands;
 use crate::base::state::{GameState, Kept, Memory, MessageLog, Reads};
 use crate::base::time::{Tick, Timer};
 use crate::base::view;
@@ -50,6 +52,23 @@ pub trait Mutate {
     fn unstow(&mut self, owner: Entity, item: Entity);
     fn put_on(&mut self, owner: Entity, item: Entity, part: u32);
     fn take_off(&mut self, owner: Entity, item: Entity);
+    /// Puts `entity` on tile `to`, whether or not it stood anywhere: the arrival half of the
+    /// `Position` owner (`relocate` is the move). `Stands` is told in the same breath.
+    fn place(&mut self, entity: Entity, to: (i32, i32))
+    where
+        Self: Sized,
+    {
+        self.give(entity, Position { x: to.0, y: to.1 });
+        self.beside().stands.put(entity, to);
+    }
+    /// Takes `entity` off the ground (picked up, spent, stashed): it stands nowhere after.
+    fn lift(&mut self, entity: Entity)
+    where
+        Self: Sized,
+    {
+        self.forget::<Position>(entity);
+        self.beside().stands.leave(entity);
+    }
     /// Despawns `entity` with everything it holds, attached and carried, all the way down.
     fn drop_with_holdings(&mut self, entity: Entity)
     where
@@ -64,6 +83,7 @@ pub trait Mutate {
 /// `player`, `blueprints`, `next_spawn_seq`, `seed`, `events`, `turn` and `reaping`: the kernel's.
 pub struct Beside<'a> {
     pub map: &'a mut Map,
+    pub stands: &'a mut Stands,
     pub log: &'a mut MessageLog,
     pub fx: &'a mut Vec<Fx>,
     pub rngs: &'a mut Rngs,
@@ -88,6 +108,7 @@ impl GameState {
     fn beside(&mut self) -> Beside<'_> {
         Beside {
             map: &mut self.map,
+            stands: &mut self.stands,
             log: &mut self.log,
             fx: &mut self.fx,
             rngs: &mut self.rngs,

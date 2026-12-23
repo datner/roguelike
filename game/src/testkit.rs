@@ -318,7 +318,7 @@ pub(crate) fn to_stairs_up(state: &mut GameState) {
         .find(|&(x, y)| state.map.get(x, y) == Some(&crate::map::Tile::StairsUp));
     if let Some((x, y)) = at {
         let player = state.player();
-        state.give(player, crate::entity::Position { x, y });
+        state.stand(player, (x, y));
     }
 }
 

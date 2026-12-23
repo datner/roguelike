@@ -51,6 +51,8 @@ base/skill_book.rs
 base/spawn.rs
 base/spawning.rs
 base/spell.rs
+base/stands.rs
+base/state/here.rs
 base/state/log.rs
 base/state/mod.rs
 base/state/mutation.rs

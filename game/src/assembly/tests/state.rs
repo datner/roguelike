@@ -388,7 +388,7 @@ fn item_memory_is_only_updated_by_seeing_the_tile() {
     }
     // Moved out of view: the old spot is still remembered, the new one
     // unknown.
-    state.give(knife, Position { x: 2, y: 2 });
+    state.stand(knife, (2, 2));
     crate::time::take_turn(&mut state, PlayerAction::Wait);
     let view = render_view(&state, 40, 20);
     assert_eq!(view.get(2, 1).map(|cell| cell.glyph), Some('/'));

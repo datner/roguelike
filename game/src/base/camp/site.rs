@@ -389,7 +389,8 @@ pub(crate) mod tests {
             .and_then(|camp| camp.entrances.iter().find(|(_, d)| d == dungeon))
             .map(|(at, _)| *at)
             .expect("the camp has that entrance");
-        state.give(state.player(), crate::base::entity::Position { x, y });
+        let player = state.player();
+        state.stand(player, (x, y));
         state
     }
 

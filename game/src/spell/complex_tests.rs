@@ -100,7 +100,7 @@ fn a_delayed_spell_leaves_a_rune_that_bursts_on_who_is_there_then() {
     let rune = rune(&state);
     assert_eq!(ranged::position(&state, rune), Some((5, 1)));
 
-    state.give(early, Position { x: 9, y: 9 });
+    state.stand(early, (9, 9));
     let late = creature(&mut state, (6, 1), true);
     state.now = state.now.after(300);
     state.run(Command::from(crate::verbs::ExpireEffect(rune)));

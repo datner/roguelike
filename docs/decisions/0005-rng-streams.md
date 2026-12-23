@@ -18,6 +18,7 @@ ADR 0003 routed all randomness through a single `GameState.rng`.
 - [decision] Each stream is a PCG stream seeded with the same seed and a different stream id per subsystem. Stream ids are named constants in `game/src/rng.rs`, the only place they're defined.
 - [decision] A subsystem draws only from its own stream. A new subsystem that needs randomness gets a new stream id and a new `Rngs` field. It doesn't borrow another subsystem's stream.
 - [decision] Everything else from 0003 stands: `game/clippy.toml` disallows `rand::rng`, `rand::random`, clock reads, and `HashMap`/`HashSet` in `game`; the fresh-seed function in `game/src/map.rs` is the single annotated exception.
+- [decision] A second, narrower exception: `Stands` (`game-core/src/base/stands.rs`) keeps `HashMap`s, because the ban is about iteration order and `Stands` never iterates one. Both tables are private and no method returns an iterator over them; a tile's things come out of a `Vec`. The exception is an `#[expect(clippy::disallowed_types)]` with that reason, at the one type alias.
 
 ## Guarantees
 - Same seed + same inputs ⇒ same state (map, spawns, combat rolls, log).

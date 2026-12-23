@@ -845,9 +845,7 @@ fn wielder(shape: Option<Strikes>) -> GameState {
     let mut state = bare_state();
     let player = state.player();
     sure_hits(&mut state, player);
-    if let Ok(mut pos) = state.world().get::<&mut Position>(player) {
-        (pos.x, pos.y) = (5, 5);
-    }
+    state.stand(player, (5, 5));
     let mut blade = thing("blade")
         .item()
         .weapon(3, 3, crate::entity::Stat::Strength);
@@ -923,9 +921,7 @@ fn through_spares_allies_and_summons_behind() {
 fn a_wall_behind_stops_through() {
     let mut state = wielder(Some(Strikes::Through));
     let player = state.player();
-    if let Ok(mut pos) = state.world().get::<&mut Position>(player) {
-        (pos.x, pos.y) = (2, 1);
-    }
+    state.stand(player, (2, 1));
     let front = foe(&mut state, (1, 1));
     // A creature inside the wall is out of reach.
     let inside = foe(&mut state, (0, 1));
@@ -1014,9 +1010,7 @@ fn back_moves_only_on_a_full_hit() {
         if let Ok(mut health) = state.world().get::<&mut Health>(target) {
             health.current = 1000;
         }
-        if let Ok(mut pos) = state.world().get::<&mut Position>(target) {
-            (pos.x, pos.y) = (6, 5);
-        }
+        state.stand(target, (6, 5));
         bump(&mut state, Dir::E);
         let lost = 1000 - state.part::<Health>(target).unwrap().current;
         let moved = at(&state, target) != Some((6, 5));
@@ -1046,9 +1040,7 @@ fn back_does_not_shove_the_dead() {
 fn back_stops_at_a_wall() {
     let mut state = wielder(Some(Strikes::Back(1)));
     let player = state.player();
-    if let Ok(mut pos) = state.world().get::<&mut Position>(player) {
-        (pos.x, pos.y) = (2, 1);
-    }
+    state.stand(player, (2, 1));
     let target = foe(&mut state, (1, 1));
     bump(&mut state, Dir::W);
     assert!(hurt(&state, target));
@@ -1076,9 +1068,7 @@ fn back_into_a_chasm_drops_the_target() {
 fn a_hostile_wielder_gets_the_shape() {
     let mut state = bare_state();
     let player = state.player();
-    if let Ok(mut pos) = state.world().get::<&mut Position>(player) {
-        (pos.x, pos.y) = (5, 5);
-    }
+    state.stand(player, (5, 5));
     let goblin = thing("goblin")
         .at(7, 5)
         .health(10)

@@ -262,7 +262,7 @@ fn what_a_blow_did_is_an_effect_where_the_player_sees() {
     let mut state = bare_state();
     let (dummy, _) = armored_dummy(&mut state, 2);
     // Out of reach, near enough to see: the blows here are announced, not struck.
-    state.give(dummy, crate::entity::Position { x: 5, y: 5 });
+    state.stand(dummy, (5, 5));
     state.memory.visible.set(5, 5, true);
     state.run(
         Damage {

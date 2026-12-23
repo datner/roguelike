@@ -56,7 +56,7 @@ fn a_strike_that_lands_pushes_its_damage() {
 fn wielding(reach: Option<i32>, apart: i32) -> (GameState, Entity) {
     let mut state = bare_state();
     let player = state.player();
-    state.give(player, crate::entity::Position { x: 1, y: 1 });
+    state.stand(player, (1, 1));
     let weapon = thing("pole")
         .item()
         .weapon(4, 4, crate::entity::Stat::Strength)

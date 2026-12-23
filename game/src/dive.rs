@@ -724,7 +724,7 @@ fn stash(state: &mut GameState) {
         .map(|(item, &at, _)| (item, at))
         .collect();
     for (item, at) in left {
-        state.forget::<Position>(item);
+        crate::command::lift(state, item);
         state.give(item, Stashed(at));
     }
 }
@@ -738,7 +738,7 @@ fn unstash(state: &mut GameState) {
         .collect();
     for (item, Stashed(at)) in stashed {
         state.forget::<Stashed>(item);
-        state.give(item, at);
+        crate::command::place(state, item, (at.x, at.y));
     }
 }
 
@@ -959,7 +959,6 @@ pub(crate) fn start(world_seed: u64, camp: &Camp, layout: &CampLayout) -> Floor 
 mod tests {
     use super::*;
     use crate::base::fixture::player_position;
-    use crate::base::resolve::Mutate;
     use crate::command::Command;
     use crate::entity::Timed;
     use crate::input::PlayerAction;
@@ -973,10 +972,7 @@ mod tests {
         let mut state = crate::start::new(seed, test_blueprints()).unwrap();
         let stairs = stairs_down(&state);
         let player = state.player();
-        *state.parts::<&mut Position>(player).unwrap() = Position {
-            x: stairs.0,
-            y: stairs.1,
-        };
+        state.stand(player, stairs);
         state
     }
 
@@ -1738,10 +1734,7 @@ mod tests {
         // The dive keeps its phase all the way down.
         let stairs = stairs_down(&embers);
         let player = embers.player();
-        *embers.parts::<&mut Position>(player).unwrap() = Position {
-            x: stairs.0,
-            y: stairs.1,
-        };
+        embers.stand(player, stairs);
         take_turn(&mut embers, PlayerAction::Descend);
         assert!(matches!(&embers.place, Place::Floor { phase, floor: 2, .. } if phase == "Embers"));
     }

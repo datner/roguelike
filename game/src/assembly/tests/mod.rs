@@ -12,6 +12,7 @@ mod reasons;
 mod save;
 mod side;
 pub(crate) mod skill_book;
+mod stands;
 mod state;
 mod state_mutation;
 mod tiles;

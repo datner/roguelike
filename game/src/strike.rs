@@ -16,12 +16,10 @@ use crate::damage::Damage;
 use crate::effect::BASIS_POINTS;
 use crate::entity::{Position, Reaches};
 use crate::fx;
-use crate::map::Tile;
 use crate::means::{HurtBy, Means};
 use crate::reason::ReasonId;
 use crate::side;
 use crate::skill::{self, Launch, SkillId};
-use crate::spell;
 use crate::state::{GameState, Reads};
 
 /// Its means, reach, skills and what it is done with, from the world
@@ -116,7 +114,7 @@ fn clear_between(state: &GameState, from: Position, to: Position) -> bool {
     let step = (dx.signum(), dy.signum());
     (1..apart).all(|k| {
         let tile = (from.x + step.0 * k, from.y + step.1 * k);
-        Tile::is_open(state.map.get(tile.0, tile.1)) && !spell::occupied(state.reads(), tile)
+        state.at(tile).can_enter()
     })
 }
 

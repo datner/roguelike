@@ -8,7 +8,6 @@ pub(crate) mod tests {
     use crate::assembly::tests::zone::test_cave;
     use crate::base::blueprint::BlueprintError;
     use crate::base::blueprints::Blueprints;
-    use crate::base::resolve::Mutate;
     use crate::input::Dir;
     use crate::map::Tile;
     use crate::testkit::Kit;
@@ -405,14 +404,13 @@ pub(crate) mod tests {
 
     /// The first floor of the caves in `phase`, from camp, by its stairs.
     fn caves_in(phase: &str) -> crate::base::state::GameState {
-        use crate::base::entity::Position;
         let data = crate::testkit::blueprints();
         let mut state = crate::start::new(5, data).unwrap();
         state.phase = phase.into();
         let camp = crate::base::camp::camp(&state.blueprints).unwrap();
         let (x, y) = camp.entrances.iter().find(|(_, d)| d == "Caves").unwrap().0;
         let player = state.player();
-        *state.parts::<&mut Position>(player).unwrap() = Position { x, y };
+        state.stand(player, (x, y));
         state.run(crate::base::command::Command::from(
             crate::base::verbs::Descend(player),
         ));
@@ -870,7 +868,7 @@ pub(crate) mod tests {
                             crate::holding::drop_with_holdings(&mut state, e);
                         }
                         let (x, y) = built.arrival;
-                        *state.parts::<&mut Position>(player).unwrap() = Position { x, y };
+                        state.stand(player, (x, y));
                         state.map = built.map;
                         *state.vaults_mut() = built.vaults;
                         *state.halls_mut() = built.halls;

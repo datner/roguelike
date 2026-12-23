@@ -1177,7 +1177,7 @@ mod openings {
         for _ in 0..500 {
             // A hit may shove it out of reach (a strike beyond reach is
             // refused): stand it beside the player again.
-            state.give(dummy, crate::entity::Position { x: 2, y: 1 });
+            state.stand(dummy, (2, 1));
             state.run(
                 Attack {
                     attacker: player,

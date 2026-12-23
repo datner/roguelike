@@ -409,7 +409,7 @@ mod tests {
     fn standoff(foes: &[(i32, i32)]) -> (GameState, Vec<Entity>) {
         let mut state = bare_state();
         let player = state.player();
-        state.give(player, Position { x: 5, y: 5 });
+        state.stand(player, (5, 5));
         let foes = foes
             .iter()
             .map(|&(x, y)| {
@@ -670,7 +670,7 @@ mod tests {
         let blueprints = crate::assembly::content::load(&crate::testkit::data()).unwrap();
         let mut state = crate::testkit::bare_state_with(blueprints);
         let player = state.player();
-        state.give(player, Position { x: 5, y: 5 });
+        state.stand(player, (5, 5));
         sure_hits(&mut state, player);
         let foe = thing("goblin")
             .health(100)
@@ -798,7 +798,7 @@ mod tests {
             (2, true, 7, false),
         ] {
             let (mut state, foe) = content_standoff();
-            state.give(foe, Position { x: from, y: 5 });
+            state.stand(foe, (from, 5));
             if spear {
                 thing("spear")
                     .item()

@@ -14,7 +14,7 @@ ADR 0002 and 0037 say when the world may change (a verb's Do or bookkeeping), no
 
 ## Decision
 - [decision] **A component with an invariant has one writing module.** `Health` is written only by `health.rs` (`take`, `heal`, `fill`, `refresh`); `Position` only by `command/movement.rs` (`relocate` for a move the effects stream shows, `place` for an arrival on a new floor); `Energy` only by `time.rs` (`spend_energy`, `advance_clock`), which already decides who acts next.
-- [decision] **An ast-grep rule per owned component enforces it.** `health-owner`, `position-owner` and `energy-owner` refuse a mutable borrow of their component outside its owner; tests, `testkit` and `testing` are exempt, since setting up a state is not play.
+- [decision] **An ast-grep rule per owned component enforces it.** `health-owner`, `position-owner` and `energy-owner` refuse a mutable borrow of their component outside its owner (`position-owner` also refuses `give`, `forget` and `parts` of `Position`, so `Stands` cannot drift from it); tests, `testkit` and `testing` are exempt, since setting up a state is not play.
 - [decision] **Other modules change a part through its own methods.** Crafting builds a new `Weapon`, `Projectile` or `Armor` from the part's methods (`shifted`, `plus`, `dealing`, `shifted_physical`) and gives it back, so the rule for a sane damage range lives with the part.
 - [why] One writer is enforced only where a careless write breaks something; a marker (`Dozing`, `Opportunist`) has nothing to protect, and wrapping it only adds ceremony.
 - [why] A lint and not private fields: components are plain data that saves and `view` read field by field, and hecs hands out `&mut` to any holder of the world; a rule says the same thing without touching every reader.

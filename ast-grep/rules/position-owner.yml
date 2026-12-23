@@ -1,12 +1,13 @@
 # One writer per component that carries an invariant (docs/decisions/0043): `assembly/movement.rs`
-# owns `Position` (`relocate` for a move the effects stream shows, `place` for an arrival), so
-# anything that comes to index where things are has one place to keep up to date. Building a
-# floor and tests may place things as they like.
+# owns `Position` (`relocate` for a move the effects stream shows, `place` for an arrival, `lift` for
+# a thing taken off the ground), so `Stands`, who stands where, has one place to keep up to date.
+# Spawning with a `Position` is `GameState::spawn`'s, which enters it. Tests and `testkit` stand
+# things with `GameState::stand`.
 id: position-owner
 language: rust
 severity: error
 message: Position is written only by game/src/assembly/movement.rs (ADR 0043)
-note: call `command::relocate` (a move) or `command::place` (an arrival)
+note: call `command::relocate` (a move), `command::place` (an arrival) or `command::lift` (off the ground)
 files: [game/src/**/*.rs]
 ignores:
   - game/src/assembly/movement.rs
@@ -14,8 +15,17 @@ ignores:
   - game/src/assembly/tests/**
   - game/src/**/*_tests.rs
   - game/src/testkit.rs
+  - game/src/testkit/**
   - game/src/testing.rs
 rule:
-  pattern: $W.get::<&mut $T>($E)
-  has: { stopBy: end, regex: ^(crate::entity::)?Position$ }
+  any:
+    - pattern: $W.get::<&mut $T>($E)
+      has: { stopBy: end, regex: ^(crate::(base::)?entity::)?Position$ }
+    - pattern: $S.parts::<&mut $T>($E)
+      has: { stopBy: end, regex: ^(crate::(base::)?entity::)?Position$ }
+    - pattern: $S.forget::<$T>($E)
+      has: { stopBy: end, regex: ^(crate::(base::)?entity::)?Position$ }
+    - pattern: $S.give($E, Position { $$$F })
+    - pattern: $S.give($E, crate::entity::Position { $$$F })
+    - pattern: $S.give($E, crate::base::entity::Position { $$$F })
   not: { inside: { kind: mod_item, has: { field: name, regex: ^tests$ }, stopBy: end } }

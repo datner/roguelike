@@ -2,7 +2,6 @@ use hecs::Entity;
 
 use crate::base::map::Tile;
 use crate::base::ranged;
-use crate::base::spell;
 use crate::base::state::GameState;
 
 /// How a shove ends.
@@ -48,7 +47,7 @@ pub(crate) fn shove_landing(
                 ends: Ends::Drop(drop),
             });
         }
-        if step == (0, 0) || !Tile::is_open(tile) || spell::occupied(state.reads(), next) {
+        if step == (0, 0) || !Tile::is_open(tile) || state.at(next).occupied() {
             return Some(Landing {
                 at,
                 ends: Ends::Stopped,
