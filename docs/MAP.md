@@ -96,6 +96,7 @@ Layer 1: the base systems over game-core (docs/plans/base-lift.md)
 - [module] `game-base/src/health.rs` (~200) — Health that grows (docs/plans/sturdiness.md): max health is the blueprint's base plus what Toughness adds, and Toughness grows by being hurt in a fight. One place pays the skill off, as ADR 0017 asks. Sturdiness stays a composite: armor, resistances and avoidance are their own layers, grown elsewhere.
 - [module] `game-base/src/lib.rs` (~100) — The base systems: body, space and words over `game-core` (docs/plans/base-lift.md).
 - [module] `game-base/src/phase.rs` (~600) — Phases (`docs/gdd.md`, docs/plans/dives.md): the world turns through phases, and at camp you choose which one to wait for. A dive is fixed to the phase it began in; a dungeon's spawn entries may belong to some phases only. Listed in `data/phases.ron`; the first is where the world starts.
+- [module] `game-base/src/surface.rs` (~300) — The still look of floor, wall and chasm (docs/plans/terrain-look.md): which glyph and how bright a tile draws, as a function of the map and the tile's position. A hash of the position and a salt gives the variety, so the same floor always looks the same and no stream is drawn from.
 
 ## game
 
@@ -245,7 +246,7 @@ Layer 9: the systems, over game-core (docs/plans/core-lift.md)
 - [module] `game/src/strike.rs` (~300) — The `Strike` verb: one attack at one creature (ADR 0037). Its Consider is where parts shape the odds (`combat::Odds`), its Do rolls how it lands and the crit, pays the opening and pushes `Damage`, and its Done is where parts answer how it landed (a riposte on a perfect dodge). A bump, and a technique's blow, run one each through `combat::blow`.
 - [module] `game/src/strike/tests.rs` (~200) — (no module doc).
 - [module] `game/src/style.rs` (~1000) — Styles' rules (ADR 0019): the reactions a followed style sets off in a fight, the holding of a line, and the skills panel's view. The data, and the checks that read only it and what is in hand, are in `base::style`.
-- [module] `game/src/surface.rs` (~300) — The still look of floor, wall and chasm (docs/plans/terrain-look.md): which glyph and how bright a tile draws, as a function of the map and the tile's position. A hash of the position and a salt gives the variety, so the same floor always looks the same and no stream is drawn from.
+- [module] `game/src/surface.rs` (~100) — The still look of floor, wall and chasm lives in `game-base` (docs/plans/base-lift.md); `of_place` reads camp's walls for where the player is, so it stays here beside the re-export.
 - [module] `game/src/technique/aim.rs` (~300) — (no module doc).
 - [module] `game/src/technique/mod.rs` (~100) — Techniques' rules (ADR 0024): readying, aiming and performing one against the fight's rules (`combat`, `ranged`, `spell`). The data, and the reads that need only it, are in `base::technique`, re-exported here so every caller names `crate::technique::…` (docs/plans/game-split.md, 11j).
 - [module] `game/src/technique/perform.rs` (~400) — `Perform`'s verb and its Do: paying, dashing, striking and winding up, against `combat`'s blow and `ranged`'s launch.

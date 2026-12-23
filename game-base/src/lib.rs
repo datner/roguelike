@@ -3,6 +3,7 @@
 pub mod dungeon;
 pub mod health;
 pub mod phase;
+pub mod surface;
 
 pub use game_core::*;
 

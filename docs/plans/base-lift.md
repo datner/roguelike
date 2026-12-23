@@ -3,7 +3,7 @@ permalink: roguelike/plans/base-lift
 title: base-lift
 type: plan
 status: open
-open_slices: 6
+open_slices: 5
 ---
 
 # Plan: base-lift
@@ -78,7 +78,7 @@ Writes: `game-base/src/health.rs`, `game-base/src/lib.rs`, `game/src/health.rs`,
 
 Done when: `cargo test -p game-base` and `cargo test -p game` pass; `scripts/check.sh --changed` is green; `## Measured` says what moved; committed.
 
-### 4. Lift surface — open (mechanical)
+### 4. Lift surface — done (mechanical)
 
 Needs: 2
 Task: T156
@@ -200,6 +200,12 @@ Slice 3:
 - Moved: `health` (non-test half) to `game-base/src/health.rs`. `game/src/health.rs` keeps a `pub use game_base::health::*` and its test module (it needs `testkit`, `start` and the assembled game).
 - Edge fixed (path): `skill::{level, train_resolve, BASE_XP}` became `crate::skill_book::…` (`game-base` has core's `skill` alone; `game`'s `skill` shim merges it with `skill_book`).
 - Visibility: `pub(crate)` became `pub` for what `game` calls (`Hardy`, `start`, `from_toughness`, `refresh`, `take`, `heal`, `fill`, `hurt`); `grown` and `Hurt` stay private.
+
+Slice 4:
+
+- Moved: `surface` (the still look: `Look`, `look`, their glyph helpers, and the 10 tests) to `game-base/src/surface.rs`; the tests use only `map` and moved with it. `game/src/surface.rs` keeps `pub use game_base::surface::*;` and `of_place`.
+- Edge fixed (misfiled, stays up): `of_place` reads camp's walls for where the player is, so it stays in `game/src/surface.rs`.
+- Visibility: `Look` and `look` became `pub` for `game`'s rendering; `Walls` stays core's `base::surface::Walls` and is re-exported by `game_base::surface`. `EVEN_SHADE` and the glyph helpers stay private.
 
 ## Out of scope
 
