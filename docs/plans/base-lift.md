@@ -3,7 +3,7 @@ permalink: roguelike/plans/base-lift
 title: base-lift
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: base-lift
@@ -138,7 +138,7 @@ Writes: `game-core/src/base/fx.rs`, `game/src/fx.rs`, `game-base/src/damage.rs`,
 
 Done when: `cargo test -p game-core`, `-p game-base` and `-p game` pass; `scripts/check.sh --changed` is green; `## Measured` says what moved; committed.
 
-### 8. Lift fov with light — open (development)
+### 8. Lift fov with light — done (development)
 
 Needs: 5
 Task: T160
@@ -226,6 +226,14 @@ Slice 7:
 - Moved (edge, to the kernel): `fx::weigh` and `fx::strike_resolve` to core's `base/fx.rs` (`strike_resolve` calls `base::ranged::distance`); `game`'s `fx` re-exports them. Their tests stay in `game`.
 - Edges fixed: `health::{take, hurt}` and `ledger::damage_resolve` resolve through `game-base` now; `Provoked` is `crate::base::provoked::Provoked`.
 - Visibility: `DamageRules` became `pub`.
+
+Slice 8:
+
+- Moved: `fov` (without its tests) and light-as-data (`Lit`, `Flicker`, `pool`, `Mix`, `Source`, `sources`, `lit_tiles`, `douse` and `DouseRules`) to `game-base/src/{fov,light}.rs`. `game/src/fov.rs` keeps `pub use game_base::fov::*;` and its tests (they need `testkit` and `assembly::tests::map`).
+- Moved (edge, misfiled): `laid::obscured` into `game-base`'s `fov`; callers in `game` reach it by `crate::fov::obscured`.
+- Stays up (edge, drawing): `render_layers`, `Layers`, `Flame`, `flames`, `Mounted`, `Creature`, `shade` and the test-only `lit_by` in `game/src/light.rs` beside `pub use game_base::light::*;`. Their tests stay there too.
+- Edge (path): `rules_with_act!` is `game_core::rules_with_act!`.
+- Visibility: `pub(crate)` became `pub` for what `game` calls (`pool`, `sources`, `Source`, `lit_tiles`, `douse`, and fov's `eyes`, `within`, `held`, `held_light`, `light_item`, `sight_radius`, `View`, `look`, `keep`, `update`, `hidden_in_grass`, `in_grass_beyond`).
 
 ## Out of scope
 

@@ -3,7 +3,9 @@
 pub mod area;
 pub mod damage;
 pub mod dungeon;
+pub mod fov;
 pub mod health;
+pub mod light;
 pub mod phase;
 pub mod surface;
 pub mod telling;

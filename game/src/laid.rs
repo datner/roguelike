@@ -4,8 +4,8 @@
 
 use hecs::Entity;
 
-use crate::entity::{Area, Hazard, Lasts, Lays, Obscures, Position, Shape};
-use crate::map::{Grid, Tile};
+use crate::entity::{Area, Hazard, Lasts, Lays, Shape};
+use crate::map::Tile;
 use crate::spawn::Spawn;
 use crate::state::GameState;
 
@@ -79,24 +79,6 @@ pub(crate) fn turns_left(state: &GameState, thing: Entity) -> Option<u64> {
     Some(ticks.div_ceil(crate::cost::TICKS_PER_TURN))
 }
 
-/// The tiles that block sight for now (an active `Obscures` thing on them);
-/// `None` when there are none, so a floor without smoke costs no grid.
-pub(crate) fn obscured(state: &GameState) -> Option<Grid<bool>> {
-    let mut grid: Option<Grid<bool>> = None;
-    for (pos, _, lasts) in state
-        .reads()
-        .select::<(&Position, &Obscures, Option<&Lasts>)>()
-        .iter()
-    {
-        if lasts.is_some_and(|lasts| !lasts.is_active(state.now)) {
-            continue;
-        }
-        grid.get_or_insert_with(|| Grid::new(state.map.width, state.map.height, false))
-            .set(pos.x, pos.y, true);
-    }
-    grid
-}
-
 /// A `Hazard` strikes whoever steps onto its tile, from where it lies
 /// (`Reach::Place`) and without a roll, as a spell does (`MeansId::SPELL`);
 /// with `opens`, the mover is left off balance. Only a step is heard here: a
@@ -153,6 +135,7 @@ pub(crate) fn register(registry: &mut crate::event::EventRegistry) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::entity::{Obscures, Position};
     use crate::testkit::Kit;
     use crate::testkit::bare_state;
     use crate::testkit::thing;
