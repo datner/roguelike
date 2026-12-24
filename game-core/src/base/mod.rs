@@ -21,6 +21,7 @@ pub mod entity;
 pub mod equipment;
 pub mod event;
 pub mod explore;
+pub mod fate;
 pub mod fixture;
 pub mod floor;
 pub mod fov;

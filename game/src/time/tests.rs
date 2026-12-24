@@ -163,7 +163,7 @@ fn a_dead_player_is_kept_but_never_scheduled() {
 
     state.run(Die { entity: player }.into());
 
-    assert!(state.game_over);
+    assert!(state.fate.over);
     assert!(state.entity(player).unwrap().satisfies::<&Dead>());
     assert_eq!(state.part::<Energy>(player).unwrap().0, 0);
     assert_eq!(next_ready(&state), None);

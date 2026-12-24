@@ -28,10 +28,12 @@ pub(crate) fn die(r: &mut Resolve<'_>, entity: Entity) {
     let state = r.state();
     let is_player = entity == state.player();
     if is_player {
-        let (killer, amount, ..) = state
+        let game_core::fate::Hurt {
+            by: killer, amount, ..
+        } = state
             .last_hurt()
             .clone()
-            .unwrap_or_else(|| ("something unseen".to_string(), 0, false, false));
+            .unwrap_or_else(game_core::fate::Hurt::unseen);
         let place = match crate::dive::place_view(state) {
             crate::dive::PlaceView::Camp { .. } => "camp".to_string(),
             crate::dive::PlaceView::Floor { dungeon, floor, .. } => {
@@ -60,12 +62,12 @@ pub(crate) fn die(r: &mut Resolve<'_>, entity: Entity) {
             facts: crate::telling::Facts::default(),
         };
         // `of_death` reads the death it completes.
-        *r.beside().death = Some(death);
+        r.beside().fate.death = Some(death);
         let facts = crate::telling::facts::of_death(
             r.state(),
             crate::combat::outnumbered(r.state(), r.state().player()),
         );
-        if let Some(death) = r.beside().death.as_mut() {
+        if let Some(death) = r.beside().fate.death.as_mut() {
             death.facts = facts;
         }
     }
@@ -83,7 +85,7 @@ pub(crate) fn die(r: &mut Resolve<'_>, entity: Entity) {
         r.push(Command::from(crate::verbs::Dismiss(summon)));
     }
     if is_player {
-        *r.beside().game_over = true;
+        r.beside().fate.over = true;
         r.give(entity, Dead);
         return;
     }

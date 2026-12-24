@@ -44,7 +44,7 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
 /// spent), or applied and the world run until the player is ready again.
 /// Whether it was taken.
 pub(crate) fn submit(state: &mut GameState, command: Command) -> bool {
-    if state.game_over || reject_input(state, &command) {
+    if state.fate.over || reject_input(state, &command) {
         return false;
     }
     let turn = state.fx().len();
@@ -74,7 +74,7 @@ pub fn advance(state: &mut GameState) {
 }
 
 pub(crate) fn step(state: &mut GameState) -> Step {
-    if state.game_over {
+    if state.fate.over {
         return Step::GameOver;
     }
     if let Some(timer) = state.timers.pop_due(state.now) {

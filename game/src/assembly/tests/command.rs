@@ -313,7 +313,7 @@ fn a_death_names_its_chain() {
         }
         .into(),
     );
-    assert!(state.game_over);
+    assert!(state.fate.over);
     let death = crate::view::death(&state).unwrap();
     assert_eq!(death.killer, "the goblin's blow");
     assert_eq!(death.amount, 3);
@@ -662,7 +662,7 @@ fn the_player_dies_once_and_is_kept() {
             .push_back(Die { entity: player }.into());
     }
     apply_commands(&mut state);
-    assert!(state.game_over);
+    assert!(state.fate.over);
     assert!(
         state
             .world()

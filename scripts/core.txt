@@ -72,4 +72,5 @@ base/telling/record.rs
 base/style_def.rs
 base/view.rs
 base/explore.rs
+base/fate.rs
 base/fixture.rs

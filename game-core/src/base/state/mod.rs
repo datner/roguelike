@@ -154,22 +154,8 @@ pub struct GameState {
     pub now: Tick,
     #[serde(skip)]
     pub timers: Timers,
-    /// Set when the player dies; the scheduler stops and input is ignored.
-    pub game_over: bool,
-    /// What last hurt the player, as it reads ("the goblin's blow"), and by
-    /// how much: what a death names (docs/plans/legibility.md). The third is whether it was a fall, the fourth whether it was a bleed. Not saved.
-    #[serde(skip)]
-    pub(crate) last_hurt: Option<(String, i32, bool, bool)>,
-    /// Whether a turn of rest (`rest::rest_step`) is being taken, and the turn
-    /// the last one ended: what a death says of rest (`DeathView`). Not saved.
-    #[serde(skip)]
-    pub(crate) resting: bool,
-    #[serde(skip)]
-    pub(crate) last_rest: Option<u64>,
-    /// How the player died, once they have. Not saved: a dead character's
-    /// save is gone.
-    #[serde(skip)]
-    pub(crate) death: Option<view::DeathView>,
+    /// How the player's life is ending (`Fate`): over, what hurt them, rest, the death.
+    pub fate: crate::base::fate::Fate,
     /// What the player sees now and remembers of this floor.
     pub memory: Memory,
     /// Who stands where, both ways: derived from `Position`, rebuilt on load, never saved.
@@ -239,24 +225,24 @@ impl GameState {
         &self.kept
     }
 
-    /// What last hurt the player: what, how much, whether a fall, whether a bleed.
-    pub fn last_hurt(&self) -> &Option<(String, i32, bool, bool)> {
-        &self.last_hurt
+    /// What last hurt the player.
+    pub fn last_hurt(&self) -> &Option<crate::base::fate::Hurt> {
+        &self.fate.hurt
     }
 
     /// Whether a turn of rest is being taken.
     pub fn resting(&self) -> bool {
-        self.resting
+        self.fate.resting
     }
 
     /// The turn the last rest ended.
     pub fn last_rest(&self) -> Option<u64> {
-        self.last_rest
+        self.fate.last_rest
     }
 
     /// How the player died, once they have.
     pub fn death(&self) -> &Option<view::DeathView> {
-        &self.death
+        &self.fate.death
     }
 
     /// The vaults stamped on this floor.
@@ -323,11 +309,11 @@ impl GameState {
     }
     /// Whether a turn of rest is being taken, for a test to set.
     pub fn resting_mut(&mut self) -> &mut bool {
-        &mut self.resting
+        &mut self.fate.resting
     }
     /// The turn the last rest ended, for a test to set.
     pub fn last_rest_mut(&mut self) -> &mut Option<u64> {
-        &mut self.last_rest
+        &mut self.fate.last_rest
     }
     /// The vaults on this floor, for a test to set.
     pub fn vaults_mut(&mut self) -> &mut Vec<crate::base::floor::Placed> {
@@ -428,11 +414,7 @@ impl GameState {
             seed,
             now: Tick::default(),
             timers: Timers::default(),
-            game_over: false,
-            last_hurt: None,
-            resting: false,
-            last_rest: None,
-            death: None,
+            fate: crate::base::fate::Fate::default(),
             next_spawn_seq: 0,
             explore_items: ExploreItems::default(),
             explore_slivers: false,

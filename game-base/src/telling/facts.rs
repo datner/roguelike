@@ -96,10 +96,15 @@ pub fn of_death(state: &GameState, outnumbered: u32) -> Facts {
     let killer_health = killer
         .and_then(|seq| super::ledger::find(state.reads(), seq))
         .and_then(|entity| state.part::<Health>(entity).map(|health| *health));
-    let (by, amount, fall, bled) = state
+    let hurt = state
         .last_hurt()
         .clone()
-        .unwrap_or_else(|| ("something unseen".to_string(), 0, false, false));
+        .unwrap_or_else(crate::fate::Hurt::unseen);
+    let (fall, bled) = (
+        hurt.kind == crate::fate::HurtKind::Fall,
+        hurt.kind == crate::fate::HurtKind::Bleed,
+    );
+    let (by, amount) = (hurt.by, hurt.amount);
     let who = last.and_then(|blow| match &blow.striker {
         Who::Creature { name, .. } => Some(name.clone()),
         _ => None,

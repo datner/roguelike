@@ -261,7 +261,7 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
     let mut fight_hp = hp_before;
     let mut low = hp_before;
     let end = loop {
-        if state.game_over {
+        if state.fate.over {
             break Some(End::Died);
         }
         let hp = health(state, player);
@@ -403,7 +403,7 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
             run.turns += 1;
         }
     };
-    let hp_end = if state.game_over {
+    let hp_end = if state.fate.over {
         0
     } else {
         health(state, player)
@@ -426,7 +426,7 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
     run.ticks = state.now.since(start);
     run.xp = gained(state, &xp_before);
     run.sparks = sparks(state).saturating_sub(sparks_before);
-    run.hp_left = if state.game_over {
+    run.hp_left = if state.fate.over {
         0
     } else {
         health(state, player)

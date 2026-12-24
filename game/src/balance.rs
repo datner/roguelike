@@ -387,7 +387,7 @@ fn simulate(
     let arrows_at_start = arrows(&state, &mine).0;
     let (mut mana_gauge, mut stamina_gauge, mut arrow_gauge) =
         (Gauge::default(), Gauge::default(), Gauge::default());
-    while state.now < end && !state.game_over {
+    while state.now < end && !state.fate.over {
         let Some(target) = nearest(&state, &dolls) else {
             break;
         };
@@ -1082,7 +1082,7 @@ mod tests {
         let (state, run) = simulate(&data(), &fencer(), &one("SparringDoll"), 10_000, 1).unwrap();
         assert!(run.dealt > 0);
         assert!(run.taken_per_turn() > 0.0);
-        assert!(!state.game_over && health(&state, state.player()) > 0);
+        assert!(!state.fate.over && health(&state, state.player()) > 0);
         assert!(run.ticks >= 10_000, "the doll neither flees nor dies");
         let (_, run) = simulate(&data(), &fencer(), &one("Doll"), 10_000, 1).unwrap();
         assert_eq!(run.taken_per_turn(), 0.0);

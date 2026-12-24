@@ -137,15 +137,26 @@ impl Rules<Damage> for DamageRules {
         let blocked = amount - dealt;
         let to_player = target == r.state().player();
         if to_player {
-            let bled = matches!(cause, DamageCause::Effect { effect }
-                if r.reads().entity(effect).is_some_and(|it| it.has::<crate::entity::Bleeding>()));
-            let hurt = (
-                hurt_by(r.state(), cause),
-                dealt,
-                matches!(cause, DamageCause::Fall),
-                bled,
-            );
-            *r.beside().last_hurt = Some(hurt);
+            let kind = match cause {
+                DamageCause::Fall => crate::fate::HurtKind::Fall,
+                DamageCause::Effect { effect } => {
+                    if r.reads()
+                        .entity(effect)
+                        .is_some_and(|it| it.has::<crate::entity::Bleeding>())
+                    {
+                        crate::fate::HurtKind::Bleed
+                    } else {
+                        crate::fate::HurtKind::Effect
+                    }
+                }
+                _ => crate::fate::HurtKind::Blow,
+            };
+            let hurt = crate::fate::Hurt {
+                by: hurt_by(r.state(), cause),
+                amount: dealt,
+                kind,
+            };
+            r.beside().fate.hurt = Some(hurt);
         }
         crate::telling::ledger::damage_resolve(r, target, dealt, cause);
         fx::at_resolve(r, target, |at| Fx::Damage {

@@ -47,7 +47,7 @@ impl Session {
             } => Some((dungeon.clone(), phase.clone(), *floor)),
             game::Place::Camp => None,
         };
-        let died = self.state.game_over;
+        let died = self.state.fate.over;
         let same = self
             .entered
             .as_ref()

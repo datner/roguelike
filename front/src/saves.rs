@@ -87,7 +87,7 @@ pub fn outdated(dir: &Path, character: &str) -> bool {
 /// Saves `state` to `path` unless the character is dead (then `bury` is the
 /// caller's). Returns whether it saved.
 pub fn save_on_quit(path: &Path, state: &GameState) -> Result<bool, String> {
-    if state.game_over {
+    if state.fate.over {
         return Ok(false);
     }
     let text = save::to_ron(state).map_err(|err| format!("cannot save: {err}"))?;
@@ -373,7 +373,7 @@ mod tests {
         let path = path(&dir, "hero").unwrap();
         fs::write(&path, "last save").unwrap();
         let mut state = state();
-        state.game_over = true;
+        state.fate.over = true;
 
         assert_eq!(save_on_quit(&path, &state), Ok(false));
         assert_eq!(fs::read_to_string(&path).unwrap(), "last save");

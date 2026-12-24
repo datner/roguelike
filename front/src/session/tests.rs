@@ -1211,7 +1211,7 @@ fn status_shows_the_place_and_turn_and_announces_game_over() {
     let mut state = crate::tests::state();
     state.now = Tick(700);
     // What the frontend reads of a death; how dying works is `game`'s.
-    state.game_over = true;
+    state.fate.over = true;
     let mut session = Session::new(state, "hero");
     assert_eq!(session.status(), "hero is dead. Any key: title.");
     let account = session.death_panel().unwrap();
@@ -1465,12 +1465,12 @@ fn from_a_new_character_to_a_death_on_a_caves_floor_no_line_has_a_bang_or_a_ques
     game::testing::sleeping_group(&mut session.state, "Goblin", 3, 2, 6);
     game::testing::wake_all(&mut session.state);
     for _ in 0..400 {
-        if session.state().game_over {
+        if session.state().fate.over {
             break;
         }
         press(&mut session, Input::Game(InputEvent::Wait));
     }
-    assert!(session.state().game_over, "the pack kills them");
+    assert!(session.state().fate.over, "the pack kills them");
     assert!(
         session.status().starts_with("hero is dead. "),
         "{}",
@@ -1537,7 +1537,7 @@ fn dying_on_a_floor_writes_its_line_with_what_killed() {
     let mut state = crate::tests::state();
     state.place = on_floor(2);
     let mut session = Session::new(state, "hero");
-    session.state.game_over = true;
+    session.state.fate.over = true;
     session.track_floor();
     let floors = session.take_floors();
     assert_eq!(floors.len(), 1);

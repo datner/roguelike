@@ -54,7 +54,7 @@ use crate::base::time::{Tick, Timer, TimerKey, Timers};
 use crate::base::worth::Worth;
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
-pub const SAVE_VERSION: u32 = 117;
+pub const SAVE_VERSION: u32 = 118;
 
 #[derive(Debug)]
 pub enum SaveError {

@@ -34,7 +34,7 @@ impl Session {
                         // up, with the reason in the log, so it can be nudged.
                         let before = state.now;
                         take_turn(state, action);
-                        if state.now != before || state.game_over {
+                        if state.now != before || state.fate.over {
                             self.mode = Mode::Play;
                         }
                     } else {

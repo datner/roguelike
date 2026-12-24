@@ -52,7 +52,7 @@ impl Session {
     /// for a sleeper. A frontend with no effects calls it after every turn.
     pub fn calm(&mut self) {
         if !matches!(self.mode, Mode::Play)
-            || self.state.game_over
+            || self.state.fate.over
             || !game::intents(&self.state).is_empty()
         {
             return;

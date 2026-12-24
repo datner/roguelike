@@ -440,7 +440,7 @@ fn the_player_shoved_into_deep_water_hauls_out_a_turn_down() {
     shove(&mut state, goblin, player, 2);
     crate::command::apply_commands(&mut state);
     assert_eq!(at(&state, player), (3, 1), "on the bank, a tile on");
-    assert!(!state.game_over);
+    assert!(!state.fate.over);
     assert_eq!(
         state.part::<crate::entity::Energy>(player).unwrap().0,
         -crate::cost::FLOUNDER

@@ -266,7 +266,7 @@ fn legacy_scene(name: &str) -> Option<Harness<'static, App>> {
     state.now = game::Tick(81_200);
     std::fs::create_dir_all(&setup.saves_dir).unwrap();
     if name == "death" {
-        state.game_over = true;
+        state.fate.over = true;
         let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
         std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
         return Some(harness(App::new(setup, Some("hero".into()))));

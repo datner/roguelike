@@ -36,7 +36,7 @@ pub fn explore_step(state: &mut GameState) -> bool {
 /// bench's bot, giving up on a foe it can't reach (across a chasm), explores
 /// on as a person would by walking.
 pub(crate) fn explore_step_past(state: &mut GameState, ignored: &[Entity]) -> bool {
-    if state.game_over {
+    if state.fate.over {
         return false;
     }
     let Some(before) = player_position(state) else {
@@ -48,7 +48,7 @@ pub(crate) fn explore_step_past(state: &mut GameState, ignored: &[Entity]) -> bo
         && visible_hostile_except(state, ignored).is_none()
         && take_what_lies_here(state, before)
     {
-        return !state.game_over;
+        return !state.fate.over;
     }
     match next_step(state, before, ignored) {
         Ok((_, dir)) => {
@@ -66,7 +66,7 @@ pub(crate) fn explore_step_past(state: &mut GameState, ignored: &[Entity]) -> bo
                 if progressed && let Some(here) = player_position(state) {
                     take_what_lies_here(state, here);
                 }
-                return progressed && !state.game_over;
+                return progressed && !state.fate.over;
             }
             if !progressed || unfound_items(state) == unfound {
                 return progressed;
@@ -89,7 +89,7 @@ pub(crate) fn explore_step_past(state: &mut GameState, ignored: &[Entity]) -> bo
 /// spending time when an enemy is in view or there is no known way (the
 /// log says why).
 pub fn travel_step(state: &mut GameState, to: (i32, i32)) -> bool {
-    if state.game_over {
+    if state.fate.over {
         return false;
     }
     let Some(before) = player_position(state) else {

@@ -18,7 +18,6 @@ use crate::base::spawn::Spawn;
 use crate::base::stands::Stands;
 use crate::base::state::{GameState, Kept, Memory, MessageLog, Reads};
 use crate::base::time::{Tick, Timer};
-use crate::base::view;
 use crate::map::Map;
 use crate::rng::Rngs;
 
@@ -95,11 +94,7 @@ pub struct Beside<'a> {
     pub vaults: &'a mut Vec<crate::base::floor::Placed>,
     pub halls: &'a mut Vec<Vec<(i32, i32)>>,
     pub explore_slivers: &'a mut bool,
-    pub last_hurt: &'a mut Option<(String, i32, bool, bool)>,
-    pub game_over: &'a mut bool,
-    pub death: &'a mut Option<view::DeathView>,
-    pub resting: &'a mut bool,
-    pub last_rest: &'a mut Option<u64>,
+    pub fate: &'a mut crate::base::fate::Fate,
     pub lit_everywhere: &'a mut bool,
     pub given: &'a mut crate::base::content::Content,
 }
@@ -120,11 +115,7 @@ impl GameState {
             vaults: &mut self.vaults,
             halls: &mut self.halls,
             explore_slivers: &mut self.explore_slivers,
-            last_hurt: &mut self.last_hurt,
-            game_over: &mut self.game_over,
-            death: &mut self.death,
-            resting: &mut self.resting,
-            last_rest: &mut self.last_rest,
+            fate: &mut self.fate,
             lit_everywhere: &mut self.lit_everywhere,
             given: &mut self.given,
         }

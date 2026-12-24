@@ -240,7 +240,7 @@ impl Session {
     /// What the death panel says once the character is dead
     /// (docs/plans/legacy.md): the life as the lineage will keep it.
     pub fn death_panel(&self) -> Option<crate::text::Account> {
-        if !self.state.game_over {
+        if !self.state.fate.over {
             return None;
         }
         let record = game::legacy::record(&self.state, &self.character);
@@ -253,7 +253,7 @@ impl Session {
     }
 
     pub fn keys(&self) -> Keys {
-        if self.state.game_over {
+        if self.state.fate.over {
             return Keys::Any;
         }
         match self.mode {
@@ -287,7 +287,7 @@ impl Session {
             Some(Auto::Craft) => self.batch_step(),
             None => false,
         };
-        if !going || self.state.game_over {
+        if !going || self.state.fate.over {
             self.auto = None;
         }
         self.queue_ideas();
@@ -473,7 +473,7 @@ impl Session {
             return Outcome::Continue;
         }
         let before = self.state.now;
-        if self.state.game_over {
+        if self.state.fate.over {
             return Outcome::Quit;
         }
         let outcome = match input {
@@ -502,7 +502,7 @@ impl Session {
         if self.state.now != before || self.auto.is_some() {
             self.keypresses += 1;
         }
-        if self.state.game_over {
+        if self.state.fate.over {
             self.mode = Mode::Play;
         }
         outcome

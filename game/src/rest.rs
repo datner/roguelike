@@ -208,20 +208,20 @@ pub fn rest_refusal(state: &GameState) -> Option<String> {
 /// like `explore_step`. Stops without spending time when resting would do
 /// nothing (the log says why): rested, the budget spent, an enemy in view.
 pub fn rest_step(state: &mut GameState) -> bool {
-    if state.game_over {
+    if state.fate.over {
         return false;
     }
     if let Some(reason) = rest_refusal(state) {
         state.log.push(reason);
         return false;
     }
-    *state.beside().resting = true;
+    state.beside().fate.resting = true;
     take_turn(state, PlayerAction::Wait);
     let ended = state.now.turn();
     let beside = state.beside();
-    *beside.resting = false;
-    *beside.last_rest = Some(ended);
-    !state.game_over
+    beside.fate.resting = false;
+    beside.fate.last_rest = Some(ended);
+    !state.fate.over
 }
 
 /// How many turns after a rest ends a death still says the player had only

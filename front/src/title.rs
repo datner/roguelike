@@ -274,7 +274,7 @@ pub fn finish(game: &mut Game, seconds: u64) -> Result<String, String> {
     let state = game.session.state();
     let character = game.session.character();
     let _ = saves::record_play(dir, character, game.session.keypresses(), seconds);
-    if state.game_over {
+    if state.fate.over {
         saves::bury(dir, character, state)?;
         return Ok(format!("{character} died on turn {}.", state.now.turn()));
     }
@@ -463,7 +463,7 @@ mod tests {
             panic!("the save loads");
         };
         // What the frontend reads of a death; how dying works is `game`'s.
-        state.game_over = true;
+        state.fate.over = true;
         let mut dead = Game {
             saved_at: state.place.clone(),
             session: Session::new(*state, "hero"),

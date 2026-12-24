@@ -14,7 +14,7 @@ impl Session {
         crate::prompt::prompts(
             &self.mode,
             &game::underfoot(&self.state),
-            self.state.game_over,
+            self.state.fate.over,
         )
     }
 
@@ -25,7 +25,7 @@ impl Session {
         match &self.mode {
             Mode::Aim(aiming) => said(targeting::status(state, aiming)),
             Mode::Look(looking) => said(targeting::look_status(state, looking)),
-            _ if state.game_over => said(format!("{} is dead. Any key: title.", self.character)),
+            _ if state.fate.over => said(format!("{} is dead. Any key: title.", self.character)),
             _ => crate::text::status(state),
         }
     }

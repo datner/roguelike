@@ -864,7 +864,7 @@ mod tests {
             }
             .into(),
         );
-        assert!(state.game_over);
+        assert!(state.fate.over);
         let record = record(&state, "Ana");
         assert_eq!(record.name, "Ana");
         assert_eq!(record.origin.as_deref(), Some("PitFighter"));

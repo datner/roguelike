@@ -561,7 +561,7 @@ fn the_player_dying_ends_the_game() {
     sure_hits(&mut state, player);
     state.give(goblin, Melee { min: 50, max: 50 });
     wait(&mut state);
-    assert!(state.game_over);
+    assert!(state.fate.over);
     assert!(state.part::<Dead>(state.player()).is_some());
     assert_eq!(last_log(&state), "You die.");
 
