@@ -103,8 +103,14 @@ impl<'a> Here<'a> {
 impl GameState {
     /// An enemy on one of the eight tiles around `actor`.
     pub fn adjacent_enemy(&self, actor: Entity) -> Option<Entity> {
-        self.at(self.tile_of(actor)?)
-            .ring(1)
-            .find_map(|tile| tile.enemy_of(actor))
+        self.enemy_within(actor, 1)
+    }
+
+    /// An enemy no further than `range` tiles from `actor`, a nearer one before a farther one.
+    /// Two at one distance: whichever the ring walk meets first, so ask `nearest_enemy` when the
+    /// choice matters.
+    pub fn enemy_within(&self, actor: Entity, range: i32) -> Option<Entity> {
+        let here = self.at(self.tile_of(actor)?);
+        (1..=range).find_map(|r| here.ring(r).find_map(|tile| tile.enemy_of(actor)))
     }
 }

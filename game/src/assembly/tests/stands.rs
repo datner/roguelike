@@ -129,3 +129,23 @@ fn an_enemy_beside_is_found_and_one_two_away_is_not() {
         .make(&mut state);
     assert_eq!(state.adjacent_enemy(player), None);
 }
+
+#[test]
+fn an_enemy_within_range_is_found_nearer_first_and_none_past_it() {
+    let mut state = bare_state();
+    let player = state.player();
+    let (x, y) = state.tile_of(player).unwrap();
+    let far = thing("rat")
+        .at(x + 3, y)
+        .health(3)
+        .hostile()
+        .make(&mut state);
+    assert_eq!(state.enemy_within(player, 2), None);
+    assert_eq!(state.enemy_within(player, 3), Some(far));
+    let near = thing("rat")
+        .at(x, y + 2)
+        .health(3)
+        .hostile()
+        .make(&mut state);
+    assert_eq!(state.enemy_within(player, 3), Some(near));
+}
