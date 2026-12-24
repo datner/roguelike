@@ -49,6 +49,9 @@ unconfirmed and find its source before building on it. Search one category with
 - [[warhorses]] — the knight's horses and when knights fought on foot.
 - [[defence-that-attacks]] — how games keep a defensive fighter from turtling: defence that makes openings.
 - [[building-generation]] — how games and papers lay out buildings, interiors and settlements on a grid: Watabou, RimWorld, Cogmind, Qud, constrained growth, desire paths (2026-12-18).
+- [[spatial-state-in-games]] — how NetHack, DCSS, Brogue, Dwarf Fortress, Cataclysm and Cogmind store terrain, what stands on a tile and a left level; Qud as analogue only (2026-12-25).
+- [[spatial-index-sync]] — keeping a tile index in step: Cataclysm's `creature_tracker`, NetHack's rebuild on load, Factorio's load order, drift reports, Bevy and flecs hooks, determinism.
+- [[derived-tile-caches]] — per-tile caches and flags: Cataclysm's dirty bits and generations, Cogmind's FOV id, Brogue's saved flag subset, RogueBasin's flag field.
 
 ## Relations
 
