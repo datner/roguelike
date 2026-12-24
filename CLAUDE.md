@@ -73,6 +73,7 @@ Plans in `docs/plans/` carry the state. A job is a design discussion ending in a
 - `docs/gdd.md` is how the game works and `docs/bible.md` how the world feels: read the parts a system or any player-facing text touches. Their `[Claude]` lines are not yet the owner's; build nothing costly on them.
 - `docs/look.md` is the art direction, law for `gui`.
 - `docs/roadmap.md` is the order of plans; the next plan to write is under `Next`.
+- `docs/briefs/` holds briefs: work already invested in (searched, thought through, concluded) that stopped before it became what it points to (a plan, an ADR, a refactor, anything). Write one when a session reaches conclusions it won't finish; otherwise the next session repeats the search.
 - `docs/events.md` is how an action resolves; read it before touching resolution.
 - `docs/decisions/` holds the ADRs; read the relevant one before changing an invariant.
 

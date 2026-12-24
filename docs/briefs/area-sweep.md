@@ -6,7 +6,7 @@ permalink: roguelike/briefs/area-sweep
 
 # Area sweep
 
-A design brief, not a plan and not a rule. It comes from settling `base-lift` slice 9 (T161) with the owner on 2026-12-24, and a design session writes the plan `area-sweep` from it. The GDD, the bible and the ADRs win over it. The owner agreed on the direction ("let's say this is the right direction") but has not approved any of the details below. The names are proposals.
+A brief: what settling `base-lift` slice 9 (T161) with the owner on 2026-12-24 found and concluded about how an area act gets its shape and outcome in the resolution chain. It points to a refactor not yet planned; a design session writes the plan `area-sweep` from it. The GDD, the bible and the ADRs win over it. The owner agreed on the direction ("let's say this is the right direction") but has not approved any of the details below. The names are proposals.
 
 ## Why
 
