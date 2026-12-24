@@ -45,6 +45,19 @@ Adding a verb walks the same list in reverse.
 3. Does "the phase turned" become an event on the bracket (`docs/events.md`), so the inn and the telling can read it?
 4. Does `reached_landing` belong in `Kept` next to the holds of slice 1, as one "how deep this life has been" record?
 
+## Status, 2026-12-24
+
+Read again after the crate split (`game-split`, `core-lift`, `core-free`). The diagnosis holds and the cost grew. The paths above are the old ones; today's places are:
+
+- `game-core/src/base/command/mod.rs`: the `Command` variant, and `caused_by`, whose `other => other` fallback lets a new verb compile without ever getting a `Cause`.
+- `game-core/src/base/command/froms.rs`: a hand-written `From<Verb> for Command`.
+- `game-core/src/base/command/bracket.rs`: `bookkeeping_actor`, a third list.
+- `game/src/assembly/route.rs`: the `route` match, and `apply_bookkeeping`'s list of bracketed variants that are not a hit.
+- `game/src/assembly/screen.rs` (`reject_input`), `game/src/resolve.rs` and `game-core/src/base/input.rs`: the refusal, `PlayerAction` to `Command`, and the input enums.
+- `game/src/time/mod.rs`: per-verb turn hooks (`end_chain` matches `Command::Perform`).
+
+`WaitForPhase` and `ChoosePhase` are gone. Questions 1 and 2 are still open; 3 and 4 belong to `lineage-first` and the holds slice. `area-sweep` adds a verb and will pay this cost itself, so settle question 1 in its design session.
+
 ## Not decided here
 
 Whether to change any of it. Slice 2 built what it was asked to and left the plumbing as it found it.
