@@ -3,14 +3,21 @@
     "basic-memory": {
       "type": "stdio",
       "command": "basic-memory",
-      "args": ["mcp", "--project", "roguelike"],
+      "args": [
+        "mcp",
+        "--project",
+        "roguelike"
+      ],
       "toolExposure": {
         "bm_man": "direct",
         "bm_read": "direct",
         "bm_context": "direct",
-        "bm_find": "direct"
+        "bm_find": "direct",
+        "bm_search": "direct",
+        "bm_list": "direct"
       },
-      "alwaysLoad": true
+      "alwaysLoad": true,
+      "exposure": "deferred"
     }
   }
 }
