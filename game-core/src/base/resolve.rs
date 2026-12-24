@@ -16,9 +16,8 @@ use crate::base::fx::Fx;
 use crate::base::skill_book::SkillBook;
 use crate::base::spawn::Spawn;
 use crate::base::stands::Stands;
-use crate::base::state::{GameState, Kept, Memory, MessageLog, Reads};
+use crate::base::state::{GameState, Kept, MessageLog, Reads};
 use crate::base::time::{Tick, Timer};
-use crate::map::Map;
 use crate::rng::Rngs;
 
 /// The primitives of the mutation capability, one trait for what holds it: `Resolve` (an
@@ -81,19 +80,15 @@ pub trait Mutate {
 /// (so `log` and `rngs` can be held at once). Not here: `world`, `now`, the queues, `timers`,
 /// `player`, `blueprints`, `next_spawn_seq`, `seed`, `events`, `turn` and `reaping`: the kernel's.
 pub struct Beside<'a> {
-    pub map: &'a mut Map,
+    pub ground: &'a mut crate::base::ground::Ground,
     pub stands: &'a mut Stands,
     pub log: &'a mut MessageLog,
     pub fx: &'a mut Vec<Fx>,
     pub rngs: &'a mut Rngs,
-    pub memory: &'a mut Memory,
     pub place: &'a mut crate::base::dive::Place,
     pub dives: &'a mut u32,
     pub phase: &'a mut String,
     pub kept: &'a mut Kept,
-    pub vaults: &'a mut Vec<crate::base::floor::Placed>,
-    pub halls: &'a mut Vec<Vec<(i32, i32)>>,
-    pub explore_slivers: &'a mut bool,
     pub fate: &'a mut crate::base::fate::Fate,
     pub lit_everywhere: &'a mut bool,
     pub given: &'a mut crate::base::content::Content,
@@ -102,19 +97,15 @@ pub struct Beside<'a> {
 impl GameState {
     fn beside(&mut self) -> Beside<'_> {
         Beside {
-            map: &mut self.map,
+            ground: &mut self.ground,
             stands: &mut self.stands,
             log: &mut self.log,
             fx: &mut self.fx,
             rngs: &mut self.rngs,
-            memory: &mut self.memory,
             place: &mut self.place,
             dives: &mut self.dives,
             phase: &mut self.phase,
             kept: &mut self.kept,
-            vaults: &mut self.vaults,
-            halls: &mut self.halls,
-            explore_slivers: &mut self.explore_slivers,
             fate: &mut self.fate,
             lit_everywhere: &mut self.lit_everywhere,
             given: &mut self.given,

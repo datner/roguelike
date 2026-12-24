@@ -319,7 +319,10 @@ fn terrain_scene(pit: bool) -> Harness<'static, App> {
     } else {
         game::testing::SHAPES_ROOM
     };
-    let at = ((state.map.width - w) / 2, (state.map.height - h) / 2);
+    let at = (
+        (state.ground.map.width - w) / 2,
+        (state.ground.map.height - h) / 2,
+    );
     let middle = if pit {
         game::testing::lay_pit(&mut state, at)
     } else {
@@ -341,7 +344,7 @@ fn terrain_scene(pit: bool) -> Harness<'static, App> {
 fn dark_scene() -> Harness<'static, App> {
     let setup = setup("shot-dark");
     let mut state = first_floor(&setup);
-    let at = (state.map.width / 2, state.map.height / 2);
+    let at = (state.ground.map.width / 2, state.ground.map.height / 2);
     game::testing::lay_dark_hall(&mut state, at).expect("the scout stands");
     game::take_turn(&mut state, game::PlayerAction::Wait);
     std::fs::create_dir_all(&setup.saves_dir).unwrap();
@@ -389,7 +392,7 @@ fn mirror_sheet(floor: u32) -> RgbaImage {
         game::testing::mirrored_deep(&mut state, floor),
         "a cave floor"
     );
-    let (w, h) = (state.map.width, state.map.height);
+    let (w, h) = (state.ground.map.width, state.ground.map.height);
     // A viewport the floor's size shows it whole whatever the player's place.
     let cells = game::render_view(&state, w, h);
     let mut image = RgbaImage::new(w as u32 * MIRROR_TILE, h as u32 * MIRROR_TILE);
@@ -615,9 +618,9 @@ fn camp_scene() -> Harness<'static, App> {
     let setup = setup("shot-camp");
     let blueprints = game::assembly::content::load(&setup.data_dir).unwrap();
     let mut state = game::start::new(3, blueprints).unwrap();
-    for y in 0..state.map.height {
-        for x in 0..state.map.width {
-            state.memory.seen.set(x, y, true);
+    for y in 0..state.ground.map.height {
+        for x in 0..state.ground.map.width {
+            state.ground.memory.seen.set(x, y, true);
         }
     }
     std::fs::create_dir_all(&setup.saves_dir).unwrap();
@@ -845,8 +848,8 @@ fn corridor_window() -> Harness<'static, App> {
     set_clock(Some(start));
     let setup = setup("shot-sway");
     let mut state = first_floor(&setup);
-    let (w, h) = (state.map.width, state.map.height);
-    let map = state.map.clone();
+    let (w, h) = (state.ground.map.width, state.ground.map.height);
+    let map = state.ground.map.clone();
     let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
     let (mx, my) = (0..h)
         .flat_map(|y| (0..w).map(move |x| (x, y)))
@@ -860,7 +863,7 @@ fn corridor_window() -> Harness<'static, App> {
             } else {
                 game::Tile::Wall
             };
-            state.map.set(x, y, tile);
+            state.ground.map.set(x, y, tile);
         }
     }
     game::testing::put_player(&mut state, (mx, my));
@@ -922,8 +925,8 @@ fn slide_sheet() -> RgbaImage {
     let setup = setup("shot-slide");
     let mut state = first_floor(&setup);
     // The open tile nearest the floor's middle with open ground east of it.
-    let (w, h) = (state.map.width, state.map.height);
-    let map = state.map.clone();
+    let (w, h) = (state.ground.map.width, state.ground.map.height);
+    let map = state.ground.map.clone();
     let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
     // Six open tiles along `dir`: a goblin there is still walking, not
     // striking, when the hero steps.
@@ -990,8 +993,8 @@ fn strike_sheet(dying: bool) -> RgbaImage {
     set_clock(Some(start));
     let setup = setup(if dying { "shot-dying" } else { "shot-blow" });
     let mut state = first_floor(&setup);
-    let (w, h) = (state.map.width, state.map.height);
-    let map = state.map.clone();
+    let (w, h) = (state.ground.map.width, state.ground.map.height);
+    let map = state.ground.map.clone();
     let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
     let middle = (0..h)
         .flat_map(|y| (0..w).map(move |x| (x, y)))
@@ -1098,8 +1101,8 @@ fn opening_sheet() -> RgbaImage {
     let scene = |name: &str, open: bool| {
         let setup = setup(name);
         let mut state = first_floor(&setup);
-        let (w, h) = (state.map.width, state.map.height);
-        let map = state.map.clone();
+        let (w, h) = (state.ground.map.width, state.ground.map.height);
+        let map = state.ground.map.clone();
         let ground = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
         let middle = (0..h)
             .flat_map(|y| (0..w).map(move |x| (x, y)))
@@ -1219,8 +1222,8 @@ fn grow_sheet() -> RgbaImage {
     set_clock(Some(start));
     let setup = setup("shot-grow");
     let mut state = first_floor(&setup);
-    let (w, h) = (state.map.width, state.map.height);
-    let map = state.map.clone();
+    let (w, h) = (state.ground.map.width, state.ground.map.height);
+    let map = state.ground.map.clone();
     let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
     let middle = (0..h)
         .flat_map(|y| (0..w).map(move |x| (x, y)))
@@ -1291,8 +1294,8 @@ fn vanish_sheet() -> RgbaImage {
     set_clock(Some(start));
     let setup = setup("shot-vanish");
     let mut state = first_floor(&setup);
-    let (w, h) = (state.map.width, state.map.height);
-    let map = state.map.clone();
+    let (w, h) = (state.ground.map.width, state.ground.map.height);
+    let map = state.ground.map.clone();
     let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
     let middle = (0..h)
         .flat_map(|y| (0..w).map(move |x| (x, y)))
@@ -1497,8 +1500,8 @@ fn embers_sheet() -> RgbaImage {
     set_clock(Some(start));
     let setup = setup("shot-embers");
     let mut state = first_floor(&setup);
-    let (w, h) = (state.map.width, state.map.height);
-    let map = state.map.clone();
+    let (w, h) = (state.ground.map.width, state.ground.map.height);
+    let map = state.ground.map.clone();
     let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
     let middle = (0..h)
         .flat_map(|y| (0..w).map(move |x| (x, y)))
@@ -1549,8 +1552,8 @@ fn dust_sheet() -> RgbaImage {
     set_clock(Some(start));
     let setup = setup("shot-dust");
     let mut state = first_floor(&setup);
-    let (w, h) = (state.map.width, state.map.height);
-    let map = state.map.clone();
+    let (w, h) = (state.ground.map.width, state.ground.map.height);
+    let map = state.ground.map.clone();
     let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
     let middle = (0..h)
         .flat_map(|y| (0..w).map(move |x| (x, y)))
@@ -1596,8 +1599,8 @@ fn ground_sheet() -> RgbaImage {
     set_clock(Some(start));
     let setup = setup("shot-ground");
     let mut state = first_floor(&setup);
-    let (w, h) = (state.map.width, state.map.height);
-    let map = state.map.clone();
+    let (w, h) = (state.ground.map.width, state.ground.map.height);
+    let map = state.ground.map.clone();
     let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
     let middle = (0..h)
         .flat_map(|y| (0..w).map(move |x| (x, y)))
@@ -1607,6 +1610,7 @@ fn ground_sheet() -> RgbaImage {
     for dx in 2..=5 {
         for dy in -3..=-1 {
             state
+                .ground
                 .map
                 .set(middle.0 + dx, middle.1 + dy, game::Tile::DeepWater);
         }
@@ -1614,6 +1618,7 @@ fn ground_sheet() -> RgbaImage {
     for dx in -2..=0 {
         for dy in 0..=1 {
             state
+                .ground
                 .map
                 .set(middle.0 + dx, middle.1 + dy, game::Tile::Grass);
         }
@@ -1673,8 +1678,8 @@ fn sconce_sheet() -> RgbaImage {
         }
     }
     game::take_turn(&mut state, game::PlayerAction::Descend);
-    let (w, h) = (state.map.width, state.map.height);
-    let map = state.map.clone();
+    let (w, h) = (state.ground.map.width, state.ground.map.height);
+    let map = state.ground.map.clone();
     let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
     let wall = |x: i32, y: i32| map.get(x, y) == Some(&game::Tile::Wall);
     let sconce = (0..h)
@@ -1721,8 +1726,8 @@ fn slits_sheet() -> RgbaImage {
     set_clock(Some(Instant::now()));
     let setup = setup("shot-slits");
     let mut state = first_floor(&setup);
-    let (w, h) = (state.map.width, state.map.height);
-    let map = state.map.clone();
+    let (w, h) = (state.ground.map.width, state.ground.map.height);
+    let map = state.ground.map.clone();
     let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
     let middle = (0..h)
         .flat_map(|y| (0..w).map(move |x| (x, y)))
@@ -1738,7 +1743,7 @@ fn slits_sheet() -> RgbaImage {
         } else {
             game::Tile::Wall
         };
-        state.map.set(middle.0 + 2, middle.1 + dy, tile);
+        state.ground.map.set(middle.0 + 2, middle.1 + dy, tile);
     }
     game::take_turn(&mut state, game::PlayerAction::Wait);
     std::fs::create_dir_all(&setup.saves_dir).unwrap();
@@ -1766,8 +1771,8 @@ fn boulders_sheet() -> RgbaImage {
     set_clock(Some(Instant::now()));
     let setup = setup("shot-boulders");
     let mut state = first_floor(&setup);
-    let (w, h) = (state.map.width, state.map.height);
-    let map = state.map.clone();
+    let (w, h) = (state.ground.map.width, state.ground.map.height);
+    let map = state.ground.map.clone();
     let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
     let middle = (0..h)
         .flat_map(|y| (0..w).map(move |x| (x, y)))
@@ -1776,11 +1781,13 @@ fn boulders_sheet() -> RgbaImage {
         .expect("open ground");
     for (dx, dy) in [(2, 0), (3, -1)] {
         state
+            .ground
             .map
             .set(middle.0 + dx, middle.1 + dy, game::Tile::Boulder);
     }
     for (dx, dy) in [(-2, 0), (-3, -1)] {
         state
+            .ground
             .map
             .set(middle.0 + dx, middle.1 + dy, game::Tile::Rubble);
     }

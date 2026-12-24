@@ -219,7 +219,7 @@ pub(crate) fn sighted(state: &GameState) -> Vec<(Entity, Sighted)> {
         .without::<&Summoned>()
         .iter()
         .filter(|&(_, pos, _)| {
-            state.memory.visible.get(pos.x, pos.y) == Some(&true)
+            state.ground.memory.visible.get(pos.x, pos.y) == Some(&true)
                 && !crate::fov::hidden_in_grass(state, *pos)
         })
         .map(|(entity, pos, seq)| (chebyshev(player, *pos), *seq, entity, *pos))

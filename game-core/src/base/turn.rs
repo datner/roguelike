@@ -409,10 +409,10 @@ pub fn consider<V: Verb, R: Rules<V>>(
     let mut out = Out::default();
     let mut ctx = Ctx {
         reads: state.reads(),
-        map: &state.map,
-        visible: &state.memory.visible,
-        los: &state.memory.los,
-        lit: &state.memory.lit,
+        map: &state.ground.map,
+        visible: &state.ground.memory.visible,
+        los: &state.ground.memory.los,
+        lit: &state.ground.memory.lit,
         player: state.player,
         blueprints: &state.blueprints,
         now: state.now,

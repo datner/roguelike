@@ -486,7 +486,7 @@ fn open_neighbours(state: &GameState, at: (i32, i32)) -> usize {
         .into_iter()
         .filter(|dir| {
             let (dx, dy) = dir.delta();
-            Tile::is_way(state.map.get(at.0 + dx, at.1 + dy))
+            Tile::is_way(state.ground.map.get(at.0 + dx, at.1 + dy))
         })
         .count()
 }
@@ -515,7 +515,7 @@ fn to_chokepoint(state: &mut GameState) -> bool {
     {
         let mut query = state.select::<(Entity, &Position)>().without::<&Dead>();
         for (entity, pos) in query.iter() {
-            if state.memory.visible.get(pos.x, pos.y) == Some(&true)
+            if state.ground.memory.visible.get(pos.x, pos.y) == Some(&true)
                 && crate::ranged::distance(from, (pos.x, pos.y)) <= GROUP_RANGE
                 && crate::side::enemies(state.reads(), player, entity)
                 && crate::ai::threatens(state, entity, here)
@@ -711,7 +711,7 @@ fn flee(
     {
         let mut query = state.select::<(Entity, &Position)>().without::<&Dead>();
         for (entity, pos) in query.iter() {
-            if state.memory.visible.get(pos.x, pos.y) == Some(&true)
+            if state.ground.memory.visible.get(pos.x, pos.y) == Some(&true)
                 && crate::side::enemies(state.reads(), player, entity)
                 && crate::ai::threatens(state, entity, here)
             {
@@ -750,7 +750,7 @@ fn flee(
     }
     let seen_by: Vec<_> = foes
         .iter()
-        .map(|&(_, at)| crate::fov::compute(&state.map, at, crate::fov::RADIUS))
+        .map(|&(_, at)| crate::fov::compute(&state.ground.map, at, crate::fov::RADIUS))
         .collect();
     let dir = flee_step(state, from, &foes, &seen_by, true)
         .or_else(|| flee_step(state, from, &foes, &seen_by, false))?;
@@ -814,7 +814,7 @@ fn flee_step(
             .all(|view| view.get(at.0, at.1) != Some(&true))
     };
     let reachable = |at: (i32, i32)| {
-        state.memory.seen.get(at.0, at.1) == Some(&true)
+        state.ground.memory.seen.get(at.0, at.1) == Some(&true)
             && crate::ai::passable(state, player, Position { x: at.0, y: at.1 })
             && !(clear
                 && foes
@@ -851,10 +851,10 @@ fn stairs_after_flees(state: &GameState, build: &Build, run: &FloorRun) -> Optio
     if !build.tactics.contains(&Tactic::Flee) || run.flees < FLEES_PER_FLOOR {
         return None;
     }
-    (0..state.map.height).find_map(|y| {
-        (0..state.map.width).find_map(|x| {
-            (state.memory.seen.get(x, y) == Some(&true)
-                && state.map.get(x, y) == Some(&Tile::StairsDown))
+    (0..state.ground.map.height).find_map(|y| {
+        (0..state.ground.map.width).find_map(|x| {
+            (state.ground.memory.seen.get(x, y) == Some(&true)
+                && state.ground.map.get(x, y) == Some(&Tile::StairsDown))
             .then_some((x, y))
         })
     })
@@ -921,7 +921,7 @@ fn gather_missiles(state: &mut GameState, build: &Build) -> bool {
         .select::<(Entity, &Position, &crate::entity::Ammo)>()
         .without::<&crate::entity::Left>()
         .iter()
-        .filter(|&(_, pos, _)| state.memory.visible.get(pos.x, pos.y) == Some(&true))
+        .filter(|&(_, pos, _)| state.ground.memory.visible.get(pos.x, pos.y) == Some(&true))
         .map(|(entity, pos, _)| (entity, (pos.x, pos.y)))
         .collect();
     let Some(&(_, to)) = lying
@@ -1009,7 +1009,7 @@ fn nearest_enemy(state: &GameState, ignored: &[Entity]) -> Option<Entity> {
         .iter()
         .filter(|&(entity, pos)| {
             !ignored.contains(&entity)
-                && state.memory.visible.get(pos.x, pos.y) == Some(&true)
+                && state.ground.memory.visible.get(pos.x, pos.y) == Some(&true)
                 && !crate::fov::hidden_in_grass(state, *pos)
                 && crate::side::enemies(state.reads(), state.player(), entity)
                 && crate::ai::threatens(
@@ -1046,7 +1046,7 @@ fn at_the_bottom(state: &GameState) -> bool {
 
 fn on_stairs_down(state: &GameState) -> bool {
     position(state, state.player())
-        .is_some_and(|(x, y)| state.map.get(x, y) == Some(&Tile::StairsDown))
+        .is_some_and(|(x, y)| state.ground.map.get(x, y) == Some(&Tile::StairsDown))
 }
 
 fn noun(state: &GameState, entity: Entity) -> Option<String> {
@@ -1152,18 +1152,18 @@ mod tests {
         let build = bumper();
         let mut state = on_the_first_floor(&build, 1);
         despawn_enemies(&mut state);
-        for y in 0..state.map.height {
-            for x in 0..state.map.width {
-                state.map.set(x, y, Tile::Wall);
+        for y in 0..state.ground.map.height {
+            for x in 0..state.ground.map.width {
+                state.ground.map.set(x, y, Tile::Wall);
             }
         }
         for y in 1..=8 {
             for x in 1..=8 {
-                state.map.set(x, y, Tile::Floor);
+                state.ground.map.set(x, y, Tile::Floor);
             }
         }
         for x in 9..=14 {
-            state.map.set(x, 4, Tile::Floor);
+            state.ground.map.set(x, 4, Tile::Floor);
         }
         let player = state.player();
         state.stand(player, (6, 4));
@@ -1221,10 +1221,10 @@ mod tests {
     /// goblin at the given place.
     fn hurt_beside_a_goblin(goblin: (i32, i32)) -> GameState {
         let mut state = room_and_corridor(&[goblin]);
-        for y in 0..state.map.height {
-            for x in 0..state.map.width {
-                if state.map.get(x, y) == Some(&Tile::Floor) {
-                    state.memory.seen.set(x, y, true);
+        for y in 0..state.ground.map.height {
+            for x in 0..state.ground.map.width {
+                if state.ground.map.get(x, y) == Some(&Tile::Floor) {
+                    state.ground.memory.seen.set(x, y, true);
                 }
             }
         }
@@ -1296,8 +1296,8 @@ mod tests {
     fn after_three_flees_a_competent_bot_heads_for_known_stairs() {
         let mut state = hurt_beside_a_goblin((5, 4));
         despawn_enemies(&mut state);
-        state.map.set(2, 2, Tile::StairsDown);
-        state.memory.seen.set(2, 2, true);
+        state.ground.map.set(2, 2, Tile::StairsDown);
+        state.ground.memory.seen.set(2, 2, true);
         let mut run = FloorRun {
             flees: FLEES_PER_FLOOR - 1,
             ..FloorRun::default()
@@ -1352,7 +1352,7 @@ mod tests {
     /// An archer at the west end of the row, a boulder two tiles before the bot.
     fn archer_across_a_boulder() -> (GameState, Entity) {
         let mut state = room_and_corridor(&[]);
-        state.map.set(3, 4, Tile::Boulder);
+        state.ground.map.set(3, 4, Tile::Boulder);
         let player = state.player();
         state.stand(player, (5, 4));
         let archer = state
@@ -1476,7 +1476,7 @@ mod tests {
                 on_the_first_floor(&bumper(), seed),
                 on_the_first_floor(&duelist, seed),
             );
-            assert_eq!(a.map, b.map, "seed {seed}");
+            assert_eq!(a.ground.map, b.ground.map, "seed {seed}");
         }
     }
 
@@ -1502,11 +1502,11 @@ mod tests {
                 state.forget::<Learner>(state.player());
             }
             despawn_enemies(&mut state);
-            let mut layouts = vec![state.map.clone()];
+            let mut layouts = vec![state.ground.map.clone()];
             let run = play(&mut state, &build, 1);
             assert_eq!(run.ended, End::Depth);
             state.run(Command::from(crate::verbs::Descend(state.player())));
-            layouts.push(state.map.clone());
+            layouts.push(state.ground.map.clone());
             maps.push(layouts);
         }
         assert_eq!(maps[0], maps[1]);
@@ -1682,10 +1682,10 @@ mod tests {
             floor: bottom,
         };
         despawn_enemies(&mut state);
-        for y in 0..state.map.height {
-            for x in 0..state.map.width {
-                if state.map.get(x, y) == Some(&Tile::StairsDown) {
-                    state.map.set(x, y, Tile::Floor);
+        for y in 0..state.ground.map.height {
+            for x in 0..state.ground.map.width {
+                if state.ground.map.get(x, y) == Some(&Tile::StairsDown) {
+                    state.ground.map.set(x, y, Tile::Floor);
                 }
             }
         }
@@ -1699,10 +1699,10 @@ mod tests {
         let build = bumper();
         let mut state = on_the_first_floor(&build, 1);
         despawn_enemies(&mut state);
-        for y in 0..state.map.height {
-            for x in 0..state.map.width {
-                if state.map.get(x, y) == Some(&Tile::StairsDown) {
-                    state.map.set(x, y, Tile::Floor);
+        for y in 0..state.ground.map.height {
+            for x in 0..state.ground.map.width {
+                if state.ground.map.get(x, y) == Some(&Tile::StairsDown) {
+                    state.ground.map.set(x, y, Tile::Floor);
                 }
             }
         }

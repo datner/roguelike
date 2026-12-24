@@ -71,7 +71,7 @@ impl Rules<Forfeit> for ForfeitRules {
             if let (Some(glyph), Some(at)) = (glyph, at) {
                 let beside = r.beside();
                 // Effects show no more than the map does: only what the player sees.
-                if beside.memory.visible.get(at.0, at.1) == Some(&true) {
+                if beside.ground.memory.visible.get(at.0, at.1) == Some(&true) {
                     beside.fx.push(Fx::Vanish { at, glyph });
                 }
             }
@@ -165,9 +165,9 @@ mod tests {
         }
         let me = *state.part::<Position>(state.player()).expect("placed");
         let mut open = Vec::new();
-        for y in 0..state.map.height {
-            for x in 0..state.map.width {
-                if (x, y) != (me.x, me.y) && Tile::is_open(state.map.get(x, y)) {
+        for y in 0..state.ground.map.height {
+            for x in 0..state.ground.map.width {
+                if (x, y) != (me.x, me.y) && Tile::is_open(state.ground.map.get(x, y)) {
                     open.push((x, y));
                 }
             }

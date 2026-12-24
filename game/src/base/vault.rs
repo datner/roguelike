@@ -267,7 +267,7 @@ pub(crate) fn sign_seen(state: &crate::base::state::GameState) -> Option<(i32, i
         .filter(|placed| placed.key == FIRST_DIVE[1])
         .flat_map(|placed| placed.things.iter())
         .map(|(tile, _)| *tile)
-        .find(|(x, y)| state.memory.visible.get(*x, *y) == Some(&true))
+        .find(|(x, y)| state.ground.memory.visible.get(*x, *y) == Some(&true))
 }
 
 /// The floor of this dive that holds the `index`th of `FIRST_DIVE`: one of those above the
@@ -871,7 +871,7 @@ mod tests {
         let mut checked = false;
         for seed in 0..20 {
             let mut state = crate::start::new(seed, blueprints.clone()).unwrap();
-            let stairs = stairs_of(&state.map).unwrap();
+            let stairs = stairs_of(&state.ground.map).unwrap();
             let player = state.player();
             state.stand(player, stairs);
             let player = state.player();

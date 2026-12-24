@@ -511,7 +511,7 @@ fn ground_scene() -> (game::GameState, Layout, game::Layers, (i32, i32)) {
         (3, game::Tile::DeepWater),
         (4, game::Tile::DeepWater),
     ] {
-        state.map.set(hero.0 + dx, hero.1, tile);
+        state.ground.map.set(hero.0 + dx, hero.1, tile);
     }
     game::take_turn(&mut state, game::PlayerAction::Wait);
     let layers = render_layers(&state, layout.width, layout.height, Flicker::at(0.0));

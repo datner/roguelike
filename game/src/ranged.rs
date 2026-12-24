@@ -42,7 +42,7 @@ pub(crate) fn in_cover(state: &GameState, from: (i32, i32), at: (i32, i32)) -> b
         .len()
         .checked_sub(2)
         .and_then(|next| tiles.get(next))
-        .is_some_and(|&(x, y)| state.map.get(x, y) == Some(&Tile::Boulder))
+        .is_some_and(|&(x, y)| state.ground.map.get(x, y) == Some(&Tile::Boulder))
 }
 
 /// Tiles between two points as a flying thing counts them: diagonals cost
@@ -81,7 +81,7 @@ pub(crate) fn flight(
     let mut path = Vec::new();
     let mut landing = from;
     for tile in line(from, to).into_iter().take(range.max(0) as usize) {
-        if !Tile::is_clear(state.map.get(tile.0, tile.1)) {
+        if !Tile::is_clear(state.ground.map.get(tile.0, tile.1)) {
             break;
         }
         path.push(tile);
@@ -296,6 +296,7 @@ pub(crate) fn check_range(
     }
     if actor == state.player()
         && !state
+            .ground
             .memory
             .visible
             .get(at.0, at.1)
@@ -664,7 +665,7 @@ mod tests {
     #[test]
     fn a_missile_lands_before_a_wall() {
         let mut state = bare_state();
-        state.map.set(4, 1, Tile::Wall);
+        state.ground.map.set(4, 1, Tile::Wall);
         let flight = flight(&state, state.player(), (1, 1), (7, 1), 8);
         assert_eq!((flight.landing, flight.hit), ((3, 1), None));
     }
@@ -849,7 +850,7 @@ mod tests {
         assert_eq!(preview.flight.landing, (4, 1));
         assert_eq!(preview.ground.caught, 2);
         let tiles = crate::area::tiles(
-            &state.map,
+            &state.ground.map,
             crate::entity::Shape::Burst { radius: 1 },
             (4, 1),
             (4, 1),
@@ -927,7 +928,7 @@ mod tests {
     fn a_missile_that_goes_nowhere_leaves_no_trail() {
         let mut state = bare_state();
         let knife = knife(&mut state);
-        state.map.set(2, 1, Tile::Wall);
+        state.ground.map.set(2, 1, Tile::Wall);
         throw_at(&mut state, knife, (5, 1));
         assert!(
             !take_fx(&mut state)
@@ -951,7 +952,7 @@ mod tests {
     fn a_throw_into_a_wall_lands_before_it() {
         let mut state = bare_state();
         let knife = knife(&mut state);
-        state.map.set(4, 1, Tile::Wall);
+        state.ground.map.set(4, 1, Tile::Wall);
         throw_at(&mut state, knife, (6, 1));
         assert_eq!(position(&state, knife), Some((3, 1)));
     }

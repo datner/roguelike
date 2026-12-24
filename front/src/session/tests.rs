@@ -1408,7 +1408,11 @@ fn a_first_life_needs_no_wiki() {
     // The first floor is no landing, so it has no stairs up (a rope hangs only in the
     // shipped vault): make the arrival tile one.
     let at = game::fx::player_at(session.state()).expect("the player is on the floor");
-    session.state.map.set(at.0, at.1, game::Tile::StairsUp);
+    session
+        .state
+        .ground
+        .map
+        .set(at.0, at.1, game::Tile::StairsUp);
     session.handle(Input::Game(InputEvent::Ascend));
     assert!(
         session.status().starts_with("Camp"),

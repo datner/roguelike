@@ -980,7 +980,9 @@ fn at_workbench(state: &GameState, actor: Entity) -> bool {
         return false;
     };
     (-1..=1).any(|dy| {
-        (-1..=1).any(|dx| state.map.get(at.x + dx, at.y + dy) == Some(&crate::map::Tile::Workbench))
+        (-1..=1).any(|dx| {
+            state.ground.map.get(at.x + dx, at.y + dy) == Some(&crate::map::Tile::Workbench)
+        })
     })
 }
 
@@ -1384,7 +1386,7 @@ pub(crate) fn leave_yields(r: &mut Resolve<'_>, dead: Entity) {
     let Some(yields) = r.state().part::<Yields>(dead).map(|y| y.0.clone()) else {
         return;
     };
-    let seen = r.state().memory.visible.get(at.x, at.y) == Some(&true);
+    let seen = r.state().ground.memory.visible.get(at.x, at.y) == Some(&true);
     let player = r.state().player();
     let scavenging = r
         .state()
@@ -2561,7 +2563,7 @@ mod tests {
             "You need a workbench for that."
         );
         // The player stands at (1, 1); a bench beside them will do.
-        state.map.set(2, 2, crate::map::Tile::Workbench);
+        state.ground.map.set(2, 2, crate::map::Tile::Workbench);
         assert!(craft_now(&mut state, [None; MAX_SLOTS]));
     }
 

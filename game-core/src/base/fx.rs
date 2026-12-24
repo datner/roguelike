@@ -158,7 +158,7 @@ pub fn at(on: &mut impl Mutate, entity: Entity, fx: impl FnOnce((i32, i32)) -> F
         return;
     };
     let beside = on.beside();
-    if beside.memory.visible.get(at.0, at.1) == Some(&true) {
+    if beside.ground.memory.visible.get(at.0, at.1) == Some(&true) {
         beside.fx.push(fx(at));
     }
 }
@@ -198,8 +198,8 @@ pub fn strike_resolve(r: &mut Resolve<'_>, attacker: Entity, target: Entity, wei
         return;
     };
     let beside = r.beside();
-    if beside.memory.visible.get(from.0, from.1) == Some(&true)
-        || beside.memory.visible.get(at.0, at.1) == Some(&true)
+    if beside.ground.memory.visible.get(from.0, from.1) == Some(&true)
+        || beside.ground.memory.visible.get(at.0, at.1) == Some(&true)
     {
         beside.fx.push(Fx::Strike {
             who,

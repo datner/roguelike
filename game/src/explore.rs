@@ -75,7 +75,7 @@ pub(crate) fn explore_step_past(state: &mut GameState, ignored: &[Entity]) -> bo
         }
         Err(reason) => {
             if reason == NOOKS {
-                state.explore_slivers = true;
+                state.ground.explore_slivers = true;
             }
             state.log.push(reason);
             false
@@ -129,9 +129,9 @@ pub fn travel_step(state: &mut GameState, to: (i32, i32)) -> bool {
 fn step(state: &mut GameState, before: Position, dir: Dir) -> bool {
     let (dx, dy) = dir.delta();
     let ahead = (before.x + dx, before.y + dy);
-    let door = state.map.get(ahead.0, ahead.1) == Some(&Tile::Door);
+    let door = state.ground.map.get(ahead.0, ahead.1) == Some(&Tile::Door);
     take_turn(state, PlayerAction::Move(dir));
-    let opened = door && state.map.get(ahead.0, ahead.1) == Some(&Tile::DoorOpen);
+    let opened = door && state.ground.map.get(ahead.0, ahead.1) == Some(&Tile::DoorOpen);
     opened || player_position(state).is_some_and(|after| after != before)
 }
 
@@ -208,6 +208,7 @@ fn next_step(
             } else {
                 found.is_none()
             }) && state
+                .ground
                 .memory
                 .remembered_items
                 .get(pos.x, pos.y)
@@ -230,7 +231,7 @@ fn next_step(
                     .order
                     .iter()
                     .copied()
-                    .find(|&(x, y)| state.map.get(x, y) == Some(&Tile::StairsDown))
+                    .find(|&(x, y)| state.ground.map.get(x, y) == Some(&Tile::StairsDown))
                     .map(|at| (Target::Stairs, at))
             })?;
         paths
@@ -252,7 +253,7 @@ fn next_step(
     }
     Err(if skipped.get() {
         NOOKS.to_string()
-    } else if state.map.get(from.x, from.y) == Some(&Tile::StairsDown) {
+    } else if state.ground.map.get(from.x, from.y) == Some(&Tile::StairsDown) {
         "Nothing left to find here; > goes deeper.".to_string()
     } else {
         "There is nowhere left to explore.".to_string()
@@ -284,7 +285,7 @@ fn visible_hostile_except(state: &GameState, ignored: &[Entity]) -> Option<Entit
                 && !state
                     .entity(entity)
                     .is_some_and(|view| view.satisfies::<&Dozing>())
-                && flag(&state.memory.visible, pos.x, pos.y)
+                && flag(&state.ground.memory.visible, pos.x, pos.y)
                 && !crate::fov::hidden_in_grass(state, *pos)
                 && side::enemies(state.reads(), state.player(), entity)
                 && player_position(state).is_some_and(|me| crate::ai::threatens(state, entity, me))
@@ -296,7 +297,7 @@ fn visible_hostile_except(state: &GameState, ignored: &[Entity]) -> Option<Entit
 fn is_frontier(state: &GameState, (x, y): (i32, i32)) -> bool {
     Dir::ALL.into_iter().any(|dir| {
         let (dx, dy) = dir.delta();
-        state.memory.seen.get(x + dx, y + dy) == Some(&false)
+        state.ground.memory.seen.get(x + dx, y + dy) == Some(&false)
     })
 }
 
@@ -323,15 +324,16 @@ const SLIVER: i32 = 12;
 /// the target. On the first pass, slivers are passed over once the stairs
 /// down are known; the second says whether any was.
 fn frontier_target(state: &GameState, paths: &Paths) -> (Option<(i32, i32)>, bool) {
-    let leave_slivers = !state.explore_slivers
+    let leave_slivers = !state.ground.explore_slivers
         && state
+            .ground
             .map
             .cells()
             .iter()
-            .zip(state.memory.seen.cells())
+            .zip(state.ground.memory.seen.cells())
             .any(|(&tile, &seen)| seen && tile == Tile::StairsDown);
     let mut guess = None;
-    let mut clustered = Grid::new(state.map.width, state.map.height, false);
+    let mut clustered = Grid::new(state.ground.map.width, state.ground.map.height, false);
     let mut weighed = 0;
     let mut skipped = false;
     // (the cluster's nearest tile, its distance, its value)
@@ -395,10 +397,10 @@ fn cluster(
 /// open, the rock behind every corner would count as ground to see, and a
 /// nook would weigh as much as an opening.
 fn known_map(state: &GameState) -> Map {
-    let mut map = state.map.clone();
+    let mut map = state.ground.map.clone();
     for y in 0..map.height {
         for x in 0..map.width {
-            if !flag(&state.memory.seen, x, y) {
+            if !flag(&state.ground.memory.seen, x, y) {
                 map.set(x, y, Tile::Wall);
             }
         }
@@ -414,7 +416,7 @@ fn value(state: &GameState, guess: &Map, at: (i32, i32)) -> i32 {
         (at.0 - radius, at.1 - radius),
         (at.0 + radius, at.1 + radius),
     )
-    .filter(|&(x, y)| flag(&sees, x, y) && state.memory.seen.get(x, y) == Some(&false))
+    .filter(|&(x, y)| flag(&sees, x, y) && state.ground.memory.seen.get(x, y) == Some(&false))
     .count();
     i32::try_from(count).unwrap_or(i32::MAX)
 }
@@ -438,7 +440,7 @@ pub(crate) fn known_hazards(state: &GameState) -> Vec<(i32, i32)> {
     state
         .select::<(&Position, &crate::entity::Hazard)>()
         .iter()
-        .filter(|&(pos, _)| flag(&state.memory.seen, pos.x, pos.y))
+        .filter(|&(pos, _)| flag(&state.ground.memory.seen, pos.x, pos.y))
         .map(|(pos, _)| (pos.x, pos.y))
         .collect()
 }
@@ -463,7 +465,7 @@ fn paths_from(state: &GameState, from: Position, quiet: bool) -> Paths {
         // and out of view would turn the path back and forth.
         .filter(|&(entity, pos, _)| {
             entity != state.player()
-                && flag(&state.memory.visible, pos.x, pos.y)
+                && flag(&state.ground.memory.visible, pos.x, pos.y)
                 && !(side::enemies(state.reads(), state.player(), entity)
                     && !crate::ai::threatens(state, entity, from))
         })
@@ -471,9 +473,9 @@ fn paths_from(state: &GameState, from: Position, quiet: bool) -> Paths {
         // A seen hazard (caltrops) is closed too: a run never steps onto one.
         .chain(known_hazards(state))
         .collect();
-    let mut first = Grid::new(state.map.width, state.map.height, None);
-    let mut distance = Grid::new(state.map.width, state.map.height, 0);
-    let mut reached = Grid::new(state.map.width, state.map.height, false);
+    let mut first = Grid::new(state.ground.map.width, state.ground.map.height, None);
+    let mut distance = Grid::new(state.ground.map.width, state.ground.map.height, 0);
+    let mut reached = Grid::new(state.ground.map.width, state.ground.map.height, false);
     reached.set(from.x, from.y, true);
     let mut order = Vec::new();
     let mut next = 0;
@@ -485,8 +487,8 @@ fn paths_from(state: &GameState, from: Position, quiet: bool) -> Paths {
             let (dx, dy) = dir.delta();
             let to = (x + dx, y + dy);
             if reached.get(to.0, to.1) != Some(&false)
-                || !flag(&state.memory.seen, to.0, to.1)
-                || !Tile::is_way(state.map.get(to.0, to.1))
+                || !flag(&state.ground.memory.seen, to.0, to.1)
+                || !Tile::is_way(state.ground.map.get(to.0, to.1))
                 || blocked.contains(&to)
                 || heard(to)
             {
@@ -544,7 +546,7 @@ mod tests {
     #[test]
     fn it_finds_every_item_then_stops_at_the_exit() {
         let mut state = bare_state();
-        state.map.set(30, 15, Tile::StairsDown);
+        state.ground.map.set(30, 15, Tile::StairsDown);
         let near = item(&mut state, (5, 2));
         let far = item(&mut state, (35, 17));
 
@@ -564,7 +566,17 @@ mod tests {
         explore_until_stopped(&mut state);
 
         assert_eq!(at(&state), (30, 15));
-        assert!(state.memory.seen.cells().iter().filter(|&&s| s).count() > 0);
+        assert!(
+            state
+                .ground
+                .memory
+                .seen
+                .cells()
+                .iter()
+                .filter(|&&s| s)
+                .count()
+                > 0
+        );
         let log: Vec<&String> = state.log.recent(10).collect();
         assert_eq!(log[0], "Nothing left to find here; > goes deeper.");
         assert!(log.iter().any(|m| *m == "You find the knife."));
@@ -623,7 +635,7 @@ mod tests {
         let mut state = bare_state();
         let knife = item(&mut state, (1, 4));
         // Everything in view at the start, the knife among it.
-        assert!(flag(&state.memory.seen, 1, 4));
+        assert!(flag(&state.ground.memory.seen, 1, 4));
         for _ in 0..3 {
             assert!(explore_step(&mut state));
         }
@@ -652,10 +664,10 @@ mod tests {
         let mut state = bare_state();
         explore_until_stopped(&mut state);
         assert!(
-            (0..state.map.height)
-                .flat_map(|y| (0..state.map.width).map(move |x| (x, y)))
-                .filter(|&(x, y)| Tile::is_open(state.map.get(x, y)))
-                .all(|(x, y)| flag(&state.memory.seen, x, y))
+            (0..state.ground.map.height)
+                .flat_map(|y| (0..state.ground.map.width).map(move |x| (x, y)))
+                .filter(|&(x, y)| Tile::is_open(state.ground.map.get(x, y)))
+                .all(|(x, y)| flag(&state.ground.memory.seen, x, y))
         );
         assert_eq!(last_log(&state), "There is nowhere left to explore.");
     }
@@ -663,17 +675,17 @@ mod tests {
     #[test]
     fn opening_a_door_on_the_way_keeps_going() {
         let mut state = bare_state();
-        for y in 0..state.map.height {
-            state.map.set(3, y, Tile::Wall);
+        for y in 0..state.ground.map.height {
+            state.ground.map.set(3, y, Tile::Wall);
         }
-        state.map.set(3, 1, Tile::Door);
+        state.ground.map.set(3, 1, Tile::Door);
         let mut steps = 0;
         while travel_step(&mut state, (5, 1)) {
             steps += 1;
             assert!(steps < 100, "travel did not stop");
         }
         assert_eq!(at(&state), (5, 1));
-        assert_eq!(state.map.get(3, 1), Some(&Tile::DoorOpen));
+        assert_eq!(state.ground.map.get(3, 1), Some(&Tile::DoorOpen));
     }
 
     #[test]
@@ -717,16 +729,16 @@ mod tests {
 
     /// A wall down column 10 with a gap at (10, 5), the east side unseen.
     fn behind_a_gap(state: &mut GameState) {
-        for y in 0..state.map.height {
+        for y in 0..state.ground.map.height {
             if y != 5 {
-                state.map.set(10, y, Tile::Wall);
+                state.ground.map.set(10, y, Tile::Wall);
             }
         }
-        for y in 0..state.map.height {
-            for x in 0..state.map.width {
+        for y in 0..state.ground.map.height {
+            for x in 0..state.ground.map.width {
                 let near = x <= 10;
-                state.memory.seen.set(x, y, near);
-                state.memory.visible.set(x, y, near);
+                state.ground.memory.seen.set(x, y, near);
+                state.ground.memory.visible.set(x, y, near);
             }
         }
     }
@@ -872,10 +884,10 @@ mod tests {
     /// in view.
     fn known_but(unseen: impl Fn(i32, i32) -> bool) -> GameState {
         let mut state = bare_state();
-        for y in 0..state.map.height {
-            for x in 0..state.map.width {
-                state.memory.seen.set(x, y, !unseen(x, y));
-                state.memory.visible.set(x, y, false);
+        for y in 0..state.ground.map.height {
+            for x in 0..state.ground.map.width {
+                state.ground.memory.seen.set(x, y, !unseen(x, y));
+                state.ground.memory.visible.set(x, y, false);
             }
         }
         state
@@ -897,15 +909,15 @@ mod tests {
     #[test]
     fn with_the_stairs_known_the_first_pass_leaves_a_sliver_and_the_second_explores_it() {
         let mut state = known_but(a_sliver_far_off);
-        state.map.set(5, 1, Tile::StairsDown);
+        state.ground.map.set(5, 1, Tile::StairsDown);
         explore_until_stopped(&mut state);
         assert_eq!(at(&state), (5, 1));
         assert_eq!(last_log(&state), NOOKS);
-        assert!(!flag(&state.memory.seen, 38, 18));
-        assert!(state.explore_slivers);
+        assert!(!flag(&state.ground.memory.seen, 38, 18));
+        assert!(state.ground.explore_slivers);
 
         explore_until_stopped(&mut state);
-        assert!(flag(&state.memory.seen, 38, 18));
+        assert!(flag(&state.ground.memory.seen, 38, 18));
         assert_eq!(at(&state), (5, 1));
         assert_eq!(
             last_log(&state),
@@ -940,8 +952,8 @@ mod tests {
     fn with_the_stairs_unknown_a_sliver_is_explored() {
         let mut state = known_but(a_sliver_far_off);
         explore_until_stopped(&mut state);
-        assert!(flag(&state.memory.seen, 38, 18));
-        assert!(!state.explore_slivers);
+        assert!(flag(&state.ground.memory.seen, 38, 18));
+        assert!(!state.ground.explore_slivers);
         assert_eq!(last_log(&state), "There is nowhere left to explore.");
     }
 
@@ -986,10 +998,11 @@ mod tests {
                 crate::holding::drop_with_holdings(&mut state, creature);
             }
             let open_seen = |state: &GameState| {
-                (0..state.map.height)
-                    .flat_map(|y| (0..state.map.width).map(move |x| (x, y)))
+                (0..state.ground.map.height)
+                    .flat_map(|y| (0..state.ground.map.width).map(move |x| (x, y)))
                     .filter(|&(x, y)| {
-                        Tile::is_open(state.map.get(x, y)) && flag(&state.memory.seen, x, y)
+                        Tile::is_open(state.ground.map.get(x, y))
+                            && flag(&state.ground.memory.seen, x, y)
                     })
                     .count()
             };
@@ -1020,10 +1033,11 @@ mod tests {
                 .count();
             let tail = (steps - walk).saturating_sub(reached);
             let unfound = unfound_items(&state);
-            let stairs = (0..state.map.height)
-                .flat_map(|y| (0..state.map.width).map(move |x| (x, y)))
+            let stairs = (0..state.ground.map.height)
+                .flat_map(|y| (0..state.ground.map.width).map(move |x| (x, y)))
                 .any(|(x, y)| {
-                    state.map.get(x, y) == Some(&Tile::StairsDown) && flag(&state.memory.seen, x, y)
+                    state.ground.map.get(x, y) == Some(&Tile::StairsDown)
+                        && flag(&state.ground.memory.seen, x, y)
                 });
             let mut again = 0;
             while explore_step(&mut state) {

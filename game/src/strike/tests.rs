@@ -97,7 +97,7 @@ fn a_reaching_weapon_does_not_strike_past_a_creature() {
 #[test]
 fn a_reaching_weapon_does_not_strike_past_a_wall() {
     let (mut state, dummy) = wielding(Some(2), 2);
-    state.map.set(2, 1, crate::map::Tile::Wall);
+    state.ground.map.set(2, 1, crate::map::Tile::Wall);
     assert!(!lands(&mut state, dummy));
 }
 

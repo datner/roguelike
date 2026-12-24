@@ -291,14 +291,14 @@ fn announce_arrival(
 /// the halls `dive::build` laid (`halls`), every other from the map.
 fn spot_candidates(state: &GameState, spot: Spot) -> Vec<(i32, i32)> {
     if spot != Spot::Hall {
-        return spot.candidates(&state.map);
+        return spot.candidates(&state.ground.map);
     }
     let mut tiles: Vec<(i32, i32)> = state
         .halls()
         .iter()
         .flatten()
         .copied()
-        .filter(|&(x, y)| state.map.get(x, y) == Some(&crate::map::Tile::Floor))
+        .filter(|&(x, y)| state.ground.map.get(x, y) == Some(&crate::map::Tile::Floor))
         .collect();
     tiles.sort_by_key(|&(x, y)| (y, x));
     tiles.dedup();
@@ -356,7 +356,7 @@ pub(crate) fn place(
     let anchor = if encounter.at == Spot::Open || spot.is_empty() {
         // The candidates and the one draw `choose_spawn_position` makes,
         // so spacing 0 moves no seed.
-        let open: Vec<(i32, i32)> = crate::map::floor_candidates(&state.map, &occupied)
+        let open: Vec<(i32, i32)> = crate::map::floor_candidates(&state.ground.map, &occupied)
             .into_iter()
             .filter(|&(x, y)| {
                 (x - from.0).abs().max((y - from.1).abs()) >= crate::state::CREATURE_MIN_DISTANCE
@@ -375,7 +375,7 @@ pub(crate) fn place(
         (x - from.0).abs().max((y - from.1).abs()) >= crate::state::CREATURE_MIN_DISTANCE
     };
     let tiles = crate::dungeon::gather(
-        &state.map,
+        &state.ground.map,
         anchor,
         |at| far_enough(at) && !occupied.contains(&at),
         lineup.len(),
@@ -457,7 +457,7 @@ fn scatter_with(
     for _ in 0..count {
         let occupied = occupied(state);
         let Some((x, y)) = choose_spawn_position(
-            &state.map,
+            &state.ground.map,
             &occupied,
             from,
             crate::state::ITEM_MIN_DISTANCE,

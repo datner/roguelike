@@ -263,6 +263,7 @@ pub fn aim_targets(state: &GameState, shot: Shot) -> Vec<(i32, i32)> {
         .filter(|&at| {
             distance(origin, at) <= ready.range
                 && state
+                    .ground
                     .memory
                     .visible
                     .get(at.0, at.1)

@@ -105,7 +105,7 @@ fn foes_in_view(state: &GameState) -> Vec<(u64, (i32, i32))> {
         .iter()
         .filter(|&(other, pos, _)| {
             other != player
-                && state.memory.visible.get(pos.x, pos.y) == Some(&true)
+                && state.ground.memory.visible.get(pos.x, pos.y) == Some(&true)
                 && crate::side::enemies(state.reads(), player, other)
         })
         .map(|(_, pos, seq)| (seq.0, (pos.x, pos.y)))
@@ -431,7 +431,7 @@ pub fn neighbours((x, y): (i32, i32)) -> Vec<(i32, i32)> {
 
 /// A tile a creature could step onto now: open ground, nobody on it.
 pub fn open(state: &GameState, (x, y): (i32, i32)) -> bool {
-    Tile::is_open(state.map.get(x, y))
+    Tile::is_open(state.ground.map.get(x, y))
         && !state
             .select::<&Position>()
             .with::<&crate::base::components::BlocksMovement>()

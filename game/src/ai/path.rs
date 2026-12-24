@@ -18,7 +18,7 @@ pub(super) struct Reach {
 }
 
 pub(super) fn reach(state: &GameState, actor: Entity, from: Position) -> Reach {
-    let map = &state.map;
+    let map = &state.ground.map;
     let mut first = Grid::new(map.width, map.height, None);
     let mut seen = Grid::new(map.width, map.height, false);
     let mut dist = Grid::new(map.width, map.height, -1);
@@ -127,12 +127,13 @@ pub(crate) fn opens_a_door(state: &GameState, actor: Entity, dir: Dir) -> bool {
         return false;
     };
     let (dx, dy) = dir.delta();
-    state.map.get(at.x + dx, at.y + dy) == Some(&Tile::Door) && opens_doors(state.reads(), actor)
+    state.ground.map.get(at.x + dx, at.y + dy) == Some(&Tile::Door)
+        && opens_doors(state.reads(), actor)
 }
 
 /// Ground `actor` can walk through: open, or a closed door it can open.
 fn way(state: &GameState, actor: Entity, (x, y): (i32, i32)) -> bool {
-    let tile = state.map.get(x, y);
+    let tile = state.ground.map.get(x, y);
     Tile::is_open(tile) || tile == Some(&Tile::Door) && opens_doors(state.reads(), actor)
 }
 

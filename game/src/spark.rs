@@ -99,7 +99,7 @@ pub(crate) fn strongest(state: &GameState, learner: Entity) -> Option<Entity> {
         .without::<&Dozing>()
         .iter()
         .filter(|&(creature, pos)| {
-            creature != learner && state.memory.visible.get(pos.x, pos.y) == Some(&true)
+            creature != learner && state.ground.memory.visible.get(pos.x, pos.y) == Some(&true)
         })
         .map(|(creature, _)| creature)
         .enumerate()

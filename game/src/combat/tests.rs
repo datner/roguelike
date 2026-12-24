@@ -263,7 +263,7 @@ fn what_a_blow_did_is_an_effect_where_the_player_sees() {
     let (dummy, _) = armored_dummy(&mut state, 2);
     // Out of reach, near enough to see: the blows here are announced, not struck.
     state.stand(dummy, (5, 5));
-    state.memory.visible.set(5, 5, true);
+    state.ground.memory.visible.set(5, 5, true);
     state.run(
         Damage {
             target: dummy,
@@ -279,7 +279,7 @@ fn what_a_blow_did_is_an_effect_where_the_player_sees() {
         fx::take_fx(&mut state),
         [outcome(fx::Outcome::Absorbed), outcome(fx::Outcome::Miss)]
     );
-    state.memory.visible.set(5, 5, false);
+    state.ground.memory.visible.set(5, 5, false);
     announce(&mut state, player, dummy, Outcome::Graze, "");
     assert!(fx::take_fx(&mut state).is_empty(), "unseen");
 }

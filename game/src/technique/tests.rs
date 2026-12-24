@@ -134,16 +134,16 @@ fn a_wind_up_marks_its_tiles_and_lands_when_it_ends() {
     assert!(telegraphed(&state).contains(&(1, 1)), "your tile is marked");
     let (view, _) = crate::light::render_layers(
         &state,
-        state.map.width,
-        state.map.height,
+        state.ground.map.width,
+        state.ground.map.height,
         crate::light::Flicker::REST,
     )
     .flat();
     let me = state.part::<Position>(state.player()).map(|p| *p).unwrap();
     let camera = crate::camera::Camera::follow(
         (me.x, me.y),
-        (state.map.width, state.map.height),
-        (state.map.width, state.map.height),
+        (state.ground.map.width, state.ground.map.height),
+        (state.ground.map.width, state.ground.map.height),
     );
     let (sx, sy) = camera.world_to_screen((1, 1));
     assert_eq!(
@@ -188,7 +188,7 @@ fn a_step_onto_a_marked_tile_is_warned_and_others_are_not() {
     state.stand(player, (4, 1));
     assert!(step_warning(&state, Dir::W).is_some(), "into the swing");
     assert_eq!(step_warning(&state, Dir::E), None, "away from it");
-    state.memory.visible.set(3, 1, false);
+    state.ground.memory.visible.set(3, 1, false);
     assert_eq!(step_warning(&state, Dir::W), None, "not in view");
 }
 
@@ -338,7 +338,7 @@ fn a_headbutt_staggers_a_wind_up_and_leaves_it_open() {
 #[test]
 fn a_shove_staggers_a_wind_up_and_into_a_wall_leaves_it_open() {
     let (mut state, brute, shove) = winding_brute_and("Shove");
-    state.map.set(3, 1, Tile::Wall);
+    state.ground.map.set(3, 1, Tile::Wall);
     perform_at_brute(&mut state, shove);
     assert!(winding_up(state.reads(), brute).is_none());
     assert!(crate::effect::is_open(state.reads(), brute, state.now));
@@ -380,7 +380,7 @@ fn a_trips_opening_outlasts_the_trippers_next_turn() {
 #[test]
 fn a_shove_over_the_edge_of_a_chasm_kills() {
     let mut state = crate::testkit::bare_state();
-    state.map.set(3, 1, Tile::Chasm);
+    state.ground.map.set(3, 1, Tile::Chasm);
     let goblin = crate::testkit::thing("goblin")
         .health(8)
         .hostile()
@@ -404,7 +404,7 @@ fn a_shove_over_the_edge_of_a_chasm_kills() {
 #[test]
 fn a_shove_into_deep_water_drowns() {
     let mut state = crate::testkit::bare_state();
-    state.map.set(3, 1, Tile::DeepWater);
+    state.ground.map.set(3, 1, Tile::DeepWater);
     let goblin = crate::testkit::thing("goblin")
         .health(8)
         .hostile()
@@ -428,7 +428,7 @@ fn a_shove_into_deep_water_drowns() {
 #[test]
 fn the_player_shoved_into_deep_water_hauls_out_a_turn_down() {
     let mut state = crate::testkit::bare_state();
-    state.map.set(4, 1, Tile::DeepWater);
+    state.ground.map.set(4, 1, Tile::DeepWater);
     let goblin = crate::testkit::thing("goblin")
         .health(8)
         .hostile()
@@ -549,9 +549,9 @@ fn a_lunge_is_one_leap_and_a_shove_is_one_shoved_move() {
     sure_hits(&mut state, player);
     let goblin = goblin(&mut state, (3, 1));
     let it = *state.part::<SpawnSeq>(goblin).unwrap();
-    state.memory.visible.set(1, 1, true);
-    state.memory.visible.set(2, 1, true);
-    state.memory.visible.set(3, 1, true);
+    state.ground.memory.visible.set(1, 1, true);
+    state.ground.memory.visible.set(2, 1, true);
+    state.ground.memory.visible.set(3, 1, true);
     take_fx(&mut state);
 
     perform(&mut state, technique, (3, 1));
@@ -570,7 +570,7 @@ fn a_lunge_is_one_leap_and_a_shove_is_one_shoved_move() {
     );
 
     for tile in 1..7 {
-        state.memory.visible.set(tile, 1, true);
+        state.ground.memory.visible.set(tile, 1, true);
     }
     shove(&mut state, player, goblin, 2);
     assert_eq!(
@@ -583,7 +583,7 @@ fn a_lunge_is_one_leap_and_a_shove_is_one_shoved_move() {
         }]
     );
     // Held firm against a wall: no tile changed, nothing to slide.
-    state.map.set(6, 1, Tile::Wall);
+    state.ground.map.set(6, 1, Tile::Wall);
     shove(&mut state, player, goblin, 3);
     assert_eq!(at(&state, goblin), (5, 1));
     assert!(take_fx(&mut state).is_empty());
@@ -894,13 +894,13 @@ fn an_area_with_no_enemy_in_it_is_refused() {
 fn a_wall_stops_a_sweep_as_it_stops_a_cone_spell() {
     let (mut state, technique) = sweeper(Shape::Cone);
     let behind = goblin(&mut state, (3, 1));
-    let open = (state.map.clone(), behind);
-    if let Some(tile) = state.map.get_mut(2, 1) {
+    let open = (state.ground.map.clone(), behind);
+    if let Some(tile) = state.ground.map.get_mut(2, 1) {
         *tile = Tile::Wall;
     }
     refused(&mut state, technique, (3, 1), "No enemy in reach.");
 
-    state.map = open.0;
+    state.ground.map = open.0;
     perform(&mut state, technique, (3, 1));
     assert!(health(&state, open.1) < 10);
 }

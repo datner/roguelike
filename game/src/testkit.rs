@@ -313,9 +313,9 @@ impl Kit for Spawn {
 /// Moves the player onto the floor's first stairs up (row-major): a landing's
 /// way back is across the floor from where you arrive, not under your feet.
 pub(crate) fn to_stairs_up(state: &mut GameState) {
-    let at = (0..state.map.height)
-        .flat_map(|y| (0..state.map.width).map(move |x| (x, y)))
-        .find(|&(x, y)| state.map.get(x, y) == Some(&crate::map::Tile::StairsUp));
+    let at = (0..state.ground.map.height)
+        .flat_map(|y| (0..state.ground.map.width).map(move |x| (x, y)))
+        .find(|&(x, y)| state.ground.map.get(x, y) == Some(&crate::map::Tile::StairsUp));
     if let Some((x, y)) = at {
         let player = state.player();
         state.stand(player, (x, y));
@@ -346,28 +346,31 @@ pub(crate) fn last_mark(state: &GameState) -> crate::state::Mark {
 /// Everything on the map is in the player's view, in line and lit: every
 /// creature sees every other as far as its eyes make a lit one out.
 pub(crate) fn see_everything(state: &mut GameState) {
-    let (width, height) = (state.memory.visible.width, state.memory.visible.height);
+    let (width, height) = (
+        state.ground.memory.visible.width,
+        state.ground.memory.visible.height,
+    );
     for y in 0..height {
         for x in 0..width {
-            state.memory.visible.set(x, y, true);
-            state.memory.los.set(x, y, true);
-            state.memory.lit.set(x, y, true);
+            state.ground.memory.visible.set(x, y, true);
+            state.ground.memory.los.set(x, y, true);
+            state.ground.memory.lit.set(x, y, true);
         }
     }
 }
 
 /// Nothing is in line of the player: nobody sees them, they see nobody.
 pub(crate) fn see_nothing(state: &mut GameState) {
-    let (width, height) = (state.map.width, state.map.height);
-    state.memory.visible = crate::map::Grid::new(width, height, false);
-    state.memory.los = crate::map::Grid::new(width, height, false);
+    let (width, height) = (state.ground.map.width, state.ground.map.height);
+    state.ground.memory.visible = crate::map::Grid::new(width, height, false);
+    state.ground.memory.los = crate::map::Grid::new(width, height, false);
 }
 
 /// `at` is out of the player's line: what stands there and the player do not
 /// see each other.
 pub(crate) fn hide(state: &mut GameState, at: (i32, i32)) {
-    state.memory.visible.set(at.0, at.1, false);
-    state.memory.los.set(at.0, at.1, false);
+    state.ground.memory.visible.set(at.0, at.1, false);
+    state.ground.memory.los.set(at.0, at.1, false);
 }
 
 /// Test part: every blow its holder gives or takes lands, for tests about

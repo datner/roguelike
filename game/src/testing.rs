@@ -28,7 +28,7 @@ pub fn lay_figure(state: &mut GameState, floor: u32, kind: usize) -> Option<(i32
         let arrival = state
             .part::<crate::entity::Position>(player)
             .map(|at| (at.x, at.y))?;
-        let mut map = state.map.clone();
+        let mut map = state.ground.map.clone();
         let mut stream = state.rngs.map.clone();
         let laid = crate::figure::lay(&mut map, &mut stream, kind, &[arrival]);
         let (w, h) = (map.width, map.height);
@@ -37,7 +37,7 @@ pub fn lay_figure(state: &mut GameState, floor: u32, kind: usize) -> Option<(i32
                 .iter()
                 .all(|&(x, y)| (30..w - 30).contains(&x) && (17..h - 17).contains(&y));
         if central {
-            state.map = map;
+            state.ground.map = map;
             state.rngs.map = stream;
             tiles = laid;
             break;
@@ -52,14 +52,14 @@ pub fn lay_figure(state: &mut GameState, floor: u32, kind: usize) -> Option<(i32
         .fold((0, 0), |(sx, sy), &(x, y)| (sx + x, sy + y));
     let centre = (sx / n, sy / n);
     // The floor tile nearest the middle: a pool or a pillar may stand there.
-    let stand = (0..state.map.height)
-        .flat_map(|y| (0..state.map.width).map(move |x| (x, y)))
-        .filter(|&(x, y)| state.map.get(x, y) == Some(&crate::map::Tile::Floor))
+    let stand = (0..state.ground.map.height)
+        .flat_map(|y| (0..state.ground.map.width).map(move |x| (x, y)))
+        .filter(|&(x, y)| state.ground.map.get(x, y) == Some(&crate::map::Tile::Floor))
         .min_by_key(|&(x, y)| (x - centre.0).pow(2) + (y - centre.1).pow(2))?;
     clear_creatures(state);
     for y in stand.1 - 16..=stand.1 + 16 {
         for x in stand.0 - 30..=stand.0 + 30 {
-            state.memory.seen.set(x, y, true);
+            state.ground.memory.seen.set(x, y, true);
         }
     }
     put_player(state, stand);
@@ -188,8 +188,8 @@ pub fn lay_dark_hall(state: &mut GameState, at: (i32, i32)) -> Option<(i32, i32)
         for x in -1..=DARK_HALL {
             let wall = y != 0 || x == -1 || x == DARK_HALL;
             let tile = if wall { Tile::Wall } else { Tile::Floor };
-            state.map.set(at.0 + x, at.1 + y, tile);
-            state.memory.seen.set(at.0 + x, at.1 + y, true);
+            state.ground.map.set(at.0 + x, at.1 + y, tile);
+            state.ground.memory.seen.set(at.0 + x, at.1 + y, true);
         }
     }
     snuff_held_lights(state);
@@ -226,7 +226,7 @@ pub fn lay_pit(state: &mut GameState, at: (i32, i32)) -> (i32, i32) {
     }
     for y in at.1 - 8..at.1 + h + 8 {
         for x in at.0 - 8..at.0 + w + 8 {
-            state.memory.seen.set(x, y, false);
+            state.ground.memory.seen.set(x, y, false);
         }
     }
     for y in 0..h {
@@ -240,8 +240,8 @@ pub fn lay_pit(state: &mut GameState, at: (i32, i32)) -> (i32, i32) {
             } else {
                 Tile::Floor
             };
-            state.map.set(at.0 + x, at.1 + y, tile);
-            state.memory.seen.set(at.0 + x, at.1 + y, true);
+            state.ground.map.set(at.0 + x, at.1 + y, tile);
+            state.ground.memory.seen.set(at.0 + x, at.1 + y, true);
         }
     }
     (at.0 + 4, at.1 + h / 2)
@@ -278,7 +278,7 @@ pub fn lay_shapes(state: &mut GameState, at: (i32, i32), seed: u64) -> (i32, i32
     // holds the arena and nothing outside its walls.
     for y in at.1 - 8..at.1 + h + 8 {
         for x in at.0 - 8..at.0 + w + 8 {
-            state.memory.seen.set(x, y, false);
+            state.ground.memory.seen.set(x, y, false);
         }
     }
     let rooms = [
@@ -293,15 +293,18 @@ pub fn lay_shapes(state: &mut GameState, at: (i32, i32), seed: u64) -> (i32, i32
             for x in 0..room.width {
                 let Some(&t) = room.get(x, y) else { continue };
                 let (wx, wy) = (at.0 + cx * STRIDE.0 + x, at.1 + cy * STRIDE.1 + y);
-                state.map.set(wx, wy, t);
-                state.memory.seen.set(wx, wy, true);
+                state.ground.map.set(wx, wy, t);
+                state.ground.memory.seen.set(wx, wy, true);
             }
         }
     }
     let middle = (at.0 + STRIDE.0, at.1 + STRIDE.1);
     for dy in -1..=1 {
         for dx in -1..=1 {
-            state.map.set(middle.0 + dx, middle.1 + dy, Tile::Floor);
+            state
+                .ground
+                .map
+                .set(middle.0 + dx, middle.1 + dy, Tile::Floor);
         }
     }
     middle
@@ -363,13 +366,13 @@ pub fn sleeping_group_toward(
     let far = |at: (i32, i32), to: (i32, i32)| (at.0 - to.0).abs().max((at.1 - to.1).abs());
     let fits = |state: &GameState, (x, y): (i32, i32)| {
         far((x, y), me) >= from
-            && crate::map::Tile::is_open(state.map.get(x, y))
-            && crate::map::Tile::is_transparent(state.map.get(x, y))
-            && state.memory.visible.get(x, y) == Some(&true)
+            && crate::map::Tile::is_open(state.ground.map.get(x, y))
+            && crate::map::Tile::is_transparent(state.ground.map.get(x, y))
+            && state.ground.memory.visible.get(x, y) == Some(&true)
             && !state.at((x, y)).occupied()
     };
     // Tiles round `center` from ring `start` outward, each ring by rows.
-    let reach = state.map.width.max(state.map.height);
+    let reach = state.ground.map.width.max(state.ground.map.height);
     let rings = move |center: (i32, i32), start: i32| {
         (start..=start + reach).flat_map(move |ring| {
             (center.1 - ring..=center.1 + ring).flat_map(move |y| {
@@ -439,7 +442,7 @@ pub fn hostile_along(
     let mut spot = None;
     for step in 1..=reach {
         let at = (me.0 + dir.0 * step, me.1 + dir.1 * step);
-        if !crate::map::Tile::is_open(state.map.get(at.0, at.1)) {
+        if !crate::map::Tile::is_open(state.ground.map.get(at.0, at.1)) {
             break;
         }
         spot = Some(at);
@@ -501,7 +504,7 @@ pub fn lay_sign(state: &mut GameState, dir: (i32, i32), reach: i32) -> Option<(i
     let mut spot = None;
     for step in 1..=reach {
         let at = (me.0 + dir.0 * step, me.1 + dir.1 * step);
-        if !crate::map::Tile::is_open(state.map.get(at.0, at.1)) {
+        if !crate::map::Tile::is_open(state.ground.map.get(at.0, at.1)) {
             break;
         }
         spot = Some(at);
@@ -560,9 +563,9 @@ pub fn mirrored_deep(state: &mut GameState, floor: u32) -> bool {
     state.blueprints = blueprints;
     crate::dive::go(state, dungeon, phase, dive, floor);
     clear_creatures(state);
-    for y in 0..state.map.height {
-        for x in 0..state.map.width {
-            state.memory.seen.set(x, y, true);
+    for y in 0..state.ground.map.height {
+        for x in 0..state.ground.map.width {
+            state.ground.memory.seen.set(x, y, true);
         }
     }
     true
@@ -591,8 +594,8 @@ pub fn lay_barricade(state: &mut GameState, floor: u32) -> Option<(i32, i32)> {
         wall_birth: 5,
         wall_survival: 4,
         min_floor_fraction: 0.35,
-        width: state.map.width,
-        height: state.map.height,
+        width: state.ground.map.width,
+        height: state.ground.map.height,
     };
     for seed in 0..60 {
         let (mut map, stream) = crate::generate_cave(seed, &params, floor);
@@ -608,12 +611,12 @@ pub fn lay_barricade(state: &mut GameState, floor: u32) -> Option<(i32, i32)> {
             .flat_map(|dy| (-2..=2).map(move |dx| (at.0 + dx, at.1 + dy)))
             .filter(|&(x, y)| map.get(x, y) == Some(&crate::map::Tile::Floor))
             .min_by_key(|&(x, y)| ((x - at.0).pow(2) + (y - at.1).pow(2) - 4).abs())?;
-        state.map = map;
+        state.ground.map = map;
         state.rngs.map = stream;
         clear_creatures(state);
         for y in at.1 - 16..=at.1 + 16 {
             for x in at.0 - 30..=at.0 + 30 {
-                state.memory.seen.set(x, y, true);
+                state.ground.memory.seen.set(x, y, true);
             }
         }
         put_player(state, stand);

@@ -159,7 +159,7 @@ mod tests {
     fn sprinting_onto_rubble_costs_a_plain_step() {
         let mut state = with_stamina(5);
         let player = state.player();
-        state.map.set(2, 1, crate::map::Tile::Rubble);
+        state.ground.map.set(2, 1, crate::map::Tile::Rubble);
         state.run(Command::from(crate::verbs::Sprint(player)));
         state.give(player, Energy(0));
         state.run(Command::from(Move {

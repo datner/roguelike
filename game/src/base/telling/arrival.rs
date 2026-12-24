@@ -494,9 +494,9 @@ mod tests {
 
     /// Every tile of the map out of the player's sight but `at`, which is floor.
     fn blind_but(state: &mut GameState, at: (i32, i32)) {
-        let (width, height) = (state.map.width, state.map.height);
-        state.memory.visible = crate::map::Grid::new(width, height, false);
-        state.memory.visible.set(at.0, at.1, true);
+        let (width, height) = (state.ground.map.width, state.ground.map.height);
+        state.ground.memory.visible = crate::map::Grid::new(width, height, false);
+        state.ground.memory.visible.set(at.0, at.1, true);
     }
 
     #[test]
@@ -509,10 +509,10 @@ mod tests {
         let words =
             crate::testkit::table::<crate::telling::Words>(&crate::testkit::data()).unwrap();
         // Water everywhere but where the player stands, and none of it in sight.
-        for y in 0..state.map.height {
-            for x in 0..state.map.width {
-                if (x, y) != (at.x, at.y) && state.map.get(x, y) == Some(&Tile::Floor) {
-                    state.map.set(x, y, Tile::DeepWater);
+        for y in 0..state.ground.map.height {
+            for x in 0..state.ground.map.width {
+                if (x, y) != (at.x, at.y) && state.ground.map.get(x, y) == Some(&Tile::Floor) {
+                    state.ground.map.set(x, y, Tile::DeepWater);
                 }
             }
         }
@@ -546,15 +546,15 @@ mod tests {
             crate::testkit::table::<crate::telling::Words>(&crate::testkit::data()).unwrap();
         blind_but(&mut state, (at.x, at.y));
         for dy in -1..=1 {
-            state.map.set(at.x + 1, at.y + dy, Tile::Rubble);
-            state.memory.visible.set(at.x + 1, at.y + dy, true);
+            state.ground.map.set(at.x + 1, at.y + dy, Tile::Rubble);
+            state.ground.memory.visible.set(at.x + 1, at.y + dy, true);
         }
         let barricade = "barricade".to_string();
         assert!(grounds(&state).contains(&barricade));
         // Two rubble tiles are no line.
-        state.map.set(at.x + 1, at.y + 1, Tile::Floor);
+        state.ground.map.set(at.x + 1, at.y + 1, Tile::Floor);
         assert!(!grounds(&state).contains(&barricade));
-        state.map.set(at.x + 1, at.y + 1, Tile::Rubble);
+        state.ground.map.set(at.x + 1, at.y + 1, Tile::Rubble);
         let stacked: Vec<String> = words
             .traces
             .general

@@ -287,7 +287,7 @@ pub fn hover_tooltip(response: &egui::Response, session: &Session, at: Option<(i
     let (Mode::Play, Some(at)) = (session.mode(), at) else {
         return;
     };
-    if session.state().memory.visible.get(at.0, at.1) != Some(&true) {
+    if session.state().ground.memory.visible.get(at.0, at.1) != Some(&true) {
         return;
     }
     response.clone().on_hover_ui_at_pointer(|ui| {

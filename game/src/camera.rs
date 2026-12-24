@@ -46,7 +46,7 @@ impl Camera {
 /// The camera following the player over the current zone. Without a player
 /// position it centres on the zone.
 pub fn camera(state: &GameState, width: i32, height: i32) -> Camera {
-    let zone = (state.map.width, state.map.height);
+    let zone = (state.ground.map.width, state.ground.map.height);
     let focus = state
         .part::<Position>(state.player())
         .map(|pos| (pos.x, pos.y))

@@ -61,12 +61,16 @@ fn skill_names(state: &GameState, spell: Entity) -> Vec<String> {
 #[test]
 fn fire_burns_tall_grass_to_floor() {
     let mut state = crate::testkit::bare_state();
-    state.map.set(3, 1, Tile::Grass);
-    state.map.set(4, 1, Tile::Grass);
+    state.ground.map.set(3, 1, Tile::Grass);
+    state.ground.map.set(4, 1, Tile::Grass);
     state.run(Command::UpdateFov);
     burn_grass(&mut state, &[(3, 1), (5, 1)]);
-    assert_eq!(state.map.get(3, 1), Some(&Tile::Floor));
-    assert_eq!(state.map.get(4, 1), Some(&Tile::Grass), "outside the area");
+    assert_eq!(state.ground.map.get(3, 1), Some(&Tile::Floor));
+    assert_eq!(
+        state.ground.map.get(4, 1),
+        Some(&Tile::Grass),
+        "outside the area"
+    );
 }
 
 #[test]
@@ -360,7 +364,7 @@ fn out_of_range_and_unseen_targets_are_refused() {
         check_cast(&state, player, spell, (9, 1)),
         Err("That is out of range.".to_string())
     );
-    state.memory.visible.set(4, 1, false);
+    state.ground.memory.visible.set(4, 1, false);
     assert_eq!(
         check_cast(&state, player, spell, (4, 1)),
         Err("You can't see that spot.".to_string())
@@ -1049,7 +1053,7 @@ fn cones_and_beams_take_a_direction_and_novas_take_nothing() {
         check_cast(&state, player, cone, (1, 1)),
         Err("You can't aim at yourself.".to_string())
     );
-    state.memory.visible.set(30, 1, false);
+    state.ground.memory.visible.set(30, 1, false);
     assert_eq!(
         check_cast(&state, player, cone, (30, 1)),
         Ok(()),
@@ -1245,7 +1249,7 @@ fn a_summoning_is_placed_not_thrown_and_needs_a_visible_spot() {
     let (mut state, call) = summoner(1);
     let player = state.player();
     goblin(&mut state, 2);
-    state.memory.visible.set(4, 4, false);
+    state.ground.memory.visible.set(4, 4, false);
     assert_eq!(
         check_cast(&state, player, call, (4, 4)),
         Err("You can't see that spot.".to_string())

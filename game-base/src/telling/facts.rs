@@ -442,8 +442,8 @@ pub const GROUND: [(&str, u32); 6] = [
 pub fn ground(state: &GameState) -> Vec<(&'static str, usize)> {
     use crate::base::entity::{Light, Position};
     use crate::map::Tile;
-    let map = &state.map;
-    let seen = |x: i32, y: i32| state.memory.visible.get(x, y) == Some(&true);
+    let map = &state.ground.map;
+    let seen = |x: i32, y: i32| state.ground.memory.visible.get(x, y) == Some(&true);
     let is = |x: i32, y: i32, tile: Tile| map.get(x, y) == Some(&tile);
     let mut water = 0;
     let mut chasm = 0;

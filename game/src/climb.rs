@@ -24,8 +24,9 @@ fn refusal(state: &GameState, actor: Entity) -> Option<ReasonId> {
         .part::<Position>(actor)
         .map(|at| (at.x, at.y))
         .is_some_and(|(x, y)| {
-            (-1..=1)
-                .any(|dy| (-1..=1).any(|dx| state.map.get(x + dx, y + dy) == Some(&Tile::Chasm)))
+            (-1..=1).any(|dy| {
+                (-1..=1).any(|dx| state.ground.map.get(x + dx, y + dy) == Some(&Tile::Chasm))
+            })
         });
     if !beside {
         return Some(reasons.own(NO_CHASM));
@@ -112,7 +113,7 @@ mod tests {
     fn beside_a_chasm() -> (GameState, Entity) {
         let mut state = crate::start::new(9, test_blueprints()).unwrap();
         let at = *state.part::<Position>(state.player()).unwrap();
-        state.map.set(at.x + 1, at.y, Tile::Chasm);
+        state.ground.map.set(at.x + 1, at.y, Tile::Chasm);
         let rope = rope(&mut state);
         (state, rope)
     }
@@ -120,7 +121,7 @@ mod tests {
     /// A goblin west of the player that strikes whoever turns from it.
     fn goblin_beside(state: &mut GameState) -> Entity {
         let at = *state.part::<Position>(state.player()).unwrap();
-        state.map.set(at.x - 1, at.y, Tile::Floor);
+        state.ground.map.set(at.x - 1, at.y, Tile::Floor);
         let goblin = thing("goblin")
             .health(100)
             .melee(1, 1)

@@ -54,7 +54,7 @@ use crate::base::time::{Tick, Timer, TimerKey, Timers};
 use crate::base::worth::Worth;
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
-pub const SAVE_VERSION: u32 = 118;
+pub const SAVE_VERSION: u32 = 119;
 
 #[derive(Debug)]
 pub enum SaveError {
@@ -519,18 +519,24 @@ pub fn read_raw(
     }
 
     let mut state = save.state;
-    if (state.memory.seen.width, state.memory.seen.height) != (state.map.width, state.map.height) {
+    if (
+        state.ground.memory.seen.width,
+        state.ground.memory.seen.height,
+    ) != (state.ground.map.width, state.ground.map.height)
+    {
         return Err(LoadError::BadGrid("seen"));
     }
     if (
-        state.memory.remembered_items.width,
-        state.memory.remembered_items.height,
-    ) != (state.map.width, state.map.height)
+        state.ground.memory.remembered_items.width,
+        state.ground.memory.remembered_items.height,
+    ) != (state.ground.map.width, state.ground.map.height)
     {
         return Err(LoadError::BadGrid("remembered_items"));
     }
-    if (state.memory.visible.width, state.memory.visible.height)
-        != (state.map.width, state.map.height)
+    if (
+        state.ground.memory.visible.width,
+        state.ground.memory.visible.height,
+    ) != (state.ground.map.width, state.ground.map.height)
     {
         return Err(LoadError::BadGrid("visible"));
     }

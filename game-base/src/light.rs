@@ -350,12 +350,17 @@ pub fn pool(state: &GameState, flicker: Flicker) -> impl Fn(i32, i32) -> Option<
         // view, cut to what the player sees.
         let tiles = if source.held_by_player {
             within(source.at, span, |x, y| {
-                state.memory.visible.get(x, y) == Some(&true)
+                state.ground.memory.visible.get(x, y) == Some(&true)
             })
         } else {
-            let seen = fov::compute(&state.map, (source.at.x, source.at.y), span.ceil() as i32);
+            let seen = fov::compute(
+                &state.ground.map,
+                (source.at.x, source.at.y),
+                span.ceil() as i32,
+            );
             within(source.at, span, |x, y| {
-                seen.get(x, y) == Some(&true) && state.memory.visible.get(x, y) == Some(&true)
+                seen.get(x, y) == Some(&true)
+                    && state.ground.memory.visible.get(x, y) == Some(&true)
             })
         };
         for ((x, y), _) in tiles {
@@ -529,7 +534,11 @@ pub fn douse(r: &mut Resolve<'_>, actor: Entity) {
 /// it for any source: `fov::update` reads it for the lit set (ADR 0041).
 pub fn lit_tiles(state: &GameState, source: &Source) -> Vec<((i32, i32), f32)> {
     let reach = source.light.radius as f32;
-    let seen = fov::compute(&state.map, (source.at.x, source.at.y), source.light.radius);
+    let seen = fov::compute(
+        &state.ground.map,
+        (source.at.x, source.at.y),
+        source.light.radius,
+    );
     within(source.at, reach, |x, y| seen.get(x, y) == Some(&true))
         .into_iter()
         .map(|(tile, distance_sq)| (tile, fade(distance_sq, reach)))

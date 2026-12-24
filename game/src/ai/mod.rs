@@ -743,7 +743,7 @@ fn open_around(state: &GameState, at: (i32, i32)) -> usize {
         .into_iter()
         .filter(|dir| {
             let (dx, dy) = dir.delta();
-            Tile::is_open(state.map.get(at.0 + dx, at.1 + dy))
+            Tile::is_open(state.ground.map.get(at.0 + dx, at.1 + dy))
         })
         .count()
 }

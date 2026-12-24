@@ -42,6 +42,7 @@ Layer 0: the kernel, closed lists and core vocabulary (docs/plans/core-lift.md)
 - [module] `game-core/src/base/fov.rs` (~200) — What perception reads. The rules that compute it stay in `fov`, which re-exports this (ADR 0038).
 - [module] `game-core/src/base/fx.rs` (~200) — What a turn showed, as values. The rules that fill a `Fx` stay in `fx`.
 - [module] `game-core/src/base/grammar.rs` (~100) — Log-message grammar: every sentence about an entity goes through a `Subject`. The rest of the grammar stays in `grammar`, which re-exports this.
+- [module] `game-core/src/base/ground.rs` (~100) — The ground the player stands on: the map and everything that is true of this map only. One struct, so entering a new floor or camp replaces it whole and no field of the old one can be left stale (`explore_slivers` once had to be reset by hand beside the map).
 - [module] `game-core/src/base/health.rs` (~100) — The health types. Their rules (growing with Toughness, taking, healing, recovery) are `crate::health`, the one writer (`scripts/owners.tsv`).
 - [module] `game-core/src/base/holding.rs` (~100) — Who holds what: the owner-side lists `Attachments` (in use, so its parts fire) and `Inventory` (carried, inert). Every change to either list goes through here, so how holding is stored can change in one place.
 - [module] `game-core/src/base/input.rs` (~200) — The rendering seam's input (ADR 0001): frontends translate raw keys into `InputEvent`.
@@ -70,7 +71,7 @@ Layer 0: the kernel, closed lists and core vocabulary (docs/plans/core-lift.md)
 - [module] `game-core/src/base/stands.rs` (~100) — Who stands where, both ways: a tile's things and a thing's tile. Derived from `Position`, never saved (`save::read` rebuilds it), and written only where `Position` is: `GameState`'s spawn and `drop_entity`, and the owner's `place`, `lift` and `relocate` (`assembly/movement.rs`, the `position-owner` rule, ADR 0043).
 - [module] `game-core/src/base/state/here.rs` (~100) — A tile and what stands on it: the one handle for "what is here", over the terrain (`map`) and who stands where (`stands`), so a question about a tile is a lookup and not a scan.
 - [module] `game-core/src/base/state/log.rs` (~500) — The message log: one line type, so a line's text, why, kind and mark can never drift apart. Only the texts are saved.
-- [module] `game-core/src/base/state/mod.rs` (~500) — `GameState`, the message log, and `render_view`, which turns what the player knows into a `Grid<Cell>`.
+- [module] `game-core/src/base/state/mod.rs` (~400) — `GameState`, the message log, and `render_view`, which turns what the player knows into a `Grid<Cell>`.
 - [module] `game-core/src/base/state/mutation.rs` (~200) — Changing the world: `Spawn` creates, the checked helpers change.
 - [module] `game-core/src/base/state/read.rs` (~200) — Reading parts (docs/plans/game-split.md, Part access): one entity asked for typed parts.
 - [module] `game-core/src/base/strike.rs` (~100) — What a strike carries and reports, as a value. The blow's rules stay in `strike`, which re-exports this.

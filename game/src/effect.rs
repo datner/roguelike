@@ -560,7 +560,7 @@ mod openings {
     fn a_step_onto_rubble_leaves_the_stepper_reeling_but_floor_does_not() {
         let mut state = state();
         let player = state.player();
-        state.map.set(3, 1, Tile::Rubble);
+        state.ground.map.set(3, 1, Tile::Rubble);
         state.run(Command::from(crate::command::Move {
             actor: player,
             dir: Dir::E,
@@ -579,9 +579,9 @@ mod openings {
             let mut state = state();
             let target = goblin(&mut state, 2, 1);
             match blocker {
-                "wall" => state.map.set(4, 1, Tile::Wall),
-                "door" => state.map.set(4, 1, Tile::Door),
-                "boulder" => state.map.set(4, 1, Tile::Boulder),
+                "wall" => state.ground.map.set(4, 1, Tile::Wall),
+                "door" => state.ground.map.set(4, 1, Tile::Door),
+                "boulder" => state.ground.map.set(4, 1, Tile::Boulder),
                 _ => {
                     goblin(&mut state, 4, 1);
                 }
@@ -652,7 +652,7 @@ mod openings {
         let mut state = state();
         crate::testkit::see_everything(&mut state);
         let target = goblin(&mut state, 3, 1);
-        state.memory.visible.set(3, 1, false);
+        state.ground.memory.visible.set(3, 1, false);
         reel(&mut state, target);
         assert!(opened(&mut state).is_empty());
     }

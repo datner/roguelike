@@ -309,7 +309,7 @@ fn a_players_rise_pushes_one_grew_a_creatures_none() {
         let p = state.part::<crate::base::entity::Position>(player).unwrap();
         (p.x, p.y)
     };
-    state.memory.visible.set(at.0, at.1, true);
+    state.ground.memory.visible.set(at.0, at.1, true);
     state.fx_mut().clear();
     let (unarmed, blunt) = (id(&state, "Unarmed"), id(&state, "Blunt"));
     gain(

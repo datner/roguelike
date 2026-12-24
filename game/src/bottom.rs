@@ -35,7 +35,7 @@ pub(crate) fn look(state: &GameState) -> Vec<String> {
         .iter()
         .filter(|&(entity, pos, made)| {
             entity != player
-                && state.memory.visible.get(pos.x, pos.y) == Some(&true)
+                && state.ground.memory.visible.get(pos.x, pos.y) == Some(&true)
                 && guardians.contains(&made.0)
         })
         .map(|(_, _, made)| made.0.clone())
@@ -91,7 +91,7 @@ mod tests {
         state
             .spawn(crate::spawn::Spawn::blueprint(&guardian).at(at.x + 1, at.y))
             .unwrap();
-        state.memory.visible.set(at.x + 1, at.y, true);
+        state.ground.memory.visible.set(at.x + 1, at.y, true);
         (state, guardian)
     }
 

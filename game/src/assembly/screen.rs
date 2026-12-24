@@ -89,7 +89,7 @@ pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
                 _ => (Tile::StairsUp, "There are no stairs up here."),
             };
             let on_stairs = state.part::<Position>(entity).is_some_and(|at| {
-                let here = state.map.get(at.x, at.y);
+                let here = state.ground.map.get(at.x, at.y);
                 here == Some(&stairs) || (stairs == Tile::StairsUp && here == Some(&Tile::Rope))
             });
             if on_stairs {

@@ -37,7 +37,7 @@ pub fn underfoot(state: &GameState) -> Underfoot {
     let at = state
         .part::<crate::entity::Position>(state.player())
         .map(|pos| (pos.x, pos.y));
-    let tile = at.and_then(|(x, y)| state.map.get(x, y));
+    let tile = at.and_then(|(x, y)| state.ground.map.get(x, y));
     let at_camp = matches!(state.place, crate::dive::Place::Camp);
     Underfoot {
         stairs_down: tile == Some(&crate::map::Tile::StairsDown),

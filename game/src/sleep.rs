@@ -160,13 +160,14 @@ pub(crate) fn seen_sleepers(state: &GameState, remembered: bool) -> Vec<(Entity,
         .without::<&Dead>()
         .iter()
         .filter(|&(entity, pos, _, _)| {
-            let in_view = state.memory.visible.get(pos.x, pos.y) == Some(&true)
+            let in_view = state.ground.memory.visible.get(pos.x, pos.y) == Some(&true)
                 && !crate::fov::hidden_in_grass(state, *pos);
             in_view
                 || (remembered
                     && (state.entity(entity).is_some_and(|view| view.has::<Noted>())
-                        || state.memory.seen.get(pos.x, pos.y) == Some(&true)
-                            && state.map.get(pos.x, pos.y) != Some(&crate::map::Tile::Grass)))
+                        || state.ground.memory.seen.get(pos.x, pos.y) == Some(&true)
+                            && state.ground.map.get(pos.x, pos.y)
+                                != Some(&crate::map::Tile::Grass)))
         })
         .map(|(entity, pos, seq, sleeps)| (*seq, entity, *pos, sleeps.map_or(0, |s| s.hears)))
         .collect();
@@ -233,7 +234,7 @@ pub fn hearing(state: &GameState, at: (i32, i32)) -> Vec<(i32, i32)> {
     };
     let mut tiles = Vec::new();
     for (x, y) in crate::map::rect((at.0 - hears, at.1 - hears), (at.0 + hears, at.1 + hears)) {
-        if (x, y) != at && state.memory.visible.get(x, y) == Some(&true) {
+        if (x, y) != at && state.ground.memory.visible.get(x, y) == Some(&true) {
             tiles.push((x, y));
         }
     }
@@ -359,7 +360,7 @@ mod tests {
         let mut state = state();
         let goblin = sleeper(&mut state, 4, 1);
         assert!(stir(&state, goblin).is_some());
-        state.map.set(1, 1, Tile::Grass);
+        state.ground.map.set(1, 1, Tile::Grass);
         assert_eq!(stir(&state, goblin), None);
         state.stand(goblin, (2, 1));
         assert!(
@@ -571,7 +572,7 @@ mod tests {
     fn a_sleeper_hidden_in_grass_is_not_noted() {
         let mut state = state();
         let goblin = sleeper(&mut state, 5, 1);
-        state.map.set(5, 1, Tile::Grass);
+        state.ground.map.set(5, 1, Tile::Grass);
         let lines = state.log.recent(50).count();
         note(&mut state);
         assert!(!state.entity(goblin).unwrap().has::<Noted>());

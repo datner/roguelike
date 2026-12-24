@@ -118,8 +118,8 @@ pub struct Kept {
 pub struct GameState {
     #[serde(skip)]
     pub(crate) world: World,
-    #[serde(with = "crate::base::save::saved_grid")]
-    pub map: Map,
+    /// The map and all that is true of it only (`Ground`): replaced whole on entering a floor.
+    pub ground: crate::base::ground::Ground,
     pub log: MessageLog,
     /// One stream per subsystem (ADR 0005).
     pub rngs: Rngs,
@@ -156,8 +156,6 @@ pub struct GameState {
     pub timers: Timers,
     /// How the player's life is ending (`Fate`): over, what hurt them, rest, the death.
     pub fate: crate::base::fate::Fate,
-    /// What the player sees now and remembers of this floor.
-    pub memory: Memory,
     /// Who stands where, both ways: derived from `Position`, rebuilt on load, never saved.
     #[serde(skip)]
     pub(crate) stands: Stands,
@@ -165,10 +163,6 @@ pub struct GameState {
     /// What auto-explore does on reaching a floor item. A player setting,
     /// but it decides actions, so it is game state and saved.
     pub explore_items: ExploreItems,
-    /// Whether auto-explore has ended its first pass on this floor, which
-    /// leaves slivers once the stairs are known: from then on it explores
-    /// them too. Reset with each new floor.
-    pub explore_slivers: bool,
     /// Which floor of which dive the player is on, or camp (`dive`).
     pub place: crate::base::dive::Place,
     /// Dives started, so each gets its own floors.
@@ -186,13 +180,6 @@ pub struct GameState {
     /// the floor bot plays the dark).
     #[serde(skip)]
     pub(crate) lit_everywhere: bool,
-    /// The vaults stamped on this floor (`vault.rs`): their things are placed, and their
-    /// footprints kept clear of encounters. Saved.
-    pub(crate) vaults: Vec<crate::base::floor::Placed>,
-    /// The halls dug on this floor (`figure::Laid`), each its disc: where a
-    /// `Spot::Hall` group stands. Saved, as `vaults` are; empty in an old save.
-    #[serde(default)]
-    pub(crate) halls: Vec<Vec<(i32, i32)>>,
     /// Effects since the frontend last took them, for animation only:
     /// never read by the simulation, never saved (ADR 0022).
     #[serde(skip)]
@@ -247,12 +234,12 @@ impl GameState {
 
     /// The vaults stamped on this floor.
     pub fn vaults(&self) -> &Vec<crate::base::floor::Placed> {
-        &self.vaults
+        &self.ground.vaults
     }
 
     /// The halls dug on this floor.
     pub fn halls(&self) -> &Vec<Vec<(i32, i32)>> {
-        &self.halls
+        &self.ground.halls
     }
 
     /// Effects since the frontend last took them.
@@ -317,11 +304,11 @@ impl GameState {
     }
     /// The vaults on this floor, for a test to set.
     pub fn vaults_mut(&mut self) -> &mut Vec<crate::base::floor::Placed> {
-        &mut self.vaults
+        &mut self.ground.vaults
     }
     /// The halls on this floor, for a test to set.
     pub fn halls_mut(&mut self) -> &mut Vec<Vec<(i32, i32)>> {
-        &mut self.halls
+        &mut self.ground.halls
     }
     /// The effects, for a test to set.
     pub fn fx_mut(&mut self) -> &mut Vec<crate::base::fx::Fx> {
@@ -352,10 +339,10 @@ impl GameState {
     pub fn sight(&self) -> crate::base::fov::Sight<'_> {
         crate::base::fov::Sight {
             reads: self.reads(),
-            map: &self.map,
-            visible: &self.memory.visible,
-            los: &self.memory.los,
-            lit: &self.memory.lit,
+            map: &self.ground.map,
+            visible: &self.ground.memory.visible,
+            los: &self.ground.memory.los,
+            lit: &self.ground.memory.lit,
             player: self.player,
         }
     }
@@ -398,9 +385,8 @@ impl GameState {
     ) -> Self {
         Self {
             world: World::new(),
-            memory: Memory::unseen(&map),
             stands: Stands::default(),
-            map,
+            ground: crate::base::ground::Ground::new(map),
             log: MessageLog::default(),
             rngs,
             commands: VecDeque::new(),
@@ -417,15 +403,12 @@ impl GameState {
             fate: crate::base::fate::Fate::default(),
             next_spawn_seq: 0,
             explore_items: ExploreItems::default(),
-            explore_slivers: false,
             place,
             dives: 0,
             phase: first_phase,
             kept: Kept::default(),
             baseline: false,
             lit_everywhere: false,
-            vaults: Vec::new(),
-            halls: Vec::new(),
             fx: Vec::new(),
             given: crate::base::content::Content::default(),
         }

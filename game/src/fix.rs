@@ -24,7 +24,7 @@ pub(crate) fn refusal(state: &GameState, actor: Entity, item: Entity) -> Option<
         return Some("A hold is fixed on a way-landing below.");
     };
     let at = state.part::<Position>(actor)?;
-    let on_stairs = state.map.get(at.x, at.y) == Some(&Tile::StairsUp);
+    let on_stairs = state.ground.map.get(at.x, at.y) == Some(&Tile::StairsUp);
     if !on_stairs || !found.is_landing(*floor) || found.is_bottom(*floor) {
         return Some("A hold is fixed on a way-landing, at the stairs up.");
     }

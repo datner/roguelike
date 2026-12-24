@@ -102,8 +102,8 @@ fn towards_nearest(state: &game::GameState) -> Option<(i32, i32)> {
 fn fight(bank: &Bank) -> Frames {
     let setup = setup("hear");
     let mut state = super::shots::first_floor(&setup);
-    let (w, h) = (state.map.width, state.map.height);
-    let map = state.map.clone();
+    let (w, h) = (state.ground.map.width, state.ground.map.height);
+    let map = state.ground.map.clone();
     let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
     let clear = |(x, y): (i32, i32), (dx, dy): (i32, i32)| {
         (1..=REACH).all(|k| open(x + dx * k, y + dy * k))
@@ -158,7 +158,7 @@ fn fight(bank: &Bank) -> Frames {
         game::take_turn(&mut state, action);
         effects.player = game::fx::player(&state);
         let timed = effects.add(game::fx::take_fx(&mut state), base + clock, None);
-        let heard = soundings(&timed, &ear, &state.map, false);
+        let heard = soundings(&timed, &ear, &state.ground.map, false);
         let last = timed
             .iter()
             .filter_map(|timed| timed.times.as_ref().map(|times| times.end))

@@ -1375,11 +1375,11 @@ mod tests {
         let rows: Vec<String> = whereabouts(&landing).iter().map(|row| flat(row)).collect();
         assert_eq!(rows[2], "Way back  this floor, by the stairs down");
         assert_eq!(rows[3], "> deeper  < back to camp");
-        let (x, y) = (0..landing.map.height)
-            .flat_map(|y| (0..landing.map.width).map(move |x| (x, y)))
-            .find(|&(x, y)| landing.map.get(x, y) == Some(&game::Tile::Floor))
+        let (x, y) = (0..landing.ground.map.height)
+            .flat_map(|y| (0..landing.ground.map.width).map(move |x| (x, y)))
+            .find(|&(x, y)| landing.ground.map.get(x, y) == Some(&game::Tile::Floor))
             .unwrap();
-        landing.map.set(x, y, game::Tile::StairsUp);
+        landing.ground.map.set(x, y, game::Tile::StairsUp);
         game::testing::put_player(&mut landing, (x, y));
         let rows: Vec<String> = whereabouts(&landing).iter().map(|row| flat(row)).collect();
         assert_eq!(rows[2], "Way back  here, on the stairs up");
@@ -1387,7 +1387,7 @@ mod tests {
         let rows: Vec<String> = whereabouts(&landing).iter().map(|row| flat(row)).collect();
         assert_eq!(rows[2], "Way back  here, on the stairs up");
         assert_eq!(rows[3], "The bottom  < back to camp");
-        landing.map.set(x, y, game::Tile::Floor);
+        landing.ground.map.set(x, y, game::Tile::Floor);
         let rows: Vec<String> = whereabouts(&landing).iter().map(|row| flat(row)).collect();
         assert_eq!(rows[2], "Way back  this floor, across it");
     }

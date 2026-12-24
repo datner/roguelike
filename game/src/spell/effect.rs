@@ -92,9 +92,9 @@ pub(super) fn burn_grass(on: &mut impl crate::base::resolve::Mutate, tiles: &[(i
     let mut seen = false;
     let beside = on.beside();
     for &(x, y) in tiles {
-        if beside.map.get(x, y) == Some(&Tile::Grass) {
-            beside.map.set(x, y, Tile::Floor);
-            seen |= beside.memory.visible.get(x, y) == Some(&true);
+        if beside.ground.map.get(x, y) == Some(&Tile::Grass) {
+            beside.ground.map.set(x, y, Tile::Floor);
+            seen |= beside.ground.memory.visible.get(x, y) == Some(&true);
         }
     }
     if seen {
@@ -203,7 +203,7 @@ pub(crate) fn blast_cover(
         Shape::Burst { radius } | Shape::Nova { radius } => radius,
         Shape::Cone | Shape::Beam => 0,
     };
-    let tiles = area::tiles(&state.map, Shape::Burst { radius }, at, at, 0);
+    let tiles = area::tiles(&state.ground.map, Shape::Burst { radius }, at, at, 0);
     let caught = caught(state.reads(), caster, blast.area.hits, &tiles);
     (tiles, caught)
 }

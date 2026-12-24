@@ -149,7 +149,7 @@ fn rig_cover_roll(state: &mut GameState, stopped: bool) {
 /// A boulder at (4, 1), a hostile at (5, 1) behind it, the player at (1, 1).
 fn behind_a_boulder(spell: crate::spawn::Spawn) -> (GameState, Entity, Entity) {
     let (mut state, spell) = with_spell(spell);
-    state.map.set(4, 1, Tile::Boulder);
+    state.ground.map.set(4, 1, Tile::Boulder);
     let victim = creature(&mut state, (5, 1), true);
     (state, spell, victim)
 }
@@ -176,7 +176,7 @@ fn a_bolt_across_a_boulder_beside_its_victim_is_stopped_on_a_roll_under_cover() 
 #[test]
 fn a_bolt_with_the_boulder_beside_the_caster_is_not_stopped() {
     let (mut state, spell) = with_spell(bolt());
-    state.map.set(2, 1, Tile::Boulder);
+    state.ground.map.set(2, 1, Tile::Boulder);
     let victim = creature(&mut state, (5, 1), true);
     let before = state.rngs.spell.clone();
     cast_at(&mut state, spell, (5, 1));
