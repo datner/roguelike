@@ -159,20 +159,21 @@ Done when: `cargo test -p game-base` and `cargo test -p game` pass; `scripts/che
 Needs: 3, 7
 Task: T161
 
-Gate: the owner approves the four events below before this slice is dispatched.
+Approved (owner, 2026-12-24): the four reactions are routed as below, with no behaviour change. The event form ADR 0046 orders (an effect's end heard by its own parts, pushing one generic area verb) changes order and causes, so it is its own plan, `area-sweep` (`docs/briefs/area-sweep.md`), which replaces the two hooks.
 
-Scout: `## Measured` (effect), `docs/events.md`, `scripts/item.sh unbalance_resolve expire land_resolve detonate_resolve harmed`
+Scout: `## Measured` (effect), `docs/events.md` (Hooks), `docs/plans/core-free.md` slice 4 (the `Hooks` form), `scripts/item.sh unbalance_resolve expire_effect_resolve land_resolve detonate_resolve harmed fresh keep Hooks`
 
 Writes: `game-base/src/effect.rs`, `game-base/src/lib.rs`, `game/src/effect.rs`, the reacting systems (`hint`, `sleep`, `technique`, `spell`), `docs/events.md`, `docs/MAP.md`, `docs/plans/base-lift.md`
 
 - Edges (path): `blueprint::ResolvedBlueprint` (core's `blueprints`), `skill::{train_resolve, BASE_XP}` (`skill_book`), `technique::{winding_up, stagger_resolve}` (core's `technique::perform`), `rules_with_act!` ×4. `health::refresh` is gone by slice 3.
-- Edges (reactions; each becomes an event or handler the assembly routes, as ADR 0046 orders; to be approved by the owner before dispatch):
-  - `hint::{fresh, keep}` in `unbalance_resolve`: hint reacts to a creature put off balance;
-  - `sleep::harmed` in the harm path: sleep reacts to harm (strike and technique reach it too);
-  - `technique::land_resolve` and `spell::detonate_resolve` in `expire`: an effect's end is a handler of the effect's owner (the telegraph's technique, the blast's spell).
+- Edges (reactions; routes approved 2026-12-24):
+  - `sleep::harmed` moves down to `game-base` (misfiled, ADR 0046 step 1: it reads only `Dozing` and pushes `Wake`, both core). `game` re-exports it; its five callers keep their paths.
+  - `hint::{fresh, keep}` and the hint table they read move down to `game-base` (misfiled: they read `blueprints` and `kept` only). `game` re-exports `hint`'s moved items.
+  - `technique::land_resolve` and `spell::detonate_resolve` in `expire_effect_resolve` (and the test-only `expire_effect`) become two `Hooks` on `Routing`, core-free slice 4's form, named after the function with its exact signature: `land: fn(&mut Resolve<'_>, Entity, &Telegraph, Option<Cause>)` and `detonate: fn(&mut Resolve<'_>, Entity, (i32, i32), Blast)`, filled in `game/src/assembly/route.rs`. They are called at the same point, so the blow still lands inside `ExpireEffect`. Interim: `area-sweep` removes both.
+  - No new command or event, and no rename (`Blast`, `Burst`, `Shape::Burst` wait for `area-sweep`).
 - Move `game/src/effect.rs` to `game-base`; its tests need `testkit` and stay in `game`.
 
-Done when: the events are approved and written in `docs/events.md`; `cargo test -p game-base` and `cargo test -p game` pass; `scripts/check.sh --changed` is green; `## Measured` says what moved; committed.
+Done when: the two hooks are written in `docs/events.md` (Hooks); `cargo test -p game-base` and `cargo test -p game` pass; `scripts/check.sh --changed` is green; `## Measured` says what moved; committed.
 
 ## Measured
 

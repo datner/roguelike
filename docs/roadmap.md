@@ -573,6 +573,8 @@ The owner's calls. Each has a recommendation, taken as the plan until changed.
 
 Then `base-lift` (`docs/plans/base-lift.md`, 2026-12-23, owner: "iterate fast"): the base systems (ADR 0046's tiers, amended 2026-12-23) move into one `game-base` crate (layer 1). Slice 1 `development` (phase and dungeon, the pattern), slice 2 `design` (probe the rest of base, write its slices from the errors). Primary and auxiliary crates get their own plans after it.
 
+Then `area-sweep` (to write from `docs/briefs/area-sweep.md`, owner 2026-12-24: commands generic, reused across systems): one area verb with `Area` (where, who) and a `Payload` (what each caught creature takes) replaces the rune's `Burst`, the telegraph's landing and the area cast's own loop. An ended effect's parts hear `Done<ExpireEffect>`, which removes base-lift slice 9's interim `land` and `detonate` hooks. It changes order, so it is not exempt and runs `balance`. `design` session.
+
 After game-split's lift (slice 13), two design plans to write with the owner (2026-12-21: "I *despise* how equipment and sight are accessed and checked"), under one ADR: a relation or perception is read through named questions its owner answers, never through raw storage each caller re-filters.
 
 - `holding-reads`: equipment and styles. Today "what is in hand" is `equipped()` sorted by body-part index and searched for a `Weapon` (`combat::blow_strike`); the shield, the grip and the off hand are each another scan of the same list; `equipped` has about 53 references in 22 files. Styles reuse item holding (followed = attached with a `Style` part, known = attached or carried), so every read filters by part. Game-split 11j adds `equipment::wielded` as the first named seam.

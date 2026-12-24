@@ -245,6 +245,13 @@ applier), and pushes what need not be seen end (ADR 0037, Order and ownership).
 | `Consider<Move>` | the bracket, at the actor | `Stumbles` (Actor): gives a fleer's step its chance to stumble; the Do rolls it |
 | `Done<V>` for every bracketed verb, `Done<Any>` | the bracket | none in play (tests) |
 
+## Hooks (`Routing.hooks`, filled in `game/src/assembly/route.rs`)
+
+A hook is a plain `fn` pointer a lower crate calls where it cannot name the system above it: the call stays at the same point in the resolution, so no order changes. ADR 0046 wants a hook only for a call from the turn loop and a command or event for a reaction; the reaction hooks below are interim, each with the plan that replaces it.
+
+- `following`, `thriving`, `invent`, `inspire`, `attuning`, `unmet`, `style_unmet` (`game-core/src/base/command/bracket.rs`): growth and equipping into style, phase, discovery and hint (`docs/plans/core-free.md` slice 4).
+- `land`, `detonate`: an ended effect's `Telegraph` lands its technique, its `Blast` bursts, inside `ExpireEffect` (`docs/plans/base-lift.md` slice 9). Interim: `area-sweep` (`docs/briefs/area-sweep.md`) turns both into a `Done<ExpireEffect>` handler on the effect's own part pushing one area verb.
+
 ## Commands (`game/src/command.rs`)
 
 - `Command` is a `Copy` enum. A verb's variant (`Move`, `Wait`, `PickUp`, `Drop`, `Equip`, `Unequip`, `Draw`,

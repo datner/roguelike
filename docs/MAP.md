@@ -146,7 +146,7 @@ Layer 9: the systems, over game-core (docs/plans/core-lift.md)
 - [module] `game/src/assembly/tests/save.rs` (~1000) — (no module doc).
 - [module] `game/src/assembly/tests/side.rs` (~100) — (no module doc).
 - [module] `game/src/assembly/tests/skill_book.rs` (~500) — (no module doc).
-- [module] `game/src/assembly/tests/stands.rs` (~100) — `Stands`, who stands where: the index answers as the world does, after every way a thing comes to a tile, leaves one, or goes.
+- [module] `game/src/assembly/tests/stands.rs` (~200) — `Stands`, who stands where: the index answers as the world does, after every way a thing comes to a tile, leaves one, or goes.
 - [module] `game/src/assembly/tests/state.rs` (~700) — (no module doc).
 - [module] `game/src/assembly/tests/state_mutation.rs` (~100) — (no module doc).
 - [module] `game/src/assembly/tests/tiles.rs` (~100) — (no module doc).
