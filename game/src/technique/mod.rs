@@ -42,8 +42,6 @@ pub fn step_warning(
 )]
 pub(crate) use aim::Footprint;
 pub(crate) use aim::{creature_at, fired, footprint, loosed, marked, refusal, shaped};
-#[cfg(test)]
-pub(crate) use perform::land;
 pub(crate) use perform::{PerformRules, land_resolve};
 #[cfg_attr(
     not(test),

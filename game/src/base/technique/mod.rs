@@ -23,8 +23,6 @@ use crate::holding;
 
 pub use defs::{ComboDef, NeedDef, RiderDef, StyleBonusDef, TechniqueDef};
 
-#[cfg(test)]
-pub(crate) use perform::stagger;
 pub(crate) use perform::{Perform, stagger_resolve, telegraphed, winding_up};
 #[expect(
     unused_imports,

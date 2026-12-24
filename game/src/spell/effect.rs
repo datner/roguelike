@@ -140,23 +140,6 @@ pub(super) fn lay_rune_resolve(
     }
 }
 
-/// A rune's burst, from `effect::expire_effect`: its own action, the caster's,
-/// with no cause (ADR 0037), since the cast that laid it is long over.
-#[cfg(test)]
-pub(crate) fn detonate(state: &mut GameState, caster: Entity, at: (i32, i32), blast: Blast) {
-    let rune = true;
-    crate::command::bracket_with::<_, BurstRules>(
-        state,
-        Burst {
-            caster,
-            at,
-            blast,
-            rune,
-        },
-        None,
-    );
-}
-
 /// `detonate` through the applier's capability.
 pub(crate) fn detonate_resolve(r: &mut Resolve<'_>, caster: Entity, at: (i32, i32), blast: Blast) {
     crate::command::bracket_with_resolve::<_, BurstRules>(

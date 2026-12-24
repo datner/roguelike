@@ -27,6 +27,8 @@ pub(crate) const ROUTING: Routing = Routing {
         attuning: crate::base::phase::attuning,
         unmet: crate::base::style::unmet_followed,
         style_unmet: crate::style::style_unmet,
+        land: crate::technique::land_resolve,
+        detonate: crate::spell::detonate_resolve,
     },
 };
 

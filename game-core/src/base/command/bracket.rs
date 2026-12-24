@@ -59,6 +59,16 @@ pub struct Hooks {
     /// Tells the player, once, when a change of grip left a followed style unmet
     /// that `before` (from `unmet`) had met.
     pub style_unmet: fn(&mut Resolve<'_>, Entity, &[Entity]),
+    /// A wind-up's end: the telegraphed technique lands, inside the `ExpireEffect` that ended it.
+    /// Interim: `area-sweep` replaces it.
+    pub land: fn(
+        &mut Resolve<'_>,
+        Entity,
+        &crate::base::entity::Telegraph,
+        Option<crate::base::action::Cause>,
+    ),
+    /// A rune's end: its blast goes off where it lay. Interim: `area-sweep` replaces it.
+    pub detonate: fn(&mut Resolve<'_>, Entity, (i32, i32), crate::base::entity::Blast),
 }
 
 impl Default for Routing {
@@ -79,6 +89,8 @@ impl Default for Routing {
                 attuning: |_| None,
                 unmet: |_, _| Vec::new(),
                 style_unmet: |_, _, _| {},
+                land: |_, _, _, _| {},
+                detonate: |_, _, _, _| {},
             },
         }
     }

@@ -244,65 +244,6 @@ fn wind(
     }
 }
 
-/// A wind-up's blow, from `effect::expire_effect`: an ordinary blow (the
-/// technique's, as it stands now) on every enemy standing in the marked
-/// tiles. Whoever stepped out is spared.
-#[cfg(test)]
-pub(crate) fn land(
-    state: &mut GameState,
-    actor: Entity,
-    telegraph: &Telegraph,
-    cause: Option<Cause>,
-) {
-    if state.part::<crate::entity::Dead>(actor).is_some() {
-        return;
-    }
-    let Ok((ready, _)) = inspect(state, actor, telegraph.technique) else {
-        return;
-    };
-    let verb = state
-        .part::<crate::entity::Verb>(telegraph.technique)
-        .map_or_else(
-            || name(state.reads(), telegraph.technique),
-            |verb| verb.word.clone(),
-        );
-    let message = Subject::of(state.reads(), actor).sentence(&verb, "");
-    state.log.push(message);
-    // `select` yields in `SpawnSeq` order, so the blows land in spawn order.
-    let struck: Vec<Entity> = state
-        .select::<(Entity, &Position)>()
-        .with::<&crate::entity::Health>()
-        .without::<&crate::entity::Dead>()
-        .iter()
-        .filter(|&(other, pos)| {
-            telegraph.tiles.contains(&(pos.x, pos.y)) && side::enemies(state.reads(), actor, other)
-        })
-        .map(|(other, _)| other)
-        .collect();
-    for target in struck {
-        if combat::blow(
-            state,
-            actor,
-            target,
-            &ready.mods,
-            Some(telegraph.technique),
-            cause,
-        ) == Some(Outcome::Hit)
-        {
-            for rider in &ready.riders {
-                state.commands_mut().push_back(
-                    Ride {
-                        actor,
-                        target,
-                        rider: *rider,
-                    }
-                    .into(),
-                );
-            }
-        }
-    }
-}
-
 /// `land` through the applier's capability.
 pub(crate) fn land_resolve(
     r: &mut Resolve<'_>,

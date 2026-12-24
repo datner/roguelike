@@ -2,8 +2,8 @@
 permalink: roguelike/plans/base-lift
 title: base-lift
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: base-lift
@@ -154,7 +154,7 @@ Writes: `game-base/src/{fov,light}.rs`, `game-base/src/lib.rs`, `game/src/{fov,l
 
 Done when: `cargo test -p game-base` and `cargo test -p game` pass; `scripts/check.sh --changed` is green; `## Measured` says what moved; committed.
 
-### 9. Lift effect — open (design)
+### 9. Lift effect — done (design)
 
 Needs: 3, 7
 Task: T161
@@ -235,6 +235,14 @@ Slice 8:
 - Stays up (edge, drawing): `render_layers`, `Layers`, `Flame`, `flames`, `Mounted`, `Creature`, `shade` and the test-only `lit_by` in `game/src/light.rs` beside `pub use game_base::light::*;`. Their tests stay there too.
 - Edge (path): `rules_with_act!` is `game_core::rules_with_act!`.
 - Visibility: `pub(crate)` became `pub` for what `game` calls (`pool`, `sources`, `Source`, `lit_tiles`, `douse`, and fov's `eyes`, `within`, `held`, `held_light`, `light_item`, `sight_radius`, `View`, `look`, `keep`, `update`, `hidden_in_grass`, `in_grass_beyond`).
+
+Slice 9:
+
+- Moved: `effect` (non-test half) to `game-base/src/effect.rs`; `game/src/effect.rs` keeps `pub use game_base::effect::*;` and both test modules (they need `testkit`). The test-only `expire_effect` is behind `cfg(any(test, feature = "testing"))`.
+- Moved (edge, misfiled): `sleep::harmed` to `game-base/src/sleep.rs` (`game`'s `sleep` re-exports it); `hint`'s table, `Trigger`, `pending`, `fire`, `fire_in`, `fresh` and `keep` to `game-base/src/hint.rs` (`game/src/base/hint.rs` re-exports them and keeps the test helpers `own`, `teach`, `shown` and the tests). `game-base`'s `base` re-exports `hint`.
+- Hooks: `land` and `detonate` on `Hooks` (`game-core/src/base/command/bracket.rs`), filled in `assembly/route.rs` with `technique::land_resolve` and `spell::detonate_resolve`, called where the direct calls were in `expire_effect_resolve` and `expire_effect`. `GameState::hooks()` reads the table from a crate over core (`routing` stays `pub(crate)`). The test-only twins `technique::land` and `spell::detonate` lost their last caller and are gone.
+- Edges (path): `blueprints::ResolvedBlueprint`, `skill_book::{train, train_resolve, BASE_XP}`, `technique::perform::{winding_up, stagger, stagger_resolve}`, `crate::rules_with_act!` ×4.
+- Visibility: `pub(crate)` became `pub` for every function in the moved files.
 
 ## Out of scope
 

@@ -278,6 +278,11 @@ impl GameState {
     pub fn given(&self) -> &crate::base::content::Content {
         &self.given
     }
+
+    /// The calls into the systems above, for a system crate over core to make (ADR 0046).
+    pub fn hooks(&self) -> crate::command::bracket::Hooks {
+        self.routing.hooks
+    }
 }
 
 /// What `game`'s tests read and set on a bare state. Behind `testing`: play code reaches

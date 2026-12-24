@@ -76,21 +76,7 @@ pub(crate) fn stir(state: &GameState, actor: Entity) -> Option<Command> {
         )
 }
 
-/// Something aimed at `target` has resolved (a blow, hit or miss, a shot, a
-/// shove, damage, an effect): if it sleeps, it wakes. Only ever from the real
-/// resolution, never from odds or previews.
-pub(crate) fn harmed(state: &GameState, target: Entity) -> Option<Command> {
-    state
-        .entity(target)
-        .is_some_and(|view| view.has::<Dozing>())
-        .then(|| {
-            Wake {
-                actor: target,
-                harmed: true,
-            }
-            .into()
-        })
-}
+pub(crate) use game_base::sleep::harmed;
 
 // `Wake`'s rules: free, and it acts on itself.
 crate::action::rules_with_act!(WakeRules for crate::verbs::Wake, |verb, r, _action| {

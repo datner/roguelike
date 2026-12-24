@@ -70,8 +70,6 @@ use std::ops::ControlFlow;
 
 #[expect(unused_imports, reason = "kept at its crate::spell path")]
 pub(crate) use effect::Burst;
-#[cfg(test)]
-pub(crate) use effect::detonate;
 pub(crate) use effect::{blast_cover, blast_of, detonate_resolve, shatter_resolve};
 #[expect(unused_imports, reason = "kept at its crate::spell path")]
 pub(crate) use footprint::Footprint;
