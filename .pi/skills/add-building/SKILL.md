@@ -7,6 +7,24 @@ description: Add or change a camp building (a smithy, cottage, shrine...) or a h
 
 A building is one file, `data/camp/buildings/ID.ron`, whose `id` equals the file stem. A household (`data/camp/households.ron`, one line each) names the buildings it raises. Furniture is `add-furniture`. Spec: `docs/specs/camp-generation.md` (Content, Furnishing, Rooms and growing in place).
 
+## Furniture you can name in a legend
+
+Every blueprint below has `Furniture`; the legend value is its file name (`"CoalHeap"`). Use these before asking for a new one (skill `add-furniture`); `rq show NAME` gives its glyph and parts. Walkable ones (no `BlocksMovement`) are marked `~`; `k` keeps other furniture one tile clear.
+
+- **Sleep:** Bed, Cot, Bunk, Hammock, Pallet~, Bedroll~
+- **Sit and eat:** Table, Chair, Stool, Bench, Counter, Desk, GamingTable
+- **Store:** Chest, Cupboard, Wardrobe, Dresser, Shelf, Bookcase, Larder, Strongbox, Pegboard, Barrel, Crates, Sacks, Jug
+- **Wash and look:** Basin, Tub, Mirror, Rug~
+- **Fire and cook:** Hearth k, Oven, Cauldron k, Spit, Candle, ChoppingBlock, Churn, Mortar, Quern
+- **Smith and fit:** Forge, Anvil, Bellows, Vise, Grindstone, Workbench k, Kiln k, Rack, Sawhorse, Trough
+- **Cloth, leather, clay:** Loom, SpinningWheel, Spindle, TanningRack, PottersWheel, DryingLine~
+- **Trade and sign:** Scales, Sign, Cart, Ladder, Lectern, Globe, Awning~
+- **Shrine:** Altar, Reliquary, Bell, Censer, Font, Statue, Pillar, Post, SkullRack
+- **Grave and marker:** Headstone, Cairn, Sundial
+- **Music:** Drum, Harp
+- **Back of the lot and yard:** Well, Woodpile, CoalHeap, Haystack, Trellis, Beehive, Scarecrow, Stump, Coop, Kennel, Manger, HitchingPost
+- **Camp only:** BuildingSite~ (a staked lot, never a building's piece)
+
 ## Steps
 
 1. **Read two examples**, not the spec: `rq show smithy` (core, wall piece, outside piece near water, yard) and `rq show alehouse` (rooms with `room:` pieces, `around` chairs). `rq names` lists the others.
