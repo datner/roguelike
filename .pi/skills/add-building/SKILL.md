@@ -23,6 +23,14 @@ Every blueprint below has `Furniture`; the legend value is its file name (`"Coal
 - **Grave and marker:** Headstone, Cairn, Sundial
 - **Music:** Drum, Harp
 - **Back of the lot and yard:** Well, Woodpile, CoalHeap, Haystack, Trellis, Beehive, Scarecrow, Stump, Coop, Kennel, Manger, HitchingPost
+- **Light** (each carries a `Light` part): Sconce, StandingTorch, HangingLamp, FirePit, Taper
+- **Wall decor:** Banner~, Tapestry~, Map~, Trophy, WeaponDisplay, Shield, Portrait
+- **Ruin and decay** (for `Struggling`, `Shuttered` and `Ruin` stages): Rubble~, BrokenChair~, Cobweb~, Bones~, Ash~, Rot~, OverturnedTable, SplinteredBarrel~
+- **Healer and alchemist:** Alembic, Retort, Crucible, Athanor k, ScryingBowl, HerbRack, PotionShelf, Bandages~, Sickbed
+- **Butcher and fisher:** MeatHook, SmokingRack, Slab, SaltingTub, FishRack, Net~, Boat
+- **Grim:** Stocks, Pillory, Gallows, Gibbet, Cage, Manacles, BrandingIron
+- **Yard and farm:** Compost, RainBarrel, WaterButt, Bucket, Fence, Gate~, Firewood, Scythe, Plough, Seedbed~, Dovecote, Windchime
+- **Training:** Target, StrawDummy, Quintain, Weights, SparRing~
 - **Camp only:** BuildingSite~ (a staked lot, never a building's piece)
 
 ## Steps
