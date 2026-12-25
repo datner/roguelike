@@ -9,7 +9,8 @@ open_slices: 3
 # Plan: camp growth
 
 Summary: The camp is a stored layout on a larger hand-drawn site, where households settle on lots cut from the land between the roads, build their workshop, house and back to fill them, and wear the paths between them, so the camp grows as a place shaped by who came.
-Read first: `docs/specs/camp-generation.md` (the design and every lesson of camplab), `docs/research/building-generation.md`, `docs/plans/prosperity.md`, ADR 0005, ADR 0042, `game/src/camp.rs`, `game/src/dive.rs` (`camp_floor`).
+Read first: `docs/specs/camp-generation.md` (the design and every lesson of camplab), `docs/research/building-generation.md`, `docs/plans/prosperity.md`, ADR 0005, ADR 0042, `game/src/base/camp/` (`mod.rs`, `layout.rs`, `wear.rs`), `game/src/dive.rs` (`camp_floor`).
+Crate: game (layer 9); the module is `game/src/base/camp/` (`game/src/camp/mod.rs` only keeps the old path), and it moves with base only if a base-lift cut lifts it.
 
 ## Goal
 
@@ -101,12 +102,13 @@ Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done
 
 Needs: 2, 4
 Task: T74
-Scout: `scripts/item.sh --range CampLayout Settled game/src/camp/layout.rs`; `scripts/item.sh --range camp_floor game/src/dive.rs`
-Writes: `game/src/camp/household.rs`, `game/src/camp/back.rs`, `game/src/camp/check.rs`, `game/src/dive.rs`, `game/src/camp/mod.rs`
+Scout: `scripts/item.sh --range CampLayout Settled game/src/base/camp/layout.rs`; `scripts/item.sh --range camp_floor game/src/dive.rs`; `scripts/item.sh --range cycle game/src/base/camp/wear.rs`; `scripts/map.sh --sigs game/src/base/camp/`
+Writes: `game/src/base/camp/household.rs`, `game/src/base/camp/back.rs`, `game/src/base/camp/check.rs`, `game/src/base/camp/mod.rs`, `game/src/dive.rs`
 
 - Write placing a household as the spec's six steps, with the front by frontage enumeration and the rest by lean-to first.
 - Write the back with its cap and verges; checks 7 and 8.
 - Spawn each standing building's furniture through its blueprints when the camp floor is built.
+- Call `wear::cycle` at each homecoming with the gap's size, so doors wear their paths and a gap grasses them over (slice 2 wrote it; nothing calls it yet, and before this slice there are no doors to walk).
 - Add `settle(layout, site, content, household, rng) -> Result<CampLayout, Refusal>` as the one entry prosperity calls, and a test-only `grow(n)`.
 - Test over 200 seeds that growing 20 households on the shipped site places most of them and passes every check, and the time ceiling for one placement.
 
@@ -116,7 +118,7 @@ Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done
 
 Needs: 5
 Task: T75
-Scout: `rg -n 'fn ' camplab/src/main.rs`; `scripts/item.sh --range settle game/src/camp/household.rs`
+Scout: `scripts/map.sh --sigs camplab/src/`; `scripts/item.sh --range settle game/src/base/camp/household.rs`
 Writes: `camplab/` (rewritten), `camplab/snapshots/*.txt`, `Cargo.toml`
 
 - Rewrite camplab over `game::camp`: buildings mode previews a building on a plot, camp mode grows households on the shipped site, both export text; drop its own generator and catalogue.
@@ -129,8 +131,8 @@ Done when: the snapshot tests pass, the owner has seen a grown camp, `scripts/ch
 
 Needs: 5
 Task: T76
-Scout: `scripts/item.sh --range Standing game/src/camp/layout.rs`; `rg -n 'inn' data/camp.ron`
-Writes: `game/src/camp/rooms.rs`, `game/src/camp/shell.rs`, `game/src/camp/furnish.rs`, `data/camp/buildings/*.ron`
+Scout: `scripts/item.sh --range Standing game/src/base/camp/layout.rs`; `cargo rq show camp`
+Writes: `game/src/base/camp/rooms.rs`, `game/src/base/camp/shell.rs`, `game/src/base/camp/furnish.rs`, `data/camp/buildings/*.ron`
 
 - Divide a new building's shell into rooms and assign room types; a piece belongs to a room type.
 - Grow the inn in place through its three stages by constrained growth around its standing walls, on its held ground.
@@ -153,12 +155,12 @@ Done when: the tests pass, the owner has seen each inn stage, `scripts/check.sh`
 
 **Reads**
 - settlers: `settle` takes the household prosperity draws at a homecoming *(planned: prosperity 3)*
-- legacy: the gap's size decays the wear field; ruin spots on the site stay legacy's *(planned: camp-growth 2)*
-- dives: each homecoming cycle walks every door, raising wear *(planned: camp-growth 2)*
+- legacy: the gap's size decays the wear field; ruin spots on the site stay legacy's *(planned: camp-growth 5)*
+- dives: each homecoming cycle walks every door, raising wear *(planned: camp-growth 5)*
 
 **Read by**
-- dives: `camp_floor` builds the camp floor from the site and the stored layout *(planned: camp-growth 1)*
-- legacy: the lineage file keeps the layout across lives *(planned: camp-growth 1)*
+- dives: `camp_floor` builds the camp floor from the site and the stored layout
+- legacy: the lineage file keeps the layout across lives
 - settlers: a household that cannot settle waits, its site staked *(planned: camp-growth 5)*
 
 ## Relations
