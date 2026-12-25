@@ -1,0 +1,10 @@
+// Sconce.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("sconce"),
+        Appearance(glyph: '🝓', fg: (230, 140, 60), bg: (0, 0, 0)),
+        Furniture,
+        Light(radius: 4, tint: (255, 170, 80), tint_bp: 3500),
+        BlocksMovement,
+    ],
+)

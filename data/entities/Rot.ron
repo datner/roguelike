@@ -1,0 +1,8 @@
+// Rot.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("rot"),
+        Appearance(glyph: '⸙', fg: (80, 100, 60), bg: (0, 0, 0)),
+        Furniture,
+    ],
+)

@@ -1,0 +1,9 @@
+// PotionShelf.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("potion shelf"),
+        Appearance(glyph: '🜌', fg: (160, 120, 200), bg: (0, 0, 0)),
+        Furniture,
+        BlocksMovement,
+    ],
+)

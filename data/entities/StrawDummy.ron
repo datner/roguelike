@@ -1,0 +1,9 @@
+// StrawDummy.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("straw dummy"),
+        Appearance(glyph: '⚘', fg: (190, 170, 90), bg: (0, 0, 0)),
+        Furniture,
+        BlocksMovement,
+    ],
+)

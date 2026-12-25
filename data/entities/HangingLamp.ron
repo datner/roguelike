@@ -1,0 +1,10 @@
+// HangingLamp.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("hanging lamp"),
+        Appearance(glyph: '⍜', fg: (255, 200, 110), bg: (0, 0, 0)),
+        Furniture,
+        Light(radius: 4, tint: (255, 190, 100), tint_bp: 3500),
+        BlocksMovement,
+    ],
+)

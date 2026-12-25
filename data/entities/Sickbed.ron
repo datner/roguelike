@@ -1,0 +1,9 @@
+// Sickbed.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("sickbed"),
+        Appearance(glyph: '▱', fg: (200, 195, 180), bg: (0, 0, 0)),
+        Furniture,
+        BlocksMovement,
+    ],
+)

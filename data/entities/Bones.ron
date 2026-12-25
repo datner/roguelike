@@ -1,0 +1,8 @@
+// Bones.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("bones"),
+        Appearance(glyph: '⚰', fg: (200, 195, 180), bg: (0, 0, 0)),
+        Furniture,
+    ],
+)

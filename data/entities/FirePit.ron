@@ -1,0 +1,10 @@
+// FirePit.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("fire pit"),
+        Appearance(glyph: '🝦', fg: (230, 140, 60), bg: (0, 0, 0)),
+        Furniture,
+        Light(radius: 5, tint: (255, 150, 50), tint_bp: 3500),
+        BlocksMovement,
+    ],
+)

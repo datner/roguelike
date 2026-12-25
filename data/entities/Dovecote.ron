@@ -1,0 +1,9 @@
+// Dovecote.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("dovecote"),
+        Appearance(glyph: '⏏', fg: (170, 165, 155), bg: (0, 0, 0)),
+        Furniture,
+        BlocksMovement,
+    ],
+)

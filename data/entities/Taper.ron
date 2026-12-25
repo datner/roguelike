@@ -1,0 +1,10 @@
+// Taper.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("taper"),
+        Appearance(glyph: 'ᛁ', fg: (200, 180, 120), bg: (0, 0, 0)),
+        Furniture,
+        Light(radius: 2, tint: (255, 200, 120), tint_bp: 3500),
+        BlocksMovement,
+    ],
+)

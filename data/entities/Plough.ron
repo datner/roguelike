@@ -1,0 +1,9 @@
+// Plough.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("plough"),
+        Appearance(glyph: '⋌', fg: (120, 85, 50), bg: (0, 0, 0)),
+        Furniture,
+        BlocksMovement,
+    ],
+)

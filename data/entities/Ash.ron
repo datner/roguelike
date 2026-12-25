@@ -1,0 +1,8 @@
+// Ash.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("ash"),
+        Appearance(glyph: '∵', fg: (120, 120, 120), bg: (0, 0, 0)),
+        Furniture,
+    ],
+)

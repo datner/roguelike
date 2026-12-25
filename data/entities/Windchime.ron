@@ -1,0 +1,9 @@
+// Windchime.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("windchime"),
+        Appearance(glyph: '⍋', fg: (190, 210, 220), bg: (0, 0, 0)),
+        Furniture,
+        BlocksMovement,
+    ],
+)

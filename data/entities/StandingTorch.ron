@@ -1,0 +1,10 @@
+// StandingTorch.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("standing torch"),
+        Appearance(glyph: '🜔', fg: (230, 140, 60), bg: (0, 0, 0)),
+        Furniture,
+        Light(radius: 5, tint: (255, 160, 70), tint_bp: 3500),
+        BlocksMovement,
+    ],
+)

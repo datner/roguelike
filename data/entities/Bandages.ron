@@ -1,0 +1,8 @@
+// Bandages.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("bandages"),
+        Appearance(glyph: '≋', fg: (220, 215, 200), bg: (0, 0, 0)),
+        Furniture,
+    ],
+)

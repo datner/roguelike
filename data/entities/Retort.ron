@@ -1,0 +1,9 @@
+// Retort.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("retort"),
+        Appearance(glyph: '🝗', fg: (150, 190, 200), bg: (0, 0, 0)),
+        Furniture,
+        BlocksMovement,
+    ],
+)
