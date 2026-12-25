@@ -272,7 +272,9 @@ proptest! {
         play(&mut first, &acts, |_| Ok(()))?;
         let mut second = new_game(seed);
         play(&mut second, &acts, |_| Ok(()))?;
-        prop_assert_eq!(to_ron(&first).unwrap(), to_ron(&second).unwrap());
+        if let Some(note) = crate::testkit::save_diff(&to_ron(&first).unwrap(), &to_ron(&second).unwrap()) {
+            prop_assert!(false, "two runs of one seed differ: {note}");
+        }
     }
 
     /// ADR 0008: a save loads into the same game, and that game goes on as
@@ -287,10 +289,51 @@ proptest! {
         play(&mut kept, &before, |_| Ok(()))?;
         let saved = to_ron(&kept).unwrap();
         let mut loaded = from_ron(&saved, blueprints()).unwrap();
-        prop_assert_eq!(&to_ron(&loaded).unwrap(), &saved, "save, load, save");
+        if let Some(note) = crate::testkit::save_diff(&to_ron(&loaded).unwrap(), &saved) {
+            // Load runs `fov::update`, so a tile the view reaches only now shows up as a flip:
+            // name the first few, with what stands on them, instead of leaving a hex offset.
+            let (was, now) = (&kept.board.memory, &loaded.board.memory);
+            let width = usize::try_from(was.seen.width).unwrap_or(1).max(1);
+            let flips: Vec<String> = was
+                .seen
+                .cells()
+                .iter()
+                .zip(now.seen.cells())
+                .enumerate()
+                .filter(|(_, (a, b))| a != b)
+                .take(5)
+                .map(|(i, (a, b))| {
+                    let at = (i32::try_from(i % width).unwrap_or(0), i32::try_from(i / width).unwrap_or(0));
+                    format!(
+                        "{at:?} seen {a}->{b}, {:?}, visible {:?}, player {:?}",
+                        kept.board.terrain.get(at.0, at.1),
+                        now.visible.get(at.0, at.1),
+                        kept.part::<crate::entity::Position>(kept.player()).map(|p| (p.x, p.y)),
+                    )
+                })
+                .collect();
+            // Was the original's own view already stale? `look` on it, unsaved, says what the
+            // view should have been after the last act.
+            let stale = now
+                .visible
+                .cells()
+                .iter()
+                .zip(was.visible.cells())
+                .filter(|(a, b)| a != b)
+                .count();
+            let light = crate::fov::held(kept.reads(), kept.player()).map(|(l, steady)| (l.radius, steady));
+            prop_assert!(
+                false,
+                "save, load, save: {note}\nseen flips: {flips:?}\nstale visible tiles in the kept state: {stale}; \
+                 held light {light:?}; last acts {:?}",
+                &before[before.len().saturating_sub(3)..]
+            );
+        }
         play(&mut kept, &after, |_| Ok(()))?;
         play(&mut loaded, &after, |_| Ok(()))?;
-        prop_assert_eq!(to_ron(&kept).unwrap(), to_ron(&loaded).unwrap(), "played on");
+        if let Some(note) = crate::testkit::save_diff(&to_ron(&kept).unwrap(), &to_ron(&loaded).unwrap()) {
+            prop_assert!(false, "played on: {note}");
+        }
     }
 
     /// ADR 0013, 0014, 0024: a preview with no problem is an action that
@@ -389,7 +432,9 @@ proptest! {
         })?;
         let saved = to_ron(&state).unwrap();
         crate::ai::intents(&state);
-        prop_assert_eq!(to_ron(&state).unwrap(), saved, "the state changed");
+        if let Some(note) = crate::testkit::save_diff(&to_ron(&state).unwrap(), &saved) {
+            prop_assert!(false, "the state changed: {note}");
+        }
     }
 
     /// ADR 0030: a lone hostile with the player waiting does what its intent

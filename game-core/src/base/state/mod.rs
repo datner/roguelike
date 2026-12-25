@@ -46,7 +46,8 @@ pub const ITEM_MIN_DISTANCE: i32 = 4;
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Memory {
     /// Tiles the player sees now: the visible set, as one flag per tile.
-    /// Recomputed once per player turn (`Command::UpdateFov`), never per
+    /// Recomputed after the player's action and again after the world runs
+    /// (`Command::UpdateFov`, ADR 0007), never per
     /// actor (ADR 0007): in line and near (dark sight) or lit (ADR 0041).
     ///
     /// Not saved: load rebuilds it with `fov::update` (`game::save::read`).
@@ -61,12 +62,12 @@ pub struct Memory {
     #[serde(skip, default = "blank")]
     pub lit: Grid<bool>,
     /// Tiles the player has ever seen; their terrain is remembered.
-    #[serde(with = "crate::base::save::saved_grid")]
+    #[serde(with = "crate::base::save::saved_flags")]
     pub seen: Grid<bool>,
     /// The item last seen on each tile, drawn dimmed while out of view.
     /// Refreshed only for visible tiles, so it goes stale like the
     /// player's memory would.
-    #[serde(with = "crate::base::save::saved_grid")]
+    #[serde(with = "crate::base::save::saved_runs")]
     pub remembered_items: Grid<Option<crate::base::components::Appearance>>,
 }
 

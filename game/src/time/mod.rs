@@ -61,6 +61,10 @@ pub(crate) fn submit(state: &mut GameState, command: Command) -> bool {
     state.run(Command::UpdateFov);
     state.run(Command::KeepLedger(state.player()));
     advance(state);
+    // The world moved on while the others acted (a carried light, smoke, a door): look again, so
+    // the view the player is handed, and a save taken now, describe the world as it stands. Load
+    // rebuilds the view from the world, so a stale one would flip tiles on reload.
+    state.run(Command::UpdateFov);
     let after = health_of(state);
     state.log.settle(after);
     crate::fx::tell_heard(state, turn..);

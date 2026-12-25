@@ -855,7 +855,7 @@ fn what_a_forecast_reads_leaves_the_state_alone() {
     let saved = crate::save::to_ron(&state).unwrap();
     assert_eq!(intents(&state).len(), 2);
     assert_eq!(state.rngs, rngs);
-    assert_eq!(crate::save::to_ron(&state).unwrap(), saved);
+    crate::testkit::same_save(&crate::save::to_ron(&state).unwrap(), &saved);
 }
 
 #[test]

@@ -54,8 +54,7 @@ use crate::base::time::{Tick, Timer, TimerKey, Timers};
 use crate::base::worth::Worth;
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
-pub const SAVE_VERSION: u32 = 121;
-
+pub const SAVE_VERSION: u32 = 122;
 #[derive(Debug)]
 pub enum SaveError {
     /// Saving mid-turn would lose queued commands; save between player turns.
@@ -165,6 +164,87 @@ struct SaveOwned {
     player: u32,
     timers: SavedTimers,
     state: GameState,
+}
+
+/// A `Grid<bool>`'s serde: width, height and the flags packed eight to a byte (low bit first),
+/// as one hex string. RON would write a `true`/`false` per tile, a line each when pretty.
+pub mod saved_flags {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    use crate::map::Grid;
+
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+
+    pub fn serialize<S: Serializer>(grid: &Grid<bool>, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut bytes = vec![0u8; grid.cells().len().div_ceil(8)];
+        for (i, _) in grid.cells().iter().enumerate().filter(|(_, on)| **on) {
+            bytes[i / 8] |= 1 << (i % 8);
+        }
+        let hex: String = bytes
+            .iter()
+            .flat_map(|b| [DIGITS[usize::from(b >> 4)], DIGITS[usize::from(b & 15)]])
+            .map(char::from)
+            .collect();
+        (grid.width, grid.height, hex).serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Grid<bool>, D::Error> {
+        let (width, height, hex) = <(i32, i32, String)>::deserialize(deserializer)?;
+        let bad = || serde::de::Error::custom("a flag grid's bits do not fill its size");
+        let nibbles = hex
+            .chars()
+            .map(|c| c.to_digit(16).and_then(|d| u8::try_from(d).ok()))
+            .collect::<Option<Vec<u8>>>()
+            .ok_or_else(bad)?;
+        let cells = usize::try_from(width.max(0)).unwrap_or(0)
+            * usize::try_from(height.max(0)).unwrap_or(0);
+        if nibbles.len() != cells.div_ceil(8) * 2 {
+            return Err(bad());
+        }
+        let flags = (0..cells)
+            .map(|i| {
+                let (hi, lo) = (nibbles[i / 8 * 2], nibbles[i / 8 * 2 + 1]);
+                ((hi << 4 | lo) >> (i % 8)) & 1 == 1
+            })
+            .collect();
+        Grid::from_cells(width, height, flags).ok_or_else(bad)
+    }
+}
+
+/// A `Grid`'s serde as `(width, height, runs)`, a run being `(cell, count)` in row-major order.
+/// For grids that are mostly one value, or long stretches of it: terrain is walls and floor in
+/// bands, remembered items are `None` almost everywhere.
+pub mod saved_runs {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    use crate::map::Grid;
+
+    pub fn serialize<T: Clone + PartialEq + Serialize, S: Serializer>(
+        grid: &Grid<T>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        let mut runs: Vec<(T, u32)> = Vec::new();
+        for cell in grid.cells() {
+            match runs.last_mut() {
+                Some((last, count)) if last == cell => *count += 1,
+                _ => runs.push((cell.clone(), 1)),
+            }
+        }
+        (grid.width, grid.height, runs).serialize(serializer)
+    }
+
+    pub fn deserialize<'de, T: Clone + Deserialize<'de>, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Grid<T>, D::Error> {
+        let (width, height, runs) = <(i32, i32, Vec<(T, u32)>)>::deserialize(deserializer)?;
+        let mut cells = Vec::new();
+        for (cell, count) in runs {
+            let count = usize::try_from(count).unwrap_or(0);
+            cells.extend(std::iter::repeat_n(cell, count));
+        }
+        Grid::from_cells(width, height, cells)
+            .ok_or_else(|| serde::de::Error::custom("a grid's runs do not fill its size"))
+    }
 }
 
 /// A `Grid`'s serde: the width, height and cells every saved grid has had.

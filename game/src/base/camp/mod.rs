@@ -145,7 +145,7 @@ pub(crate) mod tests {
         assert_eq!(read, layout);
         let mut again = crate::start::new_of(3, blueprints(), None, &Default::default()).unwrap();
         super::set_layout(&mut again, read);
-        assert_eq!(crate::save::camp_to_ron(&again).unwrap(), text);
+        crate::testkit::same_save(&crate::save::camp_to_ron(&again).unwrap(), &text);
         assert!(text.len() < 100_000, "the sidecar is {} bytes", text.len());
         // Another version, or nonsense, is no camp rather than a wrong one.
         assert!(crate::save::camp_from_ron(&text.replacen('1', "9", 1)).is_none());

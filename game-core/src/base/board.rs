@@ -8,7 +8,7 @@ use crate::map::Terrain;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Board {
-    #[serde(with = "crate::base::save::saved_grid")]
+    #[serde(with = "crate::base::save::saved_runs")]
     pub terrain: Terrain,
     /// What the player sees now and remembers of this map.
     pub memory: Memory,

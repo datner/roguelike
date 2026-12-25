@@ -241,7 +241,7 @@ fn a_reloaded_game_continues_exactly_like_an_uninterrupted_one() {
         uninterrupted.now > new_game(42).now && !uninterrupted.log.is_empty(),
         "the script acted"
     );
-    assert_eq!(to_ron(&resumed).unwrap(), to_ron(&uninterrupted).unwrap());
+    crate::testkit::same_save(&to_ron(&resumed).unwrap(), &to_ron(&uninterrupted).unwrap());
     assert_eq!(resumed.log, uninterrupted.log);
     assert_eq!(resumed.now, uninterrupted.now);
 }
@@ -254,7 +254,7 @@ fn saving_a_loaded_game_reproduces_the_save() {
     }
     let saved = to_ron(&state).unwrap();
     let loaded = crate::save::from_ron(&saved, data_blueprints()).unwrap();
-    assert_eq!(to_ron(&loaded).unwrap(), saved);
+    crate::testkit::same_save(&to_ron(&loaded).unwrap(), &saved);
     assert_eq!(loaded.board.memory.visible, state.board.memory.visible);
 }
 
@@ -288,7 +288,7 @@ fn the_rest_budget_and_the_pending_tick_survive_a_round_trip() {
             .values()
             .any(|&timer| timer == Timer::Regenerate(loaded.player()))
     );
-    assert_eq!(to_ron(&loaded).unwrap(), to_ron(&state).unwrap());
+    crate::testkit::same_save(&to_ron(&loaded).unwrap(), &to_ron(&state).unwrap());
 }
 
 #[test]
@@ -304,7 +304,7 @@ fn a_salvage_with_no_recipe_survives_a_round_trip() {
         .make(&mut state);
     take_turn(&mut state, PlayerAction::PickUp);
     let loaded = reload(&state, test_blueprints());
-    assert_eq!(to_ron(&loaded).unwrap(), to_ron(&state).unwrap());
+    crate::testkit::same_save(&to_ron(&loaded).unwrap(), &to_ron(&state).unwrap());
     let kept = loaded
         .select::<&crate::entity::Salvage>()
         .iter()
@@ -333,7 +333,7 @@ fn a_carried_inventory_survives_a_round_trip() {
     let loaded = reload(&state, test_blueprints());
     assert_eq!(names(&loaded), ["first", "second"]);
     assert_eq!(loaded.explore_items, crate::explore::ExploreItems::PickUp);
-    assert_eq!(to_ron(&loaded).unwrap(), to_ron(&state).unwrap());
+    crate::testkit::same_save(&to_ron(&loaded).unwrap(), &to_ron(&state).unwrap());
 }
 
 #[test]
@@ -379,7 +379,7 @@ fn a_quiver_its_arrows_and_a_nocked_arrow_survive_a_round_trip() {
     assert_eq!(nocked.len(), 1);
     assert!(loaded.part::<Ammo>(nocked[0]).is_some());
     assert_eq!(loaded.part::<Projectile>(nocked[0]).unwrap().break_bp, 2500);
-    assert_eq!(to_ron(&loaded).unwrap(), to_ron(&state).unwrap());
+    crate::testkit::same_save(&to_ron(&loaded).unwrap(), &to_ron(&state).unwrap());
 }
 
 #[test]
@@ -478,7 +478,7 @@ fn a_recharging_technique_survives_a_round_trip() {
             .0
             .is_active(loaded.now)
     );
-    assert_eq!(to_ron(&loaded).unwrap(), to_ron(&state).unwrap());
+    crate::testkit::same_save(&to_ron(&loaded).unwrap(), &to_ron(&state).unwrap());
 }
 
 #[test]
@@ -517,7 +517,7 @@ fn a_known_and_a_followed_style_survive_a_round_trip() {
         crate::style::followed(loaded.reads(), loaded.player()).len(),
         1
     );
-    assert_eq!(to_ron(&loaded).unwrap(), to_ron(&state).unwrap());
+    crate::testkit::same_save(&to_ron(&loaded).unwrap(), &to_ron(&state).unwrap());
 }
 
 #[test]
@@ -635,7 +635,7 @@ fn skills_familiarity_and_what_a_weapon_trains_survive_a_round_trip() {
     assert_eq!(*loaded.part::<Familiarity>(player).unwrap(), familiarity);
     let (knife, _) = crate::equipment::equipped(loaded.reads(), player)[0];
     assert_eq!(*loaded.part::<Trains>(knife).unwrap(), Trains(vec![dagger]));
-    assert_eq!(to_ron(&loaded).unwrap(), to_ron(&state).unwrap());
+    crate::testkit::same_save(&to_ron(&loaded).unwrap(), &to_ron(&state).unwrap());
 }
 
 #[test]
@@ -1046,7 +1046,7 @@ fn a_holders_home_survives_a_round_trip() {
         *loaded.part::<crate::entity::Home>(loaded.player()).unwrap(),
         crate::entity::Home { x: 3, y: 4 }
     );
-    assert_eq!(to_ron(&loaded).unwrap(), to_ron(&state).unwrap());
+    crate::testkit::same_save(&to_ron(&loaded).unwrap(), &to_ron(&state).unwrap());
 }
 
 #[test]
@@ -1075,5 +1075,5 @@ fn a_flight_and_a_steadied_nerve_survive_a_round_trip() {
             .part::<crate::entity::Steadied>(loaded.player())
             .is_some()
     );
-    assert_eq!(to_ron(&loaded).unwrap(), to_ron(&state).unwrap());
+    crate::testkit::same_save(&to_ron(&loaded).unwrap(), &to_ron(&state).unwrap());
 }
