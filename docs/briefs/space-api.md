@@ -12,6 +12,9 @@ plan. The ADRs and invariants win over it. **Nothing here was compiled or run.**
 measured and flagged below; the rest is design. Evidence from other games is in
 [[spatial-state-in-games]], [[spatial-index-sync]] and [[derived-tile-caches]].
 
+**Turned into a plan:** `docs/plans/board.md` (2026-12-25). Where this brief and the plan differ, the
+plan wins; the corrections are below, under After the design session.
+
 ## The question
 
 What should the API for "the map, what stands on it and what the player knows of it" be, so that
@@ -189,7 +192,28 @@ What follows from it:
    `dive.rs`.
 7. **Split `Memory` into saved and recomputed.** Bumps the save version.
 
+## After the design session (2026-12-25)
+
+Checked against the code with the owner; each changes the proposal above.
+
+- The place is `Board` (renamed from `Ground`, `62b5eac2`); its tiles are `Terrain` (`60db86f6`).
+- A tile's things are listed in arrival order and rebuilt in `SpawnSeq` order on load, so
+  `Here::creature()` can differ after a load: the order becomes `SpawnSeq`, a promise.
+- The flag word is dropped: blocking depends on `BlocksMovement` and `Dead`, which change without a
+  move, so a flag would be a parallel copy.
+- `placed::<Q>()` and the `tile_of` migration are dropped: `select` is already `SpawnSeq`-ordered and
+  joins `Position` cheaper than a lookup.
+- `Departed` is dropped: the despawn order decides hecs id reuse, so it needs `SpawnSeq` order, which
+  the hashed index cannot give; the `select` in `dive::enter` stays.
+- `known(tile)` and `note(tile, ..)` are dropped: `seen` and `remembered_items` are independent, and
+  `UpdateFov` writes the whole view at once. Named sight questions are `sight-reads`'.
+- `regions_at` is dropped: vault footprints are read only during generation.
+- Rule: a question about the place takes the board, a question about tiles takes the terrain;
+  generation keeps `&Terrain`.
+
 ## Relations
+
+- relates_to [[board]]
 
 - relates_to [[spatial-state-in-games]]
 - relates_to [[spatial-index-sync]]
