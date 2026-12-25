@@ -6,7 +6,7 @@
 use std::fmt::Write as _;
 
 use game::blueprint::Blueprints;
-use game::camp::wear::PATH;
+use game::camp::wear::{self, PATH};
 use game::camp::{Camp, CampLayout, CellSet, settlement};
 use game::map::{Terrain, Tile};
 
@@ -185,14 +185,18 @@ pub fn land(spec: &Land, seed: u64) -> (Camp, CampLayout) {
     map.set(entrance.0, entrance.1, Tile::StairsDown);
     let mut layout = CampLayout::empty(w, h);
     if spec.path {
-        let (x0, y0, x1, y1) = (2, h * 3 / 4, w - 7, h / 4);
-        for x in x0..=x1 {
-            let y = y0 + (y1 - y0) * (x - x0) / (x1 - x0).max(1);
-            if matches!(map.get(x, y), Some(Tile::Floor | Tile::Grass))
-                && let Ok(i) = usize::try_from(y * w + x)
-                && let Some(wear) = layout.wear.get_mut(i)
-            {
-                *wear = PATH;
+        // Walked as people would: the game's own cheapest way from the west side of the land to
+        // the entrance, so it bends round a lake or rock instead of ending at its edge.
+        let mut goal = CellSet::new(w, h);
+        goal.insert(entrance);
+        let from = (2, h * 3 / 4);
+        if let Some(way) = wear::route(&map, &layout, from, &goal) {
+            for (x, y) in way {
+                if let Ok(i) = usize::try_from(y * w + x)
+                    && let Some(worn) = layout.wear.get_mut(i)
+                {
+                    *worn = PATH;
+                }
             }
         }
     }
