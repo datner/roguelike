@@ -268,7 +268,7 @@ mod tests {
             .filter(|line| !line.trim_start().starts_with("hints:"))
             .collect::<Vec<_>>()
             .join("\n");
-        assert_ne!(old, text, "the file names its hints");
+        assert!(old != text, "the file names its hints");
         assert_eq!(crate::legacy::from_ron(&old).unwrap().records, [record]);
     }
 

@@ -339,9 +339,9 @@ mod tests {
         let state = state();
 
         assert_eq!(save_on_quit(&path, &state), Ok(true));
-        assert_eq!(
-            fs::read_to_string(&path).unwrap(),
-            save::to_ron(&state).unwrap()
+        assert!(
+            fs::read_to_string(&path).unwrap() == save::to_ron(&state).unwrap(),
+            "the file holds the save"
         );
         assert_eq!(files(&dir.join("saves")), ["hero.camp", "hero.ron"]);
         fs::remove_dir_all(dir).unwrap();
@@ -403,7 +403,7 @@ mod tests {
         let Ok(Loaded::Saved(loaded)) = load(&path, blueprints()) else {
             panic!("the save loads");
         };
-        assert_eq!(loaded.log, state.log);
+        assert!(loaded.log == state.log, "the log differs after a reload");
         assert!(matches!(
             load(&dir.join("nobody.ron"), blueprints()),
             Ok(Loaded::New(_))

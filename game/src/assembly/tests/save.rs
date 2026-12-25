@@ -99,7 +99,10 @@ fn a_rope_tile_survives_a_round_trip() {
         &state,
         crate::base::camp::with_camp(data_blueprints(), None),
     );
-    assert_eq!(loaded.board.terrain, state.board.terrain);
+    assert!(
+        loaded.board.terrain == state.board.terrain,
+        "the terrain differs after a reload"
+    );
 }
 
 #[test]
@@ -242,7 +245,7 @@ fn a_reloaded_game_continues_exactly_like_an_uninterrupted_one() {
         "the script acted"
     );
     crate::testkit::same_save(&to_ron(&resumed).unwrap(), &to_ron(&uninterrupted).unwrap());
-    assert_eq!(resumed.log, uninterrupted.log);
+    assert!(resumed.log == uninterrupted.log, "the logs differ");
     assert_eq!(resumed.now, uninterrupted.now);
 }
 
@@ -255,7 +258,10 @@ fn saving_a_loaded_game_reproduces_the_save() {
     let saved = to_ron(&state).unwrap();
     let loaded = crate::save::from_ron(&saved, data_blueprints()).unwrap();
     crate::testkit::same_save(&to_ron(&loaded).unwrap(), &saved);
-    assert_eq!(loaded.board.memory.visible, state.board.memory.visible);
+    assert!(
+        loaded.board.memory.visible == state.board.memory.visible,
+        "the seen tiles differ after a reload"
+    );
 }
 
 /// Steps the scheduler until no bleed is left; returns that tick.
@@ -896,7 +902,7 @@ fn an_equipped_bleeding_goblin_survives_a_round_trip() {
     );
 
     assert_eq!(bleed_expiry(&mut resumed), bleed_expiry(&mut state));
-    assert_eq!(resumed.log, state.log);
+    assert!(resumed.log == state.log, "the logs differ");
 }
 
 #[test]
