@@ -206,6 +206,42 @@ pub struct CampLayout {
     /// How worn each site cell is, row-major.
     #[serde(with = "wear_runs")]
     pub wear: Vec<u8>,
+    /// Newcomers' staked lots whose buildings have not opened (docs/plans/prosperity.md, A
+    /// newcomer's interest becomes a site).
+    #[serde(default)]
+    pub sites: Vec<Site>,
+}
+
+/// A newcomer's interest: its lot staked and its buildings placed by `settle`, held back from
+/// `households` (so nothing is laid, charged or worn) until every slot of its list is filled.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Site {
+    /// The household as it will stand once it opens.
+    pub settled: Settled,
+    /// Outside its front door: where its pile lies and the newcomer camps.
+    pub at: (i32, i32),
+    /// Each slot's state, in its household's slot order.
+    pub slots: Vec<SlotState>,
+    /// What has been delivered, by name, oldest first: goods stay, never sold.
+    pub pile: Vec<String>,
+}
+
+/// How far one slot of a site's list has come.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SlotState {
+    /// Worth of finds delivered to it.
+    pub delivered: u32,
+    /// Cycles until its order arrives, once the purse has paid for it.
+    pub ordered: Option<u32>,
+    /// How it was filled, once it is.
+    pub filled: Option<Filled>,
+}
+
+/// What filled a slot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Filled {
+    Found,
+    Bought,
 }
 
 impl CampLayout {
@@ -237,6 +273,7 @@ impl CampLayout {
             lanes: CellSet::new(width, height),
             households: Vec::new(),
             wear: vec![0; cells],
+            sites: Vec::new(),
         }
     }
 }

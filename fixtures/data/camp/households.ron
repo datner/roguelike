@@ -3,12 +3,18 @@
 // `slots`, `lasting` and `tiers` are prosperity's (docs/plans/prosperity.md): a base trade is
 // drawn by the tag of recent income, a service trade by the camp's size (`from` households); the
 // inn is lasting, its tiers poorest first (a stage down is a tier down), the lean-to free.
+// `slots` are its site's list (prosperity slice 4): `Either` is ordered for `price` or filled
+// at once by finds (`takes`: worth of one tag), `Found` only by finds, `Bought` only by coin and
+// never on a lasting household (its lowest tier). A find in an `Either` slot opens the household
+// as its `found` variant, which shares its buildings and is never drawn itself. The inn's list is
+// empty: there is always an inn, so it opens the cycle it comes.
 [
-    Household(id: "the inn", buildings: ["alehouse", "cook"], back: [Garden], wants: [Near(Feature(Road)), Near(Feature(Water))], once: true, lasting: true, slots: 2, tiers: [(name: "lean-to", upkeep: 0), (name: "alehouse", upkeep: 4), (name: "crossroads inn", upkeep: 10)]),
-    Household(id: "the smith", buildings: ["smithy", "house"], back: [Garden], wants: [Near(Feature(Water)), Away(Household("the priest"))], trade: Base(Ore), upkeep: 6, slots: 3),
-    Household(id: "the trader", buildings: ["trader", "house"], back: [Pen], wants: [Near(Feature(Road)), Near(Feature(Entrance))], trade: Base(Goods), upkeep: 5, slots: 2),
-    Household(id: "the priest", buildings: ["shrine", "cottage"], back: [Garden], wants: [Away(Feature(Road)), Near(Feature(Rock))], once: true, trade: Service, from: 4, upkeep: 3, slots: 2),
-    Household(id: "a labourer", buildings: ["cottage"], back: [Coop, Garden], wants: [Near(Household("the inn"))], trade: Service, from: 2, upkeep: 2, slots: 1),
-    Household(id: "a porter", buildings: ["cottage"], back: [Pen, Garden], wants: [Near(Feature(Entrance))], trade: Service, from: 3, upkeep: 2, slots: 1),
+    Household(id: "the inn", buildings: ["alehouse", "cook"], back: [Garden], wants: [Near(Feature(Road)), Near(Feature(Water))], once: true, lasting: true, tiers: [(name: "lean-to", upkeep: 0), (name: "alehouse", upkeep: 4), (name: "crossroads inn", upkeep: 10)]),
+    Household(id: "the smith", buildings: ["smithy", "house"], back: [Garden], wants: [Near(Feature(Water)), Away(Household("the priest"))], trade: Base(Ore), upkeep: 6, found: "the deep smith", slots: [(what: "an anvil", fill: Either, price: 8, takes: (tag: Ore, worth: 6)), (what: "a bellows", fill: Either, price: 4, takes: (tag: Goods, worth: 2)), (what: "a whetstone", fill: Either, price: 2, takes: (tag: Ore, worth: 3))]),
+    Household(id: "the deep smith", buildings: ["smithy", "house"], back: [Garden], wants: [Near(Feature(Water)), Away(Household("the priest"))], trade: Base(Ore), upkeep: 6),
+    Household(id: "the trader", buildings: ["trader", "house"], back: [Pen], wants: [Near(Feature(Road)), Near(Feature(Entrance))], trade: Base(Goods), upkeep: 5, slots: [(what: "a cart", fill: Either, price: 5, takes: (tag: Goods, worth: 4)), (what: "a scale", fill: Either, price: 3, takes: (tag: Ore, worth: 3))]),
+    Household(id: "the priest", buildings: ["shrine", "cottage"], back: [Garden], wants: [Away(Feature(Road)), Near(Feature(Rock))], once: true, trade: Service, from: 4, upkeep: 3, slots: [(what: "an altar stone", fill: Either, price: 4, takes: (tag: Trophy, worth: 4)), (what: "a bell", fill: Bought, price: 6)]),
+    Household(id: "a labourer", buildings: ["cottage"], back: [Coop, Garden], wants: [Near(Household("the inn"))], trade: Service, from: 2, upkeep: 2, slots: [(what: "timber", fill: Either, price: 2, takes: (tag: Goods, worth: 2))]),
+    Household(id: "a porter", buildings: ["cottage"], back: [Pen, Garden], wants: [Near(Feature(Entrance))], trade: Service, from: 3, upkeep: 2, slots: [(what: "timber", fill: Either, price: 2, takes: (tag: Goods, worth: 2))]),
     Household(id: "a student", buildings: ["cottage"], back: [Garden], wants: [Near(Household("the priest"))]),
 ]

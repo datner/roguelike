@@ -197,6 +197,20 @@ plain_rules!(Sell, "Sell", |v, s| {
     cost: Some(cost::DROP),
 });
 
+/// `actor` delivers `item` to the building site beside them (`prosperity::deliver`): it goes
+/// to the site's pile, never sold, and counts toward a slot of its list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Deliver {
+    pub actor: Entity,
+    pub item: Entity,
+}
+plain_rules!(Deliver, "Deliver", |v, s| {
+    actor: v.actor,
+    on: On::Item(v.item),
+    who: [Some(v.actor), Some(v.item)],
+    cost: Some(cost::DROP),
+});
+
 /// `actor` takes `item` apart (`craft::salvage`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Salvage {

@@ -1,0 +1,10 @@
+// BuildingSite.ron — [Claude] draft. A newcomer's staked lot (docs/plans/prosperity.md, A
+// newcomer's interest becomes a site): what is delivered piles here, and its `Note`, set when the
+// camp is laid and on each delivery, is the site's list. Walkable: it lies outside the door.
+(
+    components: [
+        Name("building site"),
+        Appearance(glyph: '≡', fg: (170, 140, 90), bg: (0, 0, 0)),
+        Furniture,
+    ],
+)

@@ -24,6 +24,10 @@ rules_with_act!(SellRules for Sell, |v, s, _action| {
 crate::base::prosperity::sell(s, v.actor, v.item)
 });
 
+rules_with_act!(DeliverRules for Deliver, |v, s, _action| {
+crate::base::prosperity::deliver(s, v.actor, v.item)
+});
+
 rules_with_act!(CloseRules for Close, |v, s, _action| {
 command::close_door(s, v.0)
 });

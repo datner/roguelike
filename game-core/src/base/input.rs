@@ -177,6 +177,8 @@ pub enum PlayerAction {
     Salvage(ItemRef),
     /// Sell a carried item with worth at the inn, at camp (`prosperity`).
     Sell(ItemRef),
+    /// Deliver a carried find to the building site beside you, at camp (`prosperity`).
+    Deliver(ItemRef),
     /// Use a carried item that is used on the spot (a knotted rope, beside a chasm).
     Use(ItemRef),
     /// Close an open door beside you.

@@ -126,6 +126,13 @@ pub(crate) fn command(state: &mut GameState, action: PlayerAction) -> Option<Com
                 item,
             })
         }
+        PlayerAction::Deliver(item) => {
+            let item = find_or(state, item, carried(state), "You do not carry that.")?;
+            Command::from(crate::verbs::Deliver {
+                actor: player,
+                item,
+            })
+        }
         PlayerAction::Use(item) => {
             let item = find_or(state, item, carried(state), "You do not carry that.")?;
             if state

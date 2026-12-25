@@ -126,9 +126,15 @@ pub struct Household {
     /// What it costs the purse each cycle while it stands thriving or struggling.
     #[serde(default)]
     pub upkeep: u64,
-    /// How many things its site wants before it opens (prosperity slice 4 fills them).
+    /// What its site wants before it opens (docs/plans/prosperity.md, A slot is bought or
+    /// found). Empty opens at once: the inn's lean-to needs nothing.
     #[serde(default)]
-    pub slots: u32,
+    pub slots: Vec<Slot>,
+    /// The household that opens in its place when a find fills one of its bought-or-found
+    /// slots (the smith whose forge-stone came from below). It shares its buildings and is
+    /// never drawn itself.
+    #[serde(default)]
+    pub found: Option<String>,
     /// The inn's kind: it never goes. A fallen one drops a tier, down to its free first.
     #[serde(default)]
     pub lasting: bool,
@@ -147,6 +153,39 @@ pub enum Trade {
     Base(crate::base::worth::Tag),
     /// Lives off the people already there: drawn by the camp's size.
     Service,
+}
+
+/// One thing a site wants: its words on the site's list, how it may be filled, what the purse
+/// pays to order it, and what finds fill it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Slot {
+    pub what: String,
+    pub fill: Fill,
+    /// What ordering it costs the purse (`Either`, `Bought`).
+    #[serde(default)]
+    pub price: u64,
+    /// The finds that fill it (`Either`, `Found`): worth of one tag, delivered over as many
+    /// dives as it takes.
+    #[serde(default)]
+    pub takes: Option<Takes>,
+}
+
+/// How a slot may be filled.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Fill {
+    /// Ordered with the purse, or filled at once by a find.
+    Either,
+    /// Only a find fills it: rare, for special buildings.
+    Found,
+    /// Only coin: glass, a bell, foreign wine. Never on a lasting household's lowest tier.
+    Bought,
+}
+
+/// The finds a slot takes: this much worth of this tag.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Takes {
+    pub tag: crate::base::worth::Tag,
+    pub worth: u32,
 }
 
 /// One rung of a household that can fall and climb: the inn's lean-to, alehouse, crossroads inn.
@@ -302,6 +341,19 @@ fn check_household(
             "household {id:?} is lasting, so its first rung is free"
         ));
     }
+    check_slots(household)?;
+    if let Some(variant) = &household.found {
+        let Some(other) = settlement.households.iter().find(|h| h.id == *variant) else {
+            return Err(format!(
+                "household {id:?} has unknown found variant {variant:?}"
+            ));
+        };
+        if other.buildings != household.buildings {
+            return Err(format!(
+                "household {id:?}: its found variant {variant:?} has other buildings"
+            ));
+        }
+    }
     for want in &household.wants {
         let (Want::Near(target) | Want::Away(target)) = want;
         if let Target::Household(other) = target
@@ -309,6 +361,33 @@ fn check_household(
         {
             return Err(format!(
                 "household {id:?} wants unknown household {other:?}"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Each slot can be filled the way it says, and a lasting household's lowest tier (its site's
+/// list) wants nothing only coin buys: there is always an inn.
+fn check_slots(household: &Household) -> Result<(), String> {
+    let id = &household.id;
+    for slot in &household.slots {
+        let what = &slot.what;
+        let found = matches!(slot.fill, Fill::Either | Fill::Found);
+        let bought = matches!(slot.fill, Fill::Either | Fill::Bought);
+        if found != slot.takes.is_some_and(|t| t.worth > 0) {
+            return Err(format!(
+                "household {id:?}: slot {what:?} takes finds only if it can be found"
+            ));
+        }
+        if bought != (slot.price > 0) {
+            return Err(format!(
+                "household {id:?}: slot {what:?} has a price only if it can be bought"
+            ));
+        }
+        if household.lasting && slot.fill == Fill::Bought {
+            return Err(format!(
+                "household {id:?} is lasting, so its lowest tier wants no bought-only {what:?}"
             ));
         }
     }
@@ -346,7 +425,8 @@ mod tests {
     fn the_shipped_catalogue_loads() {
         let settlement = shipped();
         assert_eq!(settlement.buildings.len(), 7);
-        assert_eq!(settlement.households.len(), 7);
+        // Seven trades and the smith's found variant.
+        assert_eq!(settlement.households.len(), 8);
         check(&settlement, &crate::testkit::blueprints()).expect("it is valid");
     }
 

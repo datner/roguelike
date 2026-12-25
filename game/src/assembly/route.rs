@@ -113,6 +113,9 @@ fn route(state: &mut GameState, command: Command) {
         Command::Sell(verb, cause) => {
             bracket_with::<_, crate::verbs::SellRules>(state, verb, cause);
         }
+        Command::Deliver(verb, cause) => {
+            bracket_with::<_, crate::verbs::DeliverRules>(state, verb, cause);
+        }
         Command::Close(verb, cause) => {
             bracket_with::<_, crate::verbs::CloseRules>(state, verb, cause);
         }
@@ -252,6 +255,7 @@ fn apply_bookkeeping(r: &mut Resolve<'_>, command: Command) {
         | Command::Craft(..)
         | Command::Salvage(..)
         | Command::Sell(..)
+        | Command::Deliver(..)
         | Command::Close(..)
         | Command::Fall(..)
         | Command::Sink(..)

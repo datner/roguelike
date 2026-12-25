@@ -2,4 +2,8 @@
 Prosperity(
     // How many homecomings income remembers: "the last few".
     window: 3,
+    // How many sites may stand open at once: "two or three at most".
+    sites: 3,
+    // How many homecomings an ordered slot takes to arrive: "a few cycles".
+    arrives: 3,
 )

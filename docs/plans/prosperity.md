@@ -3,7 +3,7 @@ permalink: roguelike/plans/prosperity
 title: prosperity
 type: plan
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: prosperity
@@ -119,17 +119,17 @@ The economy rides on camp-growth's data, never on a second building list: a trad
 
 Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 4. Sites and delivery — open (design)
+### 4. Sites and delivery — done (design)
 
 Needs: 3
 Task: T80
 Scout: `scripts/item.sh --range entrance_at Camp game/src/base/camp/site.rs`; `scripts/item.sh --range Settled Standing game/src/base/camp/layout.rs`; `cargo rq find stash`
 Writes: `game/src/base/prosperity.rs`, `game/src/base/camp/layout.rs` (a staked lot's pile), `front/src/` (the deliver flow and the site's list), `data/camp/households.ron`
 
-- Turn a newcomer's interest into a site with its slots; cap open sites at three.
-- Add delivering to a site: goods stay there, shown as a pile; bought slots are ordered from the purse and arrive after a few cycles.
-- Open the building when its list is full; a find in a bought-or-found slot picks the building's found variant.
-- Test that a slot filled over three dives opens the building, and that a bought-only slot never sits on a lasting building's lowest tier.
+- Turn a newcomer's interest into a site with its slots; cap open sites at three. Built: `Household.slots` is a list of `Slot { what, fill: Either | Found | Bought, price, takes: (tag, worth) }`; the drawn newcomer is `settle`d and held back as a `Site` in `CampLayout.sites` (not laid, charged or worn) while fewer than `data/prosperity.ron` `sites` stand; a site counts as its household for `once` and the draw's upkeep check.
+- Add delivering to a site: goods stay there, shown as a pile; bought slots are ordered from the purse and arrive after a few cycles. Built: a `Deliver` verb (inventory `g`) on a carried find with `Worth` beside a site's spot (outside its front door), into the first open slot taking its tag; the pile is a walkable `BuildingSite` furniture whose `Note` is the site's list in words ([Claude] draft). Each paid cycle the purse orders every open buyable slot it can pay for, oldest site first; it arrives `arrives` (3) homecomings later.
+- Open the building when its list is full; a find in a bought-or-found slot picks the building's found variant. Built: `Household.found` names the variant (the smith's is the deep smith, same buildings, never drawn); a site opens at the end of the cycle its list is full, so an inn with an empty list opens the cycle it comes.
+- Test that a slot filled over three dives opens the building, and that a bought-only slot never sits on a lasting building's lowest tier. Built: also checked at load (`check_slots`).
 
 Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
 

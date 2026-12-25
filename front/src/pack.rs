@@ -112,7 +112,7 @@ fn same_thing(a: &ItemView, b: &ItemView) -> bool {
 /// part the thing has, so a row never offers what the game would refuse;
 /// Drop is always last.
 pub fn item_actions(view: &ItemView) -> Vec<(&'static str, OverlayInput)> {
-    use OverlayInput::{Drop, Nock, Quiver, Salvage, Select, Sell, Study, Use};
+    use OverlayInput::{Deliver, Drop, Nock, Quiver, Salvage, Select, Sell, Study, Use};
     let mut actions = Vec::new();
     if view.ammo {
         actions.extend([("Nock", Nock), ("Put in quiver", Quiver)]);
@@ -131,6 +131,9 @@ pub fn item_actions(view: &ItemView) -> Vec<(&'static str, OverlayInput)> {
     }
     if view.sell {
         actions.push(("Sell", Sell));
+    }
+    if view.deliver {
+        actions.push(("Deliver", Deliver));
     }
     actions.push(("Drop", Drop));
     actions
@@ -166,6 +169,7 @@ mod tests {
             lesson: false,
             salvage: false,
             sell: false,
+            deliver: false,
             usable: false,
             material: false,
             facts: Vec::new(),

@@ -19,6 +19,8 @@ pub enum OverlayInput {
     Salvage,
     /// Sell the selected item at the inn, at camp.
     Sell,
+    /// Deliver the selected item to the building site beside you, at camp.
+    Deliver,
     /// Use the selected item on the spot (a rope, beside a chasm).
     Use,
     Close,

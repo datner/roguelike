@@ -6,9 +6,11 @@ use hecs::Entity;
 use serde::Deserialize;
 
 use crate::base::blueprint::BlueprintError;
-use crate::base::camp::layout::{Settled, Stage};
-use crate::base::camp::{self, CampLayout, Household, Settlement, Trade};
+use crate::base::camp::layout::{Filled, Settled, Site, SlotState, Stage};
+use crate::base::camp::{self, CampLayout, Fill, Household, Settlement, Slot, Trade};
+use crate::base::components::Name;
 use crate::base::dive::Place;
+use crate::base::entity::{Furniture, Note, Position};
 use crate::base::grammar::Subject;
 use crate::base::resolve::{Mutate, Resolve};
 use crate::base::state::GameState;
@@ -21,18 +23,37 @@ use crate::base::worth::{Purse, Sales, Worth};
 pub struct Prosperity {
     /// How many homecomings income remembers: "the last few".
     pub window: usize,
+    /// How many sites may stand open at once: "two or three at most".
+    #[serde(default = "three")]
+    pub sites: usize,
+    /// How many homecomings an ordered slot takes to arrive: "a few cycles".
+    #[serde(default = "three_cycles")]
+    pub arrives: u32,
 }
+
+fn three() -> usize {
+    3
+}
+
+fn three_cycles() -> u32 {
+    3
+}
+
+static NONE: Prosperity = Prosperity {
+    window: 1,
+    sites: 3,
+    arrives: 3,
+};
 
 /// Content without `prosperity.ron` remembers a single homecoming.
 impl Default for Prosperity {
     fn default() -> Self {
-        Self { window: 1 }
+        NONE.clone()
     }
 }
 
 /// The content's tuning, or the default.
 pub fn prosperity(blueprints: &crate::base::blueprints::Blueprints) -> &Prosperity {
-    static NONE: Prosperity = Prosperity { window: 1 };
     blueprints.table::<Prosperity>().unwrap_or(&NONE)
 }
 
@@ -56,6 +77,11 @@ fn check(prosperity: &Prosperity) -> Result<(), BlueprintError> {
     if prosperity.window == 0 {
         return Err(BlueprintError::BadLegacy(
             "prosperity.ron: income must remember at least one homecoming".into(),
+        ));
+    }
+    if prosperity.sites == 0 {
+        return Err(BlueprintError::BadLegacy(
+            "prosperity.ron: at least one site must be able to open".into(),
         ));
     }
     Ok(())
@@ -170,20 +196,52 @@ fn opening(household: &Household) -> u64 {
         .map_or(household.upkeep, |top| household.due(top))
 }
 
+/// The households standing and staked: a site counts as its household for who may come next.
+fn present(layout: &CampLayout) -> impl Iterator<Item = &Settled> {
+    layout
+        .households
+        .iter()
+        .chain(layout.sites.iter().map(|site| &site.settled))
+}
+
+/// Whether `kind` is on the camp as itself or as its found variant (`Household::found`).
+fn is_kind(settlement: &Settlement, settled: &Settled, kind: &Household) -> bool {
+    settled.kind == kind.id
+        || household(settlement, settled).is_some_and(|h| {
+            settlement
+                .households
+                .iter()
+                .any(|base| base.id == kind.id && base.found.as_deref() == Some(h.id.as_str()))
+        })
+}
+
+/// A household that only a find makes: some other's found variant, never drawn itself.
+fn variant(settlement: &Settlement, household: &Household) -> bool {
+    settlement
+        .households
+        .iter()
+        .any(|h| h.found.as_deref() == Some(household.id.as_str()))
+}
+
 /// The newcomer income and size draw, if one can be kept: a base trade by the tags of income,
 /// else a service trade by the camp's size. Only a household whose upkeep, on top of what
-/// stands, income covers; the fewest of its kind standing first, then catalogue order.
+/// stands and what its sites will cost, income covers; the fewest of its kind standing first,
+/// then catalogue order.
 fn draw<'a>(
     settlement: &'a Settlement,
     layout: &CampLayout,
     income: &Sales,
     owed: u64,
 ) -> Option<&'a Household> {
+    let staked: u64 = layout
+        .sites
+        .iter()
+        .filter_map(|site| household(settlement, &site.settled).map(opening))
+        .sum();
+    let owed = owed + staked;
     let standing = |h: &Household| {
-        layout
-            .households
-            .iter()
-            .filter(|s| s.kind == h.id && stage_of(s) != Stage::Ruin)
+        present(layout)
+            .filter(|s| is_kind(settlement, s, h) && stage_of(s) != Stage::Ruin)
             .count()
     };
     let size = layout
@@ -195,12 +253,13 @@ fn draw<'a>(
     if let Some(inn) = settlement
         .households
         .iter()
-        .find(|h| h.lasting && !layout.households.iter().any(|s| s.kind == h.id))
+        .find(|h| h.lasting && !present(layout).any(|s| is_kind(settlement, s, h)))
     {
         return Some(inn);
     }
     let can = |h: &&Household| {
-        !(h.once && layout.households.iter().any(|s| s.kind == h.id))
+        !variant(settlement, h)
+            && !(h.once && present(layout).any(|s| is_kind(settlement, s, h)))
             && owed + opening(h) <= income.total()
     };
     let mut tags = [Tag::Ore, Tag::Food, Tag::Trophy, Tag::Goods];
@@ -226,28 +285,104 @@ fn draw<'a>(
     })
 }
 
-/// One cycle over the camp: decline if upkeep went unpaid, else at most one newcomer, who
-/// settles through camp-growth's `settle` or waits.
-fn advance(state: &GameState, layout: &CampLayout, paid: bool, owed: u64) -> CampLayout {
-    let settlement = camp::settlement(&state.blueprints);
-    let mut layout = layout.clone();
-    if !paid {
-        decline(settlement, &mut layout);
-        return layout;
-    }
-    let income = income(purse(state));
-    let (Some(camp), Some(newcomer)) = (
-        camp::camp(&state.blueprints),
-        draw(settlement, &layout, &income, owed),
-    ) else {
-        return layout;
-    };
-    let id = camp::household::next_id(&layout);
+/// Stakes `newcomer`'s lot: camp-growth's `settle` places its buildings, and the household is
+/// held back as a site with an empty list. `None` when it cannot settle: it waits.
+fn stake(state: &GameState, layout: &CampLayout, newcomer: &Household) -> Option<CampLayout> {
+    let camp = camp::camp(&state.blueprints)?;
+    let id = camp::household::next_id(layout);
     let mut rng = camp::seed(state.seed, u64::from(id), id);
-    match camp::settle(&layout, camp, &state.blueprints, newcomer, &mut rng) {
-        Ok(grown) => grown,
-        Err(_) => layout,
+    let mut grown = camp::settle(layout, camp, &state.blueprints, newcomer, &mut rng).ok()?;
+    let at = grown.households.iter().position(|s| s.id == id)?;
+    let settled = grown.households.remove(at);
+    let door = settled.buildings.first().map(|b| b.door_out)?;
+    grown.sites.push(Site {
+        at: door,
+        slots: vec![SlotState::default(); newcomer.slots.len()],
+        settled,
+        pile: Vec::new(),
+    });
+    Some(grown)
+}
+
+/// Ordered slots come a cycle nearer; one whose wait is over is in.
+fn arrive(layout: &mut CampLayout) {
+    for state in layout.sites.iter_mut().flat_map(|site| &mut site.slots) {
+        if state.filled.is_some() {
+            continue;
+        }
+        match state.ordered {
+            Some(0 | 1) => {
+                state.ordered = None;
+                state.filled = Some(Filled::Bought);
+            }
+            Some(n) => state.ordered = Some(n - 1),
+            None => {}
+        }
     }
+}
+
+/// The purse orders every open slot coin can fill that it can pay for, oldest site first.
+fn order(settlement: &Settlement, layout: &mut CampLayout, coin: &mut u64, arrives: u32) {
+    for site in &mut layout.sites {
+        let Some(owner) = household(settlement, &site.settled) else {
+            continue;
+        };
+        for (slot, state) in owner.slots.iter().zip(&mut site.slots) {
+            let buyable = matches!(slot.fill, Fill::Either | Fill::Bought);
+            if buyable && state.filled.is_none() && state.ordered.is_none() && slot.price <= *coin {
+                *coin -= slot.price;
+                state.ordered = Some(arrives);
+            }
+        }
+    }
+}
+
+/// Every site whose list is full opens: its household stands, as its found variant if a find
+/// filled a slot coin could have (the forge-stone in place of the anvil).
+fn open(settlement: &Settlement, layout: &mut CampLayout) {
+    let (full, open): (Vec<Site>, Vec<Site>) = std::mem::take(&mut layout.sites)
+        .into_iter()
+        .partition(|site| site.slots.iter().all(|s| s.filled.is_some()));
+    layout.sites = open;
+    for site in full {
+        let mut settled = site.settled;
+        if let Some(owner) = household(settlement, &settled) {
+            let found = owner
+                .slots
+                .iter()
+                .zip(&site.slots)
+                .any(|(slot, s)| slot.fill == Fill::Either && s.filled == Some(Filled::Found));
+            if found && let Some(variant) = &owner.found {
+                settled.kind = variant.clone();
+            }
+        }
+        layout.households.push(settled);
+    }
+}
+
+/// One cycle over the camp: orders arrive; then decline if upkeep went unpaid, else at most
+/// one newcomer, who stakes a site through camp-growth's `settle` (or waits) while fewer than
+/// the cap stand open, and the purse orders what it can; full sites open.
+fn advance(state: &GameState, layout: &CampLayout, paid: bool, owed: u64) -> (CampLayout, u64) {
+    let settlement = camp::settlement(&state.blueprints);
+    let tuning = prosperity(&state.blueprints);
+    let mut coin = purse(state).coin;
+    let mut layout = layout.clone();
+    arrive(&mut layout);
+    if paid {
+        let income = income(purse(state));
+        if layout.sites.len() < tuning.sites
+            && let Some(newcomer) = draw(settlement, &layout, &income, owed)
+            && let Some(grown) = stake(state, &layout, newcomer)
+        {
+            layout = grown;
+        }
+        order(settlement, &mut layout, &mut coin, tuning.arrives);
+    } else {
+        decline(settlement, &mut layout);
+    }
+    open(settlement, &mut layout);
+    (layout, coin)
 }
 
 /// One homecoming's cycle (docs/plans/prosperity.md, A cycle is one homecoming): what was
@@ -267,8 +402,172 @@ pub(crate) fn cycle(state: &mut GameState) {
     // even a shuttered building (no bill) keeps falling.
     let paid = purse.coin >= owed;
     purse.coin = purse.coin.saturating_sub(owed);
-    let layout = advance(state, &layout, paid, owed);
+    let (layout, coin) = advance(state, &layout, paid, owed);
+    state.beside().kept.purse.coin = coin;
     camp::set_layout(state, layout);
+}
+
+/// Where a find of `tag` goes on the site `actor` stands at or beside: the site and the first
+/// slot of its list still wanting that tag. Delivering is at camp, of a carried thing with
+/// worth; shared by the applier, `reject_input` and the inventory's offer.
+pub(crate) fn deliverable(
+    state: &GameState,
+    actor: Entity,
+    item: Entity,
+) -> Result<(usize, usize, Worth), &'static str> {
+    if state.place != Place::Camp {
+        return Err("There is nothing to build down here.");
+    }
+    if !crate::base::holding::carried(state.reads(), actor).contains(&item) {
+        return Err("You do not carry that.");
+    }
+    let worth = *state
+        .part::<Worth>(item)
+        .ok_or("Nobody at camp would build with that.")?;
+    let at = state
+        .part::<Position>(actor)
+        .map(|p| (p.x, p.y))
+        .ok_or("There is no site beside you.")?;
+    let layout = camp::layout(state);
+    let settlement = camp::settlement(&state.blueprints);
+    let near = |site: &&Site| (site.at.0 - at.0).abs() <= 1 && (site.at.1 - at.1).abs() <= 1;
+    let (index, site) = layout
+        .sites
+        .iter()
+        .enumerate()
+        .find(|(_, site)| near(site))
+        .ok_or("There is no site beside you.")?;
+    let owner = household(settlement, &site.settled).ok_or("There is no site beside you.")?;
+    let slot = owner
+        .slots
+        .iter()
+        .zip(&site.slots)
+        .position(|(slot, s)| {
+            s.filled.is_none() && slot.takes.is_some_and(|takes| takes.tag == worth.tag)
+        })
+        .ok_or("The site does not want that.")?;
+    Ok((index, slot, worth))
+}
+
+/// `Deliver`'s applier: the find goes to the site's pile, never sold, and counts toward its
+/// slot; enough of it fills the slot at once, even one already ordered.
+pub(crate) fn deliver(r: &mut Resolve<'_>, actor: Entity, item: Entity) {
+    let Ok((index, slot, worth)) = deliverable(r.state(), actor, item) else {
+        return;
+    };
+    let settlement = camp::settlement(&r.state().blueprints);
+    let mut layout = camp::layout(r.state());
+    let Some(site) = layout.sites.get_mut(index) else {
+        return;
+    };
+    let name = r
+        .state()
+        .part::<Name>(item)
+        .map_or_else(|| "thing".to_string(), |n| n.0.clone());
+    let takes = household(settlement, &site.settled)
+        .and_then(|h| h.slots.get(slot))
+        .and_then(|s| s.takes)
+        .map_or(0, |t| t.worth);
+    if let Some(state) = site.slots.get_mut(slot) {
+        state.delivered = state.delivered.saturating_add(worth.value);
+        if state.delivered >= takes {
+            state.filled = Some(Filled::Found);
+            state.ordered = None;
+        }
+    }
+    site.pile.push(name);
+    let at = site.at;
+    let words = list(settlement, site);
+    let who = Subject::of(r.state().reads(), actor);
+    let message = who.sentence("deliver", Subject::of(r.state().reads(), item).noun());
+    r.beside().log.push(message);
+    r.beside().given.insert(layout);
+    if let Some(pile) = pile_at(r.state(), at) {
+        r.give(pile, Note(words));
+    }
+    r.unstow(actor, item);
+    r.drop_with_holdings(item);
+}
+
+/// The furniture on a site's spot: its pile, which looking reads the list from.
+fn pile_at(state: &GameState, at: (i32, i32)) -> Option<Entity> {
+    state
+        .select::<(Entity, &Position, &Furniture)>()
+        .iter()
+        .find(|(_, pos, _)| (pos.x, pos.y) == at)
+        .map(|(entity, ..)| entity)
+}
+
+/// What finds of `tag` are called on a site's list.
+fn finds(tag: Tag) -> &'static str {
+    match tag {
+        Tag::Ore => "ore",
+        Tag::Food => "food",
+        Tag::Trophy => "trophies",
+        Tag::Goods => "goods",
+    }
+}
+
+/// How far one slot has come, in words: the player reads the camp, never a number.
+fn slot_words(slot: &Slot, state: &SlotState) -> String {
+    let what = &slot.what;
+    let how = match (state.filled, state.ordered, slot.takes) {
+        (Some(_), ..) => "in".to_string(),
+        (None, Some(_), _) => "on its way".to_string(),
+        (None, None, Some(takes)) if state.delivered > 0 => {
+            format!("some {} from below brought", finds(takes.tag))
+        }
+        (None, None, Some(takes)) if slot.fill == Fill::Found => {
+            format!("{} from below", finds(takes.tag))
+        }
+        (None, None, Some(takes)) => format!("{} from below, or bought", finds(takes.tag)),
+        (None, None, None) => "to be bought".to_string(),
+    };
+    format!("{what} ({how})")
+}
+
+/// A site's list as its pile shows it: who will build, and each slot exactly.
+/// [Claude] draft wording.
+pub(crate) fn list(settlement: &Settlement, site: &Site) -> String {
+    let slots: Vec<String> = household(settlement, &site.settled)
+        .map(|owner| {
+            owner
+                .slots
+                .iter()
+                .zip(&site.slots)
+                .map(|(slot, state)| slot_words(slot, state))
+                .collect()
+        })
+        .unwrap_or_default();
+    let pile = if site.pile.is_empty() {
+        String::new()
+    } else {
+        format!(" Piled here: {}.", site.pile.join(", "))
+    };
+    format!(
+        "A staked lot: {} builds here once it has {}.{pile}",
+        site.settled.kind,
+        slots.join(", ")
+    )
+}
+
+/// Each site's pile on the camp floor, at its spot, carrying its list.
+pub(crate) fn place_sites(state: &mut GameState) -> Result<(), BlueprintError> {
+    let layout = camp::layout(state);
+    let settlement = camp::settlement(&state.blueprints);
+    let piles: Vec<((i32, i32), String)> = layout
+        .sites
+        .iter()
+        .map(|site| (site.at, list(settlement, site)))
+        .collect();
+    for ((x, y), words) in piles {
+        state.spawn(
+            crate::base::spawn::Spawn::blueprint("BuildingSite")
+                .at(x, y)
+                .with(Note(words)),
+        )?;
+    }
+    Ok(())
 }
 
 /// Why `actor` can't sell `item` now, shared by the applier and `reject_input` so a refusal
@@ -480,6 +779,138 @@ mod tests {
         let names: Vec<&str> = inn.tiers.iter().map(|t| t.name.as_str()).collect();
         assert_eq!(names, ["lean-to", "alehouse", "crossroads inn"]);
         assert_eq!(inn.due(0), 0);
+    }
+
+    /// A camp with `kind`'s site staked on it and nothing else.
+    fn with_site(seed: u64, kind: &str) -> GameState {
+        let mut state = camp(seed);
+        let newcomer = camp::settlement(&state.blueprints)
+            .households
+            .iter()
+            .find(|h| h.id == kind)
+            .cloned()
+            .expect("the household");
+        let layout = stake(&state, &camp::layout(&state), &newcomer).expect("it settles");
+        camp::set_layout(&mut state, layout);
+        state
+    }
+
+    /// Delivers a carried find of `tag` while standing on the first site's spot.
+    fn deliver_one(state: &mut GameState, tag: Tag) {
+        let player = state.player();
+        let at = camp::layout(state).sites[0].at;
+        state.place(player, at);
+        let thing = [
+            "Ironstone",
+            "RatHide",
+            "GoblinBone",
+            "LoafOfBread",
+            "Vellum",
+        ]
+        .into_iter()
+        .find_map(|name| {
+            let thing = state
+                .spawn(Spawn::blueprint(name).carried_by(player))
+                .ok()?;
+            if state.part::<Worth>(thing).is_some_and(|w| w.tag == tag) {
+                Some(thing)
+            } else {
+                state.drop_with_holdings(thing);
+                None
+            }
+        })
+        .expect("a find of the tag");
+        let item = ItemRef::of(state.reads(), thing).unwrap();
+        let why = deliverable(state, player, thing).err();
+        crate::time::take_turn(state, crate::input::PlayerAction::Deliver(item));
+        assert!(
+            !crate::base::holding::carried(state.reads(), player).contains(&thing),
+            "not delivered: {why:?}"
+        );
+    }
+
+    #[test]
+    fn a_slot_filled_over_three_dives_opens_the_building_as_its_found_variant() {
+        let mut state = with_site(5, "the smith");
+        let open = |state: &GameState| {
+            camp::layout(state)
+                .sites
+                .iter()
+                .any(|site| site.settled.kind == "the smith")
+        };
+        // No coin, so nothing is ordered: only finds fill the list. The anvil (ore) is fed on
+        // the first and third dives; the bellows takes a hide, the whetstone ore after it.
+        let dives: [&[Tag]; 3] = [&[Tag::Ore, Tag::Goods], &[], &[Tag::Ore, Tag::Ore]];
+        for (dive, finds) in dives.iter().enumerate() {
+            assert!(open(&state), "opened before dive {}", dive + 1);
+            for &tag in *finds {
+                deliver_one(&mut state, tag);
+            }
+            state.beside().kept.purse.coin = 0;
+            cycle(&mut state);
+        }
+        assert!(!open(&state), "the full site did not open");
+        let layout = camp::layout(&state);
+        let kinds: Vec<&String> = layout.households.iter().map(|s| &s.kind).collect();
+        assert!(kinds.iter().any(|k| *k == "the deep smith"), "{kinds:?}");
+    }
+
+    #[test]
+    fn an_ordered_slot_arrives_after_a_few_cycles_and_opens_the_plain_building() {
+        let mut state = with_site(5, "a labourer");
+        let arrives = prosperity(&state.blueprints).arrives;
+        let mut cycles = 0;
+        while !camp::layout(&state).sites.is_empty() {
+            cycles += 1;
+            assert!(cycles <= arrives + 2, "never arrived");
+            let owed = upkeep(camp::settlement(&state.blueprints), &camp::layout(&state));
+            state.beside().kept.purse.coin = owed + 100;
+            cycle(&mut state);
+        }
+        // Ordered on the first homecoming, it arrives `arrives` homecomings later.
+        assert_eq!(cycles, arrives + 1);
+        assert!(
+            camp::layout(&state)
+                .households
+                .iter()
+                .any(|s| s.kind == "a labourer")
+        );
+    }
+
+    #[test]
+    fn no_more_than_the_cap_of_sites_stand_open() {
+        let mut state = camp(5);
+        let cap = prosperity(&state.blueprints).sites;
+        for _ in 0..16 {
+            sold(&mut state, 200);
+            // Upkeep paid and nothing left to order with: sites stay open.
+            let owed = upkeep(camp::settlement(&state.blueprints), &camp::layout(&state));
+            state.beside().kept.purse.coin = owed;
+            cycle(&mut state);
+            assert!(camp::layout(&state).sites.len() <= cap);
+        }
+        assert_eq!(camp::layout(&state).sites.len(), cap);
+    }
+
+    #[test]
+    fn a_bought_only_slot_never_sits_on_a_lasting_buildings_lowest_tier() {
+        let state = camp(5);
+        let settlement = camp::settlement(&state.blueprints);
+        assert!(
+            settlement
+                .households
+                .iter()
+                .flat_map(|h| &h.slots)
+                .any(|s| s.fill == Fill::Bought),
+            "the content has a bought-only slot to keep off"
+        );
+        for lasting in settlement.households.iter().filter(|h| h.lasting) {
+            assert!(
+                lasting.slots.iter().all(|s| s.fill != Fill::Bought),
+                "{} wants a bought-only slot",
+                lasting.id
+            );
+        }
     }
 
     #[test]

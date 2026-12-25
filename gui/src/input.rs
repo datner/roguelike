@@ -186,6 +186,11 @@ pub static LIST: &[Bind<OverlayInput>] = &[
     bind(&[Char('x')], OverlayInput::Salvage, "inventory: take apart"),
     bind(&[Char('u')], OverlayInput::Use, "inventory: use"),
     bind(&[Char('c')], OverlayInput::Sell, "inventory: sell for coin"),
+    bind(
+        &[Char('g')],
+        OverlayInput::Deliver,
+        "inventory: deliver to the site beside you",
+    ),
     bind(&[Char('n')], OverlayInput::Nock, "inventory: nock an arrow"),
     bind(
         &[Char('v')],

@@ -42,11 +42,13 @@ fn refused(why: impl Into<String>) -> Refusal {
     }
 }
 
-/// The id the next household to settle takes, which seeds its stream (`camp::seed`).
+/// The id the next household to settle takes, which seeds its stream (`camp::seed`). A site's
+/// household holds its id already.
 pub fn next_id(layout: &CampLayout) -> HouseholdId {
     layout
         .households
         .iter()
+        .chain(layout.sites.iter().map(|site| &site.settled))
         .map(|settled| settled.id + 1)
         .max()
         .unwrap_or(0)

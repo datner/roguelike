@@ -72,6 +72,12 @@ pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
                 Err(why) => state.log.push(why),
             }
         }
+        Command::Deliver(crate::verbs::Deliver { actor, item }, _) => {
+            match crate::base::prosperity::deliverable(state, actor, item) {
+                Ok(_) => return false,
+                Err(why) => state.log.push(why),
+            }
+        }
         Command::Salvage(Salvage { actor, item }, _) => {
             match crate::craft::salvageable(state, actor, item) {
                 Ok(()) => return false,
