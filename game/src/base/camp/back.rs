@@ -47,6 +47,35 @@ fn free(camp: &Camp, layout: &CampLayout, lot: &CellSet, buildings: &[Standing])
     free
 }
 
+/// The part of `free` that runs unbroken from the buildings: a garden on the far side of a rock
+/// or a long lot would hang off nothing. Seeds are the free cells just past the verge.
+fn joined(free: &CellSet, buildings: &[Standing]) -> CellSet {
+    let mut seen = CellSet::new(free.width(), free.height());
+    let mut open: Vec<Cell> = Vec::new();
+    for building in buildings {
+        for &((x, y), _) in &building.tiles {
+            for dy in -2..=2 {
+                for dx in -2..=2 {
+                    let at = (x + dx, y + dy);
+                    if free.contains(at) && !seen.contains(at) {
+                        seen.insert(at);
+                        open.push(at);
+                    }
+                }
+            }
+        }
+    }
+    while let Some(at) = open.pop() {
+        for near in n8(at) {
+            if free.contains(near) && !seen.contains(near) {
+                seen.insert(near);
+                open.push(near);
+            }
+        }
+    }
+    seen
+}
+
 /// How far from the street `at` lies: larger is deeper into the lot.
 fn depth(street: Side, at: Cell) -> i32 {
     let (dx, dy) = street.step();
@@ -125,7 +154,12 @@ pub fn lay(
                 }
             }
             Back::Garden => {
-                let rows = garden(&free, lot, street, CAP * footprint(buildings));
+                let rows = garden(
+                    &joined(&free, buildings),
+                    lot,
+                    street,
+                    CAP * footprint(buildings),
+                );
                 if rows.is_empty() {
                     notes.push("no room for the garden".into());
                 }
