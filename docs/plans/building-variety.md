@@ -42,7 +42,7 @@ Needs: none
 Scout: `cargo rq names`, `cargo rq show Chair Barrel Hearth Counter Bed Candle`, `cargo rq refs Furniture`, `scripts/item.sh KeepsClear`
 Writes: `data/entities/*.ron` (new), `fixtures/data/entities/*.ron` if the fixtures twin lists furniture (`cargo rq twin`), `docs/glossary.md` (furniture line)
 
-- Add furniture entities, each a file in the style of `Chair.ron` with a distinct glyph and colour inside its group, and `KeepsClear(1)` only for fires and workbenches: Workbench, Loom, Rack (tools or weapons), Kiln, Shelf, Chest, Stool, Bench, Rug (`walkable`), Cradle, Crates, Scales, Sign, Reliquary, Bell, Well, Woodpile, CoalHeap, DryingLine, Scarecrow.
+- Add furniture entities, each a file in the style of `Chair.ron` with a distinct glyph and colour inside its group, and `KeepsClear(1)` only for fires and workbenches: Workbench, Loom, Rack (tools or weapons), Kiln, Shelf, Chest, Stool, Bench, Rug (`walkable`), Crates, Scales, Sign, Reliquary, Bell, Well, Woodpile, CoalHeap, DryingLine, Scarecrow.
   Why: the legend maps one char to one blueprint, and a glyph clashing inside one building's legend is a load error, so choose across the set, not per file.
 - If a new glyph reads like terrain (a wall or tree), pick another; check `data/tiles.ron`.
 - Test that every entity added loads with `Furniture` and a unique `Name`.
