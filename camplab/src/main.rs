@@ -3,7 +3,7 @@
 //! `camplab/exports/` (docs/plans/camp-growth.md).
 
 use camplab::{
-    Picture, building_export, building_ids, camp_export, fixtures, grow, load, picture, preview,
+    Picture, building_export, building_ids, camp_export, grow, live, load, picture, preview,
 };
 use eframe::egui::{self, Color32, FontId, Pos2, Sense, Vec2};
 use game::blueprint::Blueprints;
@@ -66,7 +66,9 @@ struct App {
 
 impl App {
     fn new() -> Self {
-        let blueprints = load(&fixtures()).expect("the fixtures load");
+        // The window reads the live `data/`, so a building just written shows at once; only
+        // the tests and their snapshots read the frozen fixtures.
+        let blueprints = load(&live()).expect("data/ loads");
         Self {
             buildings: building_ids(&blueprints),
             blueprints,

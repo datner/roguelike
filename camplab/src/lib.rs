@@ -22,6 +22,11 @@ pub fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/data")
 }
 
+/// The shipped content, for the window: what a designer just wrote, never a snapshot's.
+pub fn live() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../data")
+}
+
 /// Loads the content under `data`.
 pub fn load(data: &Path) -> Result<Blueprints, String> {
     content::load(data).map_err(|err| format!("{}: {err}", data.display()))
