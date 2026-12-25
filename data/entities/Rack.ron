@@ -2,7 +2,7 @@
 (
     components: [
         Name("rack"),
-        Appearance(glyph: '╥', fg: (130, 120, 110), bg: (0, 0, 0)),
+        Appearance(glyph: '⚔', fg: (130, 120, 110), bg: (0, 0, 0)),
         Furniture,
         BlocksMovement,
     ],

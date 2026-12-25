@@ -2,7 +2,7 @@
 (
     components: [
         Name("scarecrow"),
-        Appearance(glyph: '¥', fg: (170, 150, 80), bg: (0, 0, 0)),
+        Appearance(glyph: 'ᛉ', fg: (170, 150, 80), bg: (0, 0, 0)),
         Furniture,
         BlocksMovement,
     ],

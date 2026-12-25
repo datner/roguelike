@@ -2,7 +2,7 @@
 (
     components: [
         Name("stool"),
-        Appearance(glyph: 'ı', fg: (140, 100, 60), bg: (0, 0, 0)),
+        Appearance(glyph: '⚆', fg: (140, 100, 60), bg: (0, 0, 0)),
         Furniture,
         BlocksMovement,
     ],

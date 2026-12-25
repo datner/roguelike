@@ -2,7 +2,7 @@
 (
     components: [
         Name("well"),
-        Appearance(glyph: '◎', fg: (120, 130, 140), bg: (0, 0, 0)),
+        Appearance(glyph: '🜄', fg: (120, 130, 140), bg: (0, 0, 0)),
         Furniture,
         BlocksMovement,
     ],

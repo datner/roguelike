@@ -2,7 +2,7 @@
 (
     components: [
         Name("bell"),
-        Appearance(glyph: '♠', fg: (200, 170, 80), bg: (0, 0, 0)),
+        Appearance(glyph: 'ᛄ', fg: (200, 170, 80), bg: (0, 0, 0)),
         Furniture,
         BlocksMovement,
     ],

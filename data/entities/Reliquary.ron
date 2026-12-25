@@ -2,7 +2,7 @@
 (
     components: [
         Name("reliquary"),
-        Appearance(glyph: '◘', fg: (200, 180, 120), bg: (0, 0, 0)),
+        Appearance(glyph: '⚱', fg: (200, 180, 120), bg: (0, 0, 0)),
         Furniture,
         BlocksMovement,
     ],

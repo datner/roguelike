@@ -2,7 +2,7 @@
 (
     components: [
         Name("drying line"),
-        Appearance(glyph: '┄', fg: (190, 180, 160), bg: (0, 0, 0)),
+        Appearance(glyph: '⚊', fg: (190, 180, 160), bg: (0, 0, 0)),
         Furniture,
     ],
 )

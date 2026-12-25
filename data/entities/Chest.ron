@@ -2,7 +2,7 @@
 (
     components: [
         Name("chest"),
-        Appearance(glyph: '▭', fg: (160, 115, 60), bg: (0, 0, 0)),
+        Appearance(glyph: '❐', fg: (160, 115, 60), bg: (0, 0, 0)),
         Furniture,
         BlocksMovement,
     ],

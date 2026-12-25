@@ -2,7 +2,7 @@
 (
     components: [
         Name("kiln"),
-        Appearance(glyph: '▣', fg: (200, 110, 70), bg: (0, 0, 0)),
+        Appearance(glyph: '🜂', fg: (200, 110, 70), bg: (0, 0, 0)),
         Furniture,
         KeepsClear(1),
         BlocksMovement,
