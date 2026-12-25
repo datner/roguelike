@@ -1,0 +1,10 @@
+// Cauldron.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("cauldron"),
+        Appearance(glyph: '◒', fg: (140, 140, 150), bg: (0, 0, 0)),
+        Furniture,
+        KeepsClear(1),
+        BlocksMovement,
+    ],
+)

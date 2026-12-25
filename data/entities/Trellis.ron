@@ -1,0 +1,9 @@
+// Trellis.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("trellis"),
+        Appearance(glyph: '⋇', fg: (110, 130, 90), bg: (0, 0, 0)),
+        Furniture,
+        BlocksMovement,
+    ],
+)

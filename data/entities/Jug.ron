@@ -1,0 +1,9 @@
+// Jug.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("jug"),
+        Appearance(glyph: '⚱', fg: (160, 110, 70), bg: (0, 0, 0)),
+        Furniture,
+        BlocksMovement,
+    ],
+)

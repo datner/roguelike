@@ -1,0 +1,8 @@
+// Pallet.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("pallet"),
+        Appearance(glyph: '▬', fg: (170, 150, 110), bg: (0, 0, 0)),
+        Furniture,
+    ],
+)

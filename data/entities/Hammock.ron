@@ -1,0 +1,9 @@
+// Hammock.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("hammock"),
+        Appearance(glyph: '⌣', fg: (170, 150, 110), bg: (0, 0, 0)),
+        Furniture,
+        BlocksMovement,
+    ],
+)

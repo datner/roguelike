@@ -1,0 +1,9 @@
+// Ladder.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("ladder"),
+        Appearance(glyph: '⋕', fg: (150, 110, 70), bg: (0, 0, 0)),
+        Furniture,
+        BlocksMovement,
+    ],
+)

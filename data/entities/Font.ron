@@ -1,0 +1,9 @@
+// Font.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("font"),
+        Appearance(glyph: '◌', fg: (120, 140, 160), bg: (0, 0, 0)),
+        Furniture,
+        BlocksMovement,
+    ],
+)
