@@ -513,6 +513,44 @@ impl crate::action::Rules<Resist> for ResistRules {
     }
 }
 
+/// Panics if two saves differ, showing only a 40-character window around the first differing
+/// character. `assert_eq!` on two saves prints both whole, which floods whoever reads the
+/// failure, and a single line can be thousands of characters (a grid's cells), so a line is
+/// never shown whole either.
+#[track_caller]
+pub(crate) fn same_save(left: &str, right: &str) {
+    if let Some(note) = save_diff(left, right) {
+        panic!("{note}");
+    }
+}
+
+/// `same_save`'s note for a `prop_assert!`, which must return an error and not panic.
+pub(crate) fn save_diff(left: &str, right: &str) -> Option<String> {
+    if left == right {
+        return None;
+    }
+    let at = left
+        .chars()
+        .zip(right.chars())
+        .position(|(a, b)| a != b)
+        .unwrap_or_else(|| left.chars().count().min(right.chars().count()));
+    let line = left.chars().take(at).filter(|&c| c == '\n').count() + 1;
+    let window = |text: &str| -> String {
+        text.chars()
+            .skip(at.saturating_sub(40))
+            .take(80)
+            .collect::<String>()
+            .replace('\n', "\\n")
+    };
+    Some(format!(
+        "saves differ at char {at} (line {line}); lengths {} vs {}\n  left:  ...{}...\n  right: ...{}...",
+        left.chars().count(),
+        right.chars().count(),
+        window(left),
+        window(right),
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use std::cell::RefCell;
@@ -1412,42 +1450,4 @@ mod tests {
                 .is_some_and(|view| view.has::<crate::entity::Dozing>())
         );
     }
-}
-
-/// Panics if two saves differ, showing only a 40-character window around the first differing
-/// character. `assert_eq!` on two saves prints both whole, which floods whoever reads the
-/// failure, and a single line can be thousands of characters (a grid's cells), so a line is
-/// never shown whole either.
-#[track_caller]
-pub(crate) fn same_save(left: &str, right: &str) {
-    if let Some(note) = save_diff(left, right) {
-        panic!("{note}");
-    }
-}
-
-/// `same_save`'s note for a `prop_assert!`, which must return an error and not panic.
-pub(crate) fn save_diff(left: &str, right: &str) -> Option<String> {
-    if left == right {
-        return None;
-    }
-    let at = left
-        .chars()
-        .zip(right.chars())
-        .position(|(a, b)| a != b)
-        .unwrap_or_else(|| left.chars().count().min(right.chars().count()));
-    let line = left.chars().take(at).filter(|&c| c == '\n').count() + 1;
-    let window = |text: &str| -> String {
-        text.chars()
-            .skip(at.saturating_sub(40))
-            .take(80)
-            .collect::<String>()
-            .replace('\n', "\\n")
-    };
-    Some(format!(
-        "saves differ at char {at} (line {line}); lengths {} vs {}\n  left:  ...{}...\n  right: ...{}...",
-        left.chars().count(),
-        right.chars().count(),
-        window(left),
-        window(right),
-    ))
 }
