@@ -103,7 +103,8 @@ pub fn settle(
         .filter(|(_, lot)| lot.cells.iter().any(|at| lots::fronts(camp, &start, at)))
         .map(|(id, lot)| {
             let best = lot.cells.iter().map(|at| wants.score(at)).max();
-            (best.unwrap_or(0) + rng.random_range(0..4i64), id)
+            let crossed = lots::crossing(camp, &start, &lot.cells);
+            (best.unwrap_or(0) + crossed + rng.random_range(0..4i64), id)
         })
         .collect();
     candidates.sort_by_key(|&(score, id)| (std::cmp::Reverse(score), id));

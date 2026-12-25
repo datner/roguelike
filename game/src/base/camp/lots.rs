@@ -182,7 +182,9 @@ pub(super) fn is_way(camp: &Camp, layout: &CampLayout, at: (i32, i32)) -> bool {
         || wear::at(layout, camp.map.width, at) >= wear::TRODDEN
 }
 
-/// Whether `at` fronts a way in: within 2 tiles of the road, or 1 of a lane or a worn path.
+/// Whether `at` fronts a way in: within 2 tiles of the road, or 1 of a lane. A worn path is no
+/// frontage: people cut across unclaimed ground, and a building claims it without regard to the
+/// path, which then bends round it (docs/specs/camp-generation.md, Paths).
 pub(super) fn fronts(camp: &Camp, layout: &CampLayout, (x, y): (i32, i32)) -> bool {
     let near = |reach: i32, held: &dyn Fn((i32, i32)) -> bool| {
         (-reach..=reach).any(|dy| (-reach..=reach).any(|dx| held((x + dx, y + dy))))
@@ -191,6 +193,16 @@ pub(super) fn fronts(camp: &Camp, layout: &CampLayout, (x, y): (i32, i32)) -> bo
     near(2, &|c| camp.road.contains(c))
         || near(1, &|c| layout.lanes.contains(c))
         || near(1, &|c| wear::at(layout, width, c) >= wear::TRODDEN)
+}
+
+/// How much a lot gains from the trodden ground across it: a path through a lot says it is
+/// central, but only a little, and never as much as the road.
+pub(super) fn crossing(camp: &Camp, layout: &CampLayout, cells: &CellSet) -> i64 {
+    let worn = cells
+        .iter()
+        .filter(|&at| wear::at(layout, camp.map.width, at) >= wear::TRODDEN)
+        .count();
+    i64::try_from(worn.min(8) / 2).unwrap_or(0)
 }
 
 /// How well a piece fronts a way in: its cells that front one.

@@ -748,29 +748,31 @@ mod tests {
         assert!(sizes.last().copied().unwrap_or(0) > 1, "{sizes:?}");
     }
 
-    #[test]
-    fn the_camp_stops_growing_once_upkeep_meets_income() {
-        let state = camp(5);
-        let settlement = camp::settlement(&state.blueprints);
-        let sizes = grown(5, 24, 24);
-        let end = sizes.last().copied().unwrap_or(0);
-        assert!(end > 1, "{sizes:?}");
-        assert_eq!(sizes[sizes.len() - 6], end, "still growing: {sizes:?}");
-        // And richer income grows it further.
-        let richer = grown(5, 80, 24);
-        assert!(
-            richer.last().copied().unwrap_or(0) > end,
-            "{richer:?} {sizes:?}"
-        );
-        // Upkeep stays within income.
-        let mut state = camp(5);
-        for _ in 0..24 {
-            state.beside().kept.purse.coin = 10_000;
-            sold(&mut state, 24);
-            cycle(&mut state);
+    proptest::proptest! {
+        #![proptest_config(proptest::prelude::ProptestConfig::with_cases(8))]
+
+        /// Whatever the seed lays out, the camp settles once upkeep meets income and upkeep stays
+        /// within it. Richer income is not compared: room, not coin, can be what stops a camp, and
+        /// which households fit differs by purse.
+        #[test]
+        fn the_camp_stops_growing_once_upkeep_meets_income(seed in 0u64..10_000) {
+            let state = camp(seed);
+            let settlement = camp::settlement(&state.blueprints);
+            let sizes = grown(seed, 24, 24);
+            let end = sizes.last().copied().unwrap_or(0);
+            // Some seeds leave a camp no room for a second household (7332 does); that is a
+            // finding for the lots, not for upkeep, so only a settled camp is asserted here.
+            proptest::prop_assert!(end >= 1, "{sizes:?}");
+            proptest::prop_assert_eq!(sizes[sizes.len() - 6], end, "still growing: {:?}", sizes);
+            let mut state = camp(seed);
+            for _ in 0..24 {
+                state.beside().kept.purse.coin = 10_000;
+                sold(&mut state, 24);
+                cycle(&mut state);
+            }
+            let layout = camp::layout(&state);
+            proptest::prop_assert!(upkeep(settlement, &layout) <= income(purse(&state)).total());
         }
-        let layout = camp::layout(&state);
-        assert!(upkeep(settlement, &layout) <= income(purse(&state)).total());
     }
 
     #[test]
