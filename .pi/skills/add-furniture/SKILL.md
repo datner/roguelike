@@ -26,7 +26,7 @@ Furniture is a blueprint in `data/entities/NAME.ron` with the `Furniture` part. 
 ```
 
    - Always `Name`, `Appearance`, `Furniture`.
-   - `BlocksMovement` on every piece the player cannot walk through. `Furniture` is a bare marker (no fields); a walkable piece (a rug) just omits `BlocksMovement`. No shipped piece is walkable yet, so run the camp tests and read a `camplab` snapshot to confirm one behaves.
+   - `BlocksMovement` on every piece the player cannot walk through. `Furniture` is a bare marker (no fields); a walkable piece (a rug) just omits `BlocksMovement`. `BuildingSite` and `Rug` are the walkable examples.
    - `KeepsClear(n)` only when other furniture must stay n tiles away (a fire: 1, a workbench: 1). Most pieces have none.
    - The `Name` is lowercase, plain, and what the player reads in the log; use `docs/bible.md` voice (no "prop", "decor").
 4. **Use it**: add `'x': "Crates"` to a building's `legend` and put `x` in a `core` or `pieces` stamp (skill `add-building`). An entity no legend names is dead content; say so in your report rather than adding it silently.

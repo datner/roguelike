@@ -1,0 +1,9 @@
+// Rug.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+// Walkable, like BuildingSite: no BlocksMovement, so it lies under feet.
+(
+    components: [
+        Name("rug"),
+        Appearance(glyph: '░', fg: (150, 70, 60), bg: (0, 0, 0)),
+        Furniture,
+    ],
+)
