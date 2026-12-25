@@ -47,8 +47,12 @@ fn free(camp: &Camp, layout: &CampLayout, lot: &CellSet, buildings: &[Standing])
     free
 }
 
-/// The part of `free` that runs unbroken from the buildings: a garden on the far side of a rock
-/// or a long lot would hang off nothing. Seeds are the free cells just past the verge.
+/// How far from its house a garden reaches, in steps over free ground: a long lot would
+/// otherwise send the rows to its far end, hanging off nothing.
+const REACH: u32 = 7;
+
+/// The part of `free` within `REACH` steps of the buildings. Seeds are the free cells just past
+/// the verge.
 fn joined(free: &CellSet, buildings: &[Standing]) -> CellSet {
     let mut seen = CellSet::new(free.width(), free.height());
     let mut open: Vec<Cell> = Vec::new();
@@ -65,13 +69,17 @@ fn joined(free: &CellSet, buildings: &[Standing]) -> CellSet {
             }
         }
     }
-    while let Some(at) = open.pop() {
-        for near in n8(at) {
-            if free.contains(near) && !seen.contains(near) {
-                seen.insert(near);
-                open.push(near);
+    for _ in 0..REACH {
+        let mut next = Vec::new();
+        for at in open {
+            for near in n8(at) {
+                if free.contains(near) && !seen.contains(near) {
+                    seen.insert(near);
+                    next.push(near);
+                }
             }
         }
+        open = next;
     }
     seen
 }
