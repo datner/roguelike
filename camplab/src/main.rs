@@ -47,8 +47,24 @@ fn colour(glyph: char) -> Color32 {
         '"' | 'g' => Color32::from_rgb(90, 150, 70),
         '~' => Color32::from_rgb(50, 90, 170),
         '@' => Color32::WHITE,
-        '.' | '_' => Color32::from_rgb(90, 80, 70),
+        '.' | '_' => Color32::from_rgb(130, 118, 104),
         _ => Color32::from_rgb(240, 230, 200),
+    }
+}
+
+/// The ground behind a glyph: terrain gets a tint of its own so walls, grass, water and
+/// open floor read apart at a glance; blank space stays the window's dark.
+fn background(glyph: char) -> Color32 {
+    match glyph {
+        '#' => Color32::from_rgb(70, 56, 42),
+        '+' | '\'' => Color32::from_rgb(88, 60, 28),
+        '-' | '*' | '`' => Color32::from_rgb(58, 48, 34),
+        '"' | 'g' => Color32::from_rgb(28, 54, 28),
+        '~' => Color32::from_rgb(20, 40, 84),
+        ' ' => Color32::from_rgb(12, 12, 14),
+        '@' => Color32::from_rgb(40, 40, 40),
+        '.' | '_' => Color32::from_rgb(34, 32, 30),
+        _ => Color32::from_rgb(40, 36, 28),
     }
 }
 
@@ -95,6 +111,11 @@ impl App {
                     rect.min.x + x as f32 * cw + cw / 2.0,
                     rect.min.y + y as f32 * ch + ch / 2.0,
                 );
+                let cell = egui::Rect::from_min_size(
+                    Pos2::new(rect.min.x + x as f32 * cw, rect.min.y + y as f32 * ch),
+                    Vec2::new(cw, ch),
+                );
+                painter.rect_filled(cell, 0.0, background(glyph));
                 painter.text(
                     at,
                     egui::Align2::CENTER_CENTER,

@@ -386,7 +386,7 @@ Layer 10: the RON content query tool
 Layer 10: the campaign lab
 
 - [module] `camplab/src/lib.rs` (~500) — camplab over `game::camp`: no generator of its own. Buildings mode raises one building of the catalogue on a plot; camp mode grows households on the shipped site. Both draw to a `Picture` (glyphs and what each is) and export as text, which the golden snapshots in `snapshots/` compare byte for byte (docs/plans/camp-growth.md, slice 6).
-- [module] `camplab/src/main.rs` (~200) — camplab: a window over `game::camp`. `cargo run -p camplab`. Buildings mode previews one building on a plot; camp mode grows households on the shipped site. Both export text to `camplab/exports/` (docs/plans/camp-growth.md).
+- [module] `camplab/src/main.rs` (~300) — camplab: a window over `game::camp`. `cargo run -p camplab`. Buildings mode previews one building on a plot; camp mode grows households on the shipped site. Both export text to `camplab/exports/` (docs/plans/camp-growth.md).
 
 ## Relations
 
