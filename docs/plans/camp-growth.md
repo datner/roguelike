@@ -136,11 +136,13 @@ Task: T76
 Scout: `scripts/item.sh --range Standing game/src/base/camp/layout.rs`; `cargo rq show camp`
 Writes: `game/src/base/camp/rooms.rs`, `game/src/base/camp/shell.rs`, `game/src/base/camp/furnish.rs`, `data/camp/buildings/*.ron`
 
+Settled (T76's block, 2026-12-25): the inn stands on `Camp.inn` (its held ground), never on a cut lot; `settle` places a `lasting` household there. Each inn `Tier` names its building (`building: String`): new `lean-to.ron` and `crossroads.ron`, `alehouse.ron` the middle stage, and `cook` leaves the inn's list. A `Building` lists its rooms (`rooms: [(kind: "common", count: (1, 1), min: 9, outer: true), …]`) and a `Piece` names its room (`room: Option<String>`), checked at load against its building's list. Rooms are walled off with one doorway each, every room reached through the common room or a hall. Nothing raises an inn stage yet (`prosperity::due` only moves it down): this slice writes a pure `grow(standing, next building, ground, rng)` and tests it over the three stages; calling it when the inn rises is a prosperity follow-up, out of scope here.
+
 - Divide a new building's shell into rooms and assign room types; a piece belongs to a room type.
 - Grow the inn in place through its three stages by constrained growth around its standing walls, on its held ground.
 - Test that a room type's pieces stand only in its rooms and that each inn stage keeps every standing wall of the last.
 
-Done when: the tests pass, the owner has seen each inn stage, `scripts/check.sh` is green, the slice is marked done and committed.
+Done when: the tests pass, a camplab ASCII snapshot of each inn stage is committed for the owner to see at landing, `scripts/check.sh` is green, the slice is marked done and committed.
 
 ### 8. The camp in the save — done (development)
 
