@@ -384,8 +384,8 @@ Layer 10: the RON content query tool
 
 Layer 10: the campaign lab
 
-- [module] `camplab/src/layout.rs` (~2100) — The catalogue's model, the land and the generator. Throwaway: camplab is a proof of concept.
-- [module] `camplab/src/main.rs` (~1200) — camplab: a throwaway window for trying the camp's building generator by eye. `cargo run -p camplab`. Buildings mode edits the catalogue and previews it; camp mode places buildings on a stand-in site. Proof of concept (docs/plans/prosperity.md).
+- [module] `camplab/src/lib.rs` (~500) — camplab over `game::camp`: no generator of its own. Buildings mode raises one building of the catalogue on a plot; camp mode grows households on the shipped site. Both draw to a `Picture` (glyphs and what each is) and export as text, which the golden snapshots in `snapshots/` compare byte for byte (docs/plans/camp-growth.md, slice 6).
+- [module] `camplab/src/main.rs` (~200) — camplab: a window over `game::camp`. `cargo run -p camplab`. Buildings mode previews one building on a plot; camp mode grows households on the shipped site. Both export text to `camplab/exports/` (docs/plans/camp-growth.md).
 
 ## Relations
 
@@ -423,6 +423,7 @@ Layer 10: the campaign lab
 - documents [[bench-cli]]
 - documents [[bottoms]]
 - documents [[calibration]]
+- documents [[camp-growth]]
 - documents [[content-free-tests]]
 - documents [[core-free]]
 - documents [[core-lift]]

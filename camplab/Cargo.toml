@@ -3,11 +3,9 @@ name = "camplab"
 edition.workspace = true
 publish = false
 
-# A throwaway window for trying the camp's building generator by eye
-# (docs/plans/prosperity.md); a proof of concept, not part of the game.
+# A window and a text export over `game::camp`: preview a building on a plot, grow households on
+# the shipped site, by eye (docs/plans/camp-growth.md). It owns no generator; the game's is the
+# one shown.
 [dependencies]
+game = { path = "../game" }
 eframe.workspace = true
-serde.workspace = true
-ron.workspace = true
-rand.workspace = true
-rand_pcg.workspace = true

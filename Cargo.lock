@@ -612,10 +612,7 @@ name = "camplab"
 version = "0.0.0"
 dependencies = [
  "eframe",
- "rand",
- "rand_pcg",
- "ron",
- "serde",
+ "game",
 ]
 
 [[package]]
