@@ -1,0 +1,18 @@
+// A kept shrine with a bell and a graveyard behind: banners flanking the altar, a rug, benches.
+Building(
+    id: "bell-house",
+    legend: {'*': "Candle", '_': "Altar", '♨': "Censer", '⚑': "Banner", '░': "Rug", '═': "Bench", '🝓': "Sconce", 'ᛄ': "Bell", '┃': "Pillar", '△': "Cairn", '∩': "Headstone", '⛲': "Font"},
+    core: ["⚑*_*⚑"],
+    size: (w: (8, 11), h: (6, 7)),
+    door: Street,
+    pieces: [
+        (inside: true, stamp: ["♨"], count: (0, 2)),
+        (inside: true, stamp: ["🝓"], wall: true, count: (0, 2)),
+        (inside: true, stamp: ["░░░"], count: (0, 1)),
+        (inside: true, stamp: ["═══"], count: (0, 2)),
+        (inside: true, stamp: ["⛲"], count: (0, 1)),
+        (inside: false, stamp: ["ᛄ┃"], count: (0, 1)),
+        (inside: false, stamp: ["△"], count: (0, 1)),
+        (inside: false, stamp: ["∩"], count: (1, 3)),
+    ],
+)

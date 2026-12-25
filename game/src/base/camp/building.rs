@@ -488,9 +488,9 @@ mod tests {
     #[test]
     fn the_shipped_catalogue_loads() {
         let settlement = shipped();
-        assert_eq!(settlement.buildings.len(), 9);
-        // Seven trades and the smith's found variant.
-        assert_eq!(settlement.households.len(), 8);
+        assert_eq!(settlement.buildings.len(), 12);
+        // Ten trades and the smith's found variant.
+        assert_eq!(settlement.households.len(), 11);
         check(&settlement, &crate::testkit::blueprints()).expect("it is valid");
     }
 

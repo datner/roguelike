@@ -1,0 +1,20 @@
+// A butcher's and fisher's: hooks and racks under smoke, a net at the door, a boat on the bank.
+Building(
+    id: "smokehouse",
+    legend: {'ʖ': "MeatHook", '⌬': "FishRack", '⌶': "SmokingRack", '▔': "Slab", '⊖': "SaltingTub", '⋰': "Net", '⛴': "Boat", '⚊': "DryingLine", '⏣': "WaterButt"},
+    core: ["ʖʖʖ"],
+    size: (w: (6, 9), h: (4, 5)),
+    wing: 15,
+    door: Side,
+    pieces: [
+        (inside: true, stamp: ["⌬⌬⌬"], wall: true),
+        (inside: true, stamp: ["⌶⌶"], wall: true, count: (1, 2)),
+        (inside: true, stamp: ["▔▔"], count: (1, 1)),
+        (inside: true, stamp: ["⊖"], count: (1, 2)),
+        (inside: true, stamp: ["⋰"], count: (1, 2)),
+        (inside: false, stamp: ["⛴⛴"], near: Some(Water)),
+        (inside: false, stamp: ["⚊⚊⚊"], count: (1, 1)),
+        (inside: false, stamp: ["⏣"], count: (0, 1)),
+    ],
+    yard: Some(40),
+)

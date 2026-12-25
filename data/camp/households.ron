@@ -19,4 +19,7 @@
     Household(id: "a labourer", buildings: ["cottage"], back: [Coop, Garden], wants: [Near(Household("the inn"))], trade: Service, from: 2, upkeep: 2, slots: [(what: "timber", fill: Either, price: 2, takes: (tag: Goods, worth: 2))]),
     Household(id: "a porter", buildings: ["cottage"], back: [Pen, Garden], wants: [Near(Feature(Entrance))], trade: Service, from: 3, upkeep: 2, slots: [(what: "timber", fill: Either, price: 2, takes: (tag: Goods, worth: 2))]),
     Household(id: "a student", buildings: ["cottage"], back: [Garden], wants: [Near(Household("the priest"))]),
+    Household(id: "the healer", buildings: ["still", "cottage"], back: [Garden], wants: [Away(Feature(Road))], once: true, trade: Service, from: 5, upkeep: 3),
+    Household(id: "the fisher", buildings: ["smokehouse", "cottage"], back: [Pen], wants: [Near(Feature(Water))], once: true, trade: Service, from: 4, upkeep: 2),
+    Household(id: "the sexton", buildings: ["bell-house", "cottage"], back: [Garden], wants: [Near(Household("the priest")), Away(Feature(Road))], once: true, trade: Service, from: 7, upkeep: 3),
 ]

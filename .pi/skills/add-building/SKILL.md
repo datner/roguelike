@@ -60,6 +60,7 @@ Building(
 
    - Keep `size` modest: the smallest value must fit the smallest lot, or the household waits. Core extent + 2 must fit `size`'s smallest (a load check).
    - A piece's `room` must be a kind in `rooms`, and only on `inside: true`.
+   - A core may be any width or height that fits `size` (core extent + 2 must be at most the smallest `size`); a 5-wide core `⚑*_*⚑` works. Rooms are the usual way to fail the 90% build test: `rooms` with `door: Side` built only half the seeds (the `still`), and the default street door built all; keep a room's `min` small (3 to 9) and try the default door first.
    - Stamps are rows of legend glyphs; a piece that fits nowhere is dropped, never forced, so list more than you need.
 3. **Give it a household** if nothing raises it: add a line to `data/camp/households.ron` copying a neighbour (`buildings: [front, rest...]`, `back: [Garden|Coop|Pen]`, `wants: [Near(...)/Away(...)]`). A new household changes who comes and when: its `trade`, `from`, `upkeep` and `slots` are prosperity's. Stop and ask the owner before adding one, and run `balance` after. To vary an existing household's look, edit its building instead.
 4. **Never touch the inn's buildings** (`lean-to`, `alehouse`, `crossroads`) without reading `rooms::grow`: each grows into the next in place, so their cores and rooms must stay compatible.
