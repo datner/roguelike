@@ -117,6 +117,50 @@ pub struct Household {
     /// Only one of it ever settles.
     #[serde(default)]
     pub once: bool,
+    /// How the camp's economy draws it (docs/plans/prosperity.md, Buildings).
+    #[serde(default)]
+    pub trade: Trade,
+    /// A service trade comes once the camp has this many households.
+    #[serde(default)]
+    pub from: usize,
+    /// What it costs the purse each cycle while it stands thriving or struggling.
+    #[serde(default)]
+    pub upkeep: u64,
+    /// How many things its site wants before it opens (prosperity slice 4 fills them).
+    #[serde(default)]
+    pub slots: u32,
+    /// The inn's kind: it never goes. A fallen one drops a tier, down to its free first.
+    #[serde(default)]
+    pub lasting: bool,
+    /// Poorest first; empty for a household with one rung, paying `upkeep`.
+    #[serde(default)]
+    pub tiers: Vec<Tier>,
+}
+
+/// What draws a household to the camp.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Trade {
+    /// The camp's own people, never drawn by the economy.
+    #[default]
+    Home,
+    /// Turns what dives bring home into worth: drawn by the tag of recent income.
+    Base(crate::base::worth::Tag),
+    /// Lives off the people already there: drawn by the camp's size.
+    Service,
+}
+
+/// One rung of a household that can fall and climb: the inn's lean-to, alehouse, crossroads inn.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Tier {
+    pub name: String,
+    pub upkeep: u64,
+}
+
+impl Household {
+    /// What it pays a cycle at `tier`.
+    pub fn due(&self, tier: usize) -> u64 {
+        self.tiers.get(tier).map_or(self.upkeep, |t| t.upkeep)
+    }
 }
 
 /// The camp's catalogue, unchecked until `Blueprints::from_content` has the furniture.
@@ -252,6 +296,11 @@ fn check_household(
         .find(|name| !settlement.buildings.contains_key(*name))
     {
         return Err(format!("household {id:?} names unknown building {name:?}"));
+    }
+    if household.lasting && household.due(0) != 0 {
+        return Err(format!(
+            "household {id:?} is lasting, so its first rung is free"
+        ));
     }
     for want in &household.wants {
         let (Want::Near(target) | Want::Away(target)) = want;

@@ -3,7 +3,7 @@ permalink: roguelike/plans/prosperity
 title: prosperity
 type: plan
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: prosperity
@@ -101,7 +101,7 @@ Not beside `board` slices 1, 3 or 4, nor `lineage-first` slice 3: they edit `Gam
 
 Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 3. Buildings as data — open (development)
+### 3. Buildings as data — done (development)
 
 Needs: 2
 Task: T79

@@ -6,10 +6,13 @@ use hecs::Entity;
 use serde::Deserialize;
 
 use crate::base::blueprint::BlueprintError;
+use crate::base::camp::layout::{Settled, Stage};
+use crate::base::camp::{self, CampLayout, Household, Settlement, Trade};
 use crate::base::dive::Place;
 use crate::base::grammar::Subject;
 use crate::base::resolve::{Mutate, Resolve};
 use crate::base::state::GameState;
+use crate::base::worth::Tag;
 use crate::base::worth::{Purse, Sales, Worth};
 
 /// How the camp's economy is tuned (`data/prosperity.ron`).
@@ -96,24 +99,176 @@ pub fn income(purse: &Purse) -> Sales {
     }
 }
 
-/// What the camp's standing buildings cost this cycle. No building has upkeep yet: buildings
-/// and their stages come with prosperity slice 3, which adds them here.
-fn upkeep(_state: &GameState) -> u64 {
-    0
+/// A settled household's building stage: its first (front) building's.
+fn stage_of(settled: &Settled) -> Stage {
+    settled
+        .buildings
+        .first()
+        .map_or(Stage::Thriving, |b| b.stage)
+}
+
+fn rank(stage: Stage) -> usize {
+    match stage {
+        Stage::Thriving => 0,
+        Stage::Struggling => 1,
+        Stage::Shuttered => 2,
+        Stage::Ruin => 3,
+    }
+}
+
+/// What a standing household costs this cycle. A shuttered or ruined building costs nothing; a
+/// lasting one (the inn) drops a rung with each stage it falls, down to its free first.
+fn due(household: &Household, settled: &Settled) -> u64 {
+    let stage = stage_of(settled);
+    if household.tiers.is_empty() {
+        return if rank(stage) < 2 { household.upkeep } else { 0 };
+    }
+    let top = household.tiers.len() - 1;
+    household.due(top - rank(stage).min(top))
+}
+
+fn household<'a>(settlement: &'a Settlement, settled: &Settled) -> Option<&'a Household> {
+    settlement.households.iter().find(|h| h.id == settled.kind)
+}
+
+/// What the camp's standing buildings cost this cycle.
+fn upkeep(settlement: &Settlement, layout: &CampLayout) -> u64 {
+    layout
+        .households
+        .iter()
+        .filter_map(|s| household(settlement, s).map(|h| due(h, s)))
+        .sum()
+}
+
+/// Unpaid, every building with upkeep falls a stage. The inn never goes: it stops at shuttered,
+/// a lean-to with no upkeep.
+fn decline(settlement: &Settlement, layout: &mut CampLayout) {
+    for settled in &mut layout.households {
+        let Some(owner) = household(settlement, settled) else {
+            continue;
+        };
+        if owner.lasting && due(owner, settled) == 0 {
+            continue;
+        }
+        for building in &mut settled.buildings {
+            building.stage = match building.stage {
+                Stage::Thriving => Stage::Struggling,
+                Stage::Struggling => Stage::Shuttered,
+                Stage::Shuttered | Stage::Ruin if owner.lasting => Stage::Shuttered,
+                Stage::Shuttered | Stage::Ruin => Stage::Ruin,
+            };
+        }
+    }
+}
+
+/// What a household costs once it opens: its richest rung.
+fn opening(household: &Household) -> u64 {
+    household
+        .tiers
+        .len()
+        .checked_sub(1)
+        .map_or(household.upkeep, |top| household.due(top))
+}
+
+/// The newcomer income and size draw, if one can be kept: a base trade by the tags of income,
+/// else a service trade by the camp's size. Only a household whose upkeep, on top of what
+/// stands, income covers; the fewest of its kind standing first, then catalogue order.
+fn draw<'a>(
+    settlement: &'a Settlement,
+    layout: &CampLayout,
+    income: &Sales,
+    owed: u64,
+) -> Option<&'a Household> {
+    let standing = |h: &Household| {
+        layout
+            .households
+            .iter()
+            .filter(|s| s.kind == h.id && stage_of(s) != Stage::Ruin)
+            .count()
+    };
+    let size = layout
+        .households
+        .iter()
+        .filter(|s| stage_of(s) != Stage::Ruin)
+        .count();
+    // There is always an inn: the first newcomer, or a replacement, needs no income.
+    if let Some(inn) = settlement
+        .households
+        .iter()
+        .find(|h| h.lasting && !layout.households.iter().any(|s| s.kind == h.id))
+    {
+        return Some(inn);
+    }
+    let can = |h: &&Household| {
+        !(h.once && layout.households.iter().any(|s| s.kind == h.id))
+            && owed + opening(h) <= income.total()
+    };
+    let mut tags = [Tag::Ore, Tag::Food, Tag::Trophy, Tag::Goods];
+    tags.sort_by_key(|&tag| std::cmp::Reverse(income.of(tag)));
+    let by_tag = tags
+        .into_iter()
+        .filter(|&tag| income.of(tag) > 0)
+        .find_map(|tag| {
+            settlement
+                .households
+                .iter()
+                .filter(|h| h.trade == Trade::Base(tag))
+                .filter(can)
+                .min_by_key(|h| standing(h))
+        });
+    by_tag.or_else(|| {
+        settlement
+            .households
+            .iter()
+            .filter(|h| h.trade == Trade::Service && size >= h.from)
+            .filter(can)
+            .min_by_key(|h| standing(h))
+    })
+}
+
+/// One cycle over the camp: decline if upkeep went unpaid, else at most one newcomer, who
+/// settles through camp-growth's `settle` or waits.
+fn advance(state: &GameState, layout: &CampLayout, paid: bool, owed: u64) -> CampLayout {
+    let settlement = camp::settlement(&state.blueprints);
+    let mut layout = layout.clone();
+    if !paid {
+        decline(settlement, &mut layout);
+        return layout;
+    }
+    let income = income(purse(state));
+    let (Some(camp), Some(newcomer)) = (
+        camp::camp(&state.blueprints),
+        draw(settlement, &layout, &income, owed),
+    ) else {
+        return layout;
+    };
+    let id = camp::household::next_id(&layout);
+    let mut rng = camp::seed(state.seed, u64::from(id), id);
+    match camp::settle(&layout, camp, &state.blueprints, newcomer, &mut rng) {
+        Ok(grown) => grown,
+        Err(_) => layout,
+    }
 }
 
 /// One homecoming's cycle (docs/plans/prosperity.md, A cycle is one homecoming): what was
-/// sold since the last one joins income, then upkeep is paid from the purse. Decline moves
-/// with buildings' stages (slice 3); none stand yet. It draws nothing at random, so the same
-/// purse and camp give the same cycle.
+/// sold since the last one joins income, upkeep is paid from the purse, and the camp then
+/// declines if it could not be, or draws at most one newcomer if it could. Randomness is only
+/// `settle`'s, seeded by the camp's next household, so the same purse and camp give the same
+/// cycle.
 pub(crate) fn cycle(state: &mut GameState) {
     let window = prosperity(&state.blueprints).window;
-    let due = upkeep(state);
+    let layout = camp::layout(state);
+    let owed = upkeep(camp::settlement(&state.blueprints), &layout);
     let purse = &mut state.beside().kept.purse;
     let sold = std::mem::take(&mut purse.sold);
     purse.income.insert(0, sold);
     purse.income.truncate(window);
-    purse.coin = purse.coin.saturating_sub(due);
+    // Unpaid is a purse short of the bill, income short of it, or none at all: with no income
+    // even a shuttered building (no bill) keeps falling.
+    let paid = purse.coin >= owed;
+    purse.coin = purse.coin.saturating_sub(owed);
+    let layout = advance(state, &layout, paid, owed);
+    camp::set_layout(state, layout);
 }
 
 /// Why `actor` can't sell `item` now, shared by the applier and `reject_input` so a refusal
@@ -223,6 +378,108 @@ mod tests {
     #[test]
     fn a_big_haul_leaves_a_fuller_purse_than_a_small_one() {
         assert!(after_three_cycles(200).coin > after_three_cycles(20).coin);
+    }
+
+    /// Homecomings of `haul` ore each, the purse topped up so upkeep is always paid; the
+    /// camp's households after each.
+    fn grown(seed: u64, haul: u32, cycles: usize) -> Vec<usize> {
+        let mut state = camp(seed);
+        let mut sizes = Vec::new();
+        for _ in 0..cycles {
+            state.beside().kept.purse.coin = 10_000;
+            sold(&mut state, haul);
+            cycle(&mut state);
+            sizes.push(camp::layout(&state).households.len());
+        }
+        sizes
+    }
+
+    #[test]
+    fn at_most_one_newcomer_a_cycle_and_none_without_income() {
+        let sizes = grown(5, 60, 8);
+        assert!(sizes.windows(2).all(|w| w[1] <= w[0] + 1));
+        assert!(sizes[0] <= 1);
+        assert!(sizes.last().copied().unwrap_or(0) > 1, "{sizes:?}");
+    }
+
+    #[test]
+    fn the_camp_stops_growing_once_upkeep_meets_income() {
+        let state = camp(5);
+        let settlement = camp::settlement(&state.blueprints);
+        let sizes = grown(5, 24, 24);
+        let end = sizes.last().copied().unwrap_or(0);
+        assert!(end > 1, "{sizes:?}");
+        assert_eq!(sizes[sizes.len() - 6], end, "still growing: {sizes:?}");
+        // And richer income grows it further.
+        let richer = grown(5, 80, 24);
+        assert!(
+            richer.last().copied().unwrap_or(0) > end,
+            "{richer:?} {sizes:?}"
+        );
+        // Upkeep stays within income.
+        let mut state = camp(5);
+        for _ in 0..24 {
+            state.beside().kept.purse.coin = 10_000;
+            sold(&mut state, 24);
+            cycle(&mut state);
+        }
+        let layout = camp::layout(&state);
+        assert!(upkeep(settlement, &layout) <= income(purse(&state)).total());
+    }
+
+    #[test]
+    fn with_income_cut_buildings_decline_a_stage_a_cycle_and_the_inn_stays() {
+        let mut state = camp(5);
+        for _ in 0..10 {
+            state.beside().kept.purse.coin = 10_000;
+            sold(&mut state, 60);
+            cycle(&mut state);
+        }
+        let stages = |state: &GameState| -> Vec<(String, Stage)> {
+            camp::layout(state)
+                .households
+                .iter()
+                .map(|s| (s.kind.clone(), stage_of(s)))
+                .collect()
+        };
+        assert!(stages(&state).iter().any(|(k, _)| k != "the inn"));
+        state.beside().kept.purse.coin = 0;
+        let mut seen = vec![stages(&state)];
+        for _ in 0..4 {
+            cycle(&mut state);
+            seen.push(stages(&state));
+        }
+        // One stage a cycle: none skips one.
+        for pair in seen.windows(2) {
+            for (before, after) in pair[0].iter().zip(&pair[1]) {
+                assert!(rank(after.1) <= rank(before.1) + 1, "{seen:?}");
+            }
+        }
+        let last = &seen[seen.len() - 1];
+        assert!(
+            last.iter()
+                .filter(|(k, _)| k != "the inn")
+                .all(|(_, s)| *s == Stage::Shuttered),
+            "{seen:?}"
+        );
+        let inn = last
+            .iter()
+            .find(|(k, _)| k == "the inn")
+            .expect("the inn stays");
+        assert_ne!(inn.1, Stage::Ruin);
+    }
+
+    #[test]
+    fn the_inn_has_stages_and_its_lean_to_is_free() {
+        let state = camp(5);
+        let inn = camp::settlement(&state.blueprints)
+            .households
+            .iter()
+            .find(|h| h.lasting)
+            .expect("an inn lasts");
+        let names: Vec<&str> = inn.tiers.iter().map(|t| t.name.as_str()).collect();
+        assert_eq!(names, ["lean-to", "alehouse", "crossroads inn"]);
+        assert_eq!(inn.due(0), 0);
     }
 
     #[test]
