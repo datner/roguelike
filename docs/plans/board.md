@@ -3,7 +3,7 @@ title: board
 permalink: roguelike/plans/board
 type: plan
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: board
