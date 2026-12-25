@@ -84,7 +84,7 @@ pub struct View {
 /// `visible`: in line and within the player's dark sight, or lit and within
 /// their `far` (ADR 0041). A player without a position sees nothing.
 pub fn look(state: &GameState) -> View {
-    let (width, height) = (state.ground.map.width, state.ground.map.height);
+    let (width, height) = (state.board.terrain.width, state.board.terrain.height);
     let origin = state.part::<Position>(state.player()).map(|p| *p);
     let Some(origin) = origin else {
         return View {
@@ -98,7 +98,7 @@ pub fn look(state: &GameState) -> View {
     // A laid thing that obscures (smoke) blocks the line as a wall does and
     // is itself in line; every creature's sight reads this same line.
     let los = scan(
-        &state.ground.map,
+        &state.board.terrain,
         obscured(state).as_ref(),
         (origin.x, origin.y),
         FAR,
@@ -175,7 +175,7 @@ pub fn keep(memory: &mut crate::state::Memory, view: View) {
 /// load, tests). Inside the bracket, call the two halves from `Resolve`.
 pub fn update(state: &mut GameState) {
     let view = look(state);
-    keep(&mut state.ground.memory, view);
+    keep(&mut state.board.memory, view);
 }
 
 pub use game_core::base::fov::compute;
@@ -184,7 +184,7 @@ pub use game_core::base::fov::compute;
 /// seen only from the next tile (docs/plans/fights.md).
 pub fn hidden_in_grass(state: &GameState, at: Position) -> bool {
     in_grass_beyond(
-        &state.ground.map,
+        &state.board.terrain,
         at,
         state.part::<Position>(state.player()).map(|p| *p),
     )
@@ -210,7 +210,7 @@ pub fn obscured(state: &GameState) -> Option<Grid<bool>> {
             continue;
         }
         grid.get_or_insert_with(|| {
-            Grid::new(state.ground.map.width, state.ground.map.height, false)
+            Grid::new(state.board.terrain.width, state.board.terrain.height, false)
         })
         .set(pos.x, pos.y, true);
     }

@@ -54,7 +54,7 @@ pub(crate) fn sight(r: &mut Resolve<'_>) {
         .without::<&Dead>()
         .iter()
         .filter(|&(entity, pos, ..)| {
-            entity != player && r.state().ground.memory.visible.get(pos.x, pos.y) == Some(&true)
+            entity != player && r.state().board.memory.visible.get(pos.x, pos.y) == Some(&true)
         })
         .map(|(_, _, name, _)| name.0.clone())
         .filter(|name| !sighted.0.contains(name))
@@ -241,7 +241,7 @@ pub struct Inspection {
 
 /// The creature (else the top item) at `at`, if the player can see it.
 pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
-    if state.ground.memory.visible.get(at.0, at.1) != Some(&true) {
+    if state.board.memory.visible.get(at.0, at.1) != Some(&true) {
         return None;
     }
     let here = |pos: &Position| (pos.x, pos.y) == at;
@@ -412,7 +412,7 @@ pub fn look_targets(state: &GameState) -> Vec<(i32, i32)> {
         .iter()
         .filter(|&(entity, pos, _)| {
             entity != state.player()
-                && state.ground.memory.visible.get(pos.x, pos.y) == Some(&true)
+                && state.board.memory.visible.get(pos.x, pos.y) == Some(&true)
                 && !crate::fov::hidden_in_grass(state, *pos)
         })
         .map(|(_, pos, _)| (pos.x, pos.y))
@@ -452,7 +452,7 @@ mod tests {
             .make(&mut state);
         crate::testkit::see_everything(&mut state);
         assert!(look_targets(&state).contains(&(3, 1)));
-        state.ground.map.set(3, 1, crate::map::Tile::Grass);
+        state.board.terrain.set(3, 1, crate::map::Tile::Grass);
         assert!(!look_targets(&state).contains(&(3, 1)));
         assert!(inspect(&state, (3, 1)).is_none_or(|seen| seen.name != "goblin"));
     }
@@ -575,7 +575,7 @@ mod tests {
         state.give(player, skills);
         assert_eq!(look(&state).lines, ["health 8/8", "armor: slashing 2"]);
 
-        state.ground.memory.visible.set(3, 1, false);
+        state.board.memory.visible.set(3, 1, false);
         assert_eq!(inspect(&state, (3, 1)), None, "only what is in view");
     }
 

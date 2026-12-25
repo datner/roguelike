@@ -94,12 +94,12 @@ fn a_rope_tile_survives_a_round_trip() {
     let at = *state
         .part::<crate::entity::Position>(state.player())
         .expect("the player has a position");
-    state.ground.map.set(at.x, at.y, crate::map::Tile::Rope);
+    state.board.terrain.set(at.x, at.y, crate::map::Tile::Rope);
     let loaded = reload(
         &state,
         crate::base::camp::with_camp(data_blueprints(), None),
     );
-    assert_eq!(loaded.ground.map, state.ground.map);
+    assert_eq!(loaded.board.terrain, state.board.terrain);
 }
 
 #[test]
@@ -150,7 +150,7 @@ fn scripted_turn(state: &mut GameState) {
 /// Breadth-first over walkable ground (doors too) from `from` until a
 /// goblin tile; the first step of that path.
 fn first_step(from: (i32, i32), state: &GameState, goblins: &[Position]) -> Option<Dir> {
-    let terrain = &state.ground.map;
+    let terrain = &state.board.terrain;
     let mut first: Grid<Option<Dir>> = Grid::new(terrain.width, terrain.height, None);
     let mut queue = std::collections::VecDeque::new();
     for dir in Dir::ALL {
@@ -216,7 +216,7 @@ fn saving_a_loaded_game_reproduces_the_save() {
     let saved = to_ron(&state).unwrap();
     let loaded = crate::save::from_ron(&saved, data_blueprints()).unwrap();
     assert_eq!(to_ron(&loaded).unwrap(), saved);
-    assert_eq!(loaded.ground.memory.visible, state.ground.memory.visible);
+    assert_eq!(loaded.board.memory.visible, state.board.memory.visible);
 }
 
 /// Steps the scheduler until no bleed is left; returns that tick.
@@ -809,7 +809,7 @@ fn found_and_unfound_floor_items_survive_a_round_trip() {
     let mut state = bare_state();
     thing("found").item().found().at(4, 4).make(&mut state);
     thing("unfound").item().at(5, 4).make(&mut state);
-    state.ground.map.set(6, 4, Tile::StairsDown);
+    state.board.terrain.set(6, 4, Tile::StairsDown);
 
     let loaded = reload(&state, test_blueprints());
     let found: Vec<(String, bool)> = loaded
@@ -821,7 +821,7 @@ fn found_and_unfound_floor_items_survive_a_round_trip() {
         found,
         [("found".to_string(), true), ("unfound".to_string(), false)]
     );
-    assert_eq!(loaded.ground.map.get(6, 4), Some(&Tile::StairsDown));
+    assert_eq!(loaded.board.terrain.get(6, 4), Some(&Tile::StairsDown));
 }
 
 #[test]

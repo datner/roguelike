@@ -91,7 +91,7 @@ fn a_hurt_goblin_backs_off_unless_cornered() {
     assert_eq!(dx, 1, "away from the player at (1, 1)");
     // Walls on every side but the player's: cornered, it fights.
     for (x, y) in [(3, 0), (3, 1), (3, 2), (2, 0), (2, 2), (1, 0), (1, 2)] {
-        state.ground.map.set(x, y, Tile::Wall);
+        state.board.terrain.set(x, y, Tile::Wall);
     }
     assert_eq!(
         decide(&state, goblin),
@@ -169,7 +169,7 @@ fn a_roamer_that_sees_you_hunts_you() {
 fn in_tall_grass_you_are_seen_only_from_the_next_tile() {
     let (mut state, goblin) = with_goblin(Position { x: 3, y: 1 });
     see_everything(&mut state);
-    state.ground.map.set(1, 1, Tile::Grass);
+    state.board.terrain.set(1, 1, Tile::Grass);
     assert_eq!(nearest_enemy(&state, goblin, Position { x: 3, y: 1 }), None);
     state.stand(goblin, (2, 1));
     assert!(nearest_enemy(&state, goblin, Position { x: 2, y: 1 }).is_some());
@@ -178,16 +178,16 @@ fn in_tall_grass_you_are_seen_only_from_the_next_tile() {
 #[test]
 fn a_goblin_in_grass_is_not_drawn_beyond_the_next_tile() {
     let (mut state, _) = with_goblin(Position { x: 4, y: 1 });
-    state.ground.map.set(4, 1, Tile::Grass);
+    state.board.terrain.set(4, 1, Tile::Grass);
     state.run(Command::UpdateFov);
     let glyph_at = |state: &GameState, x| {
         let view =
-            crate::state::render_view(state, state.ground.map.width, state.ground.map.height);
+            crate::state::render_view(state, state.board.terrain.width, state.board.terrain.height);
         let me = *state.part::<Position>(state.player()).unwrap();
         let camera = crate::camera::Camera::follow(
             (me.x, me.y),
-            (state.ground.map.width, state.ground.map.height),
-            (state.ground.map.width, state.ground.map.height),
+            (state.board.terrain.width, state.board.terrain.height),
+            (state.board.terrain.width, state.board.terrain.height),
         );
         let (sx, sy) = camera.world_to_screen((x, 1));
         view.get(sx, sy).map(|cell| cell.glyph)
@@ -282,7 +282,7 @@ fn step_of(state: &GameState, archer: Entity) -> Option<(i32, i32)> {
 #[test]
 fn an_archer_in_the_open_steps_behind_a_boulder_then_draws() {
     let (mut state, archer) = archer_at(Position { x: 6, y: 2 });
-    state.ground.map.set(5, 1, Tile::Boulder);
+    state.board.terrain.set(5, 1, Tile::Boulder);
     let player = (1, 1);
     assert!(!crate::ranged::in_cover(&state, player, (6, 2)));
     assert_eq!(kind_of(&state, archer), IntentKind::TakingCover);
@@ -303,7 +303,7 @@ fn an_archer_with_no_cover_beside_it_draws_where_it_stands_and_one_in_cover_stay
         Command::from(crate::verbs::Draw(archer))
     );
     let (mut state, archer) = archer_at(Position { x: 6, y: 1 });
-    state.ground.map.set(5, 1, Tile::Boulder);
+    state.board.terrain.set(5, 1, Tile::Boulder);
     assert_eq!(
         decide(&state, archer),
         Command::from(crate::verbs::Draw(archer))
@@ -313,12 +313,12 @@ fn an_archer_with_no_cover_beside_it_draws_where_it_stands_and_one_in_cover_stay
 #[test]
 fn an_archer_never_takes_cover_beside_an_enemy() {
     let (mut state, archer) = archer_at(Position { x: 3, y: 2 });
-    state.ground.map.set(2, 1, Tile::Boulder);
+    state.board.terrain.set(2, 1, Tile::Boulder);
     if let Some(to) = step_of(&state, archer) {
         assert!(chebyshev(Position { x: to.0, y: to.1 }, Position { x: 1, y: 1 }) > 1);
     }
-    state.ground.map.set(2, 1, Tile::Floor);
-    state.ground.map.set(1, 2, Tile::Boulder);
+    state.board.terrain.set(2, 1, Tile::Floor);
+    state.board.terrain.set(1, 2, Tile::Boulder);
     if let Some(to) = step_of(&state, archer) {
         assert!(chebyshev(Position { x: to.0, y: to.1 }, Position { x: 1, y: 1 }) > 1);
     }
@@ -395,7 +395,7 @@ fn an_archer_draws_then_looses_aimed_and_a_step_costs_it_the_draw() {
 fn a_cornered_archer_fights() {
     let (mut state, archer) = archer_at(Position { x: 2, y: 1 });
     for (x, y) in [(3, 0), (3, 1), (3, 2), (2, 0), (2, 2), (1, 0), (1, 2)] {
-        state.ground.map.set(x, y, Tile::Wall);
+        state.board.terrain.set(x, y, Tile::Wall);
     }
     assert!(
         !matches!(decide(&state, archer), Command::Move(Move { dir, .. }, _) if dir.delta().0 > 0)
@@ -494,7 +494,7 @@ fn a_goblin_out_of_range_waits() {
 #[test]
 fn a_goblin_behind_a_wall_waits_until_it_is_in_view() {
     let (mut state, goblin) = with_goblin(Position { x: 5, y: 1 });
-    state.ground.map.set(3, 1, Tile::Wall);
+    state.board.terrain.set(3, 1, Tile::Wall);
     fov::update(&mut state);
     assert!(!can_see_player(&state.sight(), goblin));
     assert_eq!(
@@ -884,8 +884,8 @@ fn put_player(state: &mut GameState, at: (i32, i32)) {
 /// A corridor along row 10 from x = 9 to 13.
 fn corridor(state: &mut GameState) {
     for x in 9..=13 {
-        state.ground.map.set(x, 9, Tile::Wall);
-        state.ground.map.set(x, 11, Tile::Wall);
+        state.board.terrain.set(x, 9, Tile::Wall);
+        state.board.terrain.set(x, 11, Tile::Wall);
     }
 }
 
@@ -896,7 +896,7 @@ fn on_open_floor_a_goblin_bumps_and_beside_a_chasm_it_shoves() {
     let goblin = at_data(&mut state, "Goblin", (11, 10));
     assert_eq!(kind_of(&state, goblin), IntentKind::Strikes);
     assert_eq!(intent(&state, goblin).unwrap().verb, None);
-    state.ground.map.set(8, 10, Tile::Chasm);
+    state.board.terrain.set(8, 10, Tile::Chasm);
     let shove = intent(&state, goblin).unwrap();
     assert_eq!(shove.kind, IntentKind::Technique);
     assert_eq!(shove.verb.as_deref(), Some("shoves"));
@@ -1003,10 +1003,10 @@ fn mourner(state: &mut GameState, at: (i32, i32), range: i32) -> Entity {
 /// cannot see the door's far side even once it stands open.
 fn walled_off(state: &mut GameState) {
     put_player(state, (1, 5));
-    for y in 0..state.ground.map.height {
-        state.ground.map.set(4, y, Tile::Wall);
+    for y in 0..state.board.terrain.height {
+        state.board.terrain.set(4, y, Tile::Wall);
     }
-    state.ground.map.set(4, 1, Tile::Door);
+    state.board.terrain.set(4, 1, Tile::Door);
     fov::update(state);
 }
 
@@ -1037,7 +1037,7 @@ fn a_mourner_behind_a_closed_door_opens_it_and_closes_in() {
     for _ in 0..6 {
         wait(&mut state);
     }
-    assert_eq!(state.ground.map.get(4, 1), Some(&Tile::DoorOpen));
+    assert_eq!(state.board.terrain.get(4, 1), Some(&Tile::DoorOpen));
     assert!(gap(&state, mourner, (1, 5)) < start);
 }
 
@@ -1054,7 +1054,7 @@ fn a_mourner_beyond_its_range_waits() {
         wait(&mut state);
     }
     assert_eq!(position(&state, mourner), Position { x: 6, y: 1 });
-    assert_eq!(state.ground.map.get(4, 1), Some(&Tile::Door));
+    assert_eq!(state.board.terrain.get(4, 1), Some(&Tile::Door));
 }
 
 #[test]
@@ -1086,7 +1086,7 @@ fn a_mourners_hunt_is_the_same_game_from_the_same_seed() {
             position(&state, state.player()),
             player_health(&state),
             state.now,
-            state.ground.map.get(4, 1).copied(),
+            state.board.terrain.get(4, 1).copied(),
         )
     };
     assert_eq!(run(), run());
@@ -1409,9 +1409,9 @@ fn a_fleer_with_a_way_out_keeps_running_and_one_cornered_with_no_one_at_its_elbo
 /// A wall down x = 10 with one closed door at (10, 5).
 fn wall_with_a_door(state: &mut GameState) {
     for y in 1..19 {
-        state.ground.map.set(10, y, Tile::Wall);
+        state.board.terrain.set(10, y, Tile::Wall);
     }
-    state.ground.map.set(10, 5, Tile::Door);
+    state.board.terrain.set(10, 5, Tile::Door);
 }
 
 fn handless(state: &mut GameState, at: (i32, i32)) -> Entity {
@@ -1478,7 +1478,7 @@ fn a_fleer_runs_through_an_open_door_but_not_a_closed_one_without_hands() {
     let from = Position { x: 11, y: 5 };
     let threat = Position { x: 12, y: 5 };
     assert_eq!(step_away(&state, rat, from, threat), None);
-    state.ground.map.set(10, 5, Tile::DoorOpen);
+    state.board.terrain.set(10, 5, Tile::DoorOpen);
     assert_eq!(step_away(&state, rat, from, threat), Some(Dir::W));
 }
 
@@ -1491,7 +1491,7 @@ fn a_goblin_about_to_open_a_door_says_so() {
     let goblin = handed(&mut state, (11, 5));
     see_everything(&mut state);
     assert_eq!(kind_of(&state, goblin), IntentKind::OpensDoor);
-    state.ground.map.set(10, 5, Tile::DoorOpen);
+    state.board.terrain.set(10, 5, Tile::DoorOpen);
     assert_eq!(kind_of(&state, goblin), IntentKind::Closing);
 }
 
@@ -1518,7 +1518,7 @@ fn a_goblin_opening_onto_the_player_waiting_beside_the_door_is_caught() {
         actor: goblin,
         dir: Dir::W,
     }));
-    assert_eq!(state.ground.map.get(10, 5), Some(&Tile::DoorOpen));
+    assert_eq!(state.board.terrain.get(10, 5), Some(&Tile::DoorOpen));
     assert!(reeling(&state, goblin));
     assert!(!reeling(&state, state.player()));
 }
@@ -1556,15 +1556,15 @@ fn a_dozer_beside_the_door_or_an_enemy_already_seen_is_no_ambush() {
     assert!(!reeling(&state, player), "a dozer does not count");
 
     let (mut state, goblin) = doorway();
-    state.ground.memory.visible.set(11, 5, true);
-    state.ground.memory.los.set(11, 5, true);
+    state.board.memory.visible.set(11, 5, true);
+    state.board.memory.los.set(11, 5, true);
     let player = state.player();
     state.run(Command::from(Move {
         actor: player,
         dir: Dir::E,
     }));
     assert!(!reeling(&state, player), "seen already");
-    state.ground.map.set(10, 5, Tile::Door);
+    state.board.terrain.set(10, 5, Tile::Door);
     state.run(Command::from(Move {
         actor: goblin,
         dir: Dir::W,
@@ -1651,7 +1651,7 @@ fn a_holder_with_you_inside_its_ground_bumps_as_before() {
 fn dark_hall() -> GameState {
     let mut state = data_state();
     for y in 3..6 {
-        state.ground.map.set(8, y, Tile::Floor);
+        state.board.terrain.set(8, y, Tile::Floor);
     }
     for (item, _) in crate::equipment::equipped(state.reads(), state.player()) {
         let _ = state.take::<crate::entity::Light>(item);
@@ -1697,7 +1697,7 @@ fn from_the_dark_the_player_sees_a_torch_bearer_that_does_not_see_them() {
     assert!(x - 1 <= mine.far, "within the player's far sight");
     put(&mut state, scout, x);
     assert!(
-        state.ground.memory.lit.get(x, 1) == Some(&true),
+        state.board.memory.lit.get(x, 1) == Some(&true),
         "its torch lights it"
     );
     assert!(in_view(&state.sight(), scout));
@@ -1725,7 +1725,7 @@ fn out_of_line_nobody_sees_anybody_lit_or_near() {
         .spawn(Spawn::blueprint("Goblin").with(Position { x: 3, y: 1 }))
         .unwrap();
     *state.lit_everywhere_mut() = true;
-    state.ground.map.set(2, 1, Tile::Door);
+    state.board.terrain.set(2, 1, Tile::Door);
     fov::update(&mut state);
     assert!(!can_see_player(&state.sight(), goblin));
     assert!(!in_view(&state.sight(), goblin));
@@ -1757,12 +1757,12 @@ fn two_creatures_in_line_see_each_other_by_dark_sight() {
 fn with_no_light_the_player_sees_only_their_dark_sight_and_lit_tiles() {
     let state = dark_hall();
     let dark = eyes_of(&state, state.player()).dark;
-    let shown = |x: i32| state.ground.memory.visible.get(x, 1) == Some(&true);
+    let shown = |x: i32| state.board.memory.visible.get(x, 1) == Some(&true);
     assert!(shown(1 + dark));
     assert!(!shown(2 + dark));
     assert_eq!(
-        state.ground.memory.lit,
-        Grid::new(state.ground.map.width, state.ground.map.height, false),
+        state.board.memory.lit,
+        Grid::new(state.board.terrain.width, state.board.terrain.height, false),
         "no light anywhere"
     );
 }
@@ -1790,7 +1790,7 @@ fn the_duelists_talisman_lights_steady_and_white_with_the_off_hand_free() {
     assert!(hands_free, "the light is worn, not held");
     fov::update(&mut state);
     let at = *state.part::<Position>(state.player()).unwrap();
-    assert!(state.ground.memory.lit.get(at.x, at.y) == Some(&true));
+    assert!(state.board.memory.lit.get(at.x, at.y) == Some(&true));
 }
 
 #[test]
@@ -1802,8 +1802,8 @@ fn a_save_keeps_the_line_and_the_lit_tiles() {
     fov::update(&mut state);
     let text = crate::save::to_ron(&state).unwrap();
     let loaded = crate::save::from_ron(&text, state.blueprints.clone()).unwrap();
-    assert!(loaded.ground.memory.los == state.ground.memory.los);
-    assert!(loaded.ground.memory.lit == state.ground.memory.lit);
+    assert!(loaded.board.memory.los == state.board.memory.los);
+    assert!(loaded.board.memory.lit == state.board.memory.lit);
 }
 
 /// A lit player in the dark hall and `who` spawned at `x`, between `clear`

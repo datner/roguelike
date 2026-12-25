@@ -32,8 +32,8 @@ fn a_new_game_shows_sprites_in_view_and_glyphs_from_memory() {
     assert_eq!(centre.sprite, tiles.id("player"));
 
     // Forget the view: what was seen is remembered, as glyphs.
-    state.ground.memory.visible =
-        crate::map::Grid::new(state.ground.map.width, state.ground.map.height, false);
+    state.board.memory.visible =
+        crate::map::Grid::new(state.board.terrain.width, state.board.terrain.height, false);
     let view = crate::state::render_view(&state, 40, 20);
     assert!((0..20).all(|y| (0..40).all(|x| view.get(x, y).unwrap().sprite.is_none())));
 }

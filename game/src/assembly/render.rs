@@ -52,23 +52,21 @@ pub(crate) fn render_ground(state: &GameState, width: i32, height: i32) -> Grid<
     for screen_y in 0..camera.height {
         for screen_x in 0..camera.width {
             let (x, y) = camera.screen_to_world((screen_x, screen_y));
-            let visible = flag(&state.ground.memory.visible, x, y);
-            if !visible && !flag(&state.ground.memory.seen, x, y) {
+            let visible = flag(&state.board.memory.visible, x, y);
+            if !visible && !flag(&state.board.memory.seen, x, y) {
                 continue;
             }
-            let tile = state.ground.map.get(x, y).copied().unwrap_or(Tile::Wall);
+            let tile = state.board.terrain.get(x, y).copied().unwrap_or(Tile::Wall);
             let (glyph, fg) = terrain_look(tile);
             // Floor, wall and chasm draw their still look (docs/plans/
             // terrain-look.md): a glyph, and a shade of the colour above.
-            let (glyph, fg) = crate::surface::look(&state.ground.map, (x, y), salt, walls).map_or(
-                (glyph, fg),
-                |look| {
+            let (glyph, fg) = crate::surface::look(&state.board.terrain, (x, y), salt, walls)
+                .map_or((glyph, fg), |look| {
                     let shaded = |c: u8| (u16::from(c) * u16::from(look.shade) / 100) as u8;
                     (look.glyph, Rgb(shaded(fg.0), shaded(fg.1), shaded(fg.2)))
-                },
-            );
+                });
             let remembered = state
-                .ground
+                .board
                 .memory
                 .remembered_items
                 .get(x, y)
@@ -104,8 +102,8 @@ pub(crate) fn render_ground(state: &GameState, width: i32, height: i32) -> Grid<
         .iter()
         .filter(|(pos, _, item, creature)| {
             (item.is_some()
-                || (creature.is_none() && Tile::is_open(state.ground.map.get(pos.x, pos.y))))
-                && flag(&state.ground.memory.visible, pos.x, pos.y)
+                || (creature.is_none() && Tile::is_open(state.board.terrain.get(pos.x, pos.y))))
+                && flag(&state.board.memory.visible, pos.x, pos.y)
                 && !crate::fov::hidden_in_grass(state, **pos)
         })
         .map(|(pos, look, item, _)| {
@@ -145,8 +143,8 @@ pub(crate) fn mounted(state: &GameState, width: i32, height: i32) -> Vec<crate::
         .without::<&crate::entity::Health>()
         .iter()
         .filter(|(pos, _)| {
-            state.ground.memory.visible.get(pos.x, pos.y) == Some(&true)
-                && !Tile::is_open(state.ground.map.get(pos.x, pos.y))
+            state.board.memory.visible.get(pos.x, pos.y) == Some(&true)
+                && !Tile::is_open(state.board.terrain.get(pos.x, pos.y))
         })
         .map(|(pos, look)| crate::light::Mounted {
             at: camera.world_to_screen((pos.x, pos.y)),
@@ -176,7 +174,7 @@ pub(crate) fn creatures(state: &GameState, width: i32, height: i32) -> Vec<crate
         .without::<&Item>()
         .iter()
         .filter(|(_, pos, ..)| {
-            state.ground.memory.visible.get(pos.x, pos.y) == Some(&true)
+            state.board.memory.visible.get(pos.x, pos.y) == Some(&true)
                 && !crate::fov::hidden_in_grass(state, **pos)
         })
         .map(
@@ -303,7 +301,7 @@ fn mark_danger(grid: &mut Grid<Cell>, state: &GameState, camera: &crate::camera:
     }
     for sighted in crate::ai::intents(state) {
         for (x, y) in sighted.intent.tiles {
-            if state.ground.memory.visible.get(x, y) != Some(&true) {
+            if state.board.memory.visible.get(x, y) != Some(&true) {
                 continue;
             }
             let (screen_x, screen_y) = camera.world_to_screen((x, y));

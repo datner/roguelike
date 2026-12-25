@@ -25,9 +25,9 @@ pub(crate) fn room() -> Terrain {
 fn the_player_sees_through_a_slit_but_never_walks_onto_one() {
     use crate::command::{Command, Move};
     let mut state = crate::testkit::bare_state();
-    state.ground.map.set(2, 1, Tile::Slit);
+    state.board.terrain.set(2, 1, Tile::Slit);
     state.run(Command::UpdateFov);
-    assert_eq!(state.ground.memory.visible.get(5, 1), Some(&true));
+    assert_eq!(state.board.memory.visible.get(5, 1), Some(&true));
     state.run(Command::from(Move {
         actor: state.player(),
         dir: crate::Dir::E,
@@ -41,7 +41,7 @@ fn the_player_sees_through_a_slit_but_never_walks_onto_one() {
 #[test]
 fn an_arrow_loosed_across_a_slit_lands_beyond_it() {
     let mut state = crate::testkit::bare_state();
-    state.ground.map.set(3, 1, Tile::Slit);
+    state.board.terrain.set(3, 1, Tile::Slit);
     let flight = crate::ranged::flight(&state, state.player(), (1, 1), (6, 1), 8);
     assert_eq!((flight.landing, flight.hit), ((6, 1), None));
 }
@@ -51,15 +51,15 @@ fn a_creature_paths_round_a_slit() {
     use crate::base::spawn::Spawn;
     let mut state = crate::testkit::bare_state();
     for y in 1..=2 {
-        state.ground.map.set(3, y, Tile::Slit);
+        state.board.terrain.set(3, y, Tile::Slit);
     }
-    assert!(!Tile::is_way(state.ground.map.get(3, 1)));
+    assert!(!Tile::is_way(state.board.terrain.get(3, 1)));
     let goblin = state.spawn(Spawn::blueprint("Goblin").at(4, 1)).unwrap();
     let from = crate::base::entity::Position { x: 4, y: 1 };
     let dir = crate::ai::path_step(&state, goblin, from, (2, 1)).expect("a way round");
     let (dx, dy) = dir.delta();
     assert_ne!(
-        state.ground.map.get(from.x + dx, from.y + dy),
+        state.board.terrain.get(from.x + dx, from.y + dy),
         Some(&Tile::Slit)
     );
 }

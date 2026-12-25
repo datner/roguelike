@@ -228,9 +228,9 @@ fn invariants(state: &GameState) -> Result<(), TestCaseError> {
         .collect();
     for &(x, y) in &standing {
         prop_assert!(
-            Tile::is_open(state.ground.map.get(x, y)),
+            Tile::is_open(state.board.terrain.get(x, y)),
             "a creature stands in {:?} at ({x}, {y})",
-            state.ground.map.get(x, y)
+            state.board.terrain.get(x, y)
         );
     }
     // A sleeper never acts: it has no quarry to hunt and no route to walk.
@@ -417,7 +417,7 @@ proptest! {
         };
         let spot = Position { x: player.x + dx, y: player.y + dy };
         let taken = state.at((spot.x, spot.y)).occupied();
-        if !Tile::is_open(state.ground.map.get(spot.x, spot.y)) || taken {
+        if !Tile::is_open(state.board.terrain.get(spot.x, spot.y)) || taken {
             return Ok(());
         }
         let hostile = state
@@ -437,7 +437,7 @@ proptest! {
             state.drop_entity(other);
         }
         if unseen {
-            state.ground.memory.visible = crate::map::Grid::new(state.ground.map.width, state.ground.map.height, false);
+            state.board.memory.visible = crate::map::Grid::new(state.board.terrain.width, state.board.terrain.height, false);
         } else {
             crate::testkit::see_everything(&mut state);
         }
@@ -545,7 +545,7 @@ proptest! {
 
         let mut crafted = crate::testkit::bare_state_with(blueprints.clone());
         let player = crafted.player();
-        crafted.ground.map.set(2, 2, Tile::Workbench);
+        crafted.board.terrain.set(2, 2, Tile::Workbench);
         crafted.give(player, crate::entity::Recipes(vec![def.name.clone()]));
         let mut chosen = [None; MAX_SLOTS];
         for (choice, &id) in chosen.iter_mut().zip(&materials) {

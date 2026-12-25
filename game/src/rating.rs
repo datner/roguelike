@@ -57,7 +57,7 @@ pub(crate) fn faced(state: &GameState, viewer: Entity) -> u32 {
     query
         .iter()
         .filter(|&(creature, pos)| {
-            creature != viewer && state.ground.memory.visible.get(pos.x, pos.y) == Some(&true)
+            creature != viewer && state.board.memory.visible.get(pos.x, pos.y) == Some(&true)
         })
         .map(|(creature, _)| rating(state, creature))
         .fold(0, u32::saturating_add)

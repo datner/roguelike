@@ -18,6 +18,7 @@ Layer 0: the kernel, closed lists and core vocabulary (docs/plans/core-lift.md)
 - [module] `game-core/src/base/blow.rs` (~200) — How a blow resolved, as a value: its dice, odds, mods and outcome.
 - [module] `game-core/src/base/blueprint.rs` (~100) — The blueprint vocabulary core names: an id into the loaded set. The loader and the tables stay in `blueprint`, which re-exports this.
 - [module] `game-core/src/base/blueprints.rs` (~1200) — Data-driven entity definitions, loaded from `data/entities/*.ron`. A blueprint's name is its file stem. Inheritance is resolved once at load time, so spawning never walks the parent chain.
+- [module] `game-core/src/base/board.rs` (~100) — The board: the map a floor or the camp is laid on, and everything that is true of it only. One struct, so entering a new floor or camp replaces it whole and no field of the old one can be left stale (`explore_slivers` once had to be reset by hand beside the map).
 - [module] `game-core/src/base/cache.rs` (~100) — The cache verbs' payloads. The rules that offer and take finds stay in `cache`, which re-exports these.
 - [module] `game-core/src/base/cell.rs` (~100) — The rendering seam's output (ADR 0001): one glyph and its colours per screen cell.
 - [module] `game-core/src/base/climb.rs` (~100) — The climb payload. The rules that refuse and resolve the climb stay in `climb`, which re-exports this.
@@ -42,7 +43,6 @@ Layer 0: the kernel, closed lists and core vocabulary (docs/plans/core-lift.md)
 - [module] `game-core/src/base/fov.rs` (~200) — What perception reads. The rules that compute it stay in `fov`, which re-exports this (ADR 0038).
 - [module] `game-core/src/base/fx.rs` (~200) — What a turn showed, as values. The rules that fill a `Fx` stay in `fx`.
 - [module] `game-core/src/base/grammar.rs` (~100) — Log-message grammar: every sentence about an entity goes through a `Subject`. The rest of the grammar stays in `grammar`, which re-exports this.
-- [module] `game-core/src/base/ground.rs` (~100) — The ground the player stands on: the map and everything that is true of this map only. One struct, so entering a new floor or camp replaces it whole and no field of the old one can be left stale (`explore_slivers` once had to be reset by hand beside the map).
 - [module] `game-core/src/base/health.rs` (~100) — The health types. Their rules (growing with Toughness, taking, healing, recovery) are `crate::health`, the one writer (`scripts/owners.tsv`).
 - [module] `game-core/src/base/holding.rs` (~100) — Who holds what: the owner-side lists `Attachments` (in use, so its parts fire) and `Inventory` (carried, inert). Every change to either list goes through here, so how holding is stored can change in one place.
 - [module] `game-core/src/base/input.rs` (~200) — The rendering seam's input (ADR 0001): frontends translate raw keys into `InputEvent`.

@@ -625,10 +625,14 @@ pub(crate) mod tests {
         let fires = named_at(&state, "fire");
         assert_eq!((sconces.len(), fires.len()), (3, 2));
         for (x, y) in sconces {
-            assert_eq!(state.ground.map.get(x, y), Some(&Tile::Wall));
+            assert_eq!(state.board.terrain.get(x, y), Some(&Tile::Wall));
         }
         for (x, y) in fires {
-            assert!(Spot::Clear.candidates(&state.ground.map).contains(&(x, y)));
+            assert!(
+                Spot::Clear
+                    .candidates(&state.board.terrain)
+                    .contains(&(x, y))
+            );
         }
     }
 
@@ -644,7 +648,7 @@ pub(crate) mod tests {
         let b = game_with_fixtures(8, fixtures());
         assert_eq!(named_at(&a, "sconce"), named_at(&b, "sconce"));
         assert_eq!(named_at(&a, "fire"), named_at(&b, "fire"));
-        assert_eq!(a.ground.map, b.ground.map);
+        assert_eq!(a.board.terrain, b.board.terrain);
     }
 
     #[test]
@@ -697,18 +701,18 @@ pub(crate) mod tests {
 
     fn explore_routes_round_a_blocking_fixture() {
         let mut state = crate::testkit::bare_state();
-        for x in 0..state.ground.map.width {
-            for y in 0..state.ground.map.height {
-                state.ground.map.set(x, y, Tile::Wall);
+        for x in 0..state.board.terrain.width {
+            for y in 0..state.board.terrain.height {
+                state.board.terrain.set(x, y, Tile::Wall);
             }
         }
         // A 3-wide room, the fire in its middle row across the way.
         for x in 1..=12 {
             for y in 1..=3 {
-                state.ground.map.set(x, y, Tile::Floor);
+                state.board.terrain.set(x, y, Tile::Floor);
             }
         }
-        state.ground.map.set(12, 2, Tile::StairsDown);
+        state.board.terrain.set(12, 2, Tile::StairsDown);
         let fire = crate::testkit::thing("fire")
             .look('&', crate::cell::Rgb(255, 120, 40))
             .with(crate::base::components::BlocksMovement)
@@ -788,7 +792,7 @@ pub(crate) mod tests {
         let mut state = crate::testkit::bare_state_seeded(0);
         let mut map = crate::assembly::tests::map::room();
         map.set(30, 10, Tile::Door);
-        state.ground.map = map;
+        state.board.terrain = map;
         let encounter = Encounter {
             at: Spot::Door,
             ..Encounter::of(&[("Goblin", 1)], 1)
@@ -797,7 +801,7 @@ pub(crate) mod tests {
             state.rngs = crate::rng::Rngs::new(seed, seed);
             crate::start::place(&mut state, &encounter, (1, 1), 0).unwrap();
         }
-        let beside = Spot::Door.candidates(&state.ground.map);
+        let beside = Spot::Door.candidates(&state.board.terrain);
         let goblins = goblin_tiles(&state);
         assert_eq!(goblins.len(), 5);
         assert!(goblins.iter().all(|at| beside.contains(at)));
@@ -805,7 +809,7 @@ pub(crate) mod tests {
 
     fn room_state(seed: u64) -> crate::base::state::GameState {
         let mut state = crate::testkit::bare_state_seeded(seed);
-        state.ground.map = crate::assembly::tests::map::room();
+        state.board.terrain = crate::assembly::tests::map::room();
         state
     }
 
@@ -869,7 +873,7 @@ pub(crate) mod tests {
                         }
                         let (x, y) = built.arrival;
                         state.stand(player, (x, y));
-                        state.ground.enter(built.map, built.vaults, built.halls);
+                        state.board.enter(built.map, built.vaults, built.halls);
                         state.place = crate::base::dive::Place::Floor {
                             dungeon: key.clone(),
                             phase: phase.clone(),
@@ -919,7 +923,7 @@ pub(crate) mod tests {
             let occupied = crate::start::occupied(&state);
             let mut rng = state.rngs.spawn.clone();
             let expected = crate::map::choose_spawn_position(
-                &state.ground.map,
+                &state.board.terrain,
                 &occupied,
                 (1, 1),
                 crate::base::state::CREATURE_MIN_DISTANCE,

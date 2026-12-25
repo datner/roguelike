@@ -119,7 +119,7 @@ pub struct GameState {
     #[serde(skip)]
     pub(crate) world: World,
     /// The map and all that is true of it only (`Ground`): replaced whole on entering a floor.
-    pub ground: crate::base::ground::Ground,
+    pub board: crate::base::board::Board,
     pub log: MessageLog,
     /// One stream per subsystem (ADR 0005).
     pub rngs: Rngs,
@@ -234,12 +234,12 @@ impl GameState {
 
     /// The vaults stamped on this floor.
     pub fn vaults(&self) -> &Vec<crate::base::floor::Placed> {
-        &self.ground.vaults
+        &self.board.vaults
     }
 
     /// The halls dug on this floor.
     pub fn halls(&self) -> &Vec<Vec<(i32, i32)>> {
-        &self.ground.halls
+        &self.board.halls
     }
 
     /// Effects since the frontend last took them.
@@ -304,11 +304,11 @@ impl GameState {
     }
     /// The vaults on this floor, for a test to set.
     pub fn vaults_mut(&mut self) -> &mut Vec<crate::base::floor::Placed> {
-        &mut self.ground.vaults
+        &mut self.board.vaults
     }
     /// The halls on this floor, for a test to set.
     pub fn halls_mut(&mut self) -> &mut Vec<Vec<(i32, i32)>> {
-        &mut self.ground.halls
+        &mut self.board.halls
     }
     /// The effects, for a test to set.
     pub fn fx_mut(&mut self) -> &mut Vec<crate::base::fx::Fx> {
@@ -339,10 +339,10 @@ impl GameState {
     pub fn sight(&self) -> crate::base::fov::Sight<'_> {
         crate::base::fov::Sight {
             reads: self.reads(),
-            map: &self.ground.map,
-            visible: &self.ground.memory.visible,
-            los: &self.ground.memory.los,
-            lit: &self.ground.memory.lit,
+            map: &self.board.terrain,
+            visible: &self.board.memory.visible,
+            los: &self.board.memory.los,
+            lit: &self.board.memory.lit,
             player: self.player,
         }
     }
@@ -386,7 +386,7 @@ impl GameState {
         Self {
             world: World::new(),
             stands: Stands::default(),
-            ground: crate::base::ground::Ground::new(terrain),
+            board: crate::base::board::Board::new(terrain),
             log: MessageLog::default(),
             rngs,
             commands: VecDeque::new(),

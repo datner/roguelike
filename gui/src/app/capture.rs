@@ -71,8 +71,8 @@ const IDLE_FRAMES: u32 = 90;
 fn fight_window(name: &str, start: Instant) -> Harness<'static, App> {
     let setup = setup(name);
     let mut state = super::shots::first_floor(&setup);
-    let (w, h) = (state.ground.map.width, state.ground.map.height);
-    let terrain = state.ground.map.clone();
+    let (w, h) = (state.board.terrain.width, state.board.terrain.height);
+    let terrain = state.board.terrain.clone();
     let open = |x: i32, y: i32| game::Tile::is_open(terrain.get(x, y));
     let clear = |(x, y): (i32, i32), (dx, dy): (i32, i32)| {
         (1..=REACH).all(|k| open(x + dx * k, y + dy * k))

@@ -92,7 +92,7 @@ pub(crate) mod tests {
         };
         let state = crate::start::new_of(3, blueprints, None, &lineage).unwrap();
         assert_eq!(state.place, crate::base::dive::Place::Camp);
-        assert_eq!(state.ground.map, site);
+        assert_eq!(state.board.terrain, site);
         assert_eq!((site.width, site.height), (160, 60));
     }
 

@@ -35,7 +35,7 @@ impl<'a> Here<'a> {
 
     /// The terrain, `None` off the map.
     pub fn tile(&self) -> Option<&'a Tile> {
-        self.state.ground.map.get(self.at.0, self.at.1)
+        self.state.board.terrain.get(self.at.0, self.at.1)
     }
 
     /// Everything standing here, corpses and items too, in no order anything may depend on.

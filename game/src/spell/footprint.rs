@@ -142,7 +142,7 @@ fn jump(
                     && ranged::distance(from, *at) <= chain.reach
                     && ranged::line(from, *at)
                         .into_iter()
-                        .all(|(x, y)| Tile::is_transparent(state.ground.map.get(x, y)))
+                        .all(|(x, y)| Tile::is_transparent(state.board.terrain.get(x, y)))
             })
             .min_by_key(|(_, at, seq)| (ranged::distance(from, *at), *seq));
         let Some(&(next, at, _)) = next else {
@@ -164,7 +164,7 @@ fn placement(state: &GameState, at: (i32, i32), count: u32, rng: &mut Pcg64) -> 
     let count = count as usize;
     let ring = |(x, y): (i32, i32)| (x - at.0).pow(2) + (y - at.1).pow(2);
     let mut free: Vec<(i32, i32)> = area::tiles(
-        &state.ground.map,
+        &state.board.terrain,
         Shape::Nova {
             radius: SUMMON_REACH,
         },
@@ -212,7 +212,7 @@ pub(crate) fn cover(
     aim: (i32, i32),
     range: i32,
 ) -> Cover {
-    let tiles = area::tiles(&state.ground.map, area.shape, from, aim, range);
+    let tiles = area::tiles(&state.board.terrain, area.shape, from, aim, range);
     Cover {
         caught: caught(state.reads(), actor, area.hits, &tiles),
         centre: area::centre(area.shape, from, aim),

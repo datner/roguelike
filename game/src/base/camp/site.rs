@@ -459,9 +459,11 @@ pub(crate) mod tests {
             let landing = crate::base::dungeon::dungeon(&state.blueprints, &fixed.dungeon)
                 .is_some_and(|dungeon| dungeon.is_landing(floor));
             assert!(!landing, "no sign above the first landing");
-            let stairs = (0..state.ground.map.height)
-                .flat_map(|y| (0..state.ground.map.width).map(move |x| (x, y)))
-                .find(|&(x, y)| state.ground.map.get(x, y) == Some(&crate::map::Tile::StairsDown))
+            let stairs = (0..state.board.terrain.height)
+                .flat_map(|y| (0..state.board.terrain.width).map(move |x| (x, y)))
+                .find(|&(x, y)| {
+                    state.board.terrain.get(x, y) == Some(&crate::map::Tile::StairsDown)
+                })
                 .expect("stairs down");
             state.give(
                 state.player(),
@@ -528,9 +530,11 @@ pub(crate) mod tests {
                 return (keys, went_round);
             }
             keys.extend(state.vaults().iter().map(|placed| placed.key.clone()));
-            let stairs = (0..state.ground.map.height)
-                .flat_map(|y| (0..state.ground.map.width).map(move |x| (x, y)))
-                .find(|&(x, y)| state.ground.map.get(x, y) == Some(&crate::map::Tile::StairsDown))
+            let stairs = (0..state.board.terrain.height)
+                .flat_map(|y| (0..state.board.terrain.width).map(move |x| (x, y)))
+                .find(|&(x, y)| {
+                    state.board.terrain.get(x, y) == Some(&crate::map::Tile::StairsDown)
+                })
                 .expect("stairs down");
             if let Some(vault) = state.vaults().iter().find(|placed| placed.key == round) {
                 let start = *state
@@ -545,8 +549,8 @@ pub(crate) mod tests {
                         let at = (x + dx, y + dy);
                         if !seen.contains(&at)
                             && !vault.footprint.contains(&at)
-                            && (crate::map::Tile::is_open(state.ground.map.get(at.0, at.1))
-                                || state.ground.map.get(at.0, at.1)
+                            && (crate::map::Tile::is_open(state.board.terrain.get(at.0, at.1))
+                                || state.board.terrain.get(at.0, at.1)
                                     == Some(&crate::map::Tile::Door))
                         {
                             seen.push(at);
@@ -610,7 +614,7 @@ pub(crate) mod tests {
         let at = *state
             .part::<crate::base::entity::Position>(player)
             .expect("the player has a position");
-        state.ground.map.set(at.x, at.y, Tile::Rope);
+        state.board.terrain.set(at.x, at.y, Tile::Rope);
         crate::time::take_turn(&mut state, PlayerAction::Ascend);
         assert_eq!(state.place, crate::base::dive::Place::Camp);
         assert!(!state.kept().first_dive_fixed);

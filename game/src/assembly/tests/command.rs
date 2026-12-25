@@ -83,7 +83,7 @@ fn energy(state: &GameState, who: Entity) -> i64 {
 fn a_step_onto_rubble_costs_double() {
     let mut state = bare_state();
     let player = state.player();
-    state.ground.map.set(2, 1, Tile::Rubble);
+    state.board.terrain.set(2, 1, Tile::Rubble);
     state.world_mut().insert_one(player, Energy(0)).unwrap();
     state.run(Command::from(Move {
         actor: player,
@@ -110,7 +110,7 @@ fn a_step_onto_rubble_costs_double() {
 fn a_bump_at_a_creature_in_rubble_costs_one_move() {
     let mut state = bare_state();
     let player = state.player();
-    state.ground.map.set(2, 1, Tile::Rubble);
+    state.board.terrain.set(2, 1, Tile::Rubble);
     thing("goblin")
         .health(5)
         .hostile()
@@ -127,7 +127,7 @@ fn a_bump_at_a_creature_in_rubble_costs_one_move() {
 #[test]
 fn creatures_pay_for_rubble_too() {
     let mut state = bare_state();
-    state.ground.map.set(5, 4, Tile::Rubble);
+    state.board.terrain.set(5, 4, Tile::Rubble);
     let goblin = thing("goblin")
         .health(5)
         .hostile()
@@ -156,18 +156,18 @@ fn opening_a_door_costs_more_than_closing_it_for_the_player_and_a_goblin() {
         (player, (2, 1), Dir::E, (2, 1)),
         (goblin, (5, 4), Dir::N, (5, 4)),
     ] {
-        state.ground.map.set(door.0, door.1, Tile::Door);
+        state.board.terrain.set(door.0, door.1, Tile::Door);
         state.world_mut().insert_one(who, Energy(0)).unwrap();
         state.run(Command::from(Move { actor: who, dir }));
         assert_eq!(
-            state.ground.map.get(open_at.0, open_at.1),
+            state.board.terrain.get(open_at.0, open_at.1),
             Some(&Tile::DoorOpen)
         );
         assert_eq!(energy(&state, who), -cost::OPEN_DOOR);
         state.world_mut().insert_one(who, Energy(0)).unwrap();
         state.run(Command::from(crate::verbs::Close(who)));
         assert_eq!(
-            state.ground.map.get(open_at.0, open_at.1),
+            state.board.terrain.get(open_at.0, open_at.1),
             Some(&Tile::Door)
         );
         assert_eq!(energy(&state, who), -cost::CLOSE);
@@ -178,8 +178,8 @@ fn opening_a_door_costs_more_than_closing_it_for_the_player_and_a_goblin() {
 #[test]
 fn a_pursuer_through_a_closed_door_arrives_half_a_turn_after_one_through_a_doorway() {
     let mut state = bare_state();
-    state.ground.map.set(5, 4, Tile::Door);
-    state.ground.map.set(7, 4, Tile::DoorOpen);
+    state.board.terrain.set(5, 4, Tile::Door);
+    state.board.terrain.set(7, 4, Tile::DoorOpen);
     let shut = thing("goblin")
         .health(5)
         .hostile()
@@ -348,11 +348,11 @@ fn a_fall_is_named_when_it_kills() {
 #[test]
 fn walking_into_a_closed_door_opens_it_and_takes_the_move() {
     let mut state = bare_state();
-    state.ground.map.set(2, 1, Tile::Door);
+    state.board.terrain.set(2, 1, Tile::Door);
     let before = state.now;
     crate::time::take_turn(&mut state, crate::input::PlayerAction::Move(Dir::E));
     assert!(state.now > before, "a turn");
-    assert_eq!(state.ground.map.get(2, 1), Some(&Tile::DoorOpen));
+    assert_eq!(state.board.terrain.get(2, 1), Some(&Tile::DoorOpen));
     assert_eq!(
         *state.world().get::<&Position>(state.player()).unwrap(),
         Position { x: 1, y: 1 },
@@ -364,9 +364,9 @@ fn walking_into_a_closed_door_opens_it_and_takes_the_move() {
 #[test]
 fn a_closed_door_blocks_sight_and_closing_one_needs_it_free() {
     let mut state = bare_state();
-    state.ground.map.set(2, 1, Tile::Door);
-    assert!(!Tile::is_open(state.ground.map.get(2, 1)));
-    assert!(Tile::is_way(state.ground.map.get(2, 1)));
+    state.board.terrain.set(2, 1, Tile::Door);
+    assert!(!Tile::is_open(state.board.terrain.get(2, 1)));
+    assert!(Tile::is_way(state.board.terrain.get(2, 1)));
     let before = state.now;
     crate::time::take_turn(&mut state, crate::input::PlayerAction::Close);
     assert_eq!(state.now, before, "nothing open to close");
@@ -374,16 +374,16 @@ fn a_closed_door_blocks_sight_and_closing_one_needs_it_free() {
         crate::testkit::last_log(&state),
         "There is no open door beside you to close."
     );
-    state.ground.map.set(2, 1, Tile::DoorOpen);
+    state.board.terrain.set(2, 1, Tile::DoorOpen);
     crate::time::take_turn(&mut state, crate::input::PlayerAction::Close);
-    assert_eq!(state.ground.map.get(2, 1), Some(&Tile::Door));
+    assert_eq!(state.board.terrain.get(2, 1), Some(&Tile::Door));
     assert_eq!(crate::testkit::last_log(&state), "You close the door.");
 }
 
 #[test]
 fn a_goblin_opens_a_door_on_its_way() {
     let mut state = bare_state();
-    state.ground.map.set(2, 1, Tile::Door);
+    state.board.terrain.set(2, 1, Tile::Door);
     let goblin = crate::testkit::thing("goblin")
         .health(5)
         .hostile()
@@ -394,13 +394,13 @@ fn a_goblin_opens_a_door_on_its_way() {
         actor: goblin,
         dir: Dir::W,
     }));
-    assert_eq!(state.ground.map.get(2, 1), Some(&Tile::DoorOpen));
+    assert_eq!(state.board.terrain.get(2, 1), Some(&Tile::DoorOpen));
 }
 
 #[test]
 fn a_creature_without_hands_cannot_open_a_door() {
     let mut state = bare_state();
-    state.ground.map.set(2, 1, Tile::Door);
+    state.board.terrain.set(2, 1, Tile::Door);
     let rat = crate::testkit::thing("rat")
         .health(5)
         .hostile()
@@ -410,7 +410,7 @@ fn a_creature_without_hands_cannot_open_a_door() {
         actor: rat,
         dir: Dir::W,
     }));
-    assert_eq!(state.ground.map.get(2, 1), Some(&Tile::Door));
+    assert_eq!(state.board.terrain.get(2, 1), Some(&Tile::Door));
 }
 
 #[test]
@@ -549,7 +549,7 @@ fn killing_a_creature_despawns_it_and_its_attachments() {
 #[test]
 fn blows_and_a_kill_the_player_sees_are_effects() {
     let (mut state, _, _) = facing_goblin(5);
-    state.ground.memory.visible.set(2, 1, true);
+    state.board.memory.visible.set(2, 1, true);
     bump_east(&mut state);
     bump_east(&mut state);
     let hit = Fx::Damage {
@@ -1056,7 +1056,7 @@ fn back_stops_at_a_wall() {
 #[test]
 fn back_into_a_chasm_drops_the_target() {
     let mut state = wielder(Some(Strikes::Back(1)));
-    state.ground.map.set(7, 5, Tile::Chasm);
+    state.board.terrain.set(7, 5, Tile::Chasm);
     let target = foe(&mut state, (6, 5));
     bump(&mut state, Dir::E);
     assert!(

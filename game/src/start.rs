@@ -164,9 +164,9 @@ fn bare_in(
     rngs.spawn = floor.spawn_stream;
     let (x, y) = floor.arrival;
     let mut state = with_map(seed, rngs, floor.map, Position { x, y }, blueprints, origin)?;
-    let ground = &mut state.beside().ground;
-    ground.vaults = floor.vaults;
-    ground.halls = floor.halls;
+    let board = &mut state.beside().board;
+    board.vaults = floor.vaults;
+    board.halls = floor.halls;
     state.place = crate::dive::Place::Floor {
         dungeon,
         phase,

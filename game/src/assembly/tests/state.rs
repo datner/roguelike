@@ -51,7 +51,7 @@ fn new_spawns_armored_goblins_on_floor_away_from_the_player() {
         let expected = crate::dungeon::tests::test_dungeon().encounters[0].on_floor(1);
         assert_eq!(goblins.len(), expected, "seed {seed}");
         for (at, gear) in &goblins {
-            assert_eq!(state.ground.map.get(at.x, at.y), Some(&Tile::Floor));
+            assert_eq!(state.board.terrain.get(at.x, at.y), Some(&Tile::Floor));
             let distance = (at.x - player.x).abs().max((at.y - player.y).abs());
             assert!(distance >= CREATURE_MIN_DISTANCE, "seed {seed}: {at:?}");
             assert!(state.world().satisfies::<&Armor>(gear[0]));
@@ -76,13 +76,13 @@ fn new_scatters_unfound_items_and_places_a_reachable_exit() {
         let expected = crate::dungeon::tests::test_dungeon().items[0].on_floor(1);
         assert_eq!(items.len(), expected, "seed {seed}");
         for at in &items {
-            assert_eq!(state.ground.map.get(at.x, at.y), Some(&Tile::Floor));
+            assert_eq!(state.board.terrain.get(at.x, at.y), Some(&Tile::Floor));
             let distance = (at.x - player.x).abs().max((at.y - player.y).abs());
             assert!(distance >= ITEM_MIN_DISTANCE, "seed {seed}: {at:?}");
         }
         let exits = state
-            .ground
-            .map
+            .board
+            .terrain
             .cells()
             .iter()
             .filter(|&&t| t == Tile::StairsDown)
@@ -91,7 +91,7 @@ fn new_scatters_unfound_items_and_places_a_reachable_exit() {
     }
     let a = crate::start::new(9, test_blueprints()).unwrap();
     let b = crate::start::new(9, test_blueprints()).unwrap();
-    assert_eq!(a.ground.map, b.ground.map);
+    assert_eq!(a.board.terrain, b.board.terrain);
 }
 
 /// Entering a floor logs the place's words and the telling of its traces in one line; the
@@ -137,9 +137,12 @@ fn a_floor_logs_the_place_and_its_traces_in_one_line_the_same_each_time() {
 fn the_player_starts_nearest_the_centre_and_the_stairs_up_stand_beside_the_stairs_down() {
     let state = crate::start::bare(3, test_blueprints()).unwrap();
     let start = player_position(&state);
-    let (cx, cy) = (state.ground.map.width / 2, state.ground.map.height / 2);
+    let (cx, cy) = (
+        state.board.terrain.width / 2,
+        state.board.terrain.height / 2,
+    );
     let dist = |x: i32, y: i32| (x - cx).pow(2) + (y - cy).pow(2);
-    let nearest_floor = crate::map::floor_candidates(&state.ground.map, &[])
+    let nearest_floor = crate::map::floor_candidates(&state.board.terrain, &[])
         .into_iter()
         .map(|(x, y)| dist(x, y))
         .min()
@@ -147,9 +150,9 @@ fn the_player_starts_nearest_the_centre_and_the_stairs_up_stand_beside_the_stair
     assert!(dist(start.x, start.y) <= nearest_floor);
     // The way back is across the floor, by the stairs down.
     let find = |tile: Tile| {
-        let at: Vec<_> = (0..state.ground.map.height)
-            .flat_map(|y| (0..state.ground.map.width).map(move |x| (x, y)))
-            .filter(|&(x, y)| state.ground.map.get(x, y) == Some(&tile))
+        let at: Vec<_> = (0..state.board.terrain.height)
+            .flat_map(|y| (0..state.board.terrain.width).map(move |x| (x, y)))
+            .filter(|&(x, y)| state.board.terrain.get(x, y) == Some(&tile))
             .collect();
         at
     };
@@ -191,7 +194,7 @@ fn combat_rolls(state: &mut GameState) -> Vec<i32> {
 fn same_seed_yields_identical_map_spawns_and_combat_rolls() {
     let mut a = crate::start::new(9, test_blueprints()).unwrap();
     let mut b = crate::start::new(9, test_blueprints()).unwrap();
-    assert_eq!(a.ground.map, b.ground.map);
+    assert_eq!(a.board.terrain, b.board.terrain);
     assert_eq!(positions(&a), positions(&b));
     assert_eq!(combat_rolls(&mut a), combat_rolls(&mut b));
 }
@@ -204,7 +207,7 @@ fn an_extra_spawn_draw_leaves_map_and_combat_streams_alone() {
     perturbed.rngs.spawn.next_u64();
     crate::start::populate(&mut perturbed).unwrap();
 
-    assert_eq!(perturbed.ground.map, fresh.ground.map);
+    assert_eq!(perturbed.board.terrain, fresh.board.terrain);
     assert_eq!(perturbed.rngs.map, fresh.rngs.map);
     assert_ne!(perturbed.rngs.spawn, fresh.rngs.spawn);
     assert_eq!(combat_rolls(&mut perturbed), combat_rolls(&mut fresh));
@@ -217,7 +220,7 @@ fn spawns_avoid_walls_the_player_and_each_other() {
         let tiles: Vec<Position> = positions(&state).into_iter().map(|(p, _)| p).collect();
         for (i, pos) in tiles.iter().enumerate() {
             assert!(
-                Tile::is_open(state.ground.map.get(pos.x, pos.y)),
+                Tile::is_open(state.board.terrain.get(pos.x, pos.y)),
                 "seed {seed}"
             );
             assert!(
@@ -275,8 +278,8 @@ fn remembered_terrain_renders_dimmed_without_creatures() {
     }
     assert_eq!(player_position(&state), Position { x: 11, y: 1 });
     // (2, 1) was seen from the start and is now 9 tiles away.
-    assert_eq!(state.ground.memory.visible.get(2, 1), Some(&false));
-    assert_eq!(state.ground.memory.seen.get(2, 1), Some(&true));
+    assert_eq!(state.board.memory.visible.get(2, 1), Some(&false));
+    assert_eq!(state.board.memory.seen.get(2, 1), Some(&true));
     state.spawn(Spawn::blueprint("Goblin").at(2, 1)).unwrap();
 
     // The whole room fits, so screen and world coordinates agree.
@@ -285,7 +288,7 @@ fn remembered_terrain_renders_dimmed_without_creatures() {
     // Floor's still look (`surface`) picks its glyph and a shade of 90.
     let floor = |x, y| {
         let (salt, walls) = crate::surface::of_place(&state);
-        let look = crate::surface::look(&state.ground.map, (x, y), salt, walls).unwrap();
+        let look = crate::surface::look(&state.board.terrain, (x, y), salt, walls).unwrap();
         (look.glyph, (90 * u16::from(look.shade) / 100) as u8)
     };
     let (glyph, grey) = floor(2, 1);
@@ -322,8 +325,8 @@ fn a_held_torch_sees_further_and_warms_what_it_lights() {
 
     // Plain sight stops at 8 tiles; the torch reaches 11.
     assert_eq!(player_position(&state), Position { x: 1, y: 1 });
-    assert_eq!(state.ground.memory.visible.get(12, 1), Some(&true));
-    assert_eq!(state.ground.memory.visible.get(13, 1), Some(&false));
+    assert_eq!(state.board.memory.visible.get(12, 1), Some(&true));
+    assert_eq!(state.board.memory.visible.get(13, 1), Some(&false));
 
     let view = render_view(&state, 40, 20);
     let lit = view.get(10, 1).unwrap();
@@ -334,7 +337,7 @@ fn a_held_torch_sees_further_and_warms_what_it_lights() {
     };
     let grey = |state: &GameState, x, y| {
         let (salt, walls) = crate::surface::of_place(state);
-        let look = crate::surface::look(&state.ground.map, (x, y), salt, walls).unwrap();
+        let look = crate::surface::look(&state.board.terrain, (x, y), salt, walls).unwrap();
         let grey = (90 * u16::from(look.shade) / 100) as u8;
         Rgb(grey, grey, grey)
     };
@@ -351,7 +354,7 @@ fn a_held_torch_sees_further_and_warms_what_it_lights() {
     // Out of hand, it lights nothing.
     crate::equipment::take_off(&mut state, player, torch).unwrap();
     crate::time::take_turn(&mut state, PlayerAction::Wait);
-    assert_eq!(state.ground.memory.visible.get(12, 1), Some(&false));
+    assert_eq!(state.board.memory.visible.get(12, 1), Some(&false));
     let unlit = *render_view(&state, 40, 20).get(5, 1).unwrap();
     // Seen by dark sight alone, not lit: drawn as remembered ground is.
     let dim = grey(&state, 5, 1).0 / 2;
@@ -377,7 +380,7 @@ fn items_seen_are_remembered_dimmed_out_of_view() {
     for _ in 0..10 {
         crate::time::take_turn(&mut state, PlayerAction::Move(Dir::E));
     }
-    assert_eq!(state.ground.memory.visible.get(2, 1), Some(&false));
+    assert_eq!(state.board.memory.visible.get(2, 1), Some(&false));
 
     let remembered = *render_view(&state, 40, 20).get(2, 1).unwrap();
     assert_eq!((remembered.glyph, remembered.fg), ('/', Rgb(100, 50, 25)));
@@ -402,10 +405,10 @@ fn item_memory_is_only_updated_by_seeing_the_tile() {
     for _ in 0..10 {
         crate::time::take_turn(&mut state, PlayerAction::Move(Dir::W));
     }
-    assert_eq!(state.ground.memory.remembered_items.get(2, 1), Some(&None));
+    assert_eq!(state.board.memory.remembered_items.get(2, 1), Some(&None));
     assert!(
         state
-            .ground
+            .board
             .memory
             .remembered_items
             .get(2, 2)
@@ -423,7 +426,7 @@ fn the_view_is_the_viewport_size_and_centred_on_the_player() {
 
 /// The unlit background at world tile `at`.
 fn bg_at(state: &GameState, at: (i32, i32)) -> Rgb {
-    let (width, height) = (state.ground.map.width, state.ground.map.height);
+    let (width, height) = (state.board.terrain.width, state.board.terrain.height);
     let view = render_ground(state, width, height);
     let (x, y) = crate::camera::camera(state, width, height).world_to_screen(at);
     view.get(x, y).unwrap().bg
@@ -562,18 +565,18 @@ fn a_hostile_out_of_view_tints_nothing() {
     let mut state = data_state();
     hostile_at(&mut state, "GoblinArcher", (6, 1));
     for x in 1..=6 {
-        state.ground.memory.visible.set(x, 1, false);
+        state.board.memory.visible.set(x, 1, false);
     }
     assert_ne!(bg_at(&state, (3, 1)), INTENT_BG);
 }
 
 fn open_tiles(state: &GameState) -> Vec<(i32, i32)> {
     let mut tiles = Vec::new();
-    for y in 0..state.ground.map.height {
-        for x in 0..state.ground.map.width {
+    for y in 0..state.board.terrain.height {
+        for x in 0..state.board.terrain.width {
             if state
-                .ground
-                .map
+                .board
+                .terrain
                 .get(x, y)
                 .is_some_and(|t| Tile::is_open(Some(t)))
             {
@@ -605,7 +608,9 @@ fn a_placed_vaults_things_stand_where_it_put_them() {
     let me = player_position(&state);
     let at = open_tiles(&state)
         .into_iter()
-        .find(|&(x, y)| state.ground.map.get(x, y) == Some(&Tile::Floor) && (x, y) != (me.x, me.y))
+        .find(|&(x, y)| {
+            state.board.terrain.get(x, y) == Some(&Tile::Floor) && (x, y) != (me.x, me.y)
+        })
         .unwrap();
     *state.vaults_mut() = vec![crate::vault::Placed {
         key: "Test".to_string(),
@@ -630,7 +635,7 @@ fn a_placed_vaults_things_stand_where_it_put_them() {
 #[test]
 fn no_encounter_stands_in_a_vault() {
     let mut state = emptied_floor();
-    let half = state.ground.map.width / 2;
+    let half = state.board.terrain.width / 2;
     let footprint: Vec<_> = open_tiles(&state)
         .into_iter()
         .filter(|&(x, _)| x < half)

@@ -659,7 +659,7 @@ fn enter(state: &mut GameState, next: Floor, place: Place) {
     state.rngs.spawn = next.spawn_stream;
     state
         .beside()
-        .ground
+        .board
         .enter(next.map, next.vaults, next.halls);
     state.place = place;
 
@@ -869,7 +869,7 @@ pub(crate) fn ascend(state: &mut GameState, actor: Entity) {
     };
     let on_rope = state
         .part::<Position>(actor)
-        .is_some_and(|at| state.ground.map.get(at.x, at.y) == Some(&crate::map::Tile::Rope));
+        .is_some_and(|at| state.board.terrain.get(at.x, at.y) == Some(&crate::map::Tile::Rope));
     let floor = camp_floor(state.seed, &camp, &crate::camp::layout(state));
     enter(state, floor, Place::Camp);
     state.beside().kept.first_dive_fixed = false;
@@ -937,7 +937,7 @@ pub(crate) fn to_bottom(state: &mut GameState) -> bool {
     ]
     .into_iter()
     .map(|(dx, dy)| (at.0 + dx, at.1 + dy))
-    .find(|&(x, y)| Tile::is_open(state.ground.map.get(x, y)) && !taken.contains(&(x, y)));
+    .find(|&(x, y)| Tile::is_open(state.board.terrain.get(x, y)) && !taken.contains(&(x, y)));
     let Some(at) = beside else {
         return false;
     };
@@ -974,9 +974,9 @@ mod tests {
     }
 
     fn stairs_down(state: &GameState) -> (i32, i32) {
-        (0..state.ground.map.height)
-            .flat_map(|y| (0..state.ground.map.width).map(move |x| (x, y)))
-            .find(|&(x, y)| state.ground.map.get(x, y) == Some(&Tile::StairsDown))
+        (0..state.board.terrain.height)
+            .flat_map(|y| (0..state.board.terrain.width).map(move |x| (x, y)))
+            .find(|&(x, y)| state.board.terrain.get(x, y) == Some(&Tile::StairsDown))
             .expect("every floor has stairs down")
     }
 
@@ -995,7 +995,7 @@ mod tests {
     fn the_stairs_lead_to_a_new_floor_the_same_from_the_same_seed() {
         let mut a = at_the_stairs(9);
         let mut b = at_the_stairs(9);
-        let first = a.ground.map.clone();
+        let first = a.board.terrain.clone();
         take_turn(&mut a, PlayerAction::Descend);
         take_turn(&mut b, PlayerAction::Descend);
         assert_eq!(
@@ -1007,15 +1007,15 @@ mod tests {
                 floor: 2
             }
         );
-        assert_ne!(a.ground.map, first, "a new floor");
-        assert_eq!(a.ground.map, b.ground.map);
+        assert_ne!(a.board.terrain, first, "a new floor");
+        assert_eq!(a.board.terrain, b.board.terrain);
         let arrived = player_position(&a);
         assert_ne!(
-            a.ground.map.get(arrived.x, arrived.y),
+            a.board.terrain.get(arrived.x, arrived.y),
             Some(&Tile::StairsUp)
         );
         assert!(
-            has(&a.ground.map, Tile::StairsUp),
+            has(&a.board.terrain, Tile::StairsUp),
             "the way back is across the floor"
         );
         assert!(
@@ -1087,7 +1087,7 @@ mod tests {
                 floor: 2
             }
         );
-        assert_eq!(loaded.ground.map, state.ground.map);
+        assert_eq!(loaded.board.terrain, state.board.terrain);
     }
 
     #[test]
@@ -1096,17 +1096,17 @@ mod tests {
         take_turn(&mut state, PlayerAction::Descend);
         let at = player_position(&state);
         assert_eq!(
-            state.ground.memory.seen.get(at.x, at.y),
+            state.board.memory.seen.get(at.x, at.y),
             Some(&true),
             "seen on arrival"
         );
-        let seen = (0..state.ground.map.height)
-            .flat_map(|y| (0..state.ground.map.width).map(move |x| (x, y)))
-            .filter(|&(x, y)| state.ground.memory.seen.get(x, y) == Some(&true))
+        let seen = (0..state.board.terrain.height)
+            .flat_map(|y| (0..state.board.terrain.width).map(move |x| (x, y)))
+            .filter(|&(x, y)| state.board.memory.seen.get(x, y) == Some(&true))
             .count();
-        let visible = (0..state.ground.map.height)
-            .flat_map(|y| (0..state.ground.map.width).map(move |x| (x, y)))
-            .filter(|&(x, y)| state.ground.memory.visible.get(x, y) == Some(&true))
+        let visible = (0..state.board.terrain.height)
+            .flat_map(|y| (0..state.board.terrain.width).map(move |x| (x, y)))
+            .filter(|&(x, y)| state.board.memory.visible.get(x, y) == Some(&true))
             .count();
         assert_eq!(seen, visible, "nothing remembered from the floor above");
     }
@@ -1377,7 +1377,7 @@ mod tests {
     #[test]
     fn walking_into_deep_water_is_refused_at_the_edge() {
         let mut state = bare_state();
-        state.ground.map.set(2, 1, Tile::DeepWater);
+        state.board.terrain.set(2, 1, Tile::DeepWater);
         let before = state.now;
         take_turn(&mut state, PlayerAction::Move(crate::input::Dir::E));
         assert_eq!(state.now, before);
@@ -1448,7 +1448,7 @@ mod tests {
     #[test]
     fn nothing_walks_onto_a_boulder_and_it_is_seen_and_shot_across() {
         let mut state = bare_state();
-        state.ground.map.set(2, 1, Tile::Boulder);
+        state.board.terrain.set(2, 1, Tile::Boulder);
         let before = state.now;
         take_turn(&mut state, PlayerAction::Move(crate::input::Dir::E));
         assert_eq!(state.now, before);
@@ -1489,7 +1489,7 @@ mod tests {
         assert_eq!(health, 20 - 4);
         let at = player_position(&state);
         assert_eq!(
-            state.ground.memory.visible.get(at.x, at.y),
+            state.board.memory.visible.get(at.x, at.y),
             Some(&true),
             "it looks around on landing"
         );
@@ -1504,7 +1504,7 @@ mod tests {
     #[test]
     fn walking_into_a_chasm_is_refused_at_the_edge() {
         let mut state = bare_state();
-        state.ground.map.set(2, 1, Tile::Chasm);
+        state.board.terrain.set(2, 1, Tile::Chasm);
         let before = state.now;
         take_turn(&mut state, PlayerAction::Move(crate::input::Dir::E));
         assert_eq!(state.now, before);
@@ -1621,7 +1621,7 @@ mod tests {
                 .recent(5)
                 .any(|line| line == "You go down into the test caves.")
         );
-        let first_dive = state.ground.map.clone();
+        let first_dive = state.board.terrain.clone();
 
         crate::testkit::to_stairs_up(&mut state);
         take_turn(&mut state, PlayerAction::Ascend);
@@ -1638,7 +1638,7 @@ mod tests {
         take_turn(&mut state, PlayerAction::Descend);
         assert_eq!(state.dives, 2);
         assert_ne!(
-            state.ground.map, first_dive,
+            state.board.terrain, first_dive,
             "every dive rerolls its floors"
         );
     }

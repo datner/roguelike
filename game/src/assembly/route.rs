@@ -298,7 +298,7 @@ fn apply_bookkeeping(r: &mut Resolve<'_>, command: Command) {
         }
         Command::UpdateFov => {
             let view = fov::look(r.state());
-            fov::keep(&mut r.beside().ground.memory, view);
+            fov::keep(&mut r.beside().board.memory, view);
             let met = crate::bottom::look(r.state());
             crate::bottom::keep(r.beside().kept, met);
             crate::sleep::note_in(r);

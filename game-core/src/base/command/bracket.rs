@@ -424,10 +424,10 @@ fn attempt_as<V: crate::base::turn::Reports>(
     let mut out = Out::of(Some(action.id));
     let mut ctx = Ctx {
         reads: Reads::of(&state.world),
-        map: &state.ground.map,
-        visible: &state.ground.memory.visible,
-        los: &state.ground.memory.los,
-        lit: &state.ground.memory.lit,
+        map: &state.board.terrain,
+        visible: &state.board.memory.visible,
+        los: &state.board.memory.los,
+        lit: &state.board.memory.lit,
         player: state.player,
         blueprints: &state.blueprints,
         now: state.now,
@@ -499,10 +499,10 @@ fn tell_to<E: Clone + 'static>(
     let mut out = Out::of(Some(action.id));
     let mut ctx = Ctx {
         reads: Reads::of(&state.world),
-        map: &state.ground.map,
-        visible: &state.ground.memory.visible,
-        los: &state.ground.memory.los,
-        lit: &state.ground.memory.lit,
+        map: &state.board.terrain,
+        visible: &state.board.memory.visible,
+        los: &state.board.memory.los,
+        lit: &state.board.memory.lit,
         player: state.player,
         blueprints: &state.blueprints,
         now: state.now,
@@ -546,10 +546,10 @@ pub fn dispatch<E: 'static>(
     let mut out = Out::default();
     let mut ctx = Ctx {
         reads: Reads::of(&state.world),
-        map: &state.ground.map,
-        visible: &state.ground.memory.visible,
-        los: &state.ground.memory.los,
-        lit: &state.ground.memory.lit,
+        map: &state.board.terrain,
+        visible: &state.board.memory.visible,
+        los: &state.board.memory.los,
+        lit: &state.board.memory.lit,
         player: state.player,
         blueprints: &state.blueprints,
         now: state.now,

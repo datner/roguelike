@@ -460,22 +460,22 @@ fn a_missile_across_a_boulder_beside_its_target_loses_cover_and_says_so() {
     let mut strike = strike_of(&state, player);
     strike.steady = Some(9);
     let (open, _) = odds_explained(&state, &strike, player, dummy);
-    state.ground.map.set(5, 1, crate::map::Tile::Boulder);
+    state.board.terrain.set(5, 1, crate::map::Tile::Boulder);
     let (covered, reasons) = odds_explained(&state, &strike, player, dummy);
     assert_eq!(covered.hit_bp, open.hit_bp - 2_500);
     assert!(reasons.iter().any(|r| r.what == "cover" && r.bp == -2_500));
     let flight = crate::ranged::flight(&state, player, (1, 1), (6, 1), 10);
     assert_eq!(flight.hit, Some(dummy), "arrows fly over a boulder");
 
-    state.ground.map.set(5, 1, crate::map::Tile::Floor);
-    state.ground.map.set(2, 1, crate::map::Tile::Boulder);
+    state.board.terrain.set(5, 1, crate::map::Tile::Floor);
+    state.board.terrain.set(2, 1, crate::map::Tile::Boulder);
     assert_eq!(
         odds_explained(&state, &strike, player, dummy).0.hit_bp,
         open.hit_bp,
         "over the shooter's own cover"
     );
 
-    state.ground.map.set(5, 1, crate::map::Tile::Boulder);
+    state.board.terrain.set(5, 1, crate::map::Tile::Boulder);
     strike.steady = None;
     let blow = odds_explained(&state, &strike, player, dummy);
     assert_eq!(blow.0.hit_bp, open.hit_bp, "a blow takes no cover");

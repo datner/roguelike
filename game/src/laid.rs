@@ -16,7 +16,7 @@ pub(crate) fn ground(state: &GameState, area: Area, at: (i32, i32)) -> Vec<(i32,
         Shape::Burst { radius } | Shape::Nova { radius } => radius,
         Shape::Cone | Shape::Beam => 0,
     };
-    crate::area::tiles(&state.ground.map, Shape::Burst { radius }, at, at, 0)
+    crate::area::tiles(&state.board.terrain, Shape::Burst { radius }, at, at, 0)
 }
 
 /// What `item` lays where it breaks, and over which `Area`: both or nothing.
@@ -46,7 +46,7 @@ pub(crate) fn covered(state: &GameState, area: Area, at: (i32, i32)) -> Vec<(i32
     ground(state, area, at)
         .into_iter()
         .filter(|&(x, y)| {
-            Tile::is_open(state.ground.map.get(x, y))
+            Tile::is_open(state.board.terrain.get(x, y))
                 && !crate::command::thing_blocks(state, (x, y))
         })
         .collect()
@@ -155,7 +155,7 @@ mod tests {
     }
 
     fn sees(state: &GameState, at: (i32, i32)) -> bool {
-        state.ground.memory.visible.get(at.0, at.1) == Some(&true)
+        state.board.memory.visible.get(at.0, at.1) == Some(&true)
     }
 
     #[test]

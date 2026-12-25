@@ -80,7 +80,7 @@ pub trait Mutate {
 /// (so `log` and `rngs` can be held at once). Not here: `world`, `now`, the queues, `timers`,
 /// `player`, `blueprints`, `next_spawn_seq`, `seed`, `events`, `turn` and `reaping`: the kernel's.
 pub struct Beside<'a> {
-    pub ground: &'a mut crate::base::ground::Ground,
+    pub board: &'a mut crate::base::board::Board,
     pub stands: &'a mut Stands,
     pub log: &'a mut MessageLog,
     pub fx: &'a mut Vec<Fx>,
@@ -97,7 +97,7 @@ pub struct Beside<'a> {
 impl GameState {
     fn beside(&mut self) -> Beside<'_> {
         Beside {
-            ground: &mut self.ground,
+            board: &mut self.board,
             stands: &mut self.stands,
             log: &mut self.log,
             fx: &mut self.fx,

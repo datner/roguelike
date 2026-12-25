@@ -59,27 +59,27 @@ pub fn render_layers(state: &GameState, width: i32, height: i32, flicker: Flicke
                     }
                     light.set(x, y, Some(lit));
                 }
-                None if state.ground.memory.visible.get(wx, wy) == Some(&true) => {
+                None if state.board.memory.visible.get(wx, wy) == Some(&true) => {
                     cell.fg = palette.remember(cell.fg);
                 }
                 None => {}
             }
         }
     }
-    let ground = |x: i32, y: i32| Tile::is_open(state.ground.map.get(x, y));
+    let ground = |x: i32, y: i32| Tile::is_open(state.board.terrain.get(x, y));
     for y in 0..view.height {
         for x in 0..view.width {
             let (wx, wy) = view.screen_to_world((x, y));
-            if state.ground.map.get(wx, wy) != Some(&Tile::Chasm) {
+            if state.board.terrain.get(wx, wy) != Some(&Tile::Chasm) {
                 continue;
             }
-            let visible = state.ground.memory.visible.get(wx, wy) == Some(&true);
+            let visible = state.board.memory.visible.get(wx, wy) == Some(&true);
             let rim = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| {
                 let (nx, ny) = (wx + dx, wy + dy);
                 if visible {
                     ground(nx, ny) && pool(nx, ny).is_some()
                 } else {
-                    ground(nx, ny) && state.ground.memory.seen.get(nx, ny) == Some(&true)
+                    ground(nx, ny) && state.board.memory.seen.get(nx, ny) == Some(&true)
                 }
             });
             let Some(cell) = cells.get_mut(x, y) else {
@@ -184,7 +184,7 @@ fn flames(state: &GameState, view: &crate::Camera, held_tint: Rgb) -> Vec<Flame>
         .into_iter()
         .filter(|source| {
             !source.steady
-                && state.ground.memory.visible.get(source.at.x, source.at.y) == Some(&true)
+                && state.board.memory.visible.get(source.at.x, source.at.y) == Some(&true)
         })
         .filter_map(|source| {
             let at = view.world_to_screen((source.at.x, source.at.y));
@@ -277,7 +277,7 @@ mod tests {
     fn seen(state: &GameState) -> Vec<(i32, i32)> {
         (0..60)
             .flat_map(|y| (0..60).map(move |x| (x, y)))
-            .filter(|&(x, y)| state.ground.memory.visible.get(x, y) == Some(&true))
+            .filter(|&(x, y)| state.board.memory.visible.get(x, y) == Some(&true))
             .collect()
     }
 
@@ -421,7 +421,7 @@ mod tests {
             assert_eq!(strength(5, 1), None, "beyond the radius");
             assert!(strength(2, 1) > strength(3, 1));
         }
-        state.ground.memory.visible.set(3, 1, false);
+        state.board.memory.visible.set(3, 1, false);
         assert_eq!(lit_by(&state)(3, 1), None, "out of view");
 
         let (cells, light) = render_layers(&state, 40, 20, Flicker::REST).flat();
@@ -558,7 +558,7 @@ mod tests {
         state.give(torch, light);
         crate::testkit::see_everything(&mut state);
         for (x, y) in (3..=5).flat_map(|x| (1..=3).map(move |y| (x, y))) {
-            state.ground.map.set(x, y, Tile::Chasm);
+            state.board.terrain.set(x, y, Tile::Chasm);
         }
         let (cells, light) = render_layers(&state, 40, 20, Flicker::REST).flat();
         let at = |x, y| {
@@ -673,7 +673,7 @@ mod tests {
         let mut state = bare_state();
         crate::testkit::see_everything(&mut state);
         sconce(&mut state, 5, 0);
-        state.ground.memory.visible.set(5, 0, false);
+        state.board.memory.visible.set(5, 0, false);
         assert!(
             render_layers(&state, 40, 20, Flicker::REST)
                 .mounted
@@ -686,7 +686,7 @@ mod tests {
         let mut state = bare_state();
         let floor = thing("lamp").item().at(5, 5).make(&mut state);
         state.give(floor, lamp(5, 1_600));
-        state.ground.map.set(7, 5, Tile::Wall);
+        state.board.terrain.set(7, 5, Tile::Wall);
         crate::testkit::see_everything(&mut state);
         let lit = lit_by(&state);
         assert!(lit(6, 5).is_some(), "before the wall");
@@ -725,9 +725,9 @@ mod tests {
             }
             crate::time::take_turn(&mut state, PlayerAction::Wait);
             let mut tiles = Vec::new();
-            for y in 0..state.ground.memory.visible.height {
-                for x in 0..state.ground.memory.visible.width {
-                    tiles.push(state.ground.memory.visible.get(x, y).copied());
+            for y in 0..state.board.memory.visible.height {
+                for x in 0..state.board.memory.visible.width {
+                    tiles.push(state.board.memory.visible.get(x, y).copied());
                 }
             }
             tiles
@@ -740,7 +740,7 @@ mod tests {
         let mut state = bare_state();
         let floor = thing("lamp").item().at(30, 10).make(&mut state);
         state.give(floor, lamp(3, 1_600));
-        state.ground.memory.visible.set(30, 10, false);
+        state.board.memory.visible.set(30, 10, false);
         let all = sources(&state);
         let source = all
             .iter()

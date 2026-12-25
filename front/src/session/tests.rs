@@ -1410,8 +1410,8 @@ fn a_first_life_needs_no_wiki() {
     let at = game::fx::player_at(session.state()).expect("the player is on the floor");
     session
         .state
-        .ground
-        .map
+        .board
+        .terrain
         .set(at.0, at.1, game::Tile::StairsUp);
     session.handle(Input::Game(InputEvent::Ascend));
     assert!(

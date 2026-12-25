@@ -37,7 +37,7 @@ pub(crate) fn shove_landing(
     let mut at = start;
     for _ in 0..tiles {
         let next = (at.0 + step.0, at.1 + step.1);
-        let tile = state.ground.map.get(next.0, next.1);
+        let tile = state.board.terrain.get(next.0, next.1);
         if step != (0, 0)
             && Tile::is_drop(tile)
             && let Some(&drop) = tile

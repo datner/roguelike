@@ -168,7 +168,11 @@ impl Player {
             return;
         }
         if let Some(ear) = Ear::of(state) {
-            self.hear(soundings(turn, &ear, &state.ground.map, still), gait, now);
+            self.hear(
+                soundings(turn, &ear, &state.board.terrain, still),
+                gait,
+                now,
+            );
         }
     }
 

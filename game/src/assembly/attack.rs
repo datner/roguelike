@@ -139,7 +139,7 @@ pub(crate) fn shaped_victims_from(
     // A wall or a shut door stops the blow.
     let tiles: Vec<(i32, i32)> = tiles
         .into_iter()
-        .filter(|&(x, y)| Tile::is_open(state.ground.map.get(x, y)))
+        .filter(|&(x, y)| Tile::is_open(state.board.terrain.get(x, y)))
         .collect();
     spell::caught(state.reads(), attacker, Hits::Enemies, &tiles)
         .into_iter()

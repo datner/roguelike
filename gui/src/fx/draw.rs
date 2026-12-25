@@ -177,7 +177,7 @@ impl Effects {
                 let Some(cell) = cells.get_mut(x, y) else {
                     continue;
                 };
-                match state.ground.map.get(at.0, at.1) {
+                match state.board.terrain.get(at.0, at.1) {
                     Some(Terrain::DeepWater) if cell.glyph == '~' => {
                         (cell.glyph, cell.fg) = ground::water(at, seconds, cell.fg);
                     }
@@ -463,7 +463,7 @@ impl Effects {
         else {
             return Vec2::ZERO;
         };
-        let zone = (state.ground.map.width, state.ground.map.height);
+        let zone = (state.board.terrain.width, state.board.terrain.height);
         let origin = |at| Camera::follow(at, zone, (layout.width, layout.height)).origin;
         let (start, end, here) = (origin(from), origin(to), origin(me.at));
         let eased = |a: i32, b: i32| a as f32 + (b - a) as f32 * along;

@@ -22,8 +22,9 @@ them.** Qud is an analogue, not a technical guide.
 
 ## What is there now (2026-12-25)
 
-- `Ground` (`game-core/src/base/ground.rs`, commit `99c68779`): `map`, `memory`, `vaults`, `halls`,
-  `explore_slivers`, replaced whole by `Ground::enter` on a floor change.
+- `Board` (`game-core/src/base/board.rs`; `Ground` until the rename after this brief): `terrain`,
+  `memory`, `vaults`, `halls`, `explore_slivers`, replaced whole by `Board::enter` on a floor change.
+  The place type is named `Board` (the owner's pick); `Space` below is the brief's old placeholder.
 - `Stands` (`base/stands.rs`): `by_tile` and `by_entity` hash tables over the `Position` component,
   private and never iterated (ADR 0005's second exception), rebuilt on load, written only by the
   `position-owner` rule's owners (ADR 0043). It sits on `GameState`, not in `Ground`.

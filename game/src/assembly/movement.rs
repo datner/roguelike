@@ -26,7 +26,8 @@ use crate::time::spend_energy;
 /// is no step, so it costs a plain move.
 fn onto_rubble(state: &GameState, actor: Entity, dir: Dir) -> bool {
     destination(state, actor, dir).is_some_and(|to| {
-        state.ground.map.get(to.0, to.1) == Some(&Tile::Rubble) && !fightable_at(state, actor, to)
+        state.board.terrain.get(to.0, to.1) == Some(&Tile::Rubble)
+            && !fightable_at(state, actor, to)
     })
 }
 
@@ -40,7 +41,7 @@ pub(crate) fn fightable_at(state: &GameState, entity: Entity, to: (i32, i32)) ->
 /// summon to trade places with. A wall, a door (opening it is the move), a
 /// creature to bump or a blocking thing keep it where it is (`try_move`).
 pub(crate) fn walks_to(state: &GameState, entity: Entity, to: (i32, i32)) -> bool {
-    if is_wall(state, to) || state.ground.map.get(to.0, to.1) == Some(&Tile::Door) {
+    if is_wall(state, to) || state.board.terrain.get(to.0, to.1) == Some(&Tile::Door) {
         return false;
     }
     match creature_at(state, to).filter(|&other| other != entity) {
@@ -70,12 +71,12 @@ pub(super) fn destination(state: &GameState, entity: Entity, dir: Dir) -> Option
 
 /// Off-map counts as wall; a closed door is not one (walking in opens it).
 pub(super) fn is_wall(state: &GameState, (x, y): (i32, i32)) -> bool {
-    !Tile::is_way(state.ground.map.get(x, y))
+    !Tile::is_way(state.board.terrain.get(x, y))
 }
 
 fn open_door_resolve(r: &mut Resolve<'_>, entity: Entity, (x, y): (i32, i32)) {
     let caught = !ambushers(r.state(), entity, (x, y)).is_empty();
-    r.beside().ground.map.set(x, y, Tile::DoorOpen);
+    r.beside().board.terrain.set(x, y, Tile::DoorOpen);
     let seen = crate::ai::in_view(&r.state().sight(), entity) || entity == r.state().player();
     if seen {
         let opener = Subject::of(r.state().reads(), entity);
@@ -111,7 +112,7 @@ fn ambushers(state: &GameState, opener: Entity, door: (i32, i32)) -> Vec<Entity>
                 && (at.x - door.0).abs().max((at.y - door.1).abs()) <= 1
                 && crate::side::enemies(state.reads(), opener, other)
                 && if opener == state.player() {
-                    state.ground.memory.visible.get(at.x, at.y) != Some(&true)
+                    state.board.memory.visible.get(at.x, at.y) != Some(&true)
                 } else {
                     !crate::ai::perceives(&state.sight(), opener, me, other, *at)
                 }
@@ -127,7 +128,7 @@ pub(crate) fn close_door(r: &mut Resolve<'_>, actor: Entity) {
     let Some((x, y)) = closable(r.state(), actor) else {
         return;
     };
-    r.beside().ground.map.set(x, y, Tile::Door);
+    r.beside().board.terrain.set(x, y, Tile::Door);
     let closer = Subject::of(r.state().reads(), actor);
     r.beside().log.push(closer.sentence("close", "the door"));
 }
@@ -142,7 +143,7 @@ pub(crate) fn closable(state: &GameState, actor: Entity) -> Option<(i32, i32)> {
             (at.x + dx, at.y + dy)
         })
         .find(|&(x, y)| {
-            state.ground.map.get(x, y) == Some(&Tile::DoorOpen)
+            state.board.terrain.get(x, y) == Some(&Tile::DoorOpen)
                 && !state
                     .select::<&Position>()
                     .iter()
@@ -152,7 +153,7 @@ pub(crate) fn closable(state: &GameState, actor: Entity) -> Option<(i32, i32)> {
 
 pub(super) fn log_wall_bump(state: &mut GameState, entity: Entity, (x, y): (i32, i32)) {
     let mover = Subject::of(state.reads(), entity);
-    state.log.push(match state.ground.map.get(x, y) {
+    state.log.push(match state.board.terrain.get(x, y) {
         Some(Tile::Chasm) => mover.sentence("stop", "at the edge of the chasm"),
         Some(Tile::DeepWater) => mover.sentence("stop", "at the water's edge"),
         Some(Tile::Boulder) => mover.sentence("bump", "into a boulder"),
@@ -162,7 +163,7 @@ pub(super) fn log_wall_bump(state: &mut GameState, entity: Entity, (x, y): (i32,
 
 fn log_wall_bump_resolve(r: &mut Resolve<'_>, entity: Entity, (x, y): (i32, i32)) {
     let mover = Subject::of(r.state().reads(), entity);
-    let line = match r.state().ground.map.get(x, y) {
+    let line = match r.state().board.terrain.get(x, y) {
         Some(Tile::Chasm) => mover.sentence("stop", "at the edge of the chasm"),
         Some(Tile::DeepWater) => mover.sentence("stop", "at the water's edge"),
         Some(Tile::Boulder) => mover.sentence("bump", "into a boulder"),
@@ -360,13 +361,13 @@ fn try_move_resolve(
     target: (i32, i32),
     stumble_bp: Option<u32>,
 ) {
-    let shut = r.state().ground.map.get(target.0, target.1) == Some(&Tile::Door)
+    let shut = r.state().board.terrain.get(target.0, target.1) == Some(&Tile::Door)
         && !crate::ai::opens_doors(r.state().reads(), entity);
     if shut || is_wall(r.state(), target) {
         log_wall_bump_resolve(r, entity, target);
         return;
     }
-    if r.state().ground.map.get(target.0, target.1) == Some(&Tile::Door) {
+    if r.state().board.terrain.get(target.0, target.1) == Some(&Tile::Door) {
         open_door_resolve(r, entity, target);
         return;
     }
@@ -403,7 +404,7 @@ fn try_move_resolve(
     }
     relocate(r, entity, target, fx::Moved::Step);
     r.give(entity, crate::entity::Strode { at: r.state().now });
-    if r.state().ground.map.get(target.0, target.1) == Some(&Tile::Rubble) {
+    if r.state().board.terrain.get(target.0, target.1) == Some(&Tile::Rubble) {
         effect::unbalance_resolve(r, entity);
     }
     if entity == r.state().player() {
