@@ -30,10 +30,28 @@ pub struct Legacy {
     pub keep: usize,
     /// Shortest first.
     pub gaps: Vec<Gap>,
+    /// How much income moves each gap's weight once: every `per` of income adds the gap's
+    /// `lean` (docs/plans/prosperity.md, "Prosperity tilts the gap roll toward short"). 0 is no
+    /// tilt.
+    #[serde(default)]
+    pub per: u64,
+}
+
+/// How far a gap lets the camp's buildings fall; a longer gap does at least what a shorter one
+/// does.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+pub enum Fall {
+    /// At most one stage.
+    #[default]
+    Stage,
+    /// Every building with upkeep stands shuttered, whatever its stage.
+    Shutter,
+    /// Every building with upkeep is a ruin; the inn stays, shuttered.
+    Ruin,
 }
 
 /// How long ago a life ended, and what that left.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Gap {
     /// "years": "An abandoned camp, left years ago."
@@ -48,6 +66,19 @@ pub struct Gap {
     /// How many places the phase wheel moves across this gap, rolled between these two
     /// (inclusive) on the legacy stream.
     pub turn: (u32, u32),
+    /// How far the camp's buildings fall across this gap.
+    #[serde(default)]
+    pub fall: Fall,
+    /// % of the purse's coin the gap drains.
+    #[serde(default)]
+    pub drain: u32,
+    /// Whether food left on a site's pile rots (what is not food keeps).
+    #[serde(default)]
+    pub rots: bool,
+    /// Added to the weight for every `Legacy::per` of income: negative for a long gap, so a
+    /// richer camp rolls it less.
+    #[serde(default)]
+    pub lean: i32,
 }
 
 /// How many lives a lineage keeps and what time leaves of them
@@ -56,6 +87,7 @@ pub fn legacy(blueprints: &crate::base::blueprints::Blueprints) -> &Legacy {
     static NONE: Legacy = Legacy {
         keep: 0,
         gaps: Vec::new(),
+        per: 0,
     };
     blueprints.table::<Legacy>().unwrap_or(&NONE)
 }
@@ -120,6 +152,9 @@ pub(crate) fn check(legacy: &Legacy) -> Result<(), BlueprintError> {
                 "gap {:?} turns the phase by a backwards range",
                 gap.name
             ));
+        }
+        if gap.drain > 100 {
+            return bad(format!("gap {:?} drains over 100%", gap.name));
         }
         if gap.survives > 100 || gap.lesson > 100 {
             return bad(format!("gap {:?} has a percentage over 100", gap.name));
@@ -570,12 +605,13 @@ pub(crate) fn build_ruins(state: &mut GameState, records: &[Record]) -> Result<(
 
     // Only here, once, at creation: never part of a running game's `Rngs`.
     let mut rng = Pcg64::new(u128::from(state.seed), crate::rng::stream::LEGACY);
+    let weights = weights(&legacy, &crate::base::prosperity::purse(state).clone());
     let mut gap = 0;
     let mut newest = None;
     let mut newest_gap = None;
     let lives = records.iter().take(legacy.keep).zip(&camp.ruins);
     for (i, (record, &spot)) in lives.enumerate() {
-        let roll = weighted(&mut rng, &legacy.gaps);
+        let roll = weighted(&mut rng, &weights);
         // Older ruins are never better kept than newer ones.
         gap = if i == 0 { roll } else { gap + roll }.min(legacy.gaps.len().saturating_sub(1));
         let Some(this) = legacy.gaps.get(gap) else {
@@ -713,17 +749,66 @@ fn memoir(state: &GameState, record: &Record, gap: &Gap) -> Spawn {
     }
 }
 
-/// An index into `gaps`, by weight.
-fn weighted(rng: &mut Pcg64, gaps: &[Gap]) -> usize {
-    let total: u32 = gaps.iter().map(|gap| gap.weight).sum();
+/// An index into the gaps, by weight.
+fn weighted(rng: &mut Pcg64, weights: &[u32]) -> usize {
+    let total: u32 = weights.iter().sum();
     let mut roll = rng.random_range(0..total.max(1));
-    gaps.iter()
-        .position(|gap| {
-            let here = roll < gap.weight;
-            roll = roll.saturating_sub(gap.weight);
+    weights
+        .iter()
+        .position(|&weight| {
+            let here = roll < weight;
+            roll = roll.saturating_sub(weight);
             here
         })
         .unwrap_or(0)
+}
+
+/// Each gap's weight, shifted by the camp's income: a camp people talk about gets its next
+/// visitor sooner.
+fn weights(legacy: &Legacy, purse: &crate::base::worth::Purse) -> Vec<u32> {
+    let steps = crate::base::prosperity::income(purse)
+        .total()
+        .checked_div(legacy.per)
+        .map_or(0, |s| i64::try_from(s).unwrap_or(i64::MAX));
+    legacy
+        .gaps
+        .iter()
+        .map(|gap| {
+            let shifted =
+                i64::from(gap.weight).saturating_add(i64::from(gap.lean).saturating_mul(steps));
+            u32::try_from(shifted.max(0)).unwrap_or(u32::MAX)
+        })
+        .collect()
+}
+
+/// The newest life's gap: the first draw of the legacy stream, weighted by the camp's income.
+pub(crate) fn first_gap(seed: u64, legacy: &Legacy, purse: &crate::base::worth::Purse) -> usize {
+    let mut rng = Pcg64::new(u128::from(seed), crate::rng::stream::LEGACY);
+    weighted(&mut rng, &weights(legacy, purse))
+}
+
+/// The camp and purse a new life finds after the gap since the newest life: the camp declines
+/// by the gap's size, the purse drains, site piles keep or rot. It rolls the newest life's gap
+/// as `build_ruins` does (the first draw of the same stream and weights), so both agree.
+/// Without a past life there is no gap.
+pub(crate) fn after_gap(
+    seed: u64,
+    blueprints: &crate::base::blueprints::Blueprints,
+    records: &[Record],
+    camp: &crate::base::camp::CampLayout,
+    purse: &crate::base::worth::Purse,
+) -> (crate::base::camp::CampLayout, crate::base::worth::Purse) {
+    let mut camp = camp.clone();
+    let mut purse = purse.clone();
+    let legacy = legacy(blueprints);
+    let ruins = crate::base::camp::camp(blueprints).is_some_and(|c| !c.ruins.is_empty());
+    if records.is_empty() || legacy.keep == 0 || !ruins {
+        return (camp, purse);
+    }
+    if let Some(gap) = legacy.gaps.get(first_gap(seed, legacy, &purse)) {
+        crate::base::prosperity::pass(blueprints, &mut camp, &mut purse, gap);
+    }
+    (camp, purse)
 }
 
 /// The floor tiles around `spot`, in a fixed order; the spot itself if none.
@@ -985,6 +1070,7 @@ mod tests {
             lesson: 50,
             journal: true,
             turn: (0, 0),
+            ..Gap::default()
         };
         let record = Record {
             skills: vec![("Bow".into(), 8), ("Dodge".into(), 2), ("Gone".into(), 9)],
@@ -1079,6 +1165,7 @@ mod tests {
             lesson: 50,
             journal: true,
             turn: (0, 0),
+            ..Gap::default()
         };
         let record = Record {
             skills: vec![("Bow".into(), 8)],
@@ -1199,6 +1286,7 @@ mod tests {
     fn turned_by(gap: &Gap, seed: u64) -> usize {
         let legacy = Legacy {
             keep: 3,
+            per: 0,
             gaps: vec![gap.clone()],
         };
         let blueprints = crate::base::legacy::with_legacy(data(), legacy).unwrap();
@@ -1256,6 +1344,7 @@ mod tests {
             data(),
             Legacy {
                 keep: 1,
+                per: 0,
                 gaps: vec![gap],
             },
         );
@@ -1588,6 +1677,7 @@ mod tests {
     fn kept_lives_need_a_gap() {
         let legacy = Legacy {
             keep: 1,
+            per: 0,
             gaps: Vec::new(),
         };
         assert!(check(&legacy).is_err());

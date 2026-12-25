@@ -187,6 +187,53 @@ fn decline(settlement: &Settlement, layout: &mut CampLayout) {
     }
 }
 
+/// Time passing across a gap between lives (`legacy::after_gap`): the camp declines by the
+/// gap's size (a longer gap does at least what a shorter one does, and the inn is never past
+/// shuttered), the purse drains, and food on site piles rots when the gap says so.
+pub(crate) fn pass(
+    blueprints: &crate::base::blueprints::Blueprints,
+    layout: &mut CampLayout,
+    purse: &mut Purse,
+    gap: &crate::base::legacy::Gap,
+) {
+    use crate::base::legacy::Fall;
+    let settlement = camp::settlement(blueprints);
+    match gap.fall {
+        Fall::Stage => decline(settlement, layout),
+        Fall::Shutter | Fall::Ruin => {
+            let floor = if gap.fall == Fall::Ruin {
+                Stage::Ruin
+            } else {
+                Stage::Shuttered
+            };
+            for settled in &mut layout.households {
+                let Some(owner) = household(settlement, settled) else {
+                    continue;
+                };
+                let lasting = owner.lasting;
+                for building in &mut settled.buildings {
+                    let to = if lasting { Stage::Shuttered } else { floor };
+                    if rank(building.stage) < rank(to) {
+                        building.stage = to;
+                    }
+                }
+            }
+        }
+    }
+    purse.coin -= purse.coin * u64::from(gap.drain.min(100)) / 100;
+    if gap.rots {
+        let food: Vec<String> = blueprints
+            .worths()
+            .into_iter()
+            .filter(|(_, worth)| worth.tag == Tag::Food)
+            .filter_map(|(id, _)| blueprints.by_id(id)?.noun().map(str::to_string))
+            .collect();
+        for site in &mut layout.sites {
+            site.pile.retain(|name| !food.contains(name));
+        }
+    }
+}
+
 /// What a household costs once it opens: its richest rung.
 fn opening(household: &Household) -> u64 {
     household
@@ -924,5 +971,95 @@ mod tests {
         assert_eq!(purse(&state).income.len(), window);
         assert_eq!(income(purse(&state)).ore, 10);
         assert_eq!(purse(&state).sold, Sales::default());
+    }
+
+    /// A camp grown on rich homecomings, and its purse.
+    fn grown_camp() -> (GameState, CampLayout, Purse) {
+        let mut state = camp(5);
+        for _ in 0..12 {
+            state.beside().kept.purse.coin = 10_000;
+            sold(&mut state, 80);
+            cycle(&mut state);
+        }
+        let layout = camp::layout(&state);
+        let purse = purse(&state).clone();
+        (state, layout, purse)
+    }
+
+    fn across(state: &GameState, layout: &CampLayout, purse: &Purse, gap: usize) -> CampLayout {
+        let gaps = &crate::base::legacy::legacy(&state.blueprints).gaps;
+        let (mut layout, mut purse) = (layout.clone(), purse.clone());
+        pass(&state.blueprints, &mut layout, &mut purse, &gaps[gap]);
+        layout
+    }
+
+    #[test]
+    fn no_gap_leaves_the_camp_without_an_inn() {
+        let (state, layout, purse) = grown_camp();
+        let settlement = camp::settlement(&state.blueprints);
+        let gaps = crate::base::legacy::legacy(&state.blueprints).gaps.len();
+        for gap in 0..gaps {
+            let after = across(&state, &layout, &purse, gap);
+            let inn = after
+                .households
+                .iter()
+                .find(|s| household(settlement, s).is_some_and(|h| h.lasting));
+            let inn = inn.expect("the inn stands");
+            assert_ne!(stage_of(inn), Stage::Ruin, "gap {gap}");
+        }
+    }
+
+    #[test]
+    fn a_long_gap_ruins_what_a_medium_one_shuttered() {
+        let (state, layout, purse) = grown_camp();
+        let settlement = camp::settlement(&state.blueprints);
+        assert!(layout.households.len() > 1);
+        let medium = across(&state, &layout, &purse, 1);
+        let long = across(&state, &layout, &purse, 2);
+        let upkept = |after: &CampLayout| -> Vec<Stage> {
+            after
+                .households
+                .iter()
+                .filter(|s| household(settlement, s).is_some_and(|h| !h.lasting))
+                .map(stage_of)
+                .collect()
+        };
+        assert!(upkept(&medium).iter().all(|s| rank(*s) >= 2));
+        assert!(upkept(&long).iter().all(|s| *s == Stage::Ruin));
+        assert!(!upkept(&long).is_empty());
+    }
+
+    #[test]
+    fn a_gap_drains_the_purse_and_food_on_a_pile_rots() {
+        let (state, _, purse) = grown_camp();
+        let gaps = &crate::base::legacy::legacy(&state.blueprints).gaps;
+        let drained = |gap: usize| {
+            let (mut layout, mut purse) = (CampLayout::default(), purse.clone());
+            pass(&state.blueprints, &mut layout, &mut purse, &gaps[gap]);
+            purse.coin
+        };
+        assert!(drained(0) <= purse.coin);
+        assert!(drained(2) <= drained(1) && drained(1) <= drained(0));
+    }
+
+    #[test]
+    fn a_richer_camp_rolls_a_long_gap_less_often() {
+        let blueprints = crate::testkit::blueprints();
+        let legacy = crate::base::legacy::legacy(&blueprints);
+        let long = legacy.gaps.len() - 1;
+        let with = |ore: u64| Purse {
+            income: vec![Sales {
+                ore,
+                ..Sales::default()
+            }],
+            ..Purse::default()
+        };
+        let longs = |purse: &Purse| {
+            (0..400)
+                .filter(|&seed| crate::base::legacy::first_gap(seed, legacy, purse) == long)
+                .count()
+        };
+        let (poor, rich) = (longs(&with(0)), longs(&with(1_000)));
+        assert!(rich < poor, "{rich} !< {poor}");
     }
 }

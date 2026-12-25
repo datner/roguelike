@@ -3,7 +3,7 @@ permalink: roguelike/plans/prosperity
 title: prosperity
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: prosperity
@@ -133,7 +133,7 @@ Writes: `game/src/base/prosperity.rs`, `game/src/base/camp/layout.rs` (a staked 
 
 Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 5. The gap and the camp — open (development)
+### 5. The gap and the camp — done (development)
 
 Needs: 3
 Task: T81

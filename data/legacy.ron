@@ -9,9 +9,15 @@
 // First guesses, to tune after playing.
 (
     keep: 3,
+    // Every `per` of income (the camp's average sales a homecoming) adds each gap's `lean` to its
+    // weight: a camp people talk about gets its next visitor sooner.
+    per: 100,
+    // `fall`: how far buildings fall (Stage: one stage; Shutter: every building with upkeep
+    // shuttered; Ruin: every one a ruin, the inn shuttered, foundations kept). `drain`: % of the
+    // purse lost. `rots`: food on a site's pile is lost, the rest keeps.
     gaps: [
-        (name: "a season", weight: 3, survives: 70, lesson: 50, journal: true, turn: (0, 1)),
-        (name: "years", weight: 2, survives: 35, lesson: 35, journal: true, turn: (1, 3)),
-        (name: "an age", weight: 1, survives: 10, lesson: 25, journal: false, turn: (2, 4)),
+        (name: "a season", weight: 3, survives: 70, lesson: 50, journal: true, turn: (0, 1), fall: Stage, drain: 10, lean: 1),
+        (name: "years", weight: 2, survives: 35, lesson: 35, journal: true, turn: (1, 3), fall: Shutter, drain: 40, rots: true, lean: 0),
+        (name: "an age", weight: 1, survives: 10, lesson: 25, journal: false, turn: (2, 4), fall: Ruin, drain: 80, rots: true, lean: -1),
     ],
 )

@@ -191,6 +191,7 @@ mod tests {
     fn next_of(record: Record, survives: u32, seed: u64) -> GameState {
         let legacy = Legacy {
             keep: 3,
+            per: 0,
             gaps: vec![Gap {
                 name: "a season".into(),
                 weight: 1,
@@ -198,6 +199,7 @@ mod tests {
                 lesson: 50,
                 journal: true,
                 turn: (0, 0),
+                ..Gap::default()
             }],
         };
         let data = crate::base::legacy::with_legacy(blueprints(), legacy).unwrap();

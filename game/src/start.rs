@@ -79,7 +79,11 @@ fn lineage_and_camp(
     purse: &crate::worth::Purse,
     signs: &[(String, u32)],
 ) -> Result<GameState, BlueprintError> {
-    let mut state = bare_in(seed, blueprints, origin, camp)?;
+    // Time has passed since the last life: the camp has declined by the gap's size and the
+    // purse drained, before this life finds either.
+    let (camp, purse) = crate::legacy::after_gap(seed, &blueprints, records, camp, purse);
+    let purse = &purse;
+    let mut state = bare_in(seed, blueprints, origin, &camp)?;
     // What an earlier life was shown, this one has seen.
     let kept = state.beside().kept;
     // The camp's coin outlives whoever brought it.
