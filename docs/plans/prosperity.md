@@ -9,13 +9,14 @@ open_slices: 5
 # Plan: prosperity
 
 Summary: The camp's second core loop: what a dive brings home becomes coin or goes to a building site, the camp's people build, keep and lose buildings by it, and the gap wears it down without ever taking the inn.
-Read first: `docs/gdd.md` (Camp; Legacy, The gap; Finds; Pacing), `docs/bible.md` (Those who stay), `docs/plans/legacy.md`, ADR 0026, `docs/briefs/lineage-first.md`.
+Read first: `docs/gdd.md` (Camp; Legacy, The gap; Finds; Pacing), `docs/bible.md` (Those who stay), `docs/plans/legacy.md`, ADR 0026, `docs/briefs/lineage-first.md`, `docs/plans/camp-growth.md` (households, lots, `settle`), `data/camp/households.ron`.
+Crate: game (layer 9); new code goes in `game/src/base/` beside `legacy` and `camp`.
 
 ## Goal
 
 The camp grows because the lineage brings things home, and shrinks when it stops. A dive feeds the camp; the camp gives back options (services, trades, holds, tellers), never flat power. The player never manages it and never sees a number: they choose what to sell and what to deliver, and they read the camp from its buildings and its keeper's words.
 
-This plan waits on `camp-growth` (`docs/plans/camp-growth.md`): today's camp map is small and fixed (`data/camp.ron`), and buildings need room to stand, decline and be rebuilt. That plan decides where a newcomer settles and what they build; this one decides who comes and why. A newcomer is a household (camp-growth's Decisions): it stakes a lot, not a building.
+The camp is now a 160×60 site with a stored layout, lots, buildings and households as data (`camp-growth` slices 1–4); `settle` comes with its slice 5. That plan decides where a newcomer settles and what they build; this one decides who comes and why. A newcomer is a household (camp-growth's Decisions): it stakes a lot, not a building.
 
 ## Decisions
 
@@ -67,7 +68,7 @@ This plan waits on `camp-growth` (`docs/plans/camp-growth.md`): today's camp map
 
 ## Slices
 
-Every slice waits on the camp-growth plan; its `Scout:` lines name what exists today and are rewritten when that plan lands.
+Slices 1, 2, 5 and 6 need nothing more of camp-growth; 3 and 4 wait on camp-growth slice 5 (`settle`, the staked lot). Paths are as of 2026-12-25, after `game-split`, `core-lift` and `base-lift`.
 
 ### 1. Worth — done (development)
 
@@ -88,8 +89,10 @@ Done when: the test passes, `scripts/check.sh` is green, the slice is marked don
 
 Needs: 1
 Task: T78
-Scout: `scripts/item.sh --range Kept game/src/state/mod.rs`; `scripts/item.sh --range Ascend game/src/verbs.rs`; `scripts/item.sh --range build_ruins game/src/legacy.rs`
-Writes: `game/src/` (a new `prosperity.rs`), `game/src/state/mod.rs` (`Kept`), `game/src/legacy.rs` (lineage file version), `front/src/` (the sell flow), `data/` (a `prosperity.ron`)
+Scout: `scripts/item.sh --range Kept game-core/src/base/state/mod.rs`; `scripts/item.sh --range Ascend game-core/src/base/verbs.rs`; `scripts/item.sh --range build_ruins LINEAGE_VERSION game/src/base/legacy.rs`; `scripts/item.sh --range Worth game-core/src/base/worth.rs`
+Writes: `game/src/base/prosperity.rs` (new), `game/src/base/mod.rs`, `game-core/src/base/state/mod.rs` (`Kept`), `game/src/base/legacy.rs` (lineage file version), `front/src/` (the sell flow), `data/prosperity.ron`
+
+Not beside `board` slices 1, 3 or 4, nor `lineage-first` slice 3: they edit `GameState` or the lineage file version too.
 
 - Add the camp's purse and its income (the last few homecomings' sales by tag) to what the lineage keeps; bump the lineage file version.
 - Add selling at the inn: things with `Worth` become coin in the purse and leave the game.
@@ -102,11 +105,15 @@ Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done
 
 Needs: 2
 Task: T79
-Scout: `scripts/item.sh --range Camp load game/src/camp.rs`; `cargo rq show camp`
-Writes: `game/src/prosperity.rs`, `game/src/camp.rs`, `data/buildings/*.ron`
 
-- Add buildings as data: base or service, build slots, upkeep, decline stages, and whether it is lasting.
-- Draw a newcomer at most once a cycle: a base trade by income's tags, a service trade by the camp's size, only if income covers its upkeep.
+Waits on `camp-growth` slice 5 too (`settle`); dispatch after it lands.
+Scout: `scripts/item.sh --range Household Camp game/src/base/camp/`; `scripts/item.sh --range settle game/src/base/camp/household.rs`; `cargo rq show camp`
+Writes: `game/src/base/prosperity.rs`, `game/src/base/camp/` (the household's economic fields and their load check), `data/camp/households.ron`, `data/camp/buildings/*.ron` (only a missing inn stage's shape), `fixtures/data/camp/`
+
+The economy rides on camp-growth's data, never on a second building list: a trade is a household in `data/camp/households.ron` (its buildings' shapes stay in `data/camp/buildings/`), and this slice adds its fields there.
+
+- Add to each household: base or service, its income tag (base trades), build slots, upkeep, decline stages, and whether it is lasting.
+- Draw a newcomer at most once a cycle: a base trade by income's tags, a service trade by the camp's size, only if income covers its upkeep; it settles through camp-growth's `settle`, and one that cannot settle waits.
 - Give the inn its stages (lean-to, alehouse, crossroads inn), the lean-to with no upkeep.
 - Test the ceiling: with income fixed, the camp stops growing once upkeep meets income; with income cut, buildings decline a stage a cycle and the inn never goes.
 
@@ -116,8 +123,8 @@ Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done
 
 Needs: 3
 Task: T80
-Scout: `scripts/item.sh --range entrance_at game/src/camp.rs`; `rg -n 'stash' game/src/legacy.rs`
-Writes: `game/src/prosperity.rs`, `front/src/` (the deliver flow and the site's list), `data/buildings/*.ron`
+Scout: `scripts/item.sh --range entrance_at Camp game/src/base/camp/site.rs`; `scripts/item.sh --range Settled Standing game/src/base/camp/layout.rs`; `cargo rq find stash`
+Writes: `game/src/base/prosperity.rs`, `game/src/base/camp/layout.rs` (a staked lot's pile), `front/src/` (the deliver flow and the site's list), `data/camp/households.ron`
 
 - Turn a newcomer's interest into a site with its slots; cap open sites at three.
 - Add delivering to a site: goods stay there, shown as a pile; bought slots are ordered from the purse and arrive after a few cycles.
@@ -130,8 +137,8 @@ Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done
 
 Needs: 3
 Task: T81
-Scout: `scripts/item.sh --range Gap game/src/legacy.rs`; `scripts/item.sh --range build_ruins game/src/legacy.rs`
-Writes: `game/src/legacy.rs`, `game/src/prosperity.rs`, `data/legacy.ron`
+Scout: `scripts/item.sh --range Gap build_ruins game/src/base/legacy.rs`; `scripts/item.sh --range cycle decay game/src/base/camp/wear.rs`
+Writes: `game/src/base/legacy.rs`, `game/src/base/prosperity.rs`, `data/legacy.ron`
 
 - Move decline by the gap's size, drain the purse, and let site piles last by material.
 - Tilt the gap roll toward short by income.
@@ -143,8 +150,8 @@ Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done
 
 Needs: 3
 Task: T82
-Scout: `scripts/item.sh --range tell say game/src/telling/tell.rs`; `cargo rq find stash`
-Writes: `game/src/prosperity.rs`, `game/src/telling/`, `data/telling/`, `front/src/`
+Scout: `scripts/item.sh --range tell say game/src/base/telling/tell.rs`; `cargo rq find stash`
+Writes: `game/src/base/prosperity.rs`, `game/src/base/telling/`, `data/telling/`, `front/src/`
 
 - Price the bed and the stash by the inn's tier; add the crossroads inn's bank and its proof for a predecessor's things.
 - Add the keeper's homecoming line, told from the purse's facts.
@@ -168,7 +175,7 @@ Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done
 **Reads**
 - dives: what a homecoming carries is sold or delivered in the cycle run on return *(planned: prosperity 2)*
 - legacy: the gap's size moves buildings' decline and drains the purse *(planned: prosperity 5)*
-- crafting: finds with `Worth` and their tags *(planned: prosperity 1)*
+- crafting: finds with `Worth` and their tags
 
 **Read by**
 - legacy: income shifts the gap roll's weights *(planned: prosperity 5)*

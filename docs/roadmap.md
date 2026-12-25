@@ -569,12 +569,20 @@ The owner's calls. Each has a recommendation, taken as the plan until changed.
 
 State as of 2026-12-25, read from `scripts/plans.sh`. Every open slice is a task on the tsk board; `scripts/plans.sh --drift` shows where the plans and the board disagree.
 
-**Ready to dispatch:**
+**The order of plans:**
 
-1. `board` (`docs/plans/board.md`, 2026-12-25, from `docs/briefs/space-api.md`): a tile's things in `SpawnSeq` order with a drift check, area questions through `Here`, the `Stands` index on the board, the view rebuilt instead of saved, place questions on the board. Slices 1–4 `development`, 5 `design`; 1 and 4 first, 2 and 3 after 1, 5 after 3. Its slices touch `game-core/src/base/`, so run them when no other slice does. It goes before `area-sweep` and `sight-reads`, which ask the board's area and view questions.
-2. `camp-growth` (`docs/plans/camp-growth.md`, spec `docs/specs/camp-generation.md`; jumped the queue, owner 2026-12-18): slices 1–4 built. Next is 5 `design` (households settle); 6 `development` and 7 `design` come after 5. It runs beside `board` because it reaches the board only through `Floor` and `Board::enter`.
-3. `lineage-first` (`docs/plans/lineage-first.md`): slices 1–2 built; 3, 4, 5 `design` and 6 `development` are open, in the plan's order. It runs beside `board`.
-4. `prosperity` (`docs/plans/prosperity.md`: who comes and why; it calls camp-growth's `settle`): slice 1 built; 2, 4, 6 `design` and 3, 5 `development` are open. Its `Scout:` lines get rewritten once camp-growth slice 5 lands, so it waits on that slice.
+1. `camp-growth` (`docs/plans/camp-growth.md`, spec `docs/specs/camp-generation.md`; jumped the queue, owner 2026-12-18): slices 1–4 built. Slice 5 `design` (households settle, `settle`, the homecoming wear) heads the longest chain in the queue; 6 `development` and 7 `design` come after it.
+2. `prosperity` (`docs/plans/prosperity.md`: who comes and why): slice 1 built. 2 now; 3 after 2 and camp-growth 5; 4, 5 and 6 after 3. Its trades are camp-growth's households, given economic fields, never a second building list.
+3. `lineage-first` (`docs/plans/lineage-first.md`): slices 1–2 built. 3 now; 6 after 3; 4 after prosperity 6; 5 after 3, 4 and prosperity 5.
+4. `board` (`docs/plans/board.md`, 2026-12-25, from `docs/briefs/space-api.md`) runs beside these three: they reach the board only through `Floor` and `Board::enter`. Slices 1–4 `development`, 5 `design`; 1 and 4 first, 2 and 3 after 1, 5 after 3. It gates `area-sweep` and `sight-reads`, which ask its area and view questions.
+
+The chain that sets the pace: camp-growth 5 → prosperity 3 → prosperity 6 → lineage-first 4 → lineage-first 5.
+
+**Waves** (slices that write the same files never run together):
+
+- Now: camp-growth 5 and board 1 together (no shared file).
+- Next: prosperity 2, then lineage-first 3. Both bump the lineage file version, so they go one at a time. Prosperity 2 also edits `Kept` in `game-core/src/base/state/mod.rs`, which board 1, 3 and 4 edit, so it waits for board 1 to land.
+- Then board 4, then board 2 and 3 one at a time, each between the camp and lineage slices that touch `game-core/src/base/state/`.
 
 **Plans to write (design sessions with the owner):**
 

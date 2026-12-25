@@ -9,7 +9,8 @@ open_slices: 4
 # Plan: lineage first
 
 Summary: The lineage rhythm arrives in hours: a character fixes a hold on a way-landing to start later dives there, the phase turns on coming home instead of being picked, the last life's remains wait where it fell, the woman keeps the camp's inn, the one-armed man comes back to it with a lie the evidence below can expose, and a lineage bot checks that a third life meets what the first caused.
-Read first: `docs/briefs/lineage-first.md` (Settled with the owner), `docs/gdd.md` (Dives; Phases; Legacy; The first dive), `docs/plans/prosperity.md`, `docs/plans/camp-growth.md`, ADR 0026, ADR 0027, ADR 0035, `game/src/dive.rs` (`descend`), `game/src/legacy.rs` (`Record`, `Gap`).
+Read first: `docs/briefs/lineage-first.md` (Settled with the owner), `docs/gdd.md` (Dives; Phases; Legacy; The first dive), `docs/plans/prosperity.md`, `docs/plans/camp-growth.md`, ADR 0026, ADR 0027, ADR 0035, `game/src/dive.rs` (`descend`), `game/src/base/legacy.rs` (`Record`, `Gap`).
+Crate: game (layer 9); paths as of 2026-12-25, after `game-split`, `core-lift` and `base-lift`.
 
 ## Goal
 
@@ -73,8 +74,8 @@ Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done
 
 Needs: 1
 Task: T67
-Scout: `scripts/item.sh --range Record record Gap game/src/legacy.rs`; `scripts/item.sh --range Place game/src/dive.rs`; `scripts/item.sh --range first_dive_floor game/src/vault.rs`; `scripts/item.sh --range tell game/src/telling/tell.rs`; `cargo rq show AbandonedCamp`
-Writes: `game/src/legacy.rs`, `game/src/dive.rs`, `game/src/vault.rs`, `game/src/verbs.rs`, `game/src/telling/`, `data/entities/Remains.ron`, `data/telling/`, `data/legacy.ron`, `docs/gdd.md`, `docs/glossary.md`
+Scout: `scripts/item.sh --range Record record Gap LINEAGE_VERSION game/src/base/legacy.rs`; `scripts/item.sh --range Place game-core/src/base/dive.rs`; `scripts/item.sh --range first_dive_floor game/src/base/vault.rs`; `scripts/item.sh --range tell game/src/base/telling/tell.rs`; `cargo rq show AbandonedCamp`
+Writes: `game/src/base/legacy.rs`, `game/src/dive.rs`, `game/src/base/vault.rs`, `game-core/src/base/verbs.rs`, `game/src/base/telling/`, `data/entities/Remains.ron`, `data/telling/`, `data/legacy.ron`, `docs/gdd.md`, `docs/glossary.md`
 
 - Keep the last record's remains pending in the lineage file: dungeon, floor, and gear filtered by the gap's `survives`.
 - On arrival at that depth in that dungeon, place them on a reached tile away from the arrival. A held landing's sign is placed the same way when the next character reaches it.
@@ -82,6 +83,8 @@ Writes: `game/src/legacy.rs`, `game/src/dive.rs`, `game/src/vault.rs`, `game/src
 - Remains are told by `telling` from the record's facts, as the camp's ruins are.
 - Settle in the GDD and the `legacy` plan that remains are below and ruins at camp.
 - Test placement at depth, that the gap takes what `survives` says, and each choice.
+
+Not beside `prosperity` slice 2: both bump the lineage file version.
 
 Done when: the tests pass, the remains' shot is seen, `scripts/check.sh` is green, the slice is marked done and committed.
 
@@ -92,8 +95,8 @@ Task: T68
 
 Waits on `prosperity` slice 6 (the keeper's words and the inn's services); dispatch after it lands.
 
-Scout: `scripts/item.sh --range arrival_lines Scene game/src/camp/scene.rs`; `scripts/item.sh --range populate game/src/state/populate.rs`; `scripts/item.sh --range tell_as game/src/telling/tell.rs`; `cargo rq find keeper`
-Writes: `game/src/camp/`, `game/src/state/populate.rs`, `game/src/telling/`, `data/entities/` (the woman), `data/telling/`, `data/camp.ron`, `docs/bible.md` (her lines' voice, owner-checked), `docs/gdd.md`
+Scout: `scripts/item.sh --range arrival_lines Scene game/src/base/camp/scene.rs`; `scripts/item.sh --range populate game/src/start/populate.rs`; `scripts/item.sh --range tell_as game/src/base/telling/tell.rs`; `cargo rq find keeper`
+Writes: `game/src/base/camp/`, `game/src/start/populate.rs`, `game/src/base/telling/`, `data/entities/` (the woman), `data/telling/`, `data/camp.ron`, `docs/bible.md` (her lines' voice, owner-checked), `docs/gdd.md`
 
 - Spawn her at the inn from the first character's first homecoming, or at the next life's start if that character never came home.
 - Make her the keeper prosperity's services speak through.
@@ -109,8 +112,8 @@ Task: T69
 
 Waits on `prosperity` slice 5 too (the inn's stages); dispatch after it lands.
 
-Scout: `cargo rq show LostArm CaveApe Sabre`; `scripts/item.sh --range Kept game/src/state/mod.rs`; `scripts/item.sh --range Facts game/src/telling/facts.rs`; `rg -n 'first_dive_fixed' game/src`
-Writes: `data/vaults/LostArm.ron`, `data/entities/` (the friend's remains, the locket, the hand, the ring, the man as trader), `game/src/camp/`, `game/src/verbs.rs`, `game/src/telling/`, `game/src/legacy.rs`, `data/telling/`, `docs/gdd.md`, `docs/bible.md`
+Scout: `cargo rq show LostArm CaveApe Sabre`; `scripts/item.sh --range Kept game-core/src/base/state/mod.rs`; `scripts/item.sh --range Facts game-core/src/base/telling/record.rs`; `rg -n 'first_dive_fixed' game/src game-core/src`
+Writes: `data/vaults/LostArm.ron`, `data/entities/` (the friend's remains, the locket, the hand, the ring, the man as trader), `game/src/base/camp/`, `game-core/src/base/verbs.rs`, `game-core/src/base/state/mod.rs` (`Kept`), `game/src/base/telling/`, `game/src/base/legacy.rs`, `data/telling/`, `docs/gdd.md`, `docs/bible.md`
 
 - Add the friend's remains, locket, severed hand and ring to the den.
 - Record on the lineage who saw the man leave (the first character, by name) and keep it across lives.
@@ -126,9 +129,9 @@ Done when: the tests pass, each path is driven through a `front::Session`, `scri
 Needs: 1, 2, 3
 Task: T70
 
-Waits on `bot-bracket` slice 6 too (the competent bot); dispatch after it lands.
+The competent bot it runs is built (`bot-bracket` slice 6).
 
-Scout: `scripts/map.sh --sigs bench/src`; `scripts/item.sh --range Bench run_all bench/src`; `scripts/item.sh --range new_in_lineage game/src/state/mod.rs`
+Scout: `scripts/map.sh --sigs bench/src`; `scripts/item.sh --range run_all bench/src/jobs.rs`; `scripts/item.sh --range new_in_lineage game/src/start.rs`
 Writes: `bench/src/lineage.rs`, `bench/src/main.rs`, `bench/targets.ron`, `bench/report.*`
 
 - Run five lives in a row with the competent bot over N seeds, through deaths, gaps and homecomings.
@@ -157,8 +160,8 @@ Done when: the run produces its headline on the shipped data, `scripts/check.sh`
 - telling: her lines and his lie are speakers over facts *(planned: lineage-first 4)*
 
 **Read by**
-- dives: a dive starts at a held landing *(planned: lineage-first 1)*
-- phases: the wheel turns on coming home *(planned: lineage-first 2)*
+- dives: a dive starts at a held landing
+- phases: the wheel turns on coming home
 - legacy: remains wait below for the next character *(planned: lineage-first 3)*
 
 ## Relations
