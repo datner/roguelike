@@ -2,7 +2,7 @@
 (
     components: [
         Name("coal heap"),
-        Appearance(glyph: '🜃', fg: (70, 70, 75), bg: (0, 0, 0)),
+        Appearance(glyph: '⛃', fg: (70, 70, 75), bg: (0, 0, 0)),
         Furniture,
         BlocksMovement,
     ],

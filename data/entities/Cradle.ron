@@ -1,9 +1,0 @@
-// Cradle.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
-(
-    components: [
-        Name("cradle"),
-        Appearance(glyph: '☽', fg: (170, 130, 90), bg: (0, 0, 0)),
-        Furniture,
-        BlocksMovement,
-    ],
-)

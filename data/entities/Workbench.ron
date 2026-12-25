@@ -2,7 +2,7 @@
 (
     components: [
         Name("workbench"),
-        Appearance(glyph: '⚒', fg: (150, 110, 70), bg: (0, 0, 0)),
+        Appearance(glyph: '╤', fg: (150, 110, 70), bg: (0, 0, 0)),
         Furniture,
         KeepsClear(1),
         BlocksMovement,
