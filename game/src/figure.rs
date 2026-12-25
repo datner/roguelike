@@ -16,7 +16,7 @@
 use rand::RngExt;
 use rand_pcg::Pcg64;
 
-use crate::map::{Map, Tile};
+use crate::map::{Terrain, Tile};
 
 /// How near the arrival or the stairs a figure may come, in tiles.
 const CLEAR: i32 = 4;
@@ -94,7 +94,7 @@ struct Hall {
 /// fit, and a pair counts two toward `count`. The twin draws nothing, so the
 /// stream moves as it would for one hall.
 pub(crate) fn dig(
-    map: &mut Map,
+    terrain: &mut Terrain,
     rng: &mut Pcg64,
     count: u32,
     arrival: (i32, i32),
@@ -107,13 +107,13 @@ pub(crate) fn dig(
         ..Laid::default()
     };
     if let Some(old) = stairs.filter(|_| approach_stairs)
-        && let Some((tiles, at)) = stairs_approach(map, rng, arrival)
+        && let Some((tiles, at)) = stairs_approach(terrain, rng, arrival)
     {
-        map.set(old.0, old.1, Tile::Floor);
+        terrain.set(old.0, old.1, Tile::Floor);
         for &(x, y) in &tiles {
-            map.set(x, y, Tile::Floor);
+            terrain.set(x, y, Tile::Floor);
         }
-        map.set(at.0, at.1, Tile::StairsDown);
+        terrain.set(at.0, at.1, Tile::StairsDown);
         laid.stairs = Some(at);
         laid.approaches.push(Approach {
             tiles,
@@ -124,25 +124,28 @@ pub(crate) fn dig(
     // A pair's halls are each other's image, so each keeps clear of the other's
     // keep too: the arrival and stairs are placed as on any floor, not mirrored.
     if mirror {
-        let flipped: Vec<_> = keep.iter().map(|&(x, y)| (map.width - 1 - x, y)).collect();
+        let flipped: Vec<_> = keep
+            .iter()
+            .map(|&(x, y)| (terrain.width - 1 - x, y))
+            .collect();
         keep.extend(flipped);
     }
     let draws = if mirror { count.div_ceil(2) } else { count };
     for _ in 0..draws {
         let furnish = [Furnish::Pillars, Furnish::Pool, Furnish::Bare][rng.random_range(0..3)];
-        let Some(hall) = hall(map, rng, &keep, furnish, mirror) else {
+        let Some(hall) = hall(terrain, rng, &keep, furnish, mirror) else {
             continue;
         };
         let mut halls = vec![hall];
         if mirror {
-            let Some(twin) = twin(map, &keep, &halls[0]) else {
+            let Some(twin) = twin(terrain, &keep, &halls[0]) else {
                 continue;
             };
             halls.push(twin);
         }
         for hall in halls {
             for &(tile, at) in &hall.tiles {
-                map.set(at.0, at.1, tile);
+                terrain.set(at.0, at.1, tile);
             }
             laid.approaches.push(Approach {
                 tiles: hall.approach,
@@ -159,8 +162,8 @@ pub(crate) fn dig(
 /// from `hall` itself, and its approach cut through rock to cave floor. On an
 /// exactly mirrored floor it fits unless the arrival, the stairs or the other
 /// hall is in its way.
-fn twin(map: &Map, keep: &[(i32, i32)], hall: &Hall) -> Option<Hall> {
-    let flip = |(x, y): (i32, i32)| (map.width - 1 - x, y);
+fn twin(terrain: &Terrain, keep: &[(i32, i32)], hall: &Hall) -> Option<Hall> {
+    let flip = |(x, y): (i32, i32)| (terrain.width - 1 - x, y);
     let disc: Vec<(i32, i32)> = hall.disc.iter().map(|&at| flip(at)).collect();
     let approach: Vec<(i32, i32)> = hall.approach.iter().map(|&at| flip(at)).collect();
     let near_original = |(x, y): (i32, i32)| {
@@ -169,7 +172,10 @@ fn twin(map: &Map, keep: &[(i32, i32)], hall: &Hall) -> Option<Hall> {
             .any(|&(_, (hx, hy))| (hx - x).abs().max((hy - y).abs()) <= 1)
     };
     let rock = |at: (i32, i32)| {
-        inside(map, at) && is(map, at, Tile::Wall) && clear_of(keep, at) && !near_original(at)
+        inside(terrain, at)
+            && is(terrain, at, Tile::Wall)
+            && clear_of(keep, at)
+            && !near_original(at)
     };
     // The rock round the disc, one tile out, as `hall` asked of the original.
     let ring_out = disc.iter().flat_map(|&(x, y)| {
@@ -183,7 +189,7 @@ fn twin(map: &Map, keep: &[(i32, i32)], hall: &Hall) -> Option<Hall> {
     let joined = approach.iter().any(|&(x, y)| {
         DIRS4.iter().any(|&(dx, dy)| {
             let at = (x + dx, y + dy);
-            is(map, at, Tile::Floor) && !disc.contains(&at) && !approach.contains(&at)
+            is(terrain, at, Tile::Floor) && !disc.contains(&at) && !approach.contains(&at)
         })
     });
     (solid && cut && joined).then(|| Hall {
@@ -203,17 +209,17 @@ fn twin(map: &Map, keep: &[(i32, i32)], hall: &Hall) -> Option<Hall> {
 /// it fit nowhere.
 #[cfg(feature = "testing")]
 pub(crate) fn lay(
-    map: &mut Map,
+    terrain: &mut Terrain,
     rng: &mut Pcg64,
     kind: usize,
     keep: &[(i32, i32)],
 ) -> Vec<(i32, i32)> {
     if kind == 2 {
-        let stairs = (0..map.height)
-            .flat_map(|y| (0..map.width).map(move |x| (x, y)))
-            .find(|&(x, y)| map.get(x, y) == Some(&Tile::StairsDown));
+        let stairs = (0..terrain.height)
+            .flat_map(|y| (0..terrain.width).map(move |x| (x, y)))
+            .find(|&(x, y)| terrain.get(x, y) == Some(&Tile::StairsDown));
         let arrival = keep.first().copied().unwrap_or((0, 0));
-        let laid = dig(map, rng, 0, arrival, stairs, true, false);
+        let laid = dig(terrain, rng, 0, arrival, stairs, true, false);
         return laid
             .approaches
             .into_iter()
@@ -225,22 +231,22 @@ pub(crate) fn lay(
     } else {
         Furnish::Pool
     };
-    let Some(hall) = hall(map, rng, keep, furnish, false) else {
+    let Some(hall) = hall(terrain, rng, keep, furnish, false) else {
         return Vec::new();
     };
     for &(tile, at) in &hall.tiles {
-        map.set(at.0, at.1, tile);
+        terrain.set(at.0, at.1, tile);
     }
     hall.tiles.into_iter().map(|(_, at)| at).collect()
 }
 
-fn is(map: &Map, (x, y): (i32, i32), tile: Tile) -> bool {
-    map.get(x, y) == Some(&tile)
+fn is(terrain: &Terrain, (x, y): (i32, i32), tile: Tile) -> bool {
+    terrain.get(x, y) == Some(&tile)
 }
 
 /// Inside the map's outer ring of wall, which a figure never cuts.
-fn inside(map: &Map, (x, y): (i32, i32)) -> bool {
-    x >= 1 && y >= 1 && x < map.width - 1 && y < map.height - 1
+fn inside(terrain: &Terrain, (x, y): (i32, i32)) -> bool {
+    x >= 1 && y >= 1 && x < terrain.width - 1 && y < terrain.height - 1
 }
 
 fn clear_of(keep: &[(i32, i32)], (x, y): (i32, i32)) -> bool {
@@ -261,7 +267,7 @@ fn disc(r: i32) -> impl Iterator<Item = (i32, i32)> {
 /// The wall tiles a band `width` wide cuts, running `length` steps from
 /// `start` along `dir` (its lanes to the right of it), each a floor tile.
 fn band(
-    map: &Map,
+    terrain: &Terrain,
     start: (i32, i32),
     dir: (i32, i32),
     length: i32,
@@ -277,7 +283,7 @@ fn band(
                 )
             })
         })
-        .filter(|&at| inside(map, at) && is(map, at, Tile::Wall))
+        .filter(|&at| inside(terrain, at) && is(terrain, at, Tile::Wall))
         .map(|at| (Tile::Floor, at))
         .collect()
 }
@@ -305,18 +311,18 @@ fn ring(p: i32) -> Vec<(i32, i32)> {
 /// and its approach stay in the map's left half, clear of the middle, so its
 /// mirror image never meets it (`twin`).
 fn hall(
-    map: &Map,
+    terrain: &Terrain,
     rng: &mut Pcg64,
     keep: &[(i32, i32)],
     furnish: Furnish,
     left: bool,
 ) -> Option<Hall> {
     let r = rng.random_range(HALL_RADIUS);
-    let inside = |at: (i32, i32)| inside(map, at) && (!left || at.0 < map.width / 2 - 2);
+    let inside = |at: (i32, i32)| inside(terrain, at) && (!left || at.0 < terrain.width / 2 - 2);
     let solid = |(cx, cy): (i32, i32)| {
         disc(r + 1).all(|(dx, dy)| {
             let at = (cx + dx, cy + dy);
-            inside(at) && is(map, at, Tile::Wall) && clear_of(keep, at)
+            inside(at) && is(terrain, at, Tile::Wall) && clear_of(keep, at)
         })
     };
     // From the rim straight out until the cave: the run of rock between.
@@ -328,15 +334,15 @@ fn hall(
                 (0..=HALL_REACH)
                     .map(|step| (rim.0 + dir.0 * step, rim.1 + dir.1 * step))
                     .take_while(|&at| inside(at) && clear_of(keep, at))
-                    .position(|at| is(map, at, Tile::Floor))
+                    .position(|at| is(terrain, at, Tile::Floor))
                     .and_then(|run| i32::try_from(run).ok())
                     .filter(|&run| run > 0)
                     .map(|run| (run, dir, rim))
             })
             .min_by_key(|&(run, _, _)| run)
     };
-    let spots: Vec<_> = (0..map.height)
-        .flat_map(|y| (0..map.width).map(move |x| (x, y)))
+    let spots: Vec<_> = (0..terrain.height)
+        .flat_map(|y| (0..terrain.width).map(move |x| (x, y)))
         .filter(|&at| solid(at))
         .filter_map(|at| join(at).map(|joined| (at, joined)))
         .collect();
@@ -352,7 +358,7 @@ fn hall(
     // the disc.
     let side = (-dir.1, dir.0);
     let start = (rim.0 - dir.0 - side.0, rim.1 - dir.1 - side.1);
-    let mut approach = band(map, start, dir, run + 1, width);
+    let mut approach = band(terrain, start, dir, run + 1, width);
     // The line was checked clear; its outer lanes may come one tile nearer.
     approach.retain(|&(_, at)| clear_of(keep, at) && inside(at));
     tiles.extend(approach.iter().copied());
@@ -376,7 +382,11 @@ fn hall(
 /// stairs stay across the floor). Returns its tiles and the stairs' tile, a
 /// niche one tile deep in the middle of its far end, so the way ends at them;
 /// `None` when none fits.
-fn stairs_approach(map: &Map, rng: &mut Pcg64, arrival: (i32, i32)) -> Option<(Tiles, (i32, i32))> {
+fn stairs_approach(
+    terrain: &Terrain,
+    rng: &mut Pcg64,
+    arrival: (i32, i32),
+) -> Option<(Tiles, (i32, i32))> {
     let width = rng.random_range(APPROACH_WIDTH);
     let length = rng.random_range(STAIRS_REACH);
     let keep = [arrival];
@@ -388,23 +398,23 @@ fn stairs_approach(map: &Map, rng: &mut Pcg64, arrival: (i32, i32)) -> Option<(T
                 from.1 + dir.1 * step + side.1 * lane,
             )
         };
-        (0..width).all(|lane| is(map, at(0, lane), Tile::Floor))
+        (0..width).all(|lane| is(terrain, at(0, lane), Tile::Floor))
             && (1..=length + 2).all(|step| {
                 (-1..=width).all(|lane| {
                     let tile = at(step, lane);
-                    inside(map, tile) && is(map, tile, Tile::Wall) && clear_of(&keep, tile)
+                    inside(terrain, tile) && is(terrain, tile, Tile::Wall) && clear_of(&keep, tile)
                 })
             })
     };
-    let mut seen = crate::map::Grid::new(map.width, map.height, false);
-    let walk = crate::zone::region(map, arrival, &mut seen);
+    let mut seen = crate::map::Grid::new(terrain.width, terrain.height, false);
+    let walk = crate::zone::region(terrain, arrival, &mut seen);
     let (from, dir) = walk
         .iter()
         .rev()
         .flat_map(|&from| DIRS4.iter().map(move |&dir| (from, dir)))
         .find(|&(from, dir)| blind(from, dir))?;
     let start = (from.0 + dir.0, from.1 + dir.1);
-    let tiles: Vec<(i32, i32)> = band(map, start, dir, length, width)
+    let tiles: Vec<(i32, i32)> = band(terrain, start, dir, length, width)
         .into_iter()
         .map(|(_, at)| at)
         .collect();
@@ -442,13 +452,13 @@ mod tests {
         stairs_of(&floor.map).unwrap()
     }
 
-    fn stairs_of(map: &Map) -> Option<(i32, i32)> {
+    fn stairs_of(map: &Terrain) -> Option<(i32, i32)> {
         (0..map.height)
             .flat_map(|y| (0..map.width).map(move |x| (x, y)))
             .find(|&(x, y)| map.get(x, y) == Some(&Tile::StairsDown))
     }
 
-    fn changed(a: &Map, b: &Map) -> Vec<(i32, i32)> {
+    fn changed(a: &Terrain, b: &Terrain) -> Vec<(i32, i32)> {
         (0..a.height)
             .flat_map(|y| (0..a.width).map(move |x| (x, y)))
             .filter(|&(x, y)| a.get(x, y) != b.get(x, y))

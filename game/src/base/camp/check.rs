@@ -192,14 +192,14 @@ pub fn building(shell: &Shell, clearance: &Clearance, ground: &Ground) -> Result
 
 /// Check 3: every dungeon entrance and every standing door is reached from the road, walking.
 pub fn reached_from_road(camp: &Camp, layout: &CampLayout) -> Result<(), Fault> {
-    let map = layout.lay(&camp.map);
-    let mut reached = CellSet::new(map.width, map.height);
+    let terrain = layout.lay(&camp.map);
+    let mut reached = CellSet::new(terrain.width, terrain.height);
     let mut open: Vec<(i32, i32)> = camp.road.iter().collect();
     for &at in &open {
         reached.insert(at);
     }
     while let Some(here) = open.pop() {
-        for (next, _) in wear::steps(&map, here) {
+        for (next, _) in wear::steps(&terrain, here) {
             if !reached.contains(next) {
                 reached.insert(next);
                 open.push(next);
@@ -254,12 +254,12 @@ mod tests {
 
     use super::super::furnish::furnish;
     use super::super::shell::{Footprint, Item, Side, raise};
-    use crate::map::Map;
+    use crate::map::Terrain;
 
     /// A fixed plot: open ground with rock to the west that the shell's west wall reuses, and
     /// water to the east for a trough.
     struct Plot {
-        map: Map,
+        map: Terrain,
         plot: CellSet,
         road: CellSet,
     }
@@ -268,7 +268,7 @@ mod tests {
 
     fn plot() -> Plot {
         let (w, h) = (48, 40);
-        let mut map = Map::new(w, h, Tile::Grass);
+        let mut map = Terrain::new(w, h, Tile::Grass);
         let mut plot = CellSet::new(w, h);
         let mut road = CellSet::new(w, h);
         for y in 0..h {

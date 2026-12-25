@@ -23,7 +23,7 @@ use crate::base::entity::Attachments;
 use crate::base::fov::Sight;
 use crate::base::time::Tick;
 use crate::base::turn::Turn;
-use crate::map::{Grid, Map};
+use crate::map::{Grid, Terrain};
 use crate::rng::{Rngs, Stream};
 
 /// What a handler can see and do. The fields are disjoint borrows so a
@@ -31,7 +31,7 @@ use crate::rng::{Rngs, Stream};
 /// Fixed and typed, grown only by an ADR (0037): no container.
 pub struct Ctx<'a> {
     pub reads: Reads<'a>,
-    pub map: &'a Map,
+    pub map: &'a Terrain,
     /// The player's view and who the player is: what perception reads
     /// (`sight`), so a handler perceives from a `Ctx` alone (ADR 0038).
     pub visible: &'a Grid<bool>,

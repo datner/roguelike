@@ -18,7 +18,7 @@ pub use base::{
 pub use cell::{Cell, Rgb};
 pub use input::{Dir, InputEvent, PlayerAction};
 
-pub use map::{Grid, Map, Tile, random_seed};
+pub use map::{Grid, Terrain, Tile, random_seed};
 
 pub use zone::{CaveParams, ZONE_HEIGHT, ZONE_WIDTH, ZoneCoord, generate_cave, zone_seed};
 

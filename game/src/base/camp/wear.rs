@@ -8,7 +8,7 @@ use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
 use super::{Camp, CampLayout, CellSet};
-use crate::map::{Map, Tile};
+use crate::map::{Terrain, Tile};
 
 /// Wear from which ground reads as trodden.
 pub const TRODDEN: u8 = 40;
@@ -62,8 +62,8 @@ fn base(tile: Tile) -> Option<u32> {
 
 /// The cells a walker on `from` steps to, with whether the step is a diagonal. A step may not cut
 /// the corner of a wall.
-pub(super) fn steps(map: &Map, (x, y): (i32, i32)) -> Vec<((i32, i32), bool)> {
-    let way = |at: (i32, i32)| Tile::is_way(map.get(at.0, at.1));
+pub(super) fn steps(terrain: &Terrain, (x, y): (i32, i32)) -> Vec<((i32, i32), bool)> {
+    let way = |at: (i32, i32)| Tile::is_way(terrain.get(at.0, at.1));
     let mut out = Vec::new();
     for dy in -1..=1 {
         for dx in -1..=1 {
@@ -85,14 +85,14 @@ pub(super) fn steps(map: &Map, (x, y): (i32, i32)) -> Vec<((i32, i32), bool)> {
 /// A step costs its ground times `1 − wear/400` (and √2 across a diagonal), so people follow
 /// trodden ground. Ties break on cell order.
 pub fn route(
-    map: &Map,
+    terrain: &Terrain,
     layout: &CampLayout,
     from: (i32, i32),
     goal: &CellSet,
 ) -> Option<Vec<(i32, i32)>> {
-    let width = map.width;
+    let width = terrain.width;
     let index = |(x, y): (i32, i32)| usize::try_from(y * width + x).ok();
-    let cells = usize::try_from(width * map.height).ok()?;
+    let cells = usize::try_from(width * terrain.height).ok()?;
     let mut cost = vec![u32::MAX; cells];
     let mut came: Vec<Option<(i32, i32)>> = vec![None; cells];
     let mut heap = BinaryHeap::new();
@@ -113,8 +113,8 @@ pub fn route(
             path.reverse();
             return Some(path);
         }
-        for (next, diagonal) in steps(map, here) {
-            let Some(ground) = map.get(next.0, next.1).copied().and_then(base) else {
+        for (next, diagonal) in steps(terrain, here) {
+            let Some(ground) = terrain.get(next.0, next.1).copied().and_then(base) else {
                 continue;
             };
             let worn = u32::from(at(layout, width, next));
@@ -134,8 +134,8 @@ pub fn route(
 /// One cycle's walking: every standing door's way to the inn and to its nearest entrance, each
 /// cell on it gaining wear. The ways are found against the wear the cycle began with.
 pub fn walk(camp: &Camp, layout: &mut CampLayout) {
-    let map = layout.lay(&camp.map);
-    let mut entrances = CellSet::new(map.width, map.height);
+    let terrain = layout.lay(&camp.map);
+    let mut entrances = CellSet::new(terrain.width, terrain.height);
     for &(at, _) in &camp.entrances {
         entrances.insert(at);
     }
@@ -147,15 +147,15 @@ pub fn walk(camp: &Camp, layout: &mut CampLayout) {
         .map(|building| building.door_out);
     for door in doors {
         for goal in [&camp.inn, &entrances] {
-            if let Some(path) = route(&map, layout, door, goal) {
+            if let Some(path) = route(&terrain, layout, door, goal) {
                 worn.extend(path);
             }
         }
     }
-    let cells = usize::try_from(map.width * map.height).unwrap_or(0);
+    let cells = usize::try_from(terrain.width * terrain.height).unwrap_or(0);
     layout.wear.resize(cells, 0);
     for (x, y) in worn {
-        if let Ok(i) = usize::try_from(y * map.width + x)
+        if let Ok(i) = usize::try_from(y * terrain.width + x)
             && let Some(wear) = layout.wear.get_mut(i)
         {
             *wear = wear.saturating_add(STEP);

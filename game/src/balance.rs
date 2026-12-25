@@ -19,7 +19,7 @@ use crate::command::{Move, Wait};
 use crate::entity::{Ammo, Health, Learner, Pool, PoolRates, Position, Skills, Stats};
 use crate::fx::{self, Fx, Outcome};
 use crate::input::Dir;
-use crate::map::{Grid, Map, Tile};
+use crate::map::{Grid, Terrain, Tile};
 use crate::rng::Rngs;
 use crate::spawn::Spawn;
 use crate::state::GameState;
@@ -481,20 +481,20 @@ fn arrows(state: &GameState, mine: &[Entity]) -> (u32, u32) {
 /// A walled, open floor with the player at `START`.
 fn arena(blueprints: &Blueprints, build: &Build, seed: u64) -> Result<GameState, String> {
     let (width, height) = ARENA;
-    let mut map: Map = Grid::new(width, height, Tile::Floor);
+    let mut terrain: Terrain = Grid::new(width, height, Tile::Floor);
     for x in 0..width {
-        map.set(x, 0, Tile::Wall);
-        map.set(x, height - 1, Tile::Wall);
+        terrain.set(x, 0, Tile::Wall);
+        terrain.set(x, height - 1, Tile::Wall);
     }
     for y in 0..height {
-        map.set(0, y, Tile::Wall);
-        map.set(width - 1, y, Tile::Wall);
+        terrain.set(0, y, Tile::Wall);
+        terrain.set(width - 1, y, Tile::Wall);
     }
     let (x, y) = START;
     crate::start::with_map(
         seed,
         Rngs::new(seed, seed),
-        map,
+        terrain,
         Position { x, y },
         blueprints.clone(),
         build.origin.as_deref(),

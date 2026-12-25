@@ -11,7 +11,7 @@ use super::scene::{FirstDive, Scene, staged};
 use crate::base::blueprint::BlueprintError;
 use crate::base::blueprints::Blueprints;
 use crate::base::ranged;
-use crate::map::{Grid, Map, Tile};
+use crate::map::{Grid, Terrain, Tile};
 use crate::vault;
 
 #[derive(Debug, Clone, Deserialize)]
@@ -45,7 +45,7 @@ pub struct Camp {
     pub arrival_line: String,
     /// The one-armed man's leaving, if content has it.
     first_arrival: Option<Scene>,
-    pub map: Map,
+    pub map: Terrain,
     pub arrival: (i32, i32),
     pub entrances: Vec<((i32, i32), String)>,
     /// Where past lives' ruins go (docs/plans/legacy.md), nearest the
@@ -191,7 +191,7 @@ fn parse(def: CampDef, blueprints: &Blueprints) -> Result<Camp, BlueprintError> 
         }
     }
     let width = i32::try_from(width).map_err(|_| bad("too wide"))?;
-    let mut map = Grid::new(width, height, Tile::Wall);
+    let mut terrain = Grid::new(width, height, Tile::Wall);
     let mut arrival = None;
     let mut entrances = Vec::new();
     let mut ruins = Vec::new();
@@ -235,7 +235,7 @@ fn parse(def: CampDef, blueprints: &Blueprints) -> Result<Camp, BlueprintError> 
                     }
                 },
             };
-            map.set(x, y, tile);
+            terrain.set(x, y, tile);
         }
     }
     let arrival = arrival.ok_or_else(|| bad("the layout has no @"))?;
@@ -247,13 +247,13 @@ fn parse(def: CampDef, blueprints: &Blueprints) -> Result<Camp, BlueprintError> 
     }
     ruins.sort_by_key(|&(x, y)| (ranged::distance(arrival, (x, y)), y, x));
     let first_arrival = match def.first_arrival {
-        Some(scene) => Some(staged(scene, &map)?),
+        Some(scene) => Some(staged(scene, &terrain)?),
         None => None,
     };
     Ok(Camp {
         arrival_line: def.arrival,
         first_arrival,
-        map,
+        map: terrain,
         arrival,
         entrances,
         ruins,

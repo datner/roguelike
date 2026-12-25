@@ -122,7 +122,7 @@ pub(crate) struct Look {
 
 /// The look of floor, wall and chasm at `at`; `None` for every other tile,
 /// which draws as `render_ground` says.
-pub(crate) fn look(map: &Map, at: (i32, i32), salt: u64, walls: Walls) -> Option<Look>;
+pub(crate) fn look(map: &Terrain, at: (i32, i32), salt: u64, walls: Walls) -> Option<Look>;
 ```
 
   Implement the rules in Decisions (Ground look) case by case: floor, `Rock`, `Masonry` (the table), chasm rim and inside. `hash` is a private splitmix64.

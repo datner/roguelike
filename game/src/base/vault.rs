@@ -11,7 +11,7 @@ use crate::base::blueprints::Blueprints;
 use crate::base::dive::floor_seed;
 use crate::base::dungeon::Dungeon;
 use crate::base::rarity::Rarities;
-use crate::map::{Grid, Map, Tile};
+use crate::map::{Grid, Terrain, Tile};
 use crate::zone::mix;
 
 /// The one-armed man's vaults, placed by code on a first dive, never rolled (docs/plans/vaults.md, Decisions).
@@ -315,8 +315,12 @@ fn far_from(tile: (i32, i32), other: (i32, i32), by: i32) -> bool {
 
 /// Breadth-first from `from`, 8-way over walkable tiles, never stepping on `avoid`: each
 /// reached tile holds the one it was reached from (the start, itself). No RNG.
-fn walk(map: &Map, from: (i32, i32), avoid: &BTreeSet<(i32, i32)>) -> Grid<Option<(i32, i32)>> {
-    let mut came = Grid::new(map.width, map.height, None);
+fn walk(
+    terrain: &Terrain,
+    from: (i32, i32),
+    avoid: &BTreeSet<(i32, i32)>,
+) -> Grid<Option<(i32, i32)>> {
+    let mut came = Grid::new(terrain.width, terrain.height, None);
     came.set(from.0, from.1, Some(from));
     let mut queue = VecDeque::from([from]);
     while let Some((x, y)) = queue.pop_front() {
@@ -324,7 +328,7 @@ fn walk(map: &Map, from: (i32, i32), avoid: &BTreeSet<(i32, i32)>) -> Grid<Optio
             let next = (x + dx, y + dy);
             if (dx, dy) != (0, 0)
                 && !avoid.contains(&next)
-                && walkable(map.get(next.0, next.1))
+                && walkable(terrain.get(next.0, next.1))
                 && came.get(next.0, next.1) == Some(&None)
             {
                 came.set(next.0, next.1, Some((x, y)));
@@ -337,8 +341,12 @@ fn walk(map: &Map, from: (i32, i32), avoid: &BTreeSet<(i32, i32)>) -> Grid<Optio
 
 /// The shortest walk between `from` and `to`, if there is one: both ends included, listed from
 /// `to` back to `from`.
-pub(crate) fn shortest(map: &Map, from: (i32, i32), to: (i32, i32)) -> Option<Vec<(i32, i32)>> {
-    let came = walk(map, from, &BTreeSet::new());
+pub(crate) fn shortest(
+    terrain: &Terrain,
+    from: (i32, i32),
+    to: (i32, i32),
+) -> Option<Vec<(i32, i32)>> {
+    let came = walk(terrain, from, &BTreeSet::new());
     let mut path = vec![to];
     let mut at = to;
     while at != from {
@@ -350,7 +358,7 @@ pub(crate) fn shortest(map: &Map, from: (i32, i32), to: (i32, i32)) -> Option<Ve
 
 /// Lays `layout` with its top-left at `corner`; the spaces keep what the map had.
 pub(crate) fn stamp(
-    map: &mut Map,
+    terrain: &mut Terrain,
     key: &str,
     vault: &Vault,
     layout: &[Vec<char>],
@@ -369,9 +377,9 @@ pub(crate) fn stamp(
             );
             match mark(ch) {
                 Mark::Keep => continue,
-                Mark::Tile(tile) => map.set(at.0, at.1, tile),
+                Mark::Tile(tile) => terrain.set(at.0, at.1, tile),
                 Mark::Thing(key) => {
-                    map.set(at.0, at.1, Tile::Floor);
+                    terrain.set(at.0, at.1, Tile::Floor);
                     if let Some(thing) = vault.things.get(&key) {
                         placed.things.push((at, thing.clone()));
                     }
@@ -386,7 +394,7 @@ pub(crate) fn stamp(
 /// Whether the vault, already `stamp`ed into `laid`, may stand there (Decisions, A site fits).
 #[expect(clippy::too_many_arguments, reason = "one site's every fact")]
 fn fits(
-    laid: &Map,
+    laid: &Terrain,
     layout: &[Vec<char>],
     corner: (i32, i32),
     placed: &Placed,
@@ -455,7 +463,7 @@ fn fits(
     reason = "one vault and the floor it goes on"
 )]
 fn place(
-    map: &mut Map,
+    terrain: &mut Terrain,
     rng: &mut Pcg64,
     key: &str,
     vault: &Vault,
@@ -472,23 +480,23 @@ fn place(
     let layout = orient(&base, rng.random_range(0..8u8));
     let height = i32::try_from(layout.len()).unwrap_or(i32::MAX);
     let width = i32::try_from(layout.first().map_or(0, Vec::len)).unwrap_or(i32::MAX);
-    if width > map.width || height > map.height {
+    if width > terrain.width || height > terrain.height {
         return;
     }
     // Drawn one at a time, as each is tried: the stream stops at the corner that fits.
-    let (right, bottom) = (map.width - width, map.height - height);
+    let (right, bottom) = (terrain.width - width, terrain.height - height);
     let drawn =
         (0..SITE_TRIES).map(|_| (rng.random_range(0..=right), rng.random_range(0..=bottom)));
     let every = (0..=bottom)
         .flat_map(|y| (0..=right).map(move |x| (x, y)))
         .filter(|_| must);
     for corner in drawn.into_iter().chain(every) {
-        let mut laid = map.clone();
+        let mut laid = terrain.clone();
         let placed = stamp(&mut laid, key, vault, &layout, corner);
         if fits(
             &laid, &layout, corner, &placed, vault.site, arrival, stairs, taken,
         ) {
-            *map = laid;
+            *terrain = laid;
             taken.push(placed);
             return;
         }
@@ -500,7 +508,7 @@ fn place(
 /// (the map stream), after every generated tile, so a floor with none is as it was.
 #[expect(clippy::too_many_arguments, reason = "the floor's address and its map")]
 pub(crate) fn stamp_floor(
-    map: &mut Map,
+    terrain: &mut Terrain,
     rng: &mut Pcg64,
     stamp: &Stamp<'_>,
     found: &Dungeon,
@@ -518,7 +526,7 @@ pub(crate) fn stamp_floor(
             let due =
                 first_dive_floor(found, world_seed, dungeon_key, phase, dive, index) == Some(floor);
             if let (true, Some(vault)) = (due, stamp.vaults.get(key)) {
-                place(map, rng, key, vault, arrival, stairs, &mut taken, true);
+                place(terrain, rng, key, vault, arrival, stairs, &mut taken, true);
             }
         }
     }
@@ -546,7 +554,7 @@ pub(crate) fn stamp_floor(
             rng,
         );
         if let Some(&(key, vault)) = rolled {
-            place(map, rng, key, vault, arrival, stairs, &mut taken, false);
+            place(terrain, rng, key, vault, arrival, stairs, &mut taken, false);
         }
     }
     taken
@@ -689,7 +697,7 @@ mod tests {
         crate::dive::build(seed, &dungeon(), "Test", "Still", 1, floor, stamp)
     }
 
-    fn stairs_of(map: &Map) -> Option<(i32, i32)> {
+    fn stairs_of(map: &Terrain) -> Option<(i32, i32)> {
         (0..map.height)
             .flat_map(|y| (0..map.width).map(move |x| (x, y)))
             .find(|&(x, y)| map.get(x, y) == Some(&Tile::StairsDown))

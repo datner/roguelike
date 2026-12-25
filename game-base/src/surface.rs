@@ -3,7 +3,7 @@
 //! position. A hash of the position and a salt gives the variety, so the same
 //! floor always looks the same and no stream is drawn from.
 
-use crate::map::{Map, Tile};
+use crate::map::{Terrain, Tile};
 
 pub use crate::base::surface::Walls;
 
@@ -19,17 +19,17 @@ pub struct Look {
 
 /// The look of floor, wall and chasm at `at`; `None` for every other tile,
 /// which draws as `render_ground` says.
-pub fn look(map: &Map, at: (i32, i32), salt: u64, walls: Walls) -> Option<Look> {
+pub fn look(terrain: &Terrain, at: (i32, i32), salt: u64, walls: Walls) -> Option<Look> {
     let (x, y) = at;
     let h = hash(at, salt);
-    match map.get(x, y)? {
+    match terrain.get(x, y)? {
         Tile::Floor => {
             let glyph = if h % 100 < 85 { '.' } else { '·' };
             let mut shade = 80 + (h >> 8) % 21;
-            if around(map, at, false).any(|t| t == Some(&Tile::Wall) || t.is_none()) {
+            if around(terrain, at, false).any(|t| t == Some(&Tile::Wall) || t.is_none()) {
                 shade = shade * 80 / 100;
             }
-            if around(map, at, true).any(|t| t == Some(&Tile::DeepWater)) {
+            if around(terrain, at, true).any(|t| t == Some(&Tile::DeepWater)) {
                 shade = shade * 85 / 100;
             }
             Some(Look {
@@ -39,21 +39,21 @@ pub fn look(map: &Map, at: (i32, i32), salt: u64, walls: Walls) -> Option<Look> 
         }
         Tile::Wall => Some(match walls {
             Walls::Rock => Look {
-                glyph: rock(map, at),
+                glyph: rock(terrain, at),
                 shade: (85 + (h >> 8) % 16) as u8,
             },
             Walls::Masonry => Look {
-                glyph: masonry(map, at),
+                glyph: masonry(terrain, at),
                 shade: 100,
             },
             // The middle of Rock's range, so the rock is no brighter or darker, only even.
             Walls::Even => Look {
-                glyph: rock(map, at),
+                glyph: rock(terrain, at),
                 shade: EVEN_SHADE,
             },
         }),
         Tile::Chasm => {
-            let rim = around(map, at, true)
+            let rim = around(terrain, at, true)
                 .any(|t| t.is_some_and(|t| !matches!(t, Tile::Chasm | Tile::Wall)));
             Some(Look {
                 glyph: if rim { ':' } else { ' ' },
@@ -66,27 +66,32 @@ pub fn look(map: &Map, at: (i32, i32), salt: u64, walls: Walls) -> Option<Look> 
 
 /// The neighbours of `at`: the 4 orthogonal ones, or all 8 with `diagonals`.
 /// Off the map is `None`.
-fn around(map: &Map, (x, y): (i32, i32), diagonals: bool) -> impl Iterator<Item = Option<&Tile>> {
+fn around(
+    terrain: &Terrain,
+    (x, y): (i32, i32),
+    diagonals: bool,
+) -> impl Iterator<Item = Option<&Tile>> {
     (-1..=1)
         .flat_map(|dy| (-1..=1).map(move |dx| (dx, dy)))
         .filter(move |&(dx, dy)| (dx, dy) != (0, 0) && (diagonals || dx == 0 || dy == 0))
-        .map(move |(dx, dy)| map.get(x + dx, y + dy))
+        .map(move |(dx, dy)| terrain.get(x + dx, y + dy))
 }
 
 /// A wall with at least one of its 8 neighbours not a wall; off the map
 /// counts as wall.
-fn is_face(map: &Map, at: (i32, i32)) -> bool {
-    map.get(at.0, at.1) == Some(&Tile::Wall)
-        && around(map, at, true).any(|t| t.is_some_and(|t| *t != Tile::Wall))
+fn is_face(terrain: &Terrain, at: (i32, i32)) -> bool {
+    terrain.get(at.0, at.1) == Some(&Tile::Wall)
+        && around(terrain, at, true).any(|t| t.is_some_and(|t| *t != Tile::Wall))
 }
 
 /// The box-drawing glyph of the wall at `at`: joined toward each orthogonal
 /// neighbour that is a face or a door. A wall that is no face keeps `#`.
-fn masonry(map: &Map, at: (i32, i32)) -> char {
-    if !is_face(map, at) {
+fn masonry(terrain: &Terrain, at: (i32, i32)) -> char {
+    if !is_face(terrain, at) {
         return '#';
     }
-    let is_door = |p: (i32, i32)| matches!(map.get(p.0, p.1), Some(Tile::Door | Tile::DoorOpen));
+    let is_door =
+        |p: (i32, i32)| matches!(terrain.get(p.0, p.1), Some(Tile::Door | Tile::DoorOpen));
     // A wall beside a door ends at it: the corridor's walls beyond are out of
     // sight, and a join toward them would show as a stray tick. Both ends of a
     // join agree, so a corridor wall never reaches back to the flank either.
@@ -100,7 +105,7 @@ fn masonry(map: &Map, at: (i32, i32)) -> char {
     };
     let joins = |dx: i32, dy: i32| {
         let to = (at.0 + dx, at.1 + dy);
-        is_door(to) || (is_face(map, to) && !by_door(at, dx) && !by_door(to, dx))
+        is_door(to) || (is_face(terrain, to) && !by_door(at, dx) && !by_door(to, dx))
     };
     let (n, e, s, w) = (joins(0, -1), joins(1, 0), joins(0, 1), joins(-1, 0));
     match (n, e, s, w) {
@@ -127,12 +132,13 @@ fn masonry(map: &Map, at: (i32, i32)) -> char {
 /// corner (open ground on two adjacent orthogonal sides, wall on the other
 /// two), which is the triangle filled toward its walls, so the dug staircase
 /// reads as a slope. A wall that is no face keeps `#` (never in view).
-fn rock(map: &Map, at: (i32, i32)) -> char {
-    if !is_face(map, at) {
+fn rock(terrain: &Terrain, at: (i32, i32)) -> char {
+    if !is_face(terrain, at) {
         return '#';
     }
     let open = |dx: i32, dy: i32| {
-        map.get(at.0 + dx, at.1 + dy)
+        terrain
+            .get(at.0 + dx, at.1 + dy)
             .is_some_and(|t| *t != Tile::Wall)
     };
     match (open(0, -1), open(1, 0), open(0, 1), open(-1, 0)) {
@@ -159,7 +165,7 @@ mod tests {
     use crate::map::Grid;
 
     /// A map from rows: `#` wall, `.` floor, `+` door, `~` deep water, `:` chasm.
-    fn rows(rows: &[&str]) -> Map {
+    fn rows(rows: &[&str]) -> Terrain {
         let mut map = Grid::new(
             rows[0].chars().count() as i32,
             rows.len() as i32,
@@ -180,7 +186,7 @@ mod tests {
         map
     }
 
-    fn glyph(map: &Map, at: (i32, i32)) -> char {
+    fn glyph(map: &Terrain, at: (i32, i32)) -> char {
         look(map, at, 0, Walls::Masonry).unwrap().glyph
     }
 
@@ -276,7 +282,7 @@ mod tests {
 
     #[test]
     fn floor_against_a_wall_and_by_water_is_darker() {
-        let shade = |map: &Map| look(map, (3, 3), 5, Walls::Rock).unwrap().shade;
+        let shade = |map: &Terrain| look(map, (3, 3), 5, Walls::Rock).unwrap().shade;
         let mut map = Grid::new(7, 7, Tile::Floor);
         let open = shade(&map);
         map.set(2, 2, Tile::DeepWater);

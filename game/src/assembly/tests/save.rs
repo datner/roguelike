@@ -150,13 +150,13 @@ fn scripted_turn(state: &mut GameState) {
 /// Breadth-first over walkable ground (doors too) from `from` until a
 /// goblin tile; the first step of that path.
 fn first_step(from: (i32, i32), state: &GameState, goblins: &[Position]) -> Option<Dir> {
-    let map = &state.ground.map;
-    let mut first: Grid<Option<Dir>> = Grid::new(map.width, map.height, None);
+    let terrain = &state.ground.map;
+    let mut first: Grid<Option<Dir>> = Grid::new(terrain.width, terrain.height, None);
     let mut queue = std::collections::VecDeque::new();
     for dir in Dir::ALL {
         let (dx, dy) = dir.delta();
         let next = (from.0 + dx, from.1 + dy);
-        if Tile::is_way(map.get(next.0, next.1)) {
+        if Tile::is_way(terrain.get(next.0, next.1)) {
             first.set(next.0, next.1, Some(dir));
             queue.push_back(next);
         }
@@ -170,7 +170,7 @@ fn first_step(from: (i32, i32), state: &GameState, goblins: &[Position]) -> Opti
             let (dx, dy) = next_dir.delta();
             let next = (x + dx, y + dy);
             if next != from
-                && Tile::is_way(map.get(next.0, next.1))
+                && Tile::is_way(terrain.get(next.0, next.1))
                 && first.get(next.0, next.1) == Some(&None)
             {
                 first.set(next.0, next.1, Some(dir));

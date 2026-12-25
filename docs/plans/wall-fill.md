@@ -65,7 +65,7 @@ Task: T55
 Scout: `scripts/item.sh --range look is_face masonry game/src/surface.rs`, `scripts/item.sh --range rock_shade_varies_but_is_still even_walls_draw_one_shade game/src/surface.rs`, `cargo rq find 'walls:'`
 Writes: `game/src/surface.rs`, `docs/look.md`, `docs/plans/terrain-look.md` (a pointer under its walls decision), `gui/tests/snapshots/*.png`, `docs/MAP.md`
 
-- Add `fn rock(map: &Map, at: (i32, i32), h: u64) -> char` in `game/src/surface.rs`: `#` for a wall that is no face, the outer-corner triangle per Decisions, else `█`.
+- Add `fn rock(map: &Terrain, at: (i32, i32), h: u64) -> char` in `game/src/surface.rs`: `#` for a wall that is no face, the outer-corner triangle per Decisions, else `█`.
 - In `look`, use it for `Walls::Rock` and `Walls::Even`; shade unchanged.
 - Test: a 3 × 3 wall block with floor around it draws `◢ ◣ ◤ ◥` on its four corners per the rule and the face glyph on its sides, its centre `#`; a straight wall draws only the face glyph; `Even` draws the same glyphs at one shade. Update `rock_shade_varies_but_is_still` if it pins `#`.
 - Replace `#` with the new rule in docs/look.md's ground look paragraph.

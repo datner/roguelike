@@ -60,7 +60,7 @@ Needs: 1, 2
 
 Sites: `game/src/state/mod.rs` `with_map`.
 
-- Add `fn empty(seed: u64, map: Map, rngs: Rngs, blueprints: Blueprints, place: crate::dive::Place, first_phase: String) -> Self`, holding every default the literal spells out now (`memory: Memory::unseen(&map)`, `kept: Kept::default()`, empty queues, `player: Entity::DANGLING`).
+- Add `fn empty(seed: u64, map: Terrain, rngs: Rngs, blueprints: Blueprints, place: crate::dive::Place, first_phase: String) -> Self`, holding every default the literal spells out now (`memory: Memory::unseen(&map)`, `kept: Kept::default()`, empty queues, `player: Entity::DANGLING`).
 - `with_map` becomes: `let mut state = Self::empty(...); state.log.push(format!("Seed: {seed}")); state.player = state.spawn_player(origin, player_at)?; state.give(state.player, crate::telling::Ledger::default()); state.stock_quivers()?; crate::fov::update(&mut state); Ok(state)`.
 
 Done when: `scripts/check.sh --changed` is green and `with_map`'s body is under 15 lines.

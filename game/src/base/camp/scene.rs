@@ -5,7 +5,7 @@ use serde::Deserialize;
 
 use crate::base::blueprint::BlueprintError;
 use crate::base::components::Appearance;
-use crate::map::{Map, Tile};
+use crate::map::{Terrain, Tile};
 use crate::vault;
 
 /// What a lineage's first dive is fixed to, until its character first comes
@@ -76,7 +76,7 @@ pub(crate) fn words(state: &crate::base::state::GameState, name: &str) -> String
 /// `scene` checked against the camp's `map`, with its figure's walk: the
 /// shortest, stepping as the player does (eight ways, a fixed neighbour order
 /// breaking ties).
-pub(super) fn staged(mut scene: Scene, map: &Map) -> Result<Scene, BlueprintError> {
+pub(super) fn staged(mut scene: Scene, terrain: &Terrain) -> Result<Scene, BlueprintError> {
     let bad = |why: String| BlueprintError::BadCamp(why);
     let leaves = scene
         .beats
@@ -89,14 +89,14 @@ pub(super) fn staged(mut scene: Scene, map: &Map) -> Result<Scene, BlueprintErro
         ));
     }
     for (name, (x, y)) in [("stands", scene.stands), ("leaves_to", scene.leaves_to)] {
-        if !Tile::is_open(map.get(x, y)) {
+        if !Tile::is_open(terrain.get(x, y)) {
             return Err(bad(format!(
                 "first_arrival's {name} {:?} is not a tile one can stand on",
                 (x, y)
             )));
         }
     }
-    let mut path = vault::shortest(map, scene.stands, scene.leaves_to)
+    let mut path = vault::shortest(terrain, scene.stands, scene.leaves_to)
         .ok_or_else(|| bad("first_arrival has no path from stands to leaves_to".into()))?;
     path.reverse();
     scene.path = path;

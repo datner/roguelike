@@ -5,24 +5,24 @@
 
 use crate::base::entity::Shape;
 use crate::base::fov;
-use crate::base::map::{Map, Tile};
+use crate::base::map::{Terrain, Tile};
 use crate::base::ranged::{distance, line};
 
 /// The tiles `shape` covers, cast from `caster` at `aim`, reaching `range`
 /// (cones and beams). For a burst, `aim` is where the missile landed: the
 /// flight is the caller's, so it can stop at a creature.
 pub fn tiles(
-    map: &Map,
+    terrain: &Terrain,
     shape: Shape,
     caster: (i32, i32),
     aim: (i32, i32),
     range: i32,
 ) -> Vec<(i32, i32)> {
     let mut tiles = match shape {
-        Shape::Burst { radius } => ball(map, aim, radius),
-        Shape::Nova { radius } => ball(map, caster, radius),
-        Shape::Cone => cone(map, caster, aim, range),
-        Shape::Beam => beam(map, caster, aim, range),
+        Shape::Burst { radius } => ball(terrain, aim, radius),
+        Shape::Nova { radius } => ball(terrain, caster, radius),
+        Shape::Cone => cone(terrain, caster, aim, range),
+        Shape::Beam => beam(terrain, caster, aim, range),
     };
     let from = centre(shape, caster, aim);
     tiles.sort_by_key(|&(x, y)| (squared(from, (x, y)), y, x));
@@ -50,15 +50,15 @@ fn within(from: (i32, i32), to: (i32, i32), radius: i32) -> bool {
 
 /// Open tiles around `from`, within `radius`, that `from` can see: the
 /// symmetric shadowcast of `fov`, so an area never reaches round a corner.
-fn seen_around(map: &Map, from: (i32, i32), radius: i32) -> Vec<(i32, i32)> {
+fn seen_around(terrain: &Terrain, from: (i32, i32), radius: i32) -> Vec<(i32, i32)> {
     // One ring further, since `fov`'s circle is the unrounded one.
-    let seen = fov::compute(map, from, radius + 1);
+    let seen = fov::compute(terrain, from, radius + 1);
     let mut tiles = Vec::new();
     for y in from.1 - radius..=from.1 + radius {
         for x in from.0 - radius..=from.0 + radius {
             if within(from, (x, y), radius)
                 && seen.get(x, y).copied().unwrap_or(false)
-                && Tile::is_clear(map.get(x, y))
+                && Tile::is_clear(terrain.get(x, y))
             {
                 tiles.push((x, y));
             }
@@ -67,19 +67,19 @@ fn seen_around(map: &Map, from: (i32, i32), radius: i32) -> Vec<(i32, i32)> {
     tiles
 }
 
-fn ball(map: &Map, centre: (i32, i32), radius: i32) -> Vec<(i32, i32)> {
-    seen_around(map, centre, radius.max(0))
+fn ball(terrain: &Terrain, centre: (i32, i32), radius: i32) -> Vec<(i32, i32)> {
+    seen_around(terrain, centre, radius.max(0))
 }
 
 /// Tiles in view of the caster, out to `range`, no more than 45° off the line
 /// toward `aim`. Integer test: the angle's cosine squared is at least ½.
-fn cone(map: &Map, caster: (i32, i32), aim: (i32, i32), range: i32) -> Vec<(i32, i32)> {
+fn cone(terrain: &Terrain, caster: (i32, i32), aim: (i32, i32), range: i32) -> Vec<(i32, i32)> {
     let toward = (i64::from(aim.0 - caster.0), i64::from(aim.1 - caster.1));
     if toward == (0, 0) {
         return Vec::new();
     }
     let length = toward.0 * toward.0 + toward.1 * toward.1;
-    seen_around(map, caster, range.max(0))
+    seen_around(terrain, caster, range.max(0))
         .into_iter()
         .filter(|&tile| {
             let v = (i64::from(tile.0 - caster.0), i64::from(tile.1 - caster.1));
@@ -91,7 +91,7 @@ fn cone(map: &Map, caster: (i32, i32), aim: (i32, i32), range: i32) -> Vec<(i32,
 
 /// The line from the caster through `aim`, carried on to `range` tiles,
 /// stopping before the first wall.
-fn beam(map: &Map, caster: (i32, i32), aim: (i32, i32), range: i32) -> Vec<(i32, i32)> {
+fn beam(terrain: &Terrain, caster: (i32, i32), aim: (i32, i32), range: i32) -> Vec<(i32, i32)> {
     let step = distance(caster, aim);
     if step == 0 {
         return Vec::new();
@@ -105,6 +105,6 @@ fn beam(map: &Map, caster: (i32, i32), aim: (i32, i32), range: i32) -> Vec<(i32,
     line(caster, far)
         .into_iter()
         .take(range.max(0) as usize)
-        .take_while(|&(x, y)| Tile::is_clear(map.get(x, y)))
+        .take_while(|&(x, y)| Tile::is_clear(terrain.get(x, y)))
         .collect()
 }

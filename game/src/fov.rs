@@ -9,7 +9,7 @@ mod tests {
 
     use super::*;
     use crate::assembly::tests::map::room;
-    use crate::map::{Grid, Map, Tile, floor_candidates};
+    use crate::map::{Grid, Terrain, Tile, floor_candidates};
     use crate::rng::Rngs;
 
     fn sees(view: &Grid<bool>, (x, y): (i32, i32)) -> bool {
@@ -18,7 +18,7 @@ mod tests {
 
     /// The test room with interior walls scattered from the seed's map
     /// stream, so each seed gives different shadows.
-    fn scattered_map(seed: u64) -> Map {
+    fn scattered_map(seed: u64) -> Terrain {
         let mut rng = Rngs::new(seed, seed).map;
         let mut map = room();
         for _ in 0..80 {
@@ -62,7 +62,7 @@ mod tests {
 
     /// An 11×11 walled room, viewer in the middle, one pillar two tiles
     /// north of it.
-    fn pillar_room() -> (Map, (i32, i32)) {
+    fn pillar_room() -> (Terrain, (i32, i32)) {
         let mut map = Grid::new(11, 11, Tile::Floor);
         for i in 0..11 {
             for (x, y) in [(i, 0), (i, 10), (0, i), (10, i)] {

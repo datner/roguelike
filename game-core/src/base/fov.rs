@@ -5,7 +5,7 @@ use std::ops::RangeInclusive;
 
 use hecs::Entity;
 
-use crate::base::map::{Grid, Map, Tile};
+use crate::base::map::{Grid, Terrain, Tile};
 use crate::base::state::Reads;
 
 /// How far the line of sight is followed from the player: no creature's eyes
@@ -18,7 +18,7 @@ pub const FAR: i32 = 20;
 #[derive(Clone, Copy)]
 pub struct Sight<'a> {
     pub reads: Reads<'a>,
-    pub map: &'a Map,
+    pub map: &'a Terrain,
     pub visible: &'a Grid<bool>,
     /// In line of the player (`Memory::los`).
     pub los: &'a Grid<bool>,
@@ -30,17 +30,22 @@ pub struct Sight<'a> {
 /// Which tiles of `map` are visible from `origin` within `radius`. Anything
 /// but floor is opaque (off-map included); opaque tiles bounding the view
 /// are themselves visible.
-pub fn compute(map: &Map, origin: (i32, i32), radius: i32) -> Grid<bool> {
-    scan(map, None, origin, radius)
+pub fn compute(terrain: &Terrain, origin: (i32, i32), radius: i32) -> Grid<bool> {
+    scan(terrain, None, origin, radius)
 }
 
 /// `compute`, with the tiles of `cover` opaque as well (and seen, as a wall).
-pub fn scan(map: &Map, cover: Option<&Grid<bool>>, origin: (i32, i32), radius: i32) -> Grid<bool> {
-    let mut visible = Grid::new(map.width, map.height, false);
+pub fn scan(
+    terrain: &Terrain,
+    cover: Option<&Grid<bool>>,
+    origin: (i32, i32),
+    radius: i32,
+) -> Grid<bool> {
+    let mut visible = Grid::new(terrain.width, terrain.height, false);
     visible.set(origin.0, origin.1, true);
     for quadrant in Quadrant::ALL {
         let mut scan = Scan {
-            map,
+            map: terrain,
             cover,
             origin,
             radius,
@@ -128,7 +133,7 @@ impl Quadrant {
 }
 
 struct Scan<'a> {
-    map: &'a Map,
+    map: &'a Terrain,
     cover: Option<&'a Grid<bool>>,
     origin: (i32, i32),
     radius: i32,

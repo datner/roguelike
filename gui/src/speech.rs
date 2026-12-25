@@ -42,7 +42,7 @@ pub fn typed_box(ui: &mut Ui, rect: Rect, rows: &[String], bright: usize, typed:
 /// above; never off the map's sides. `map` is the map's panel.
 pub fn said(
     ui: &mut Ui,
-    map: Rect,
+    terrain: Rect,
     layout: &Layout,
     over: (i32, i32),
     rows: &[String],
@@ -51,14 +51,14 @@ pub fn said(
 ) {
     let size = sized(rows);
     let him = layout.tile_rect(over);
-    let above = him.min.y - CELL.y - size.y >= map.min.y;
+    let above = him.min.y - CELL.y - size.y >= terrain.min.y;
     let x = (him.center().x - size.x / 2.0)
-        .min(map.max.x - size.x)
-        .max(map.min.x);
+        .min(terrain.max.x - size.x)
+        .max(terrain.min.x);
     let y = if above {
         him.min.y - CELL.y - size.y
     } else {
-        (him.max.y + CELL.y).min(map.max.y - size.y)
+        (him.max.y + CELL.y).min(terrain.max.y - size.y)
     };
     typed_box(
         ui,

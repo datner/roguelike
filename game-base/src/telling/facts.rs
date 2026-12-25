@@ -442,20 +442,20 @@ pub const GROUND: [(&str, u32); 6] = [
 pub fn ground(state: &GameState) -> Vec<(&'static str, usize)> {
     use crate::base::entity::{Light, Position};
     use crate::map::Tile;
-    let map = &state.ground.map;
+    let terrain = &state.ground.map;
     let seen = |x: i32, y: i32| state.ground.memory.visible.get(x, y) == Some(&true);
-    let is = |x: i32, y: i32, tile: Tile| map.get(x, y) == Some(&tile);
+    let is = |x: i32, y: i32, tile: Tile| terrain.get(x, y) == Some(&tile);
     let mut water = 0;
     let mut chasm = 0;
     let mut grass = 0;
     let mut barricade = 0;
-    for y in 0..map.height {
-        for x in 0..map.width {
+    for y in 0..terrain.height {
+        for x in 0..terrain.width {
             if !seen(x, y) {
                 continue;
             }
 
-            match map.get(x, y) {
+            match terrain.get(x, y) {
                 Some(Tile::DeepWater) => water += 1,
                 Some(Tile::Chasm) => chasm += 1,
                 Some(Tile::Grass) => grass += 1,
@@ -484,7 +484,7 @@ pub fn ground(state: &GameState) -> Vec<(&'static str, usize)> {
         .count();
     let tunnel = state
         .part::<Position>(state.player())
-        .is_some_and(|at| in_tunnel(map, (at.x, at.y)));
+        .is_some_and(|at| in_tunnel(terrain, (at.x, at.y)));
     [
         ("barricade", barricade),
         ("fire", fire),
@@ -500,10 +500,10 @@ pub fn ground(state: &GameState) -> Vec<(&'static str, usize)> {
 
 /// Whether `at` is in a tunnel: it and the open tiles joined to it make a row of four, each
 /// with at most two open tiles beside it (north, south, east, west).
-fn in_tunnel(map: &crate::map::Map, at: (i32, i32)) -> bool {
+fn in_tunnel(terrain: &crate::map::Terrain, at: (i32, i32)) -> bool {
     use crate::map::Tile;
     const ROW: usize = 4;
-    let open = |(x, y): (i32, i32)| Tile::is_open(map.get(x, y));
+    let open = |(x, y): (i32, i32)| Tile::is_open(terrain.get(x, y));
     let beside = |(x, y): (i32, i32)| [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)];
     let narrow = |at| open(at) && beside(at).into_iter().filter(|&b| open(b)).count() <= 2;
     if !narrow(at) {

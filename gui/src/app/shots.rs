@@ -849,8 +849,8 @@ fn corridor_window() -> Harness<'static, App> {
     let setup = setup("shot-sway");
     let mut state = first_floor(&setup);
     let (w, h) = (state.ground.map.width, state.ground.map.height);
-    let map = state.ground.map.clone();
-    let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
+    let terrain = state.ground.map.clone();
+    let open = |x: i32, y: i32| game::Tile::is_open(terrain.get(x, y));
     let (mx, my) = (0..h)
         .flat_map(|y| (0..w).map(move |x| (x, y)))
         .filter(|&(x, y)| open(x, y))
@@ -926,8 +926,8 @@ fn slide_sheet() -> RgbaImage {
     let mut state = first_floor(&setup);
     // The open tile nearest the floor's middle with open ground east of it.
     let (w, h) = (state.ground.map.width, state.ground.map.height);
-    let map = state.ground.map.clone();
-    let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
+    let terrain = state.ground.map.clone();
+    let open = |x: i32, y: i32| game::Tile::is_open(terrain.get(x, y));
     // Six open tiles along `dir`: a goblin there is still walking, not
     // striking, when the hero steps.
     let clear =
@@ -994,8 +994,8 @@ fn strike_sheet(dying: bool) -> RgbaImage {
     let setup = setup(if dying { "shot-dying" } else { "shot-blow" });
     let mut state = first_floor(&setup);
     let (w, h) = (state.ground.map.width, state.ground.map.height);
-    let map = state.ground.map.clone();
-    let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
+    let terrain = state.ground.map.clone();
+    let open = |x: i32, y: i32| game::Tile::is_open(terrain.get(x, y));
     let middle = (0..h)
         .flat_map(|y| (0..w).map(move |x| (x, y)))
         .filter(|&(x, y)| (-2..=3).all(|dx| (-1..=1).all(|dy| open(x + dx, y + dy))))
@@ -1102,8 +1102,8 @@ fn opening_sheet() -> RgbaImage {
         let setup = setup(name);
         let mut state = first_floor(&setup);
         let (w, h) = (state.ground.map.width, state.ground.map.height);
-        let map = state.ground.map.clone();
-        let ground = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
+        let terrain = state.ground.map.clone();
+        let ground = |x: i32, y: i32| game::Tile::is_open(terrain.get(x, y));
         let middle = (0..h)
             .flat_map(|y| (0..w).map(move |x| (x, y)))
             .filter(|&(x, y)| (-2..=3).all(|dx| (-1..=1).all(|dy| ground(x + dx, y + dy))))
@@ -1223,8 +1223,8 @@ fn grow_sheet() -> RgbaImage {
     let setup = setup("shot-grow");
     let mut state = first_floor(&setup);
     let (w, h) = (state.ground.map.width, state.ground.map.height);
-    let map = state.ground.map.clone();
-    let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
+    let terrain = state.ground.map.clone();
+    let open = |x: i32, y: i32| game::Tile::is_open(terrain.get(x, y));
     let middle = (0..h)
         .flat_map(|y| (0..w).map(move |x| (x, y)))
         .filter(|&(x, y)| (-2..=3).all(|dx| (-1..=1).all(|dy| open(x + dx, y + dy))))
@@ -1295,8 +1295,8 @@ fn vanish_sheet() -> RgbaImage {
     let setup = setup("shot-vanish");
     let mut state = first_floor(&setup);
     let (w, h) = (state.ground.map.width, state.ground.map.height);
-    let map = state.ground.map.clone();
-    let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
+    let terrain = state.ground.map.clone();
+    let open = |x: i32, y: i32| game::Tile::is_open(terrain.get(x, y));
     let middle = (0..h)
         .flat_map(|y| (0..w).map(move |x| (x, y)))
         .filter(|&(x, y)| (-2..=2).all(|dx| (-1..=1).all(|dy| open(x + dx, y + dy))))
@@ -1501,8 +1501,8 @@ fn embers_sheet() -> RgbaImage {
     let setup = setup("shot-embers");
     let mut state = first_floor(&setup);
     let (w, h) = (state.ground.map.width, state.ground.map.height);
-    let map = state.ground.map.clone();
-    let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
+    let terrain = state.ground.map.clone();
+    let open = |x: i32, y: i32| game::Tile::is_open(terrain.get(x, y));
     let middle = (0..h)
         .flat_map(|y| (0..w).map(move |x| (x, y)))
         .filter(|&(x, y)| (-4..=5).all(|dx| (-4..=3).all(|dy| open(x + dx, y + dy))))
@@ -1553,8 +1553,8 @@ fn dust_sheet() -> RgbaImage {
     let setup = setup("shot-dust");
     let mut state = first_floor(&setup);
     let (w, h) = (state.ground.map.width, state.ground.map.height);
-    let map = state.ground.map.clone();
-    let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
+    let terrain = state.ground.map.clone();
+    let open = |x: i32, y: i32| game::Tile::is_open(terrain.get(x, y));
     let middle = (0..h)
         .flat_map(|y| (0..w).map(move |x| (x, y)))
         .filter(|&(x, y)| (-4..=5).all(|dx| (-3..=3).all(|dy| open(x + dx, y + dy))))
@@ -1600,8 +1600,8 @@ fn ground_sheet() -> RgbaImage {
     let setup = setup("shot-ground");
     let mut state = first_floor(&setup);
     let (w, h) = (state.ground.map.width, state.ground.map.height);
-    let map = state.ground.map.clone();
-    let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
+    let terrain = state.ground.map.clone();
+    let open = |x: i32, y: i32| game::Tile::is_open(terrain.get(x, y));
     let middle = (0..h)
         .flat_map(|y| (0..w).map(move |x| (x, y)))
         .filter(|&(x, y)| (-4..=5).all(|dx| (-3..=1).all(|dy| open(x + dx, y + dy))))
@@ -1679,9 +1679,9 @@ fn sconce_sheet() -> RgbaImage {
     }
     game::take_turn(&mut state, game::PlayerAction::Descend);
     let (w, h) = (state.ground.map.width, state.ground.map.height);
-    let map = state.ground.map.clone();
-    let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
-    let wall = |x: i32, y: i32| map.get(x, y) == Some(&game::Tile::Wall);
+    let terrain = state.ground.map.clone();
+    let open = |x: i32, y: i32| game::Tile::is_open(terrain.get(x, y));
+    let wall = |x: i32, y: i32| terrain.get(x, y) == Some(&game::Tile::Wall);
     let sconce = (0..h)
         .flat_map(|y| (0..w).map(move |x| (x, y)))
         .filter(|&(x, y)| {
@@ -1727,8 +1727,8 @@ fn slits_sheet() -> RgbaImage {
     let setup = setup("shot-slits");
     let mut state = first_floor(&setup);
     let (w, h) = (state.ground.map.width, state.ground.map.height);
-    let map = state.ground.map.clone();
-    let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
+    let terrain = state.ground.map.clone();
+    let open = |x: i32, y: i32| game::Tile::is_open(terrain.get(x, y));
     let middle = (0..h)
         .flat_map(|y| (0..w).map(move |x| (x, y)))
         .filter(|&(x, y)| (-3..=5).all(|dx| (-2..=2).all(|dy| open(x + dx, y + dy))))
@@ -1772,8 +1772,8 @@ fn boulders_sheet() -> RgbaImage {
     let setup = setup("shot-boulders");
     let mut state = first_floor(&setup);
     let (w, h) = (state.ground.map.width, state.ground.map.height);
-    let map = state.ground.map.clone();
-    let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
+    let terrain = state.ground.map.clone();
+    let open = |x: i32, y: i32| game::Tile::is_open(terrain.get(x, y));
     let middle = (0..h)
         .flat_map(|y| (0..w).map(move |x| (x, y)))
         .filter(|&(x, y)| (-3..=3).all(|dx| (-2..=2).all(|dy| open(x + dx, y + dy))))

@@ -1,40 +1,40 @@
 use crate::base::curve::Amount;
 use crate::base::zone::*;
-use crate::map::{Grid, Map, Tile, floor_candidates};
+use crate::map::{Grid, Terrain, Tile, floor_candidates};
 use crate::rng::stream;
 use rand_pcg::Pcg64;
 
-fn corridor() -> Map {
-    let mut map = Grid::new(12, 3, Tile::Wall);
+fn corridor() -> Terrain {
+    let mut terrain = Grid::new(12, 3, Tile::Wall);
     for x in 1..11 {
-        map.set(x, 1, Tile::Floor);
+        terrain.set(x, 1, Tile::Floor);
     }
-    map
+    terrain
 }
 
 #[test]
 fn stairs_up_stand_beside_the_stairs_down() {
-    let mut map = corridor();
-    map.set(10, 1, Tile::StairsDown);
+    let mut terrain = corridor();
+    terrain.set(10, 1, Tile::StairsDown);
     assert_eq!(
-        place_stairs_up(&mut map, (1, 1), Some((10, 1)), &[]),
+        place_stairs_up(&mut terrain, (1, 1), Some((10, 1)), &[]),
         (8, 1)
     );
-    assert_eq!(map.get(8, 1), Some(&Tile::StairsUp));
+    assert_eq!(terrain.get(8, 1), Some(&Tile::StairsUp));
 }
 
 #[test]
 fn stairs_up_on_the_bottom_are_farthest() {
-    let mut map = corridor();
-    assert_eq!(place_stairs_up(&mut map, (1, 1), None, &[]), (10, 1));
+    let mut terrain = corridor();
+    assert_eq!(place_stairs_up(&mut terrain, (1, 1), None, &[]), (10, 1));
 }
 
 #[test]
 fn stairs_up_keep_off_a_vault() {
-    let mut map = corridor();
-    map.set(10, 1, Tile::StairsDown);
+    let mut terrain = corridor();
+    terrain.set(10, 1, Tile::StairsDown);
     assert_eq!(
-        place_stairs_up(&mut map, (1, 1), Some((10, 1)), &[(8, 1)]),
+        place_stairs_up(&mut terrain, (1, 1), Some((10, 1)), &[(8, 1)]),
         (7, 1)
     );
 }
@@ -49,12 +49,12 @@ fn stairs_up_fall_back_to_the_arrival() {
 
 #[test]
 fn the_stairs_down_are_the_farthest_floor_from_the_start() {
-    let mut map = Grid::new(7, 3, Tile::Wall);
+    let mut terrain = Grid::new(7, 3, Tile::Wall);
     for x in 1..6 {
-        map.set(x, 1, Tile::Floor);
+        terrain.set(x, 1, Tile::Floor);
     }
-    assert_eq!(place_stairs_down(&mut map, (2, 1)), Some((5, 1)));
-    assert_eq!(map.get(5, 1), Some(&Tile::StairsDown));
+    assert_eq!(place_stairs_down(&mut terrain, (2, 1)), Some((5, 1)));
+    assert_eq!(terrain.get(5, 1), Some(&Tile::StairsDown));
 
     let mut lone = Grid::new(3, 3, Tile::Wall);
     lone.set(1, 1, Tile::Floor);
@@ -74,15 +74,15 @@ fn warren_cave(warren: u32) -> CaveParams {
 fn a_warren_is_one_region() {
     for warren in 1..=6 {
         for seed in 0..20 {
-            let (map, _) = generate_cave(seed, &warren_cave(warren), 1);
-            let arrival = start_position(&map).unwrap();
-            let mut with_stairs = map.clone();
+            let (terrain, _) = generate_cave(seed, &warren_cave(warren), 1);
+            let arrival = start_position(&terrain).unwrap();
+            let mut with_stairs = terrain.clone();
             let stairs = place_stairs_down(&mut with_stairs, arrival);
-            let mut seen = Grid::new(map.width, map.height, false);
-            let reached = region(&map, arrival, &mut seen);
+            let mut seen = Grid::new(terrain.width, terrain.height, false);
+            let reached = region(&terrain, arrival, &mut seen);
             assert_eq!(
                 reached.len(),
-                floor_candidates(&map, &[]).len(),
+                floor_candidates(&terrain, &[]).len(),
                 "warren {warren} seed {seed}"
             );
             assert!(stairs.is_none_or(|at| reached.contains(&at)));
@@ -118,12 +118,12 @@ fn mirrored(mirror: u32) -> CaveParams {
 #[test]
 fn at_mirror_100_a_cave_is_its_own_mirror_image() {
     for seed in 0..20 {
-        let (map, _) = generate_cave(seed, &mirrored(100), 1);
-        for y in 0..map.height {
-            for x in 0..map.width {
+        let (terrain, _) = generate_cave(seed, &mirrored(100), 1);
+        for y in 0..terrain.height {
+            for x in 0..terrain.width {
                 assert_eq!(
-                    map.get(x, y),
-                    map.get(map.width - 1 - x, y),
+                    terrain.get(x, y),
+                    terrain.get(terrain.width - 1 - x, y),
                     "seed {seed} at ({x}, {y})"
                 );
             }
@@ -154,10 +154,10 @@ fn at_mirror_0_a_cave_is_the_cave_it_was() {
 
 #[test]
 fn a_partial_mirror_is_between_none_and_whole() {
-    let matching = |map: &Map| {
-        (0..map.height)
-            .flat_map(|y| (0..map.width).map(move |x| (x, y)))
-            .filter(|&(x, y)| map.get(x, y) == map.get(map.width - 1 - x, y))
+    let matching = |terrain: &Terrain| {
+        (0..terrain.height)
+            .flat_map(|y| (0..terrain.width).map(move |x| (x, y)))
+            .filter(|&(x, y)| terrain.get(x, y) == terrain.get(terrain.width - 1 - x, y))
             .count()
     };
     let (none, half) = (0..10).fold((0, 0), |(none, half), seed| {
@@ -170,43 +170,45 @@ fn a_partial_mirror_is_between_none_and_whole() {
 }
 
 /// A warren floor with at least one tunnel mouth.
-fn a_warren_floor() -> Map {
+fn a_warren_floor() -> Terrain {
     (0..40)
         .map(|seed| generate_cave(seed, &warren_cave(6), 1).0)
-        .find(|map| (0..map.height).any(|y| (0..map.width).any(|x| is_mouth(map, x, y))))
+        .find(|terrain| {
+            (0..terrain.height).any(|y| (0..terrain.width).any(|x| is_mouth(terrain, x, y)))
+        })
         .expect("some warren has a tunnel mouth")
 }
 
 #[test]
 fn a_barricade_lies_across_a_tunnel_and_can_be_walked() {
-    let mut map = a_warren_floor();
-    let arrival = start_position(&map).unwrap();
-    let floor = floor_candidates(&map, &[]).len();
+    let mut terrain = a_warren_floor();
+    let arrival = start_position(&terrain).unwrap();
+    let floor = floor_candidates(&terrain, &[]).len();
     let mut rng = Pcg64::new(1, stream::MAP);
-    crate::dive::barricade(&mut map, &mut rng, 1, arrival);
-    let rubble: Vec<_> = (0..map.height)
-        .flat_map(|y| (0..map.width).map(move |x| (x, y)))
-        .filter(|&(x, y)| map.get(x, y) == Some(&Tile::Rubble))
+    crate::dive::barricade(&mut terrain, &mut rng, 1, arrival);
+    let rubble: Vec<_> = (0..terrain.height)
+        .flat_map(|y| (0..terrain.width).map(move |x| (x, y)))
+        .filter(|&(x, y)| terrain.get(x, y) == Some(&Tile::Rubble))
         .collect();
     assert_eq!(rubble.len(), 1);
     let (x, y) = rubble[0];
-    let walled = |dx: i32, dy: i32| map.get(x + dx, y + dy) == Some(&Tile::Wall);
+    let walled = |dx: i32, dy: i32| terrain.get(x + dx, y + dy) == Some(&Tile::Wall);
     assert!((walled(0, -1) && walled(0, 1)) || (walled(-1, 0) && walled(1, 0)));
     // Rubble is walked through, so the floor is still one region.
-    let mut seen = Grid::new(map.width, map.height, false);
-    assert_eq!(region(&map, arrival, &mut seen).len(), floor - 1);
-    assert!(Tile::is_open(map.get(x, y)));
+    let mut seen = Grid::new(terrain.width, terrain.height, false);
+    assert_eq!(region(&terrain, arrival, &mut seen).len(), floor - 1);
+    assert!(Tile::is_open(terrain.get(x, y)));
 }
 
 #[test]
 fn a_mouth_is_inside_a_chamber_beside_a_tunnel() {
-    let map = a_warren_floor();
-    let spots = crate::base::dungeon::Spot::Mouth.candidates(&map);
+    let terrain = a_warren_floor();
+    let spots = crate::base::dungeon::Spot::Mouth.candidates(&terrain);
     assert!(!spots.is_empty());
     for (x, y) in spots {
-        assert_eq!(map.get(x, y), Some(&Tile::Floor));
-        assert!(open_around(&map, x, y) >= 6);
-        assert!((-2..=2).any(|dy| (-2..=2).any(|dx| is_mouth(&map, x + dx, y + dy))));
+        assert_eq!(terrain.get(x, y), Some(&Tile::Floor));
+        assert!(open_around(&terrain, x, y) >= 6);
+        assert!((-2..=2).any(|dy| (-2..=2).any(|dx| is_mouth(&terrain, x + dx, y + dy))));
     }
 }
 
@@ -233,15 +235,15 @@ fn generator_size_cave_follows_its_params() {
         height: 40,
         ..test_cave()
     };
-    let map = generate_cave(7, &params, 1).0;
-    assert_eq!((map.width, map.height), (90, 40));
+    let terrain = generate_cave(7, &params, 1).0;
+    assert_eq!((terrain.width, terrain.height), (90, 40));
     for x in 0..90 {
-        assert_eq!(map.get(x, 0), Some(&Tile::Wall));
-        assert_eq!(map.get(x, 39), Some(&Tile::Wall));
+        assert_eq!(terrain.get(x, 0), Some(&Tile::Wall));
+        assert_eq!(terrain.get(x, 39), Some(&Tile::Wall));
     }
     for y in 0..40 {
-        assert_eq!(map.get(0, y), Some(&Tile::Wall));
-        assert_eq!(map.get(89, y), Some(&Tile::Wall));
+        assert_eq!(terrain.get(0, y), Some(&Tile::Wall));
+        assert_eq!(terrain.get(89, y), Some(&Tile::Wall));
     }
 }
 
@@ -263,7 +265,7 @@ fn generator_size_too_small_is_refused() {
     assert!(params.check().is_err());
 }
 
-fn cave(world_seed: u64, zone: ZoneCoord) -> Map {
+fn cave(world_seed: u64, zone: ZoneCoord) -> Terrain {
     generate_cave(zone_seed(world_seed, zone), &test_cave(), 1).0
 }
 
@@ -297,21 +299,21 @@ fn other_zone_coordinates_give_other_caves() {
 fn caves_are_walled_connected_and_big_enough() {
     let params = test_cave();
     for world_seed in 0..8 {
-        let map = cave(world_seed, ZoneCoord::START);
-        assert_eq!((map.width, map.height), (ZONE_WIDTH, ZONE_HEIGHT));
-        for x in 0..map.width {
-            assert_eq!(map.get(x, 0), Some(&Tile::Wall));
-            assert_eq!(map.get(x, map.height - 1), Some(&Tile::Wall));
+        let terrain = cave(world_seed, ZoneCoord::START);
+        assert_eq!((terrain.width, terrain.height), (ZONE_WIDTH, ZONE_HEIGHT));
+        for x in 0..terrain.width {
+            assert_eq!(terrain.get(x, 0), Some(&Tile::Wall));
+            assert_eq!(terrain.get(x, terrain.height - 1), Some(&Tile::Wall));
         }
-        for y in 0..map.height {
-            assert_eq!(map.get(0, y), Some(&Tile::Wall));
-            assert_eq!(map.get(map.width - 1, y), Some(&Tile::Wall));
+        for y in 0..terrain.height {
+            assert_eq!(terrain.get(0, y), Some(&Tile::Wall));
+            assert_eq!(terrain.get(terrain.width - 1, y), Some(&Tile::Wall));
         }
 
-        let floor = floor_candidates(&map, &[]);
-        let start = start_position(&map).unwrap();
-        let mut seen = Grid::new(map.width, map.height, false);
-        let reachable = region(&map, start, &mut seen);
+        let floor = floor_candidates(&terrain, &[]);
+        let start = start_position(&terrain).unwrap();
+        let mut seen = Grid::new(terrain.width, terrain.height, false);
+        let reachable = region(&terrain, start, &mut seen);
         assert_eq!(reachable.len(), floor.len(), "seed {world_seed}");
         assert!(
             floor.len() as f64 >= params.min_floor_fraction * f64::from(ZONE_WIDTH * ZONE_HEIGHT),
@@ -327,11 +329,11 @@ fn an_unreachable_minimum_still_yields_a_connected_cave() {
         min_floor_fraction: 1.0,
         ..test_cave()
     };
-    let (map, _) = generate_cave(7, &params, 1);
-    let floor = floor_candidates(&map, &[]);
-    let mut seen = Grid::new(map.width, map.height, false);
+    let (terrain, _) = generate_cave(7, &params, 1);
+    let floor = floor_candidates(&terrain, &[]);
+    let mut seen = Grid::new(terrain.width, terrain.height, false);
     assert!(!floor.is_empty());
-    assert_eq!(region(&map, floor[0], &mut seen).len(), floor.len());
+    assert_eq!(region(&terrain, floor[0], &mut seen).len(), floor.len());
 }
 
 #[test]
@@ -340,20 +342,20 @@ fn a_zone_that_fills_solid_still_has_a_floor_tile() {
         wall_chance: Amount::Flat(100),
         ..test_cave()
     };
-    let (map, _) = generate_cave(7, &params, 1);
+    let (terrain, _) = generate_cave(7, &params, 1);
     assert_eq!(
-        floor_candidates(&map, &[]),
+        floor_candidates(&terrain, &[]),
         [(ZONE_WIDTH / 2, ZONE_HEIGHT / 2)]
     );
 }
 
 #[test]
 fn start_ties_break_to_the_first_in_row_major_order() {
-    let mut map = Grid::new(5, 5, Tile::Wall);
+    let mut terrain = Grid::new(5, 5, Tile::Wall);
     for (x, y) in [(2, 1), (1, 2), (3, 2), (2, 3)] {
-        map.set(x, y, Tile::Floor);
+        terrain.set(x, y, Tile::Floor);
     }
-    assert_eq!(start_position(&map), Some((2, 1)));
+    assert_eq!(start_position(&terrain), Some((2, 1)));
 }
 
 #[test]

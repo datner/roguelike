@@ -90,7 +90,7 @@ impl Tile {
     }
 }
 
-pub type Map = Grid<Tile>;
+pub type Terrain = Grid<Tile>;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Grid<T> {
@@ -158,7 +158,7 @@ pub fn rect(from: (i32, i32), to: (i32, i32)) -> impl Iterator<Item = (i32, i32)
 }
 
 /// Floor tiles not listed in `occupied`, in row-major order.
-pub fn floor_candidates(grid: &Map, occupied: &[(i32, i32)]) -> Vec<(i32, i32)> {
+pub fn floor_candidates(grid: &Terrain, occupied: &[(i32, i32)]) -> Vec<(i32, i32)> {
     let corners = ((0, 0), (grid.width - 1, grid.height - 1));
     rect(corners.0, corners.1)
         .filter(|&(x, y)| grid.get(x, y) == Some(&Tile::Floor) && !occupied.contains(&(x, y)))
@@ -169,7 +169,7 @@ pub fn floor_candidates(grid: &Map, occupied: &[(i32, i32)]) -> Vec<(i32, i32)> 
 /// (Chebyshev, as things move) from `away_from`, using one draw from `rng`;
 /// `None` if there is no such tile.
 pub fn choose_spawn_position(
-    grid: &Map,
+    grid: &Terrain,
     occupied: &[(i32, i32)],
     away_from: (i32, i32),
     min_distance: i32,

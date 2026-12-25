@@ -131,7 +131,7 @@ changes, `README` Controls if user-visible, `scripts/map.sh`), then `scripts/che
 - Status line / side panel shows mana. ADR 0014 gets a paragraph.
 
 ### 3. Areas and shapes — done
-- New module `area.rs`: `area(shape, caster, aim, &Map) -> Vec<(i32, i32)>`, pure and ordered row-major.
+- New module `area.rs`: `area(shape, caster, aim, &Terrain) -> Vec<(i32, i32)>`, pure and ordered row-major.
   Shapes: single, burst (radius around a point, line-of-sight from the centre), cone (angle + range, shadowcast
   from the caster), beam (line that passes through creatures). Walls block.
 - Target modes: `Point { range }`, `Direction`, `Self`. Extend `PlayerAction::Cast` / aim for direction aiming.

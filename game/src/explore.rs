@@ -6,7 +6,7 @@ use hecs::Entity;
 use crate::entity::{BlocksMovement, Dead, Dozing, Found, Item, Left, Noted, Position};
 use crate::grammar::Subject;
 use crate::input::{Dir, PlayerAction};
-use crate::map::{Grid, Map, Tile};
+use crate::map::{Grid, Terrain, Tile};
 use crate::side;
 use crate::state::GameState;
 use crate::time::take_turn;
@@ -396,20 +396,20 @@ fn cluster(
 /// visit would show of the edge of the unknown is judged on it. Taken as
 /// open, the rock behind every corner would count as ground to see, and a
 /// nook would weigh as much as an opening.
-fn known_map(state: &GameState) -> Map {
-    let mut map = state.ground.map.clone();
-    for y in 0..map.height {
-        for x in 0..map.width {
+fn known_map(state: &GameState) -> Terrain {
+    let mut terrain = state.ground.map.clone();
+    for y in 0..terrain.height {
+        for x in 0..terrain.width {
             if !flag(&state.ground.memory.seen, x, y) {
-                map.set(x, y, Tile::Wall);
+                terrain.set(x, y, Tile::Wall);
             }
         }
     }
-    map
+    terrain
 }
 
 /// How many unseen tiles standing on `at` would likely show.
-fn value(state: &GameState, guess: &Map, at: (i32, i32)) -> i32 {
+fn value(state: &GameState, guess: &Terrain, at: (i32, i32)) -> i32 {
     let radius = crate::fov::sight_radius(state);
     let sees = crate::fov::compute(guess, at, radius);
     let count = crate::map::rect(

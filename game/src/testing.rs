@@ -28,16 +28,16 @@ pub fn lay_figure(state: &mut GameState, floor: u32, kind: usize) -> Option<(i32
         let arrival = state
             .part::<crate::entity::Position>(player)
             .map(|at| (at.x, at.y))?;
-        let mut map = state.ground.map.clone();
+        let mut terrain = state.ground.map.clone();
         let mut stream = state.rngs.map.clone();
-        let laid = crate::figure::lay(&mut map, &mut stream, kind, &[arrival]);
-        let (w, h) = (map.width, map.height);
+        let laid = crate::figure::lay(&mut terrain, &mut stream, kind, &[arrival]);
+        let (w, h) = (terrain.width, terrain.height);
         let central = !laid.is_empty()
             && laid
                 .iter()
                 .all(|&(x, y)| (30..w - 30).contains(&x) && (17..h - 17).contains(&y));
         if central {
-            state.ground.map = map;
+            state.ground.map = terrain;
             state.rngs.map = stream;
             tiles = laid;
             break;
@@ -598,20 +598,20 @@ pub fn lay_barricade(state: &mut GameState, floor: u32) -> Option<(i32, i32)> {
         height: state.ground.map.height,
     };
     for seed in 0..60 {
-        let (mut map, stream) = crate::generate_cave(seed, &params, floor);
-        let mouths: Vec<(i32, i32)> = (0..map.height)
-            .flat_map(|y| (0..map.width).map(move |x| (x, y)))
-            .filter(|&(x, y)| crate::zone::is_mouth(&map, x, y))
+        let (mut terrain, stream) = crate::generate_cave(seed, &params, floor);
+        let mouths: Vec<(i32, i32)> = (0..terrain.height)
+            .flat_map(|y| (0..terrain.width).map(move |x| (x, y)))
+            .filter(|&(x, y)| crate::zone::is_mouth(&terrain, x, y))
             .collect();
         let Some(&at) = mouths.get(mouths.len() / 2) else {
             continue;
         };
-        map.set(at.0, at.1, crate::map::Tile::Rubble);
+        terrain.set(at.0, at.1, crate::map::Tile::Rubble);
         let stand = (-2..=2)
             .flat_map(|dy| (-2..=2).map(move |dx| (at.0 + dx, at.1 + dy)))
-            .filter(|&(x, y)| map.get(x, y) == Some(&crate::map::Tile::Floor))
+            .filter(|&(x, y)| terrain.get(x, y) == Some(&crate::map::Tile::Floor))
             .min_by_key(|&(x, y)| ((x - at.0).pow(2) + (y - at.1).pow(2) - 4).abs())?;
-        state.ground.map = map;
+        state.ground.map = terrain;
         state.rngs.map = stream;
         clear_creatures(state);
         for y in at.1 - 16..=at.1 + 16 {

@@ -9,7 +9,7 @@ use rand_pcg::Pcg64;
 use super::CellSet;
 use super::building::{Building, Door};
 use super::layout::{ShellTile, Stage, Standing};
-use crate::map::{Map, Tile};
+use crate::map::{Terrain, Tile};
 
 /// A site cell.
 pub type Cell = (i32, i32);
@@ -224,7 +224,7 @@ impl Footprint {
 /// The land a shell is raised on: the site as it stands, and the cells this building may take.
 #[derive(Debug, Clone, Copy)]
 pub struct Ground<'a> {
-    pub map: &'a Map,
+    pub map: &'a Terrain,
     pub plot: &'a CellSet,
     pub road: &'a CellSet,
 }

@@ -8,7 +8,7 @@ use hecs::Entity;
 use crate::entity::{Appearance, Eyes, Item, Light, Position, SpawnSeq};
 use crate::entity::{Lasts, Obscures};
 use crate::equipment;
-use crate::map::{Grid, Map, Tile};
+use crate::map::{Grid, Terrain, Tile};
 use crate::state::{GameState, Reads};
 use game_core::base::fov::scan;
 
@@ -191,8 +191,8 @@ pub fn hidden_in_grass(state: &GameState, at: Position) -> bool {
 }
 
 /// Whether `at` is grass and `from` (if any) more than a tile away.
-pub fn in_grass_beyond(map: &Map, at: Position, from: Option<Position>) -> bool {
-    map.get(at.x, at.y) == Some(&Tile::Grass)
+pub fn in_grass_beyond(terrain: &Terrain, at: Position, from: Option<Position>) -> bool {
+    terrain.get(at.x, at.y) == Some(&Tile::Grass)
         && from.is_some_and(|from| (from.x - at.x).abs().max((from.y - at.y).abs()) > 1)
 }
 

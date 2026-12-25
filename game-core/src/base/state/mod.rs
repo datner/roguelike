@@ -14,7 +14,7 @@ use crate::base::time::{Tick, Timers};
 use crate::base::view;
 use crate::event::EventRegistry;
 use crate::holding;
-use crate::map::{Grid, Map};
+use crate::map::{Grid, Terrain};
 use crate::rng::Rngs;
 
 mod here;
@@ -70,13 +70,13 @@ pub struct Memory {
 
 impl Memory {
     /// A player who has seen nothing of `map`.
-    pub fn unseen(map: &Map) -> Self {
+    pub fn unseen(terrain: &Terrain) -> Self {
         Self {
-            visible: Grid::new(map.width, map.height, false),
-            los: Grid::new(map.width, map.height, false),
-            lit: Grid::new(map.width, map.height, false),
-            seen: Grid::new(map.width, map.height, false),
-            remembered_items: Grid::new(map.width, map.height, None),
+            visible: Grid::new(terrain.width, terrain.height, false),
+            los: Grid::new(terrain.width, terrain.height, false),
+            lit: Grid::new(terrain.width, terrain.height, false),
+            seen: Grid::new(terrain.width, terrain.height, false),
+            remembered_items: Grid::new(terrain.width, terrain.height, None),
         }
     }
 }
@@ -375,7 +375,7 @@ impl GameState {
     )]
     pub fn empty(
         seed: u64,
-        map: Map,
+        terrain: Terrain,
         rngs: Rngs,
         blueprints: Blueprints,
         place: crate::base::dive::Place,
@@ -386,7 +386,7 @@ impl GameState {
         Self {
             world: World::new(),
             stands: Stands::default(),
-            ground: crate::base::ground::Ground::new(map),
+            ground: crate::base::ground::Ground::new(terrain),
             log: MessageLog::default(),
             rngs,
             commands: VecDeque::new(),

@@ -648,7 +648,7 @@ fn weighted(rng: &mut Pcg64, gaps: &[Gap]) -> usize {
 }
 
 /// The floor tiles around `spot`, in a fixed order; the spot itself if none.
-fn around(map: &crate::map::Map, spot: (i32, i32)) -> Vec<(i32, i32)> {
+fn around(terrain: &crate::map::Terrain, spot: (i32, i32)) -> Vec<(i32, i32)> {
     let tiles: Vec<(i32, i32)> = [
         (-1, 0),
         (1, 0),
@@ -661,7 +661,7 @@ fn around(map: &crate::map::Map, spot: (i32, i32)) -> Vec<(i32, i32)> {
     ]
     .iter()
     .map(|(dx, dy)| (spot.0 + dx, spot.1 + dy))
-    .filter(|&(x, y)| map.get(x, y) == Some(&crate::map::Tile::Floor))
+    .filter(|&(x, y)| terrain.get(x, y) == Some(&crate::map::Tile::Floor))
     .collect();
     if tiles.is_empty() { vec![spot] } else { tiles }
 }

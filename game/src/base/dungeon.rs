@@ -1038,7 +1038,7 @@ pub(crate) mod tests {
 #[cfg(test)]
 pub(crate) mod room_tests {
     use super::*;
-    use crate::map::{Grid, Map, Tile};
+    use crate::map::{Grid, Terrain, Tile};
     use crate::zone::{ZONE_HEIGHT, ZONE_WIDTH, region};
 
     pub(crate) fn test_rooms() -> RoomsParams {
@@ -1066,7 +1066,7 @@ pub(crate) mod room_tests {
     #[test]
     fn doors_hang_only_in_doorways_and_only_when_asked() {
         let plain = generate_rooms(7, &test_rooms());
-        let doors = |map: &Map| {
+        let doors = |map: &Terrain| {
             (0..map.height)
                 .flat_map(|y| (0..map.width).map(move |x| (x, y)))
                 .filter(|&(x, y)| map.get(x, y) == Some(&Tile::Door))

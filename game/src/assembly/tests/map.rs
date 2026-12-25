@@ -4,7 +4,7 @@ use crate::rng::Rngs;
 /// A hand-built 40×20 room: walled border and a short interior wall at
 /// x = 8, y = 3..6. Tests that aren't about generation use this, so
 /// generator tuning can't break them.
-pub(crate) fn room() -> Map {
+pub(crate) fn room() -> Terrain {
     let (width, height) = (40, 20);
     let mut grid = Grid::new(width, height, Tile::Floor);
     for x in 0..width {

@@ -14,7 +14,7 @@ use rand_pcg::Pcg64;
 
 pub use crate::base::curve::Amount;
 
-use crate::map::{Map, Tile};
+use crate::map::{Terrain, Tile};
 use crate::zone::{CaveParams, generate_cave};
 
 /// A value by depth: one for every floor (a bare value), or a list `[(floor, value), ...]`, each
@@ -302,15 +302,15 @@ impl Generator {
     /// A floor from `zone_seed`, the map stream it leaves, and where to
     /// arrive if the layout has a better place than the floor nearest the
     /// middle. `floor` reads the cave's openness there.
-    pub fn generate(&self, zone_seed: u64, floor: u32) -> (Map, Pcg64, Option<(i32, i32)>) {
+    pub fn generate(&self, zone_seed: u64, floor: u32) -> (Terrain, Pcg64, Option<(i32, i32)>) {
         match self {
             Generator::Cave(params) => {
-                let (map, stream) = generate_cave(zone_seed, params, floor);
-                (map, stream, None)
+                let (terrain, stream) = generate_cave(zone_seed, params, floor);
+                (terrain, stream, None)
             }
             Generator::Rooms(params) => {
-                let (map, stream, arrival) = generate_rooms(zone_seed, params);
-                (map, stream, Some(arrival))
+                let (terrain, stream, arrival) = generate_rooms(zone_seed, params);
+                (terrain, stream, Some(arrival))
             }
         }
     }
@@ -386,11 +386,11 @@ impl Spot {
     /// Tiles of `map` the anchor may be drawn from, row-major; a pure
     /// function of what `dive::build` laid. Empty when the floor has none:
     /// the caller falls back to `Open`.
-    pub fn candidates(self, map: &Map) -> Vec<(i32, i32)> {
+    pub fn candidates(self, terrain: &Terrain) -> Vec<(i32, i32)> {
         let mut found = Vec::new();
-        for y in 0..map.height {
-            for x in 0..map.width {
-                if self.allows(map, x, y) {
+        for y in 0..terrain.height {
+            for x in 0..terrain.width {
+                if self.allows(terrain, x, y) {
                     found.push((x, y));
                 }
             }
@@ -398,9 +398,9 @@ impl Spot {
         found
     }
 
-    fn allows(self, map: &Map, x: i32, y: i32) -> bool {
+    fn allows(self, terrain: &Terrain, x: i32, y: i32) -> bool {
         use crate::input::Dir;
-        let here = map.get(x, y);
+        let here = terrain.get(x, y);
         let around = || {
             Dir::ALL.into_iter().map(move |dir| {
                 let (dx, dy) = dir.delta();
@@ -413,24 +413,24 @@ impl Spot {
                 here == Some(&Tile::Wall)
                     && [(0, -1), (1, 0), (0, 1), (-1, 0)]
                         .into_iter()
-                        .any(|(dx, dy)| Tile::is_open(map.get(x + dx, y + dy)))
+                        .any(|(dx, dy)| Tile::is_open(terrain.get(x + dx, y + dy)))
             }
             _ if here != Some(&Tile::Floor) => false,
             // The map alone cannot tell a hall from a cave: `GameState.halls` does.
             Spot::Hall => false,
             Spot::Open => true,
             Spot::Door => around()
-                .any(|(nx, ny)| matches!(map.get(nx, ny), Some(Tile::Door | Tile::DoorOpen))),
-            Spot::Edge => around().any(|(nx, ny)| Tile::is_drop(map.get(nx, ny))),
-            Spot::Clear => around().all(|(nx, ny)| map.get(nx, ny) == Some(&Tile::Floor)),
+                .any(|(nx, ny)| matches!(terrain.get(nx, ny), Some(Tile::Door | Tile::DoorOpen))),
+            Spot::Edge => around().any(|(nx, ny)| Tile::is_drop(terrain.get(nx, ny))),
+            Spot::Clear => around().all(|(nx, ny)| terrain.get(nx, ny) == Some(&Tile::Floor)),
             Spot::Mouth => {
-                crate::zone::open_around(map, x, y) >= 6
+                crate::zone::open_around(terrain, x, y) >= 6
                     && (-2..=2)
-                        .any(|dy| (-2..=2).any(|dx| crate::zone::is_mouth(map, x + dx, y + dy)))
+                        .any(|dy| (-2..=2).any(|dx| crate::zone::is_mouth(terrain, x + dx, y + dy)))
             }
             Spot::Den => {
                 let open: Vec<_> = around()
-                    .filter(|&(nx, ny)| Tile::is_open(map.get(nx, ny)))
+                    .filter(|&(nx, ny)| Tile::is_open(terrain.get(nx, ny)))
                     .collect();
                 match open[..] {
                     [_] => true,
@@ -495,7 +495,7 @@ impl Encounter {
 /// fall in `Dir::ALL` order of discovery and no RNG is drawn. `anchor`
 /// itself leads when it is free. Tiles `free` refuses are skipped.
 pub fn gather(
-    map: &Map,
+    terrain: &Terrain,
     anchor: (i32, i32),
     free: impl Fn((i32, i32)) -> bool,
     wanted: usize,
@@ -509,7 +509,7 @@ pub fn gather(
         if found.len() >= wanted {
             break;
         }
-        if matches!(map.get(at.0, at.1), Some(Tile::Floor | Tile::Grass)) && free(at) {
+        if matches!(terrain.get(at.0, at.1), Some(Tile::Floor | Tile::Grass)) && free(at) {
             found.push(at);
         }
         if steps >= radius {
@@ -518,7 +518,7 @@ pub fn gather(
         for dir in Dir::ALL {
             let (dx, dy) = dir.delta();
             let next = (at.0 + dx, at.1 + dy);
-            if Tile::is_open(map.get(next.0, next.1)) && !seen.contains(&next) {
+            if Tile::is_open(terrain.get(next.0, next.1)) && !seen.contains(&next) {
                 seen.push(next);
                 queue.push_back((next, steps + 1));
             }
@@ -783,9 +783,9 @@ pub struct RoomsParams {
 /// attempt, and returns that stream to become `Rngs::map`, and the centre
 /// of the room nearest the middle: arriving in a room, not a corridor.
 /// Always at least one room.
-pub fn generate_rooms(zone_seed: u64, params: &RoomsParams) -> (Map, Pcg64, (i32, i32)) {
+pub fn generate_rooms(zone_seed: u64, params: &RoomsParams) -> (Terrain, Pcg64, (i32, i32)) {
     let mut rng = Pcg64::new(u128::from(mix(zone_seed, 0)), stream::MAP);
-    let mut map = Grid::new(params.width, params.height, Tile::Wall);
+    let mut terrain = Grid::new(params.width, params.height, Tile::Wall);
     let mut rooms: Vec<Room> = Vec::new();
     for _ in 0..params.attempts {
         let w = rng.random_range(params.min_size..=params.max_size);
@@ -798,21 +798,21 @@ pub fn generate_rooms(zone_seed: u64, params: &RoomsParams) -> (Map, Pcg64, (i32
         }
         for ry in room.y..room.y + room.h {
             for rx in room.x..room.x + room.w {
-                carve(&mut map, (rx, ry));
+                carve(&mut terrain, (rx, ry));
             }
         }
         rooms.push(room);
     }
-    connect(&mut map, &rooms, &mut rng);
+    connect(&mut terrain, &rooms, &mut rng);
     if params.doors > 0 {
-        hang_doors(&mut map, &rooms, params.doors, &mut rng);
+        hang_doors(&mut terrain, &rooms, params.doors, &mut rng);
     }
     let (cx, cy) = (params.width / 2, params.height / 2);
     if rooms.is_empty() {
         // Only with no attempts at all, which `check` refuses.
         for y in cy - 1..=cy + 1 {
             for x in cx - 1..=cx + 1 {
-                carve(&mut map, (x, y));
+                carve(&mut terrain, (x, y));
             }
         }
     }
@@ -821,7 +821,7 @@ pub fn generate_rooms(zone_seed: u64, params: &RoomsParams) -> (Map, Pcg64, (i32
         .map(|room| room.centre())
         .min_by_key(|&(x, y)| (x - cx).pow(2) + (y - cy).pow(2))
         .unwrap_or((cx, cy));
-    (map, rng, arrival)
+    (terrain, rng, arrival)
 }
 
 impl RoomsParams {
@@ -866,9 +866,9 @@ impl Room {
     }
 }
 
-fn carve(map: &mut Map, (x, y): (i32, i32)) {
-    if x > 0 && y > 0 && x < map.width - 1 && y < map.height - 1 {
-        map.set(x, y, Tile::Floor);
+fn carve(terrain: &mut Terrain, (x, y): (i32, i32)) {
+    if x > 0 && y > 0 && x < terrain.width - 1 && y < terrain.height - 1 {
+        terrain.set(x, y, Tile::Floor);
     }
 }
 
@@ -877,8 +877,8 @@ fn carve(map: &mut Map, (x, y): (i32, i32)) {
 /// an L-shaped corridor toward it, and stops at the first joined floor it
 /// reaches. So corridors stay short and never run beside one another to the
 /// same place.
-fn connect(map: &mut Map, rooms: &[Room], rng: &mut Pcg64) {
-    let mut joined = Grid::new(map.width, map.height, false);
+fn connect(terrain: &mut Terrain, rooms: &[Room], rng: &mut Pcg64) {
+    let mut joined = Grid::new(terrain.width, terrain.height, false);
     let mut done = vec![false; rooms.len()];
     let join = |joined: &mut Grid<bool>, room: Room| {
         for y in room.y..room.y + room.h {
@@ -916,7 +916,7 @@ fn connect(map: &mut Map, rooms: &[Room], rng: &mut Pcg64) {
                 if joined.get(x, y) == Some(&true) {
                     break 'dig;
                 }
-                carve(map, (x, y));
+                carve(terrain, (x, y));
                 joined.set(x, y, true);
             }
         }
@@ -929,8 +929,8 @@ fn connect(map: &mut Map, rooms: &[Room], rng: &mut Pcg64) {
 /// room's surrounding wall, with wall on both sides along it, and no door
 /// already within two tiles. Rooms in the
 /// order placed, each ring clockwise from its top-left corner.
-fn hang_doors(map: &mut Map, rooms: &[Room], percent: u32, rng: &mut Pcg64) {
-    let wall = |map: &Map, x, y| map.get(x, y) == Some(&Tile::Wall);
+fn hang_doors(terrain: &mut Terrain, rooms: &[Room], percent: u32, rng: &mut Pcg64) {
+    let wall = |terrain: &Terrain, x, y| terrain.get(x, y) == Some(&Tile::Wall);
     for room in rooms {
         let (left, top, right, bottom) = (room.x - 1, room.y - 1, room.x + room.w, room.y + room.h);
         let ring = (left + 1..right)
@@ -939,18 +939,18 @@ fn hang_doors(map: &mut Map, rooms: &[Room], percent: u32, rng: &mut Pcg64) {
             .chain((left + 1..right).rev().map(|x| (x, bottom, true)))
             .chain((top + 1..bottom).rev().map(|y| (left, y, false)));
         for (x, y, across) in ring.collect::<Vec<_>>() {
-            let doorway = map.get(x, y) == Some(&Tile::Floor)
+            let doorway = terrain.get(x, y) == Some(&Tile::Floor)
                 && if across {
-                    wall(map, x - 1, y) && wall(map, x + 1, y)
+                    wall(terrain, x - 1, y) && wall(terrain, x + 1, y)
                 } else {
-                    wall(map, x, y - 1) && wall(map, x, y + 1)
+                    wall(terrain, x, y - 1) && wall(terrain, x, y + 1)
                 };
             // One door to a passage: two rooms a step apart would hang one each.
             let near_door = (-2..=2)
                 .flat_map(|dy| (-2..=2).map(move |dx| (x + dx, y + dy)))
-                .any(|(nx, ny)| map.get(nx, ny) == Some(&Tile::Door));
+                .any(|(nx, ny)| terrain.get(nx, ny) == Some(&Tile::Door));
             if doorway && !near_door && rng.random_range(0..100) < percent {
-                map.set(x, y, Tile::Door);
+                terrain.set(x, y, Tile::Door);
             }
         }
     }

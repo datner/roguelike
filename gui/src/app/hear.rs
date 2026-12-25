@@ -103,8 +103,8 @@ fn fight(bank: &Bank) -> Frames {
     let setup = setup("hear");
     let mut state = super::shots::first_floor(&setup);
     let (w, h) = (state.ground.map.width, state.ground.map.height);
-    let map = state.ground.map.clone();
-    let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
+    let terrain = state.ground.map.clone();
+    let open = |x: i32, y: i32| game::Tile::is_open(terrain.get(x, y));
     let clear = |(x, y): (i32, i32), (dx, dy): (i32, i32)| {
         (1..=REACH).all(|k| open(x + dx * k, y + dy * k))
     };

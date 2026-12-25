@@ -7,7 +7,7 @@ mod populate;
 use crate::base::resolve::Mutate;
 use crate::blueprint::{BlueprintError, Blueprints};
 use crate::entity::Position;
-use crate::map::Map;
+use crate::map::Terrain;
 use crate::rng::Rngs;
 use crate::state::GameState;
 
@@ -179,7 +179,7 @@ fn bare_in(
 pub(crate) fn with_map(
     seed: u64,
     rngs: Rngs,
-    map: Map,
+    terrain: Terrain,
     player_at: Position,
     blueprints: Blueprints,
     origin: Option<&str>,
@@ -199,7 +199,7 @@ pub(crate) fn with_map(
     };
     let mut state = GameState::empty(
         seed,
-        map,
+        terrain,
         rngs,
         blueprints,
         place,

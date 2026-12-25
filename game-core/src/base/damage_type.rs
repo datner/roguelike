@@ -279,9 +279,9 @@ impl<'de> Deserialize<'de> for Armor {
                 f.write_str("damage types' nouns and what they resist")
             }
 
-            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Armor, A::Error> {
+            fn visit_map<A: MapAccess<'de>>(self, mut terrain: A) -> Result<Armor, A::Error> {
                 let mut armor = Armor::default();
-                while let Some((Name(noun), value)) = map.next_entry::<Name, i32>()? {
+                while let Some((Name(noun), value)) = terrain.next_entry::<Name, i32>()? {
                     let kind = with(|table| table.by_noun(&noun))
                         .map_err(de::Error::custom)?
                         .ok_or_else(|| {

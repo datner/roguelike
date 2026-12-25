@@ -18,10 +18,10 @@ pub(super) struct Reach {
 }
 
 pub(super) fn reach(state: &GameState, actor: Entity, from: Position) -> Reach {
-    let map = &state.ground.map;
-    let mut first = Grid::new(map.width, map.height, None);
-    let mut seen = Grid::new(map.width, map.height, false);
-    let mut dist = Grid::new(map.width, map.height, -1);
+    let terrain = &state.ground.map;
+    let mut first = Grid::new(terrain.width, terrain.height, None);
+    let mut seen = Grid::new(terrain.width, terrain.height, false);
+    let mut dist = Grid::new(terrain.width, terrain.height, -1);
     dist.set(from.x, from.y, 0);
     seen.set(from.x, from.y, true);
     let mut order = vec![(from.x, from.y)];

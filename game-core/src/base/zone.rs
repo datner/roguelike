@@ -10,7 +10,7 @@ use serde::Deserialize;
 
 use crate::base::curve::Amount;
 use crate::input::Dir;
-use crate::map::{Grid, Map, Tile, floor_candidates};
+use crate::map::{Grid, Terrain, Tile, floor_candidates};
 use crate::rng::stream;
 
 pub const ZONE_WIDTH: i32 = 160;
@@ -132,7 +132,7 @@ impl CaveParams {
 /// `min_floor_fraction` wins, else the attempt with the most floor (the
 /// first, on ties). Returns the winning attempt's stream, advanced past
 /// generation, to become `Rngs::map`.
-pub fn generate_cave(zone_seed: u64, params: &CaveParams, floor: u32) -> (Map, Pcg64) {
+pub fn generate_cave(zone_seed: u64, params: &CaveParams, floor: u32) -> (Terrain, Pcg64) {
     // `45.0 / 100.0` is the same `f64` as `0.45`, so a flat 45 draws what 0.45 did.
     let wall_chance = f64::from(params.wall_chance.at(floor)) / 100.0;
     let warren = params.warren.at(floor);
@@ -140,8 +140,8 @@ pub fn generate_cave(zone_seed: u64, params: &CaveParams, floor: u32) -> (Map, P
     let wanted = params.min_floor_fraction * f64::from(params.width * params.height);
     let attempt = |n| {
         let mut rng = Pcg64::new(u128::from(mix(zone_seed, n)), stream::MAP);
-        let (map, floor) = cave_attempt(&mut rng, params, wall_chance, warren, mirror);
-        (floor, map, rng)
+        let (terrain, floor) = cave_attempt(&mut rng, params, wall_chance, warren, mirror);
+        (floor, terrain, rng)
     };
     let mut best = attempt(0);
     for n in 1..CAVE_ATTEMPTS {
@@ -165,12 +165,12 @@ fn cave_attempt(
     wall_chance: f64,
     warren: u32,
     mirror: u32,
-) -> (Map, usize) {
-    let mut map = Grid::new(params.width, params.height, Tile::Wall);
+) -> (Terrain, usize) {
+    let mut terrain = Grid::new(params.width, params.height, Tile::Wall);
     for y in 1..params.height - 1 {
         for x in 1..params.width - 1 {
             if rng.random_range(0.0..1.0) >= wall_chance {
-                map.set(x, y, Tile::Floor);
+                terrain.set(x, y, Tile::Floor);
             }
         }
     }
@@ -180,33 +180,33 @@ fn cave_attempt(
             for x in params.width / 2..params.width - 1 {
                 let twin = params.width - 1 - x;
                 if rng.random_range(0..100) < mirror
-                    && let Some(&tile) = map.get(twin, y)
+                    && let Some(&tile) = terrain.get(twin, y)
                 {
-                    map.set(x, y, tile);
+                    terrain.set(x, y, tile);
                 }
             }
         }
     }
     for _ in 0..params.iterations {
-        map = smooth(&map, params);
+        terrain = smooth(&terrain, params);
     }
-    let floor = keep_regions(&mut map, rng, warren);
-    (map, floor)
+    let floor = keep_regions(&mut terrain, rng, warren);
+    (terrain, floor)
 }
 
 /// One cellular-automata pass over the interior; the border stays wall.
-fn smooth(map: &Map, params: &CaveParams) -> Map {
-    let mut next = Grid::new(map.width, map.height, Tile::Wall);
-    for y in 1..map.height - 1 {
-        for x in 1..map.width - 1 {
+fn smooth(terrain: &Terrain, params: &CaveParams) -> Terrain {
+    let mut next = Grid::new(terrain.width, terrain.height, Tile::Wall);
+    for y in 1..terrain.height - 1 {
+        for x in 1..terrain.width - 1 {
             let walls = Dir::ALL
                 .into_iter()
                 .filter(|dir| {
                     let (dx, dy) = dir.delta();
-                    map.get(x + dx, y + dy) != Some(&Tile::Floor)
+                    terrain.get(x + dx, y + dy) != Some(&Tile::Floor)
                 })
                 .count() as u32;
-            let threshold = if map.get(x, y) == Some(&Tile::Wall) {
+            let threshold = if terrain.get(x, y) == Some(&Tile::Wall) {
                 params.wall_survival
             } else {
                 params.wall_birth
@@ -227,19 +227,19 @@ pub const WARREN_MIN: usize = 40;
 /// first; each kept one is joined to the nearest already joined by a tunnel. Returns the
 /// floor count. With `warren` 0 it draws nothing. With no floor at all it opens the centre
 /// tile, so a zone always has somewhere to stand.
-fn keep_regions(map: &mut Map, rng: &mut Pcg64, warren: u32) -> usize {
-    let mut seen = Grid::new(map.width, map.height, false);
+fn keep_regions(terrain: &mut Terrain, rng: &mut Pcg64, warren: u32) -> usize {
+    let mut seen = Grid::new(terrain.width, terrain.height, false);
     let mut regions: Vec<Vec<(i32, i32)>> = Vec::new();
-    for start in floor_candidates(map, &[]) {
+    for start in floor_candidates(terrain, &[]) {
         if seen.get(start.0, start.1) == Some(&true) {
             continue;
         }
-        regions.push(region(map, start, &mut seen));
+        regions.push(region(terrain, start, &mut seen));
     }
     // Stable, so the first found wins a tie.
     regions.sort_by_key(|region| std::cmp::Reverse(region.len()));
     if regions.is_empty() {
-        map.set(map.width / 2, map.height / 2, Tile::Floor);
+        terrain.set(terrain.width / 2, terrain.height / 2, Tile::Floor);
         return 1;
     }
     let kept: Vec<Vec<(i32, i32)>> = regions
@@ -248,13 +248,13 @@ fn keep_regions(map: &mut Map, rng: &mut Pcg64, warren: u32) -> usize {
         .filter(|(i, region)| *i == 0 || (*i <= warren as usize && region.len() >= WARREN_MIN))
         .map(|(_, region)| region)
         .collect();
-    let mut keep = Grid::new(map.width, map.height, false);
+    let mut keep = Grid::new(terrain.width, terrain.height, false);
     for &(x, y) in kept.iter().flatten() {
         keep.set(x, y, true);
     }
-    for (x, y) in floor_candidates(map, &[]) {
+    for (x, y) in floor_candidates(terrain, &[]) {
         if keep.get(x, y) != Some(&true) {
-            map.set(x, y, Tile::Wall);
+            terrain.set(x, y, Tile::Wall);
         }
     }
     if kept.len() == 1 {
@@ -273,17 +273,17 @@ fn keep_regions(map: &mut Map, rng: &mut Pcg64, warren: u32) -> usize {
             }
         }
         if let Some((_, from, to)) = best {
-            tunnel(map, rng, from, to);
+            tunnel(terrain, rng, from, to);
         }
         joined.extend(next.iter().copied());
     }
-    floor_candidates(map, &[]).len()
+    floor_candidates(terrain, &[]).len()
 }
 
 /// Cuts a tunnel from `from` to `to`: each step goes toward the goal two times in three and
 /// sideways one in three (a step along the shorter axis, when there is distance on it), 1
 /// wide and 2 wide where the walk turns.
-fn tunnel(map: &mut Map, rng: &mut Pcg64, from: (i32, i32), to: (i32, i32)) {
+fn tunnel(terrain: &mut Terrain, rng: &mut Pcg64, from: (i32, i32), to: (i32, i32)) {
     let mut pos = from;
     let mut last: Option<bool> = None;
     while pos != to {
@@ -301,12 +301,12 @@ fn tunnel(map: &mut Map, rng: &mut Pcg64, from: (i32, i32), to: (i32, i32)) {
         } else {
             pos.1 += dy.signum();
         }
-        map.set(pos.0, pos.1, Tile::Floor);
+        terrain.set(pos.0, pos.1, Tile::Floor);
         if last.is_some_and(|before| before != horizontal) {
             for (ox, oy) in [(1, 0), (0, 1), (1, 1)] {
                 let (x, y) = (pos.0 + ox, pos.1 + oy);
-                if x < map.width - 1 && y < map.height - 1 {
-                    map.set(x, y, Tile::Floor);
+                if x < terrain.width - 1 && y < terrain.height - 1 {
+                    terrain.set(x, y, Tile::Floor);
                 }
             }
         }
@@ -315,25 +315,26 @@ fn tunnel(map: &mut Map, rng: &mut Pcg64, from: (i32, i32), to: (i32, i32)) {
 }
 
 /// Open tiles among the eight round `(x, y)`.
-pub fn open_around(map: &Map, x: i32, y: i32) -> usize {
+pub fn open_around(terrain: &Terrain, x: i32, y: i32) -> usize {
     Dir::ALL
         .into_iter()
         .filter(|dir| {
             let (dx, dy) = dir.delta();
-            Tile::is_open(map.get(x + dx, y + dy))
+            Tile::is_open(terrain.get(x + dx, y + dy))
         })
         .count()
 }
 
 /// Whether `(x, y)` is a tunnel's mouth: a 1-wide way (walls on both sides, open along it)
 /// with a chamber (floor with at least six open neighbours) at one end.
-pub fn is_mouth(map: &Map, x: i32, y: i32) -> bool {
-    if !matches!(map.get(x, y), Some(Tile::Floor | Tile::Rubble)) {
+pub fn is_mouth(terrain: &Terrain, x: i32, y: i32) -> bool {
+    if !matches!(terrain.get(x, y), Some(Tile::Floor | Tile::Rubble)) {
         return false;
     }
-    let wall = |dx: i32, dy: i32| map.get(x + dx, y + dy) == Some(&Tile::Wall);
+    let wall = |dx: i32, dy: i32| terrain.get(x + dx, y + dy) == Some(&Tile::Wall);
     let chamber = |dx: i32, dy: i32| {
-        map.get(x + dx, y + dy) == Some(&Tile::Floor) && open_around(map, x + dx, y + dy) >= 6
+        terrain.get(x + dx, y + dy) == Some(&Tile::Floor)
+            && open_around(terrain, x + dx, y + dy) >= 6
     };
     (wall(0, -1) && wall(0, 1) && (chamber(-1, 0) || chamber(1, 0)))
         || (wall(-1, 0) && wall(1, 0) && (chamber(0, -1) || chamber(0, 1)))
@@ -342,22 +343,22 @@ pub fn is_mouth(map: &Map, x: i32, y: i32) -> bool {
 /// Every floor tile reachable from `start` in 8-way steps (how things
 /// move), marking each in `seen`. Closed doors and rubble are walked through
 /// but never listed, so nothing is placed on one.
-pub fn region(map: &Map, start: (i32, i32), seen: &mut Grid<bool>) -> Vec<(i32, i32)> {
+pub fn region(terrain: &Terrain, start: (i32, i32), seen: &mut Grid<bool>) -> Vec<(i32, i32)> {
     let mut found = Vec::new();
-    if map.get(start.0, start.1) != Some(&Tile::Floor) {
+    if terrain.get(start.0, start.1) != Some(&Tile::Floor) {
         return found;
     }
     seen.set(start.0, start.1, true);
     let mut queue = VecDeque::from([start]);
     while let Some((x, y)) = queue.pop_front() {
-        if map.get(x, y) == Some(&Tile::Floor) {
+        if terrain.get(x, y) == Some(&Tile::Floor) {
             found.push((x, y));
         }
         for dir in Dir::ALL {
             let (dx, dy) = dir.delta();
             let next = (x + dx, y + dy);
             if matches!(
-                map.get(next.0, next.1),
+                terrain.get(next.0, next.1),
                 Some(Tile::Floor | Tile::Door | Tile::Rubble)
             ) && seen.get(next.0, next.1) == Some(&false)
             {
@@ -371,9 +372,9 @@ pub fn region(map: &Map, start: (i32, i32), seen: &mut Grid<bool>) -> Vec<(i32, 
 
 /// The floor tile nearest the map's centre by straight-line distance; ties
 /// go to the first in row-major order.
-pub fn start_position(map: &Map) -> Option<(i32, i32)> {
-    let (cx, cy) = (map.width / 2, map.height / 2);
-    floor_candidates(map, &[])
+pub fn start_position(terrain: &Terrain) -> Option<(i32, i32)> {
+    let (cx, cy) = (terrain.width / 2, terrain.height / 2);
+    floor_candidates(terrain, &[])
         .into_iter()
         .min_by_key(|&(x, y)| (x - cx).pow(2) + (y - cy).pow(2))
 }
@@ -382,13 +383,13 @@ pub fn start_position(map: &Map) -> Option<(i32, i32)> {
 /// ties) into the stairs down, so reaching them means crossing the floor. Draws no
 /// randomness, so placing it changes no stream. Returns where it went;
 /// `None` if `start` has no other floor to reach.
-pub fn place_stairs_down(map: &mut Map, start: (i32, i32)) -> Option<(i32, i32)> {
-    let mut seen = Grid::new(map.width, map.height, false);
-    let exit = region(map, start, &mut seen)
+pub fn place_stairs_down(terrain: &mut Terrain, start: (i32, i32)) -> Option<(i32, i32)> {
+    let mut seen = Grid::new(terrain.width, terrain.height, false);
+    let exit = region(terrain, start, &mut seen)
         .last()
         .copied()
         .filter(|&at| at != start)?;
-    map.set(exit.0, exit.1, Tile::StairsDown);
+    terrain.set(exit.0, exit.1, Tile::StairsDown);
     Some(exit)
 }
 
@@ -399,13 +400,13 @@ pub fn place_stairs_down(map: &mut Map, start: (i32, i32)) -> Option<(i32, i32)>
 /// `keep_off` (a vault's footprint); falls back to any tile but `down`, then to
 /// the arrival. Draws no randomness. Returns where it went.
 pub fn place_stairs_up(
-    map: &mut Map,
+    terrain: &mut Terrain,
     arrival: (i32, i32),
     down: Option<(i32, i32)>,
     keep_off: &[(i32, i32)],
 ) -> (i32, i32) {
-    let mut seen = Grid::new(map.width, map.height, false);
-    let open: Vec<_> = region(map, arrival, &mut seen)
+    let mut seen = Grid::new(terrain.width, terrain.height, false);
+    let open: Vec<_> = region(terrain, arrival, &mut seen)
         .into_iter()
         .filter(|at| !keep_off.contains(at))
         .collect();
@@ -424,6 +425,6 @@ pub fn place_stairs_up(
     }
     .copied()
     .unwrap_or(arrival);
-    map.set(at.0, at.1, Tile::StairsUp);
+    terrain.set(at.0, at.1, Tile::StairsUp);
     at
 }

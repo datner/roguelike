@@ -166,7 +166,7 @@ and perception reads the player's view. No behaviour changes; every test passes 
 - `Ctx` grows `visible: &'a Grid<bool>` and `player: Entity`; every place that builds one fills
   them (`fire`, the preview, tests).
 - `ai::perceives` and `ai::can_see_player` take a `&Sight` instead of `&GameState`;
-  `fov::in_grass_beyond` takes the `&Map`; `opportunity::opportunists` takes the `&Sight`, the
+  `fov::in_grass_beyond` takes the `&Terrain`; `opportunity::opportunists` takes the `&Sight`, the
   blueprints and `now`. Their callers (~37 sites in `ai`, `aim`, `sleep`, `sprint`, `command`,
   `opportunity`, `fov`, `front/src/session.rs`) pass `&state.sight()`.
 - `docs/events.md` (the handler context) and `game/CLAUDE.md` (`event.rs`) name the new fields.

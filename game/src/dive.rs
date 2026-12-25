@@ -9,7 +9,7 @@ use rand_pcg::Pcg64;
 use crate::camp::{Camp, CampLayout};
 use crate::dungeon::Dungeon;
 use crate::entity::{Item, Made, Position, Stashed, Summoned};
-use crate::map::{Grid, Map, Tile};
+use crate::map::{Grid, Terrain, Tile};
 use crate::rng::Rngs;
 use crate::state::GameState;
 use crate::zone::{mix, place_stairs_down, place_stairs_up, region, start_position};
@@ -76,7 +76,7 @@ pub(crate) use crate::base::dive::floor_seed;
 
 /// A floor, generated but not yet entered.
 pub(crate) struct Floor {
-    pub map: Map,
+    pub map: Terrain,
     /// The map stream after generation, and a fresh spawn stream, both
     /// from the floor's seed (ADR 0005).
     pub map_stream: Pcg64,
@@ -107,15 +107,15 @@ pub(crate) fn build(
     stamp: Option<&Stamp<'_>>,
 ) -> Floor {
     let seed = floor_seed(world_seed, dungeon, phase, dive, floor);
-    let (mut map, mut map_stream, suggested) = found.generator.generate(seed, floor);
+    let (mut terrain, mut map_stream, suggested) = found.generator.generate(seed, floor);
     let arrival = suggested
-        .or_else(|| start_position(&map))
-        .unwrap_or((map.width / 2, map.height / 2));
+        .or_else(|| start_position(&terrain))
+        .unwrap_or((terrain.width / 2, terrain.height / 2));
     // No RNG in either, so the depth never changes a layout.
     let mut stairs = if found.is_bottom(floor) {
         None
     } else {
-        place_stairs_down(&mut map, arrival)
+        place_stairs_down(&mut terrain, arrival)
     };
     // Before the chasms and pools, so they may break a figure; a cave's only.
     let figures = found.figures.at(floor);
@@ -127,7 +127,7 @@ pub(crate) fn build(
         // On an exactly mirrored floor the halls answer each other too.
         let mirror = params.mirror.at(floor) >= 100;
         let laid = crate::figure::dig(
-            &mut map,
+            &mut terrain,
             &mut map_stream,
             figures,
             arrival,
@@ -142,7 +142,7 @@ pub(crate) fn build(
     let chasms = found.chasms.at(floor);
     if chasms > 0 && !found.is_bottom(floor) {
         rift(
-            &mut map,
+            &mut terrain,
             &mut map_stream,
             chasms,
             arrival,
@@ -153,7 +153,7 @@ pub(crate) fn build(
     let water = found.water.at(floor);
     if water > 0 {
         pool(
-            &mut map,
+            &mut terrain,
             &mut map_stream,
             water,
             arrival,
@@ -163,25 +163,25 @@ pub(crate) fn build(
     }
     let grass = found.grass.at(floor);
     if grass > 0 {
-        glade(&mut map, &mut map_stream, grass);
+        glade(&mut terrain, &mut map_stream, grass);
     }
     let rubble = found.rubble.at(floor);
     if rubble > 0 {
-        fall(&mut map, &mut map_stream, rubble);
+        fall(&mut terrain, &mut map_stream, rubble);
     }
     let barricades = found.barricades.at(floor);
     if barricades > 0 {
-        barricade(&mut map, &mut map_stream, barricades, arrival);
+        barricade(&mut terrain, &mut map_stream, barricades, arrival);
     }
     let stones = found.boulders.at(floor);
     if stones > 0 {
-        boulders(&mut map, &mut map_stream, stones, arrival, stairs);
+        boulders(&mut terrain, &mut map_stream, stones, arrival, stairs);
     }
     // Last of the draws, so a floor with no vault is the floor it was.
     let vaults = stamp
         .map(|stamp| {
             crate::vault::stamp_floor(
-                &mut map,
+                &mut terrain,
                 &mut map_stream,
                 stamp,
                 found,
@@ -196,16 +196,20 @@ pub(crate) fn build(
         })
         .unwrap_or_default();
     // After every tile is set: `region` walks plain floor.
-    let near = region(&map, arrival, &mut Grid::new(map.width, map.height, false));
+    let near = region(
+        &terrain,
+        arrival,
+        &mut Grid::new(terrain.width, terrain.height, false),
+    );
     if found.is_landing(floor) {
         let footprints: Vec<_> = vaults
             .iter()
             .flat_map(|vault| vault.footprint.iter().copied())
             .collect();
-        place_stairs_up(&mut map, arrival, stairs, &footprints);
+        place_stairs_up(&mut terrain, arrival, stairs, &footprints);
     }
     Floor {
-        map,
+        map: terrain,
         map_stream,
         spawn_stream: Rngs::new(world_seed, seed).spawn,
         arrival,
@@ -220,7 +224,7 @@ pub(crate) fn build(
 /// shot of what the shapes look like. Tries seeds from `seed` on until the shape
 /// is big enough to read, so the shot never frames a stub.
 #[cfg(feature = "testing")]
-pub(crate) fn sample_room(tile: Tile, width: i32, height: i32, seed: u64) -> Map {
+pub(crate) fn sample_room(tile: Tile, width: i32, height: i32, seed: u64) -> Terrain {
     use rand::SeedableRng;
     let wanted = match tile {
         Tile::Chasm => 9,
@@ -228,9 +232,9 @@ pub(crate) fn sample_room(tile: Tile, width: i32, height: i32, seed: u64) -> Map
         Tile::Grass => 14,
         _ => 10,
     };
-    let mut room = Map::new(width, height, Tile::Wall);
+    let mut room = Terrain::new(width, height, Tile::Wall);
     for attempt in 0..400 {
-        room = Map::new(width, height, Tile::Wall);
+        room = Terrain::new(width, height, Tile::Wall);
         for y in 1..height - 1 {
             for x in 1..width - 1 {
                 room.set(x, y, Tile::Floor);
@@ -286,21 +290,21 @@ const DIRS8: [(i32, i32); 8] = [
 ];
 const DIRS4: [(i32, i32); 4] = [(0, -1), (1, 0), (0, 1), (-1, 0)];
 
-fn plain(map: &Map, (x, y): (i32, i32)) -> bool {
-    map.get(x, y) == Some(&Tile::Floor)
+fn plain(terrain: &Terrain, (x, y): (i32, i32)) -> bool {
+    terrain.get(x, y) == Some(&Tile::Floor)
 }
 
-fn floor_tiles(map: &Map) -> Vec<(i32, i32)> {
-    (0..map.height)
-        .flat_map(|y| (0..map.width).map(move |x| (x, y)))
-        .filter(|&p| plain(map, p))
+fn floor_tiles(terrain: &Terrain) -> Vec<(i32, i32)> {
+    (0..terrain.height)
+        .flat_map(|y| (0..terrain.width).map(move |x| (x, y)))
+        .filter(|&p| plain(terrain, p))
         .collect()
 }
 
-fn walled(map: &Map, (x, y): (i32, i32)) -> bool {
+fn walled(terrain: &Terrain, (x, y): (i32, i32)) -> bool {
     DIRS4
         .iter()
-        .any(|&(dx, dy)| map.get(x + dx, y + dy) == Some(&Tile::Wall))
+        .any(|&(dx, dy)| terrain.get(x + dx, y + dy) == Some(&Tile::Wall))
 }
 
 /// Sets `shape` to `tile` where it is plain floor and not within two tiles of
@@ -308,7 +312,7 @@ fn walled(map: &Map, (x, y): (i32, i32)) -> bool {
 /// arrival is filled back in, whole. Chasms and pools share it (docs/plans/fights.md,
 /// fights-2.md).
 fn dug(
-    map: &mut Map,
+    terrain: &mut Terrain,
     shape: &[(i32, i32)],
     arrival: (i32, i32),
     stairs: Option<(i32, i32)>,
@@ -322,25 +326,25 @@ fn dug(
     let patch: Vec<(i32, i32)> = shape
         .iter()
         .copied()
-        .filter(|&p| plain(map, p) && !near_kept(p))
+        .filter(|&p| plain(terrain, p) && !near_kept(p))
         .collect();
     for &(x, y) in &patch {
-        map.set(x, y, tile);
+        terrain.set(x, y, tile);
     }
     if let Some(stairs) = stairs
-        && !reachable(map, arrival, stairs)
+        && !reachable(terrain, arrival, stairs)
     {
         for &(x, y) in &patch {
-            map.set(x, y, Tile::Floor);
+            terrain.set(x, y, Tile::Floor);
         }
     }
 }
 
 /// The tiles of one rift: a crack of 1 to 2 tiles wide that runs 6 to 14 steps
 /// and bends now and then, so a shove has somewhere to go along its length.
-fn rift_shape(map: &Map, rng: &mut Pcg64) -> Vec<(i32, i32)> {
+fn rift_shape(terrain: &Terrain, rng: &mut Pcg64) -> Vec<(i32, i32)> {
     use rand::RngExt;
-    let floor = floor_tiles(map);
+    let floor = floor_tiles(terrain);
     if floor.is_empty() {
         return Vec::new();
     }
@@ -348,14 +352,14 @@ fn rift_shape(map: &Map, rng: &mut Pcg64) -> Vec<(i32, i32)> {
     let mut dir = rng.random_range(0..8usize);
     let mut shape = Vec::new();
     for step in 0..rng.random_range(RIFT_STEPS) {
-        if !plain(map, pos) {
+        if !plain(terrain, pos) {
             break;
         }
         shape.push(pos);
         if step > 0 && rng.random_range(0..5) == 0 {
             let (dx, dy) = DIRS8[dir];
             let side = (pos.0 - dy, pos.1 + dx);
-            if plain(map, side) {
+            if plain(terrain, side) {
                 shape.push(side);
             }
         }
@@ -372,7 +376,7 @@ fn rift_shape(map: &Map, rng: &mut Pcg64) -> Vec<(i32, i32)> {
 /// `count` rifts of `tile` (chasms), never walked, drawn on the map stream
 /// after the layout. A crack across a cave reads as a cave.
 fn rift(
-    map: &mut Map,
+    terrain: &mut Terrain,
     rng: &mut Pcg64,
     count: u32,
     arrival: (i32, i32),
@@ -380,16 +384,16 @@ fn rift(
     tile: Tile,
 ) {
     for _ in 0..count {
-        let shape = rift_shape(map, rng);
-        dug(map, &shape, arrival, stairs, tile);
+        let shape = rift_shape(terrain, rng);
+        dug(terrain, &shape, arrival, stairs, tile);
     }
 }
 
 /// The tiles of one pool: grown tile by tile from a floor tile, then smoothed
 /// once so it rounds off.
-fn pool_shape(map: &Map, rng: &mut Pcg64) -> Vec<(i32, i32)> {
+fn pool_shape(terrain: &Terrain, rng: &mut Pcg64) -> Vec<(i32, i32)> {
     use rand::RngExt;
-    let floor = floor_tiles(map);
+    let floor = floor_tiles(terrain);
     if floor.is_empty() {
         return Vec::new();
     }
@@ -399,7 +403,7 @@ fn pool_shape(map: &Map, rng: &mut Pcg64) -> Vec<(i32, i32)> {
         let mut edge: Vec<(i32, i32)> = pool
             .iter()
             .flat_map(|&(x, y)| DIRS4.iter().map(move |&(dx, dy)| (x + dx, y + dy)))
-            .filter(|&p| plain(map, p) && !pool.contains(&p))
+            .filter(|&p| plain(terrain, p) && !pool.contains(&p))
             .collect();
         edge.sort_unstable();
         edge.dedup();
@@ -417,7 +421,7 @@ fn pool_shape(map: &Map, rng: &mut Pcg64) -> Vec<(i32, i32)> {
     let mut joins: Vec<(i32, i32)> = pool
         .iter()
         .flat_map(|&(x, y)| DIRS8.iter().map(move |&(dx, dy)| (x + dx, y + dy)))
-        .filter(|&p| plain(map, p) && !pool.contains(&p) && around(&pool, p) >= 5)
+        .filter(|&p| plain(terrain, p) && !pool.contains(&p) && around(&pool, p) >= 5)
         .collect();
     joins.sort_unstable();
     joins.dedup();
@@ -432,7 +436,7 @@ fn pool_shape(map: &Map, rng: &mut Pcg64) -> Vec<(i32, i32)> {
 
 /// `count` pools of `tile` (deep water), never walked.
 fn pool(
-    map: &mut Map,
+    terrain: &mut Terrain,
     rng: &mut Pcg64,
     count: u32,
     arrival: (i32, i32),
@@ -440,16 +444,16 @@ fn pool(
     tile: Tile,
 ) {
     for _ in 0..count {
-        let shape = pool_shape(map, rng);
-        dug(map, &shape, arrival, stairs, tile);
+        let shape = pool_shape(terrain, rng);
+        dug(terrain, &shape, arrival, stairs, tile);
     }
 }
 
 /// One glade: returns its centre and core radius. Tall grass is walked
 /// through, so it needs no keep-clear rule.
-fn glade_one(map: &mut Map, rng: &mut Pcg64) -> Option<((i32, i32), i32)> {
+fn glade_one(terrain: &mut Terrain, rng: &mut Pcg64) -> Option<((i32, i32), i32)> {
     use rand::RngExt;
-    let floor = floor_tiles(map);
+    let floor = floor_tiles(terrain);
     if floor.is_empty() {
         return None;
     }
@@ -460,7 +464,7 @@ fn glade_one(map: &mut Map, rng: &mut Pcg64) -> Option<((i32, i32), i32)> {
         for dx in -(r + 2)..=(r + 2) {
             let (x, y) = (cx + dx, cy + dy);
             let d = dx * dx + dy * dy;
-            if !plain(map, (x, y)) {
+            if !plain(terrain, (x, y)) {
                 continue;
             }
             let grows = if d <= reach(r) {
@@ -473,7 +477,7 @@ fn glade_one(map: &mut Map, rng: &mut Pcg64) -> Option<((i32, i32), i32)> {
                 false
             };
             if grows {
-                map.set(x, y, Tile::Grass);
+                terrain.set(x, y, Tile::Grass);
             }
         }
     }
@@ -482,9 +486,9 @@ fn glade_one(map: &mut Map, rng: &mut Pcg64) -> Option<((i32, i32), i32)> {
 
 /// `count` glades of tall grass: a solid core that thins out at its edge,
 /// where light gets in.
-fn glade(map: &mut Map, rng: &mut Pcg64, count: u32) {
+fn glade(terrain: &mut Terrain, rng: &mut Pcg64, count: u32) {
     for _ in 0..count {
-        if glade_one(map, rng).is_none() {
+        if glade_one(terrain, rng).is_none() {
             return;
         }
     }
@@ -492,42 +496,42 @@ fn glade(map: &mut Map, rng: &mut Pcg64, count: u32) {
 
 /// `count` rubble falls: stone that came off the wall lies at its foot, so a
 /// fall walks along a wall and scatters a little beyond it.
-fn fall(map: &mut Map, rng: &mut Pcg64, count: u32) {
+fn fall(terrain: &mut Terrain, rng: &mut Pcg64, count: u32) {
     use rand::RngExt;
     for _ in 0..count {
-        let starts: Vec<(i32, i32)> = floor_tiles(map)
+        let starts: Vec<(i32, i32)> = floor_tiles(terrain)
             .into_iter()
-            .filter(|&p| walled(map, p))
+            .filter(|&p| walled(terrain, p))
             .collect();
         if starts.is_empty() {
             return;
         }
         let mut pos = starts[rng.random_range(0..starts.len())];
         let mut walk = vec![pos];
-        map.set(pos.0, pos.1, Tile::Rubble);
+        terrain.set(pos.0, pos.1, Tile::Rubble);
         for _ in 1..rng.random_range(FALL_STEPS) {
             let next: Vec<(i32, i32)> = DIRS4
                 .iter()
                 .map(|&(dx, dy)| (pos.0 + dx, pos.1 + dy))
-                .filter(|&p| plain(map, p) && walled(map, p))
+                .filter(|&p| plain(terrain, p) && walled(terrain, p))
                 .collect();
             if next.is_empty() {
                 break;
             }
             pos = next[rng.random_range(0..next.len())];
-            map.set(pos.0, pos.1, Tile::Rubble);
+            terrain.set(pos.0, pos.1, Tile::Rubble);
             walk.push(pos);
         }
         let mut scatter: Vec<(i32, i32)> = walk
             .iter()
             .flat_map(|&(x, y)| DIRS8.iter().map(move |&(dx, dy)| (x + dx, y + dy)))
-            .filter(|&p| plain(map, p) && !walled(map, p))
+            .filter(|&p| plain(terrain, p) && !walled(terrain, p))
             .collect();
         scatter.sort_unstable();
         scatter.dedup();
         for (x, y) in scatter {
             if rng.random_range(0..3) == 0 {
-                map.set(x, y, Tile::Rubble);
+                terrain.set(x, y, Tile::Rubble);
             }
         }
     }
@@ -535,14 +539,14 @@ fn fall(map: &mut Map, rng: &mut Pcg64, count: u32) {
 
 /// `count` tunnel mouths each get a line of rubble across the tunnel: stacked stone a goblin
 /// piled. Rubble is walked at double cost, so it slows and does not block. Never on the arrival.
-pub(crate) fn barricade(map: &mut Map, rng: &mut Pcg64, count: u32, arrival: (i32, i32)) {
+pub(crate) fn barricade(terrain: &mut Terrain, rng: &mut Pcg64, count: u32, arrival: (i32, i32)) {
     use rand::RngExt;
-    let mut mouths: Vec<(i32, i32)> = (0..map.height)
-        .flat_map(|y| (0..map.width).map(move |x| (x, y)))
+    let mut mouths: Vec<(i32, i32)> = (0..terrain.height)
+        .flat_map(|y| (0..terrain.width).map(move |x| (x, y)))
         .filter(|&(x, y)| {
-            map.get(x, y) == Some(&Tile::Floor)
+            terrain.get(x, y) == Some(&Tile::Floor)
                 && (x, y) != arrival
-                && crate::zone::is_mouth(map, x, y)
+                && crate::zone::is_mouth(terrain, x, y)
         })
         .collect();
     for _ in 0..count {
@@ -550,7 +554,7 @@ pub(crate) fn barricade(map: &mut Map, rng: &mut Pcg64, count: u32, arrival: (i3
             return;
         }
         let (x, y) = mouths.remove(rng.random_range(0..mouths.len()));
-        map.set(x, y, Tile::Rubble);
+        terrain.set(x, y, Tile::Rubble);
     }
 }
 
@@ -559,7 +563,7 @@ pub(crate) fn barricade(map: &mut Map, rng: &mut Pcg64, count: u32, arrival: (i3
 /// not in a wall's nook; drawn on the map stream after the grass. Never on the
 /// arrival or the stairs, and one that would cut the stairs off is taken back.
 fn boulders(
-    map: &mut Map,
+    terrain: &mut Terrain,
     rng: &mut Pcg64,
     count: u32,
     arrival: (i32, i32),
@@ -567,34 +571,34 @@ fn boulders(
 ) {
     use rand::RngExt;
     for _ in 0..count {
-        let floor = |map: &Map, x, y| map.get(x, y) == Some(&Tile::Floor);
-        let spots: Vec<(i32, i32)> = (0..map.height)
-            .flat_map(|y| (0..map.width).map(move |x| (x, y)))
+        let floor = |terrain: &Terrain, x, y| terrain.get(x, y) == Some(&Tile::Floor);
+        let spots: Vec<(i32, i32)> = (0..terrain.height)
+            .flat_map(|y| (0..terrain.width).map(move |x| (x, y)))
             .filter(|&(x, y)| {
-                floor(map, x, y)
+                floor(terrain, x, y)
                     && (x, y) != arrival
                     && Some((x, y)) != stairs
-                    && ((floor(map, x - 1, y) && floor(map, x + 1, y))
-                        || (floor(map, x, y - 1) && floor(map, x, y + 1)))
+                    && ((floor(terrain, x - 1, y) && floor(terrain, x + 1, y))
+                        || (floor(terrain, x, y - 1) && floor(terrain, x, y + 1)))
             })
             .collect();
         if spots.is_empty() {
             return;
         }
         let (x, y) = spots[rng.random_range(0..spots.len())];
-        map.set(x, y, Tile::Boulder);
+        terrain.set(x, y, Tile::Boulder);
         if let Some(stairs) = stairs
-            && !reachable(map, arrival, stairs)
+            && !reachable(terrain, arrival, stairs)
         {
-            map.set(x, y, Tile::Floor);
+            terrain.set(x, y, Tile::Floor);
         }
     }
 }
 
 /// Whether `to` (the stairs) is beside floor reachable from `from`.
-fn reachable(map: &Map, from: (i32, i32), to: (i32, i32)) -> bool {
-    let mut seen = Grid::new(map.width, map.height, false);
-    region(map, from, &mut seen);
+fn reachable(terrain: &Terrain, from: (i32, i32), to: (i32, i32)) -> bool {
+    let mut seen = Grid::new(terrain.width, terrain.height, false);
+    region(terrain, from, &mut seen);
     (-1..=1).any(|dy| (-1..=1).any(|dx| seen.get(to.0 + dx, to.1 + dy) == Some(&true)))
 }
 
@@ -616,15 +620,15 @@ fn travellers(state: &GameState) -> Vec<Entity> {
 /// (`layout`), arriving on its `@`. Nothing there draws randomness, but its
 /// streams are seeded like any place's.
 pub(crate) fn camp_floor(world_seed: u64, camp: &Camp, layout: &CampLayout) -> Floor {
-    let map = layout.lay(&camp.map);
+    let terrain = layout.lay(&camp.map);
     let near = region(
-        &map,
+        &terrain,
         camp.arrival,
-        &mut Grid::new(map.width, map.height, false),
+        &mut Grid::new(terrain.width, terrain.height, false),
     );
     let rngs = Rngs::new(world_seed, mix(world_seed, name_seed("camp")));
     Floor {
-        map,
+        map: terrain,
         map_stream: rngs.map,
         spawn_stream: rngs.spawn,
         arrival: camp.arrival,
@@ -1131,14 +1135,14 @@ mod tests {
         }
     }
 
-    fn made(seed: u64, shape: impl FnOnce(&mut Map, &mut Pcg64)) -> Map {
+    fn made(seed: u64, shape: impl FnOnce(&mut Terrain, &mut Pcg64)) -> Terrain {
         use rand::SeedableRng;
         let mut map = crate::assembly::tests::map::room();
         shape(&mut map, &mut Pcg64::seed_from_u64(seed));
         map
     }
 
-    fn tiles_of(map: &Map, tile: Tile) -> Vec<(i32, i32)> {
+    fn tiles_of(map: &Terrain, tile: Tile) -> Vec<(i32, i32)> {
         (0..map.height)
             .flat_map(|y| (0..map.width).map(move |x| (x, y)))
             .filter(|&(x, y)| map.get(x, y) == Some(&tile))
@@ -1250,12 +1254,12 @@ mod tests {
         assert_ne!(all(3), all(4));
     }
 
-    fn has(map: &Map, tile: Tile) -> bool {
+    fn has(map: &Terrain, tile: Tile) -> bool {
         (0..map.height).any(|y| (0..map.width).any(|x| map.get(x, y) == Some(&tile)))
     }
 
     /// `map` with every `tile` back to floor.
-    fn without(map: &Map, tile: Tile) -> Map {
+    fn without(map: &Terrain, tile: Tile) -> Terrain {
         let mut map = map.clone();
         for y in 0..map.height {
             for x in 0..map.width {
@@ -1299,7 +1303,7 @@ mod tests {
         );
         // The way back stands where the stairs down let it, so compare the
         // layouts with every stairs up read as floor.
-        let plain = |map: &Map| {
+        let plain = |map: &Terrain| {
             let mut map = map.clone();
             for y in 0..map.height {
                 for x in 0..map.width {

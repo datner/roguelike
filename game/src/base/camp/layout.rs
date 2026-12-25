@@ -148,9 +148,9 @@ pub struct CampLayout {
 impl CampLayout {
     /// `site` with what has grown on it: each standing building's shell. A furnished piece, a
     /// lot's back and worn paths are laid by the slices that make them (docs/plans/camp-growth.md).
-    pub fn lay(&self, site: &crate::map::Map) -> crate::map::Map {
+    pub fn lay(&self, site: &crate::map::Terrain) -> crate::map::Terrain {
         use crate::map::Tile;
-        let mut map = site.clone();
+        let mut terrain = site.clone();
         let standing = self
             .households
             .iter()
@@ -161,9 +161,9 @@ impl CampLayout {
                 ShellTile::Door => Tile::Door,
                 ShellTile::Floor | ShellTile::OpenSide | ShellTile::Yard => Tile::Floor,
             };
-            map.set(x, y, tile);
+            terrain.set(x, y, tile);
         }
-        map
+        terrain
     }
 
     /// Nothing grown yet on a `width`×`height` site: what a fresh lineage starts from.

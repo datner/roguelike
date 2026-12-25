@@ -4,12 +4,12 @@
 
 use crate::base::floor::Placed;
 use crate::base::state::Memory;
-use crate::map::Map;
+use crate::map::Terrain;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Ground {
     #[serde(with = "crate::base::save::saved_grid")]
-    pub map: Map,
+    pub map: Terrain,
     /// What the player sees now and remembers of this map.
     pub memory: Memory,
     /// The vaults stamped here (`vault.rs`): their things are placed, and their footprints
@@ -26,10 +26,10 @@ pub struct Ground {
 
 impl Ground {
     /// A player who has seen nothing of `map`, with no vaults or halls yet.
-    pub fn new(map: Map) -> Self {
+    pub fn new(terrain: Terrain) -> Self {
         Self {
-            memory: Memory::unseen(&map),
-            map,
+            memory: Memory::unseen(&terrain),
+            map: terrain,
             vaults: Vec::new(),
             halls: Vec::new(),
             explore_slivers: false,
@@ -37,11 +37,11 @@ impl Ground {
     }
 
     /// Steps onto a new map: the old ground and all it held are gone.
-    pub fn enter(&mut self, map: Map, vaults: Vec<Placed>, halls: Vec<Vec<(i32, i32)>>) {
+    pub fn enter(&mut self, terrain: Terrain, vaults: Vec<Placed>, halls: Vec<Vec<(i32, i32)>>) {
         *self = Self {
             vaults,
             halls,
-            ..Self::new(map)
+            ..Self::new(terrain)
         };
     }
 }
