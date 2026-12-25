@@ -333,7 +333,12 @@ impl GameState {
     /// Stands `entity` on `at`, the index told: what a test uses where play uses `place`.
     pub fn stand(&mut self, entity: Entity, at: (i32, i32)) {
         self.give(entity, crate::base::entity::Position { x: at.0, y: at.1 });
-        self.stands.put(entity, at);
+        if let Some(seq) = self
+            .part::<crate::base::entity::SpawnSeq>(entity)
+            .map(|s| *s)
+        {
+            self.stands.put(entity, seq, at);
+        }
     }
 
     pub fn player_mut(&mut self) -> &mut Entity {

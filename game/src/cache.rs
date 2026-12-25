@@ -205,7 +205,7 @@ mod tests {
     /// The player steps onto `item` and picks it up.
     fn take(state: &mut GameState, item: Entity) {
         let at = *state.part::<Position>(item).expect("lying");
-        state.give(state.player(), at);
+        state.stand(state.player(), (at.x, at.y));
         state.run(crate::verbs::PickUp(state.player()).into());
     }
 

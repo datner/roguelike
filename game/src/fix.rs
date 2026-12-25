@@ -48,7 +48,8 @@ pub(crate) fn fix(r: &mut Resolve<'_>, actor: Entity, item: Entity) {
         return;
     };
     r.unstow(actor, item);
-    r.give_all(item, (at, crate::entity::Found));
+    r.place(item, (at.x, at.y));
+    r.give(item, crate::entity::Found);
     r.give(item, crate::entity::Left);
     r.forget::<Hold>(item);
     r.beside().log.push(format!(

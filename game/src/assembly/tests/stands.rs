@@ -58,6 +58,22 @@ fn a_step_moves_it_off_one_tile_and_onto_the_next() {
 }
 
 #[test]
+fn an_older_thing_stepping_onto_a_tile_after_a_newer_one_is_listed_first() {
+    let mut state = bare_state();
+    let player = state.player();
+    let (x, y) = state.tile_of(player).unwrap();
+    let newer = thing("crate").at(x + 1, y).make(&mut state);
+    state.run(Command::from(Move {
+        actor: player,
+        dir: Dir::E,
+    }));
+    assert_eq!(state.tile_of(player), Some((x + 1, y)));
+    let here: Vec<Entity> = state.at((x + 1, y)).things().collect();
+    assert_eq!(here, vec![player, newer]);
+    agrees(&state);
+}
+
+#[test]
 fn a_despawned_thing_stands_nowhere() {
     let mut state = bare_state();
     let rat = thing("rat").at(4, 2).health(3).hostile().make(&mut state);

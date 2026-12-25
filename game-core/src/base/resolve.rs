@@ -11,7 +11,7 @@ use hecs::{Component, DynamicBundle, Entity, Query};
 use crate::base::action::ActionId;
 use crate::base::blueprint::BlueprintError;
 use crate::base::command::Command;
-use crate::base::entity::Position;
+use crate::base::entity::{Position, SpawnSeq};
 use crate::base::fx::Fx;
 use crate::base::skill_book::SkillBook;
 use crate::base::spawn::Spawn;
@@ -57,7 +57,10 @@ pub trait Mutate {
         Self: Sized,
     {
         self.give(entity, Position { x: to.0, y: to.1 });
-        self.beside().stands.put(entity, to);
+        // Everything `spawn` made has a seq; one without is not in `select`, so not indexed.
+        if let Some(seq) = self.reads().part::<SpawnSeq>(entity).map(|s| *s) {
+            self.beside().stands.put(entity, seq, to);
+        }
     }
     /// Takes `entity` off the ground (picked up, spent, stashed): it stands nowhere after.
     fn lift(&mut self, entity: Entity)

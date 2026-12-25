@@ -38,7 +38,7 @@ impl<'a> Here<'a> {
         self.state.board.terrain.get(self.at.0, self.at.1)
     }
 
-    /// Everything standing here, corpses and items too, in no order anything may depend on.
+    /// Everything standing here, corpses and items too, in `SpawnSeq` order.
     pub fn things(&self) -> impl Iterator<Item = Entity> + 'a {
         self.state.stands[self.at].iter().copied()
     }

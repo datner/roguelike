@@ -79,8 +79,11 @@ impl GameState {
         if let Some(at) = self
             .part::<crate::base::entity::Position>(entity)
             .map(|at| (at.x, at.y))
+            && let Some(seq) = self
+                .part::<crate::base::entity::SpawnSeq>(entity)
+                .map(|s| *s)
         {
-            self.stands.put(entity, at);
+            self.stands.put(entity, seq, at);
         }
 
         if let Some(id) = blueprint {

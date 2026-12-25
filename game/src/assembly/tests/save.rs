@@ -132,6 +132,28 @@ fn a_reloaded_game_stands_where_the_saved_one_did() {
     }
 }
 
+#[test]
+fn a_round_trip_keeps_every_tiles_order() {
+    let state = new_game(1);
+    let loaded = reload(
+        &state,
+        crate::base::camp::with_camp(data_blueprints(), None),
+    );
+    let seqs = |state: &GameState, at: (i32, i32)| -> Vec<u64> {
+        state
+            .at(at)
+            .things()
+            .filter_map(|e| state.part::<crate::entity::SpawnSeq>(e).map(|s| s.0))
+            .collect()
+    };
+    for (at,) in state.select::<(&crate::entity::Position,)>().iter() {
+        let tile = (at.x, at.y);
+        let saved = seqs(&state, tile);
+        assert!(saved.windows(2).all(|p| p[0] < p[1]), "{tile:?}: {saved:?}");
+        assert_eq!(saved, seqs(&loaded, tile), "{tile:?}");
+    }
+}
+
 fn goblin(state: &GameState) -> Option<Entity> {
     state
         .select::<(Entity, &Name)>()

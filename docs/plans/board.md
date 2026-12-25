@@ -38,7 +38,7 @@ After this plan a tile's things come in `SpawnSeq` order, before and after a loa
 
 ## Slices
 
-### 1. One order and a drift check — open (development)
+### 1. One order and a drift check — done (development)
 
 Needs: none
 Task: T162

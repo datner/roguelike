@@ -465,13 +465,7 @@ pub(crate) mod tests {
                     state.board.terrain.get(x, y) == Some(&crate::map::Tile::StairsDown)
                 })
                 .expect("stairs down");
-            state.give(
-                state.player(),
-                crate::base::entity::Position {
-                    x: stairs.0,
-                    y: stairs.1,
-                },
-            );
+            state.stand(state.player(), stairs);
             crate::time::take_turn(&mut state, PlayerAction::Descend);
         };
         let seen = |state: &crate::base::state::GameState| {
@@ -482,13 +476,7 @@ pub(crate) mod tests {
                 .count()
         };
         assert_eq!(seen(&state), 0, "the hint waits for the sign");
-        state.give(
-            state.player(),
-            crate::base::entity::Position {
-                x: sign.0,
-                y: sign.1,
-            },
-        );
+        state.stand(state.player(), sign);
         state.run(crate::base::command::Command::UpdateFov);
         assert_eq!(seen(&state), 1);
     }

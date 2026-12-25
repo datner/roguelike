@@ -155,6 +155,11 @@ fn finish(state: &mut GameState) {
     // Both queues are empty: the turn's actions have all resolved.
     state.turn.clear();
     state.log.end_turn();
+    // Drift is caught where it starts: every test that plays a turn runs this.
+    #[cfg(debug_assertions)]
+    if let Err(drift) = state.stands.agrees(state.reads()) {
+        panic!("{drift}");
+    }
 }
 
 /// Applies due timers between commands, then `commands` and what was

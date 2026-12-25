@@ -265,7 +265,8 @@ fn set_tile(
 ) -> Option<(i32, i32)> {
     let from = state.beside().stands.tile_of(entity)?;
     state.give(entity, Position { x: to.0, y: to.1 });
-    state.beside().stands.put(entity, to);
+    let seq = state.reads().part::<crate::SpawnSeq>(entity).map(|s| *s)?;
+    state.beside().stands.put(entity, seq, to);
     Some(from)
 }
 
@@ -497,7 +498,8 @@ pub(crate) fn drop_item(r: &mut Resolve<'_>, actor: Entity, item: Entity) {
     r.unstow(actor, item);
     // It lands where its dropper stands, so it counts as found; the player's
     // own drop is also left, so auto-explore never takes it back.
-    r.give_all(item, (at, Found));
+    r.place(item, (at.x, at.y));
+    r.give(item, Found);
     if actor == r.state().player() {
         r.give(item, crate::entity::Left);
     }
