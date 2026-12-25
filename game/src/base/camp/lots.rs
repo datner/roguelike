@@ -35,17 +35,23 @@ pub fn buildable(camp: &Camp) -> CellSet {
     land
 }
 
-/// `buildable` less a one-tile verge (the setback) along roads and entrances.
+/// How far round a way down no lot is cut: the way into the dungeons stays an open square
+/// rather than the first place buildings crowd to.
+const ENTRANCE_CLEAR: i32 = 6;
+
+/// `buildable` less a one-tile verge (the setback) along roads and a wider clearing round
+/// entrances.
 pub fn cuttable(camp: &Camp) -> CellSet {
     let mut land = buildable(camp);
     let mut verge = CellSet::new(camp.map.width, camp.map.height);
     let held = camp
         .road
         .iter()
-        .chain(camp.entrances.iter().map(|&(at, _)| at));
-    for (x, y) in held {
-        for dy in -1..=1 {
-            for dx in -1..=1 {
+        .map(|at| (at, 1))
+        .chain(camp.entrances.iter().map(|&(at, _)| (at, ENTRANCE_CLEAR)));
+    for ((x, y), reach) in held {
+        for dy in -reach..=reach {
+            for dx in -reach..=reach {
                 verge.insert((x + dx, y + dy));
             }
         }
