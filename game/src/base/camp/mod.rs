@@ -128,6 +128,30 @@ pub(crate) mod tests {
         }
     }
 
+    /// A camp grown by `grow(n)` comes back from the save's sidecar unchanged and writes the same
+    /// text again, and the text stays small: run-packed, not a line a word or cell.
+    #[test]
+    fn a_grown_camp_survives_the_sidecar() {
+        let (_, layout, settled) = super::household::grow(4, 12);
+        assert!(settled > 0);
+        let lineage = crate::base::legacy::Lineage {
+            camp: layout.clone(),
+            ..Default::default()
+        };
+        let blueprints = crate::testkit::blueprints;
+        let state = crate::start::new_of(3, blueprints(), None, &lineage).unwrap();
+        let text = crate::save::camp_to_ron(&state).unwrap();
+        let read = crate::save::camp_from_ron(&text).expect("the sidecar reads");
+        assert_eq!(read, layout);
+        let mut again = crate::start::new_of(3, blueprints(), None, &Default::default()).unwrap();
+        super::set_layout(&mut again, read);
+        assert_eq!(crate::save::camp_to_ron(&again).unwrap(), text);
+        assert!(text.len() < 100_000, "the sidecar is {} bytes", text.len());
+        // Another version, or nonsense, is no camp rather than a wrong one.
+        assert!(crate::save::camp_from_ron(&text.replacen('1', "9", 1)).is_none());
+        assert!(crate::save::camp_from_ron("junk").is_none());
+    }
+
     #[test]
     fn each_operation_draws_its_own_stream() {
         use rand::Rng;

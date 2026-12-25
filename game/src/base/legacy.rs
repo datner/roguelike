@@ -20,7 +20,7 @@ use crate::base::telling::facts::{CAMP_KNOWS, Fact, Facts, Key, kind_of};
 use crate::base::telling::tell::{About, Know, Speaker, TICS};
 
 /// Bumped on any change to the lineage file's format; a file of another version is ignored.
-pub const LINEAGE_VERSION: u32 = 5;
+pub const LINEAGE_VERSION: u32 = 6;
 
 /// How much a legacy is worth (`data/legacy.ron`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
@@ -909,7 +909,8 @@ pub fn from_ron(text: &str) -> Result<Lineage, LineageError> {
     let header: Header = ron::from_str(text).map_err(LineageError::Parse)?;
     // Version 1 lacks only the pronoun, which reads as "they"; 2 and older lack the camp, which
     // reads as nothing grown yet; 3 and older lack the purse, which reads as empty.
-    if !(1..=LINEAGE_VERSION).contains(&header.version) {
+    // Version 5 kept the camp's cell sets and wear a number a line: not readable as this form.
+    if !(1..=LINEAGE_VERSION).contains(&header.version) || header.version == 5 {
         return Err(LineageError::Version {
             found: header.version,
             expected: LINEAGE_VERSION,

@@ -82,7 +82,8 @@ pub struct Standing {
 
 - `CellSet` is a bitset over the site (160×60 = 9600 bits), not `BTreeSet<(i32, i32)>`: lot cells, lanes and occupancy are set operations, done thousands of times per placement. camplab's `BTreeMap<P, char>` per building and `Vec<bool>` rebuilt per call were most of its slowness.
 - A building is a small local grid with an origin while it is generated, and flattened to cells when stored.
-- Bumps `LINEAGE_VERSION`; the save carries nothing new (the camp floor is rebuilt from the layout on load).
+- Bumps `LINEAGE_VERSION`. **In the save:** the layout lives in a sidecar, `<character>.camp`, beside `<character>.ron` (`save::camp_to_ron`, versioned by `CAMP_VERSION`). The core save is untouched, so `save, load, save` stays byte-identical (ADR 0008). Minecraft does the same: `level.dat` for the metadata, generated terrain in separate region files; Dwarf Fortress and RimWorld store generated state rather than a seed. A load reads the sidecar, never the lineage file (ADR 0026); a missing or other-version sidecar is an ungrown camp. `bury` writes the life's layout to `lineage.camp`, which the next life starts from.
+- **Packed:** a `CellSet` is written `(width, height, runs)`, runs being `(start, len)` over row-major cell indices, and `wear` as `(value, count)` runs, so a camp is a few hundred bytes, not a line per word or cell. The sidecar is compact RON.
 
 ## Determinism
 

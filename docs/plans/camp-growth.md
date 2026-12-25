@@ -3,7 +3,7 @@ permalink: roguelike/plans/camp-growth
 title: camp-growth
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: camp growth
@@ -142,7 +142,7 @@ Writes: `game/src/base/camp/rooms.rs`, `game/src/base/camp/shell.rs`, `game/src/
 
 Done when: the tests pass, the owner has seen each inn stage, `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 8. The camp in the save — open (development)
+### 8. The camp in the save — done (development)
 
 Needs: 5
 Task: T167

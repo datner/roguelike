@@ -15,11 +15,73 @@ pub type HouseholdId = u32;
 /// A set of the site's cells, as bits in row-major order. Lot cells, lanes and occupancy are set
 /// operations done thousands of times per placement; camplab's `BTreeSet`s and per-call
 /// `Vec<bool>`s were most of its slowness.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+///
+/// Stored as `(width, height, runs)`, a run being `(start, len)` over row-major cell indices
+/// (sorted and maximal, so one set has one text): a lot is a handful of runs, where the bitset's
+/// words were a line each, 150 of them, however small the lot.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CellSet {
     width: i32,
     height: i32,
     bits: Vec<u64>,
+}
+
+type Packed = (i32, i32, Vec<(u32, u32)>);
+
+impl Serialize for CellSet {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut runs: Vec<(u32, u32)> = Vec::new();
+        for (x, y) in self.iter() {
+            let i = u32::try_from(y * self.width + x).unwrap_or(0);
+            match runs.last_mut() {
+                Some((start, len)) if *start + *len == i => *len += 1,
+                _ => runs.push((i, 1)),
+            }
+        }
+        (self.width, self.height, runs).serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for CellSet {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let (width, height, runs) = Packed::deserialize(deserializer)?;
+        let mut set = CellSet::new(width, height);
+        let w = i64::from(set.width.max(1));
+        for (start, len) in runs {
+            for i in i64::from(start)..i64::from(start) + i64::from(len) {
+                if let (Ok(x), Ok(y)) = (i32::try_from(i % w), i32::try_from(i / w)) {
+                    set.insert((x, y));
+                }
+            }
+        }
+        Ok(set)
+    }
+}
+
+/// `wear` as `(value, count)` runs: a camp's paths are a few worn strips on 9,600 cells.
+mod wear_runs {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    pub fn serialize<S: Serializer>(wear: &[u8], serializer: S) -> Result<S::Ok, S::Error> {
+        let mut runs: Vec<(u8, u32)> = Vec::new();
+        for &value in wear {
+            match runs.last_mut() {
+                Some((last, count)) if *last == value => *count += 1,
+                _ => runs.push((value, 1)),
+            }
+        }
+        runs.serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<u8>, D::Error> {
+        let runs = Vec::<(u8, u32)>::deserialize(deserializer)?;
+        Ok(runs
+            .into_iter()
+            .flat_map(|(value, count)| {
+                std::iter::repeat_n(value, usize::try_from(count).unwrap_or(0))
+            })
+            .collect())
+    }
 }
 
 impl CellSet {
@@ -142,6 +204,7 @@ pub struct CampLayout {
     pub lanes: CellSet,
     pub households: Vec<Settled>,
     /// How worn each site cell is, row-major.
+    #[serde(with = "wear_runs")]
     pub wear: Vec<u8>,
 }
 

@@ -18,6 +18,11 @@ pub fn default_dir() -> Option<PathBuf> {
 /// The lineage's file beside the saves (docs/plans/legacy.md): one lineage per saves directory.
 const LINEAGE: &str = "legacy";
 
+/// The camp sidecar beside a save (docs/specs/camp-generation.md, The stored camp).
+fn camp_path(save: &Path) -> PathBuf {
+    save.with_extension("camp")
+}
+
 /// Character names become file names, so they may not leave the directory
 /// or take the lineage's.
 pub fn path(dir: &Path, character: &str) -> Result<PathBuf, String> {
@@ -47,12 +52,11 @@ pub fn load(path: &Path, blueprints: Blueprints) -> Result<Loaded, String> {
         }
         Err(err) => return Err(format!("cannot read {}: {err}", path.display())),
     };
-    // The camp it comes home to is the lineage's (docs/specs/camp-generation.md, The stored
-    // camp); a lineage this build can't read leaves it ungrown.
-    let camp = path
-        .parent()
-        .and_then(|dir| read_lineage(dir).ok())
-        .map(|lineage| lineage.camp)
+    // The camp is the life's own, kept beside its save; the lineage file is read once, at the
+    // start of a life (ADR 0026), never here. A missing or unreadable sidecar leaves it ungrown.
+    let camp = fs::read_to_string(camp_path(path))
+        .ok()
+        .and_then(|text| save::camp_from_ron(&text))
         .unwrap_or_default();
     save::from_ron(&text, blueprints)
         .map(|mut state| {
@@ -93,6 +97,10 @@ pub fn save_on_quit(path: &Path, state: &GameState) -> Result<bool, String> {
     let text = save::to_ron(state).map_err(|err| format!("cannot save: {err}"))?;
     write_atomic(path, text.as_bytes())
         .map_err(|err| format!("cannot write {}: {err}", path.display()))?;
+    let camp = save::camp_to_ron(state).map_err(|err| format!("cannot save the camp: {err}"))?;
+    let file = camp_path(path);
+    write_atomic(&file, camp.as_bytes())
+        .map_err(|err| format!("cannot write {}: {err}", file.display()))?;
     Ok(true)
 }
 
@@ -200,6 +208,7 @@ pub fn list(dir: &Path) -> Result<Vec<String>, String> {
 
 pub fn delete(dir: &Path, character: &str) -> Result<(), String> {
     let file = path(dir, character)?;
+    let _ = fs::remove_file(camp_path(&file));
     fs::remove_file(&file).map_err(|err| format!("cannot delete {}: {err}", file.display()))
 }
 
@@ -211,7 +220,11 @@ pub fn rename(dir: &Path, from: &str, to: &str) -> Result<(), String> {
     if target.exists() {
         return Err(format!("a save named {to:?} already exists"));
     }
-    fs::rename(&source, &target).map_err(|err| format!("cannot rename {}: {err}", source.display()))
+    fs::rename(&source, &target)
+        .map_err(|err| format!("cannot rename {}: {err}", source.display()))?;
+    // The camp goes with its life; one that is missing is nothing to move.
+    let _ = fs::rename(camp_path(&source), camp_path(&target));
+    Ok(())
 }
 
 /// The lineage recorded in `dir`: its lives, newest first, and its camp. A
@@ -248,10 +261,13 @@ pub fn bury(dir: &Path, character: &str, state: &GameState) -> Result<(), String
     legacy::end(&mut lineage, state, character);
     // The purse is the camp's: the life that ends hands on what it holds now.
     lineage.purse = game::prosperity::purse(state).clone();
+    // So is the camp it grew: the next life starts from it (ADR 0026).
+    lineage.camp = game::camp::layout(state);
     let text = legacy::to_ron(&lineage).map_err(|err| format!("cannot record a life: {err}"))?;
     let file = dir.join(format!("{LINEAGE}.ron"));
     write_atomic(&file, text.as_bytes())
         .map_err(|err| format!("cannot write {}: {err}", file.display()))?;
+    let _ = fs::remove_file(camp_path(&save));
     match fs::remove_file(&save) {
         Err(err) if err.kind() != io::ErrorKind::NotFound => {
             Err(format!("cannot delete {}: {err}", save.display()))
@@ -327,7 +343,7 @@ mod tests {
             fs::read_to_string(&path).unwrap(),
             save::to_ron(&state).unwrap()
         );
-        assert_eq!(files(&dir.join("saves")), ["hero.ron"]);
+        assert_eq!(files(&dir.join("saves")), ["hero.camp", "hero.ron"]);
         fs::remove_dir_all(dir).unwrap();
     }
 
@@ -439,6 +455,66 @@ mod tests {
             Vec::<String>::new(),
             "no character named legacy"
         );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A camp with one worn cell: distinguishable from an ungrown one, cheap to make.
+    fn worn(state: &GameState, wear: u8) -> game::camp::CampLayout {
+        let site = &game::camp::camp(&state.blueprints).unwrap().map;
+        let mut layout = game::camp::CampLayout::empty(site.width, site.height);
+        layout.wear[5] = wear;
+        layout
+    }
+
+    /// A load reads the camp from the life's own sidecar and nothing from the lineage file
+    /// (ADR 0026).
+    #[test]
+    fn a_load_keeps_its_saved_camp_and_ignores_the_lineage() {
+        let dir = temp_dir("camp-load");
+        let path = path(&dir, "hero").unwrap();
+        let mut state = state();
+        let mine = worn(&state, 3);
+        game::camp::set_layout(&mut state, mine.clone());
+        save_on_quit(&path, &state).unwrap();
+        let lineage = Lineage {
+            camp: worn(&state, 9),
+            ..Default::default()
+        };
+        let text = legacy::to_ron(&lineage).unwrap();
+        fs::write(dir.join("legacy.ron"), text).unwrap();
+
+        let Ok(Loaded::Saved(loaded)) = load(&path, blueprints()) else {
+            panic!("the save loads");
+        };
+        assert_eq!(game::camp::layout(&loaded), mine);
+        // No sidecar: ungrown, whatever the lineage holds.
+        fs::remove_file(camp_path(&path)).unwrap();
+        let Ok(Loaded::Saved(bare)) = load(&path, blueprints()) else {
+            panic!("the save loads");
+        };
+        assert_eq!(game::camp::layout(&bare), game::camp::CampLayout::default());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A buried life's camp is the next life's starting camp.
+    #[test]
+    fn a_buried_lifes_camp_is_the_next_lifes() {
+        let dir = temp_dir("camp-bury");
+        let save = path(&dir, "hero").unwrap();
+        let mut state = state();
+        let mine = worn(&state, 4);
+        game::camp::set_layout(&mut state, mine.clone());
+        save_on_quit(&save, &state).unwrap();
+        bury(&dir, "hero", &state).unwrap();
+        assert_eq!(
+            files(&dir),
+            ["legacy.ron"],
+            "the sidecar goes with the save"
+        );
+        let lineage = lineage(&dir).unwrap();
+        assert_eq!(lineage.camp, mine);
+        let next = game::start::new_of(5, blueprints(), None, &lineage).unwrap();
+        assert_eq!(game::camp::layout(&next), mine);
         fs::remove_dir_all(dir).unwrap();
     }
 
