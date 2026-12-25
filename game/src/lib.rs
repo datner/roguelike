@@ -69,6 +69,7 @@ pub mod prosperity;
 pub mod ranged;
 pub mod rating;
 pub mod reason;
+pub mod remains;
 mod resolve;
 pub mod rest;
 pub mod rooms;

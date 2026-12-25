@@ -134,6 +134,8 @@ pub enum Occasion {
     Arrival,
     /// A life's line after its account: what the account left out, in the narrator's voice.
     Life,
+    /// A life's remains where it fell below (`remains.rs`), in the narrator's voice.
+    Remains,
 }
 
 fn skill_kind(facts: &Facts) -> Option<SkillKind> {

@@ -825,6 +825,7 @@ pub(crate) fn go(state: &mut GameState, dungeon: String, phase: String, dive: u3
         }),
     );
     let name = found.name.clone();
+    let (arrival, near) = (next.arrival, next.near.clone());
     state.dives = dive;
     enter(
         state,
@@ -856,6 +857,7 @@ pub(crate) fn go(state: &mut GameState, dungeon: String, phase: String, dive: u3
     if let Err(err) = crate::start::populate(state) {
         state.log.push(format!("The floor is empty: {err}."));
     }
+    crate::remains::lay(state, arrival, &near);
 }
 /// `Command::Ascend` applier: back up to camp, which ends the dive; the
 /// floors below are gone. `reject_input` has checked for stairs up.

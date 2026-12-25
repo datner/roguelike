@@ -48,6 +48,10 @@ rules_with_act!(FixRules for Fix, |v, s, _action| {
 crate::fix::fix(s, v.actor, v.item)
 });
 
+rules_with_act!(TendRules for Tend, |v, s, _action| {
+crate::remains::tend(s, v.actor, v.choice)
+});
+
 rules_with_act!(AscendRules for Ascend, |v, s, _action| {
 s.push(crate::command::Command::EnterFloor(crate::dive::FloorEntry::Camp(v.0)))
 });

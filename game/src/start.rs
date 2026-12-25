@@ -47,6 +47,7 @@ pub fn new_in_lineage(
         records,
         &Default::default(),
         &Default::default(),
+        &[],
     )
 }
 
@@ -65,6 +66,7 @@ pub fn new_of(
         &lineage.records,
         &lineage.camp,
         &lineage.purse,
+        &lineage.signs,
     )
 }
 
@@ -75,6 +77,7 @@ fn lineage_and_camp(
     records: &[crate::legacy::Record],
     camp: &crate::camp::CampLayout,
     purse: &crate::worth::Purse,
+    signs: &[(String, u32)],
 ) -> Result<GameState, BlueprintError> {
     let mut state = bare_in(seed, blueprints, origin, camp)?;
     // What an earlier life was shown, this one has seen.
@@ -99,6 +102,8 @@ fn lineage_and_camp(
     );
     // A lineage's first character is held to the camp's first dive.
     kept.first_dive_fixed = records.is_empty();
+    // The last life's spent holds lie where it fixed them, as signs (`remains::lay`).
+    kept.signs.extend(signs.iter().cloned());
     populate(&mut state)?;
     crate::legacy::build_ruins(&mut state, records)?;
     let deepest = crate::legacy::deepest(records);

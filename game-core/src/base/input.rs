@@ -191,6 +191,8 @@ pub enum PlayerAction {
     Start(u32),
     /// Take the stairs up, back to camp (`dive`).
     Ascend,
+    /// Take or bury the last life's remains, stood on (`remains`).
+    Tend(RemainsChoice),
     /// Make a known recipe, an index into `craft::recipes`; a slot's chosen
     /// carried material, or `None` for the first that fits
     /// (docs/plans/crafting.md).
@@ -198,6 +200,16 @@ pub enum PlayerAction {
         recipe: u32,
         inputs: [Option<ItemRef>; MAX_SLOTS],
     },
+}
+
+/// What is done with the last life's remains (docs/plans/lineage-first.md, slice 3). Leaving
+/// them is doing nothing: they wait for the next dive there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RemainsChoice {
+    /// The gear, as found, into the pack.
+    Take,
+    /// Laid to rest: a small boon and a told line.
+    Bury,
 }
 
 #[cfg(test)]

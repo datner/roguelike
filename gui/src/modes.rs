@@ -352,6 +352,22 @@ pub fn windows(ui: &egui::Ui, session: &Session, scrolled: &mut Option<usize>) -
                 .collect();
             chooser_window(ui, "Start on", rows, chooser.selected())
         }
+        Mode::ChooseRemains(chooser) => {
+            let rows = front::session::REMAINS_CHOICES
+                .iter()
+                .map(|choice| {
+                    vec![Seg::Plain(
+                        match choice {
+                            Some(game::input::RemainsChoice::Take) => "take what lies with them",
+                            Some(game::input::RemainsChoice::Bury) => "bury them",
+                            None => "leave them",
+                        }
+                        .to_string(),
+                    )]
+                })
+                .collect();
+            chooser_window(ui, "The remains", rows, chooser.selected())
+        }
         Mode::ChooseRecipe(list) => {
             let rows = recipes(state)
                 .iter()

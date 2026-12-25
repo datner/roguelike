@@ -67,7 +67,9 @@ fn play(here: &Underfoot) -> Vec<Prompt> {
     if here.stairs_up {
         out.push(game(InputEvent::Ascend, "climb"));
     }
-    if here.item {
+    if here.remains {
+        out.push(game(InputEvent::PickUp, "remains"));
+    } else if here.item {
         out.push(game(InputEvent::PickUp, "pick up"));
     }
     if !here.hostile_in_view && !here.at_camp {
@@ -90,6 +92,7 @@ mod tests {
             stairs_up: false,
             entrance: false,
             item: false,
+            remains: false,
             hostile_in_view: false,
             at_camp: false,
         }

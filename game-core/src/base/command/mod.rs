@@ -149,6 +149,8 @@ pub enum Command {
     Start(verbs::Start, Option<Cause>),
     /// Fix a hold on a way-landing (`fix`).
     Fix(verbs::Fix, Option<Cause>),
+    /// Take or bury the last life's remains (`remains`).
+    Tend(verbs::Tend, Option<Cause>),
     /// Use a knotted rope beside a chasm: climb down to the next floor.
     ClimbDown(climb::ClimbDown, Option<Cause>),
     Forfeit(cache::Forfeit, Option<Cause>),
@@ -245,6 +247,7 @@ impl Command {
             Command::Descend(verb, None) => Command::Descend(verb, cause),
             Command::Start(verb, None) => Command::Start(verb, cause),
             Command::Fix(verb, None) => Command::Fix(verb, cause),
+            Command::Tend(verb, None) => Command::Tend(verb, cause),
             Command::ClimbDown(verb, None) => Command::ClimbDown(verb, cause),
             Command::Forfeit(verb, None) => Command::Forfeit(verb, cause),
             Command::Ascend(verb, None) => Command::Ascend(verb, cause),

@@ -29,9 +29,9 @@ use crate::base::damage_type::Armor;
 use crate::base::entity::{
     Ability, Braced, Called, Crumbles, Delivers, Descends, Desperate, Draws, Eyes, Furniture,
     Glimpse, Hardiness, Hazard, Held, Hold, Holds, KeepsClear, Keepsake, Lasts, Lays, Material,
-    Note, Obscures, OffBalance, Offered, Opportunist, Quiet, Rallies, Recipes, Relic, Ripples,
-    Roams, Salvage, Shatters, Skirmish, Skittish, Sleeps, SpellRiders, SprintAi, Steady, Stock,
-    Stumbles, TakesCover, Teaches, TechniqueAi, Unwatched, Verb, WindUp, Workable, Yields,
+    Note, Obscures, OffBalance, Offered, Opportunist, Quiet, Rallies, Recipes, Relic, Remains,
+    Ripples, Roams, Salvage, Shatters, Skirmish, Skittish, Sleeps, SpellRiders, SprintAi, Steady,
+    Stock, Stumbles, TakesCover, Teaches, TechniqueAi, Unwatched, Verb, WindUp, Workable, Yields,
 };
 use crate::base::entity::{
     Ammo, Area, Binding, Blast, Bleeding, Block, BloodCasting, Blow, Body, BodyPart, Chain,

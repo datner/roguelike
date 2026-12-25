@@ -1,0 +1,10 @@
+// The last life's remains, where it fell below (docs/plans/lineage-first.md, slice 3). Its
+// `Note` and `Epitaph` are set when it is laid (`remains::lay`); what lies with it is the
+// character's `Kept.remains`. Stood on, it is taken, buried or left. [Claude] draft: the look.
+(
+    components: [
+        Name("remains"),
+        Appearance(glyph: '%', fg: (200, 190, 160), bg: (0, 0, 0)),
+        Remains,
+    ],
+)

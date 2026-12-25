@@ -1,7 +1,7 @@
 // The angles a telling can be told from (docs/plans/telling.md, An angle is a reading).
 // [Claude]: not yet passed by the owner.
 //
-// `occasion`: what it tells (Death, Ruin, Arrival or Life); `sentences`: at most this many
+// `occasion`: what it tells (Death, Ruin, Arrival, Life or Remains); `sentences`: at most this many
 // sentences (3 if absent); an angle is a candidate only for its own,
 // and names are unique within an occasion.
 // `reading`: every condition must hold; the weakest one's strength is the angle's fit, and
@@ -252,6 +252,32 @@
             (fact: Carried),
             (fact: Origin),
         ],
+    ),
+
+    // The narrator's angles on a life's remains below (docs/plans/lineage-first.md, slice 3),
+    // told from the same facts as its ruin; the narrator words only what it saw itself.
+    (
+        name: "where-they-fell",
+        occasion: Remains,
+        // Here is where it ended, and what ended it.
+        tone: Flat,
+        reading: [Has(Blow)],
+        wants: [
+            (facts: [Blow], place: First),
+            (facts: [Depth], place: Late, role: Aside),
+        ],
+        alone: true, // the body says no more than that
+    ),
+    (
+        name: "what-they-were",
+        occasion: Remains,
+        // What they were good at is what is left of them.
+        tone: Gentle,
+        reading: [Has(Skill)],
+        wants: [
+            (facts: [Skill], place: First),
+        ],
+        alone: true,
     ),
 
     // What the visitor notices on reaching a floor (slice 5b): the families living there, by

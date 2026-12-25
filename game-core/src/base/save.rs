@@ -23,9 +23,9 @@ use crate::base::damage_type::Armor;
 use crate::base::entity::{
     Ability, Attuned, Blow, Called, Crumbles, Dash, Delivers, Descends, Giver, Hazard, Hold,
     Keepsake, Lasts, Lays, Lesson, Loose, Made, Material, Memoir, Note, Obscures, OffBalance,
-    Offered, Origin, Performed, Quality, Recipes, Relic, Revealed, Reveals, Salvage, Shatters,
-    Sighted, Stamina, Stashed, Steady, Stock, Studied, Teaches, Technique, TechniqueAi, Verb,
-    Workable, Yields,
+    Offered, Origin, Performed, Quality, Recipes, Relic, Remains, Revealed, Reveals, Salvage,
+    Shatters, Sighted, Stamina, Stashed, Steady, Stock, Studied, Teaches, Technique, TechniqueAi,
+    Verb, Workable, Yields,
 };
 use crate::base::entity::{
     Ammo, Area, Attachments, Binding, Blast, Bleeding, Block, BloodCasting, Body, Chain,

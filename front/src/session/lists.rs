@@ -6,7 +6,7 @@ use crate::overlay::{OverlayAction, Views};
 use crate::targeting::{Aiming, ChooserAction};
 
 use super::play::aim_or_play;
-use super::{Auto, Mode, Session};
+use super::{Auto, Mode, REMAINS_CHOICES, Session};
 
 impl Session {
     pub(super) fn handle_list(&mut self, input: OverlayInput) {
@@ -78,6 +78,19 @@ impl Session {
                     Some(ChooserAction::Cancel) => self.mode = Mode::Play,
                     Some(ChooserAction::Pick(floor)) => {
                         take_turn(state, PlayerAction::Start(floor));
+                        self.mode = Mode::Play;
+                    }
+                    None => {}
+                }
+            }
+            Mode::ChooseRemains(chooser) => {
+                match chooser.handle(input, &REMAINS_CHOICES) {
+                    Some(ChooserAction::Pick(Some(choice))) => {
+                        take_turn(state, PlayerAction::Tend(choice));
+                        self.mode = Mode::Play;
+                    }
+                    // Leaving them is no action: they wait for the next dive here.
+                    Some(ChooserAction::Pick(None) | ChooserAction::Cancel) => {
                         self.mode = Mode::Play;
                     }
                     None => {}

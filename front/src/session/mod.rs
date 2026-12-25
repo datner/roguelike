@@ -25,6 +25,14 @@ use floors::Entered;
 pub use floors::FloorLeft;
 pub use notice::Notice;
 
+/// The remains chooser's rows, in order (`Mode::ChooseRemains`): each choice and its words;
+/// `None` leaves them.
+pub const REMAINS_CHOICES: [Option<game::input::RemainsChoice>; 3] = [
+    Some(game::input::RemainsChoice::Take),
+    Some(game::input::RemainsChoice::Bury),
+    None,
+];
+
 /// What takes the keys, and what is drawn over the map.
 #[derive(Debug)]
 pub enum Mode {
@@ -39,6 +47,8 @@ pub enum Mode {
     /// At a dungeon's entrance holding landings there: the floor to start on, and the
     /// dungeon's blueprint name (`game::fix::starts`).
     ChooseStart(Chooser, String),
+    /// Standing on the last life's remains: take, bury or leave them (`game::remains`).
+    ChooseRemains(Chooser),
     /// The recipe list (`m`).
     ChooseRecipe(Recipes),
     /// One recipe's slots, materials picked by hand.
@@ -263,6 +273,7 @@ impl Session {
             | Mode::ChooseSpell(_)
             | Mode::ChooseTechnique(_)
             | Mode::ChooseStart(..)
+            | Mode::ChooseRemains(_)
             | Mode::ChooseRecipe(_)
             | Mode::Making(_)
             | Mode::Help { .. } => Keys::List,

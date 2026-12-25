@@ -117,6 +117,32 @@ pub struct Kept {
     /// The way-landings this character has fixed with a hold (`fix.rs`), as (dungeon, floor).
     /// Saved, never written into the `Record`: a hold dies with its character.
     pub held: std::collections::BTreeSet<(String, u32)>,
+    /// The last life's remains, still waiting below (`remains.rs`): set at the start from the
+    /// lineage file, cleared when taken or buried. Saved.
+    #[serde(default)]
+    pub remains: Option<Fallen>,
+    /// The way-landings the last life fixed a hold on, as (dungeon, floor): each shows its
+    /// spent hold as a sign when this character reaches it, and is no start. Saved.
+    #[serde(default)]
+    pub signs: std::collections::BTreeSet<(String, u32)>,
+}
+
+/// A life's remains where it ended below (docs/plans/lineage-first.md, slice 3): names only
+/// (ADR 0026), so content can change under it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Fallen {
+    /// Whose they are.
+    pub name: String,
+    /// The dungeon's blueprint name and the floor (a depth: floors are rerolled each dive).
+    pub dungeon: String,
+    pub floor: u32,
+    /// What lies with them, by blueprint name: in the lineage file, all they wore and
+    /// carried; once a character is made, what the gap's `survives` left of it.
+    pub gear: Vec<String>,
+    /// How they are told, rolled when a character is made, as a ruin's is; `None` in the
+    /// lineage file.
+    #[serde(default)]
+    pub epitaph: Option<crate::telling::record::Epitaph>,
 }
 
 /// Derives its save format (ADR 0008): every field is saved unless it says

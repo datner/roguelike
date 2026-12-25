@@ -27,6 +27,8 @@ pub struct Underfoot {
     pub entrance: bool,
     /// Something on the floor here to pick up.
     pub item: bool,
+    /// The last life's remains, to take, bury or leave (`remains`).
+    pub remains: bool,
     /// A hostile creature in view.
     pub hostile_in_view: bool,
     pub at_camp: bool,
@@ -50,6 +52,7 @@ pub fn underfoot(state: &GameState) -> Underfoot {
                 .zip(crate::camp::camp(&state.blueprints))
                 .is_some_and(|(at, camp)| camp.entrance_at(at).is_some()),
         item: !crate::command::floor_items_under(state, state.player()).is_empty(),
+        remains: crate::remains::under(state, state.player()).is_some(),
         hostile_in_view: !crate::ai::intents(state).is_empty(),
         at_camp,
     }

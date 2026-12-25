@@ -31,6 +31,8 @@ pub const PERFORM: i64 = STANDARD;
 pub const FOLLOW_STYLE: i64 = STANDARD;
 /// Studying a lesson takes a while.
 pub const STUDY: i64 = 5 * STANDARD;
+/// Burying the last life's remains (`remains::tend`): it takes a while.
+pub const BURY: i64 = 5 * STANDARD;
 /// Making one thing (docs/plans/crafting.md); a batch is a run of them.
 pub const CRAFT: i64 = 2 * STANDARD;
 /// Taking a thing apart: shorter than study (nothing is read), long enough

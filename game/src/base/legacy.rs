@@ -20,7 +20,7 @@ use crate::base::telling::facts::{CAMP_KNOWS, Fact, Facts, Key, kind_of};
 use crate::base::telling::tell::{About, Know, Speaker, TICS};
 
 /// Bumped on any change to the lineage file's format; a file of another version is ignored.
-pub const LINEAGE_VERSION: u32 = 4;
+pub const LINEAGE_VERSION: u32 = 5;
 
 /// How much a legacy is worth (`data/legacy.ron`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
@@ -211,6 +211,36 @@ pub struct Lineage {
     /// life's. Empty in a file from before the purse (version 3 and older).
     #[serde(default)]
     pub purse: crate::base::worth::Purse,
+    /// The way-landings the newest life fixed a hold on, as (dungeon, floor): its spent holds
+    /// lie there as signs for the next character. Its remains need no field: they are the
+    /// newest record's place and gear (`remains_of`). Empty in a file from version 4 and older.
+    #[serde(default)]
+    pub signs: Vec<(String, u32)>,
+}
+
+/// `record`'s remains, if the life ended below: where, and all it wore and carried, before the
+/// gap takes its share (`build_ruins`).
+#[must_use]
+pub fn remains_of(record: &Record) -> Option<crate::base::state::Fallen> {
+    match &record.place {
+        Place::Floor { dungeon, floor, .. } => Some(crate::base::state::Fallen {
+            name: record.name.clone(),
+            dungeon: dungeon.clone(),
+            floor: *floor,
+            gear: record.gear.clone(),
+            epitaph: None,
+        }),
+        Place::Camp => None,
+    }
+}
+
+/// Ends the life `name` led in `state` in `lineage`: its record joins the lives, and its
+/// remains (its record's place and gear) and the signs of its holds wait below for the next
+/// character, replacing the last's.
+pub fn end(lineage: &mut Lineage, state: &GameState, name: &str) {
+    let record = record(state, name);
+    lineage.signs = state.kept().held.iter().cloned().collect();
+    add(&mut lineage.records, record, legacy(&state.blueprints));
 }
 
 /// Reads only the version, so another version's layout can't fail first.
@@ -542,6 +572,7 @@ pub(crate) fn build_ruins(state: &mut GameState, records: &[Record]) -> Result<(
     let mut rng = Pcg64::new(u128::from(state.seed), crate::rng::stream::LEGACY);
     let mut gap = 0;
     let mut newest = None;
+    let mut newest_gap = None;
     let lives = records.iter().take(legacy.keep).zip(&camp.ruins);
     for (i, (record, &spot)) in lives.enumerate() {
         let roll = weighted(&mut rng, &legacy.gaps);
@@ -552,6 +583,7 @@ pub(crate) fn build_ruins(state: &mut GameState, records: &[Record]) -> Result<(
         };
         if i == 0 {
             newest = Some(this.turn);
+            newest_gap = Some(gap);
         }
         let ruin = Spawn::blueprint("AbandonedCamp")
             .at(spot.0, spot.1)
@@ -601,7 +633,50 @@ pub(crate) fn build_ruins(state: &mut GameState, records: &[Record]) -> Result<(
         let places = rng.random_range(least..=most);
         crate::base::phase::turn(state, usize::try_from(places).unwrap_or(0));
     }
+    // The newest life's remains wait below, holding what the same gap left of its gear. Drawn
+    // last, so the ruins and the phase are what they were.
+    let fallen = records.first().zip(newest_gap).and_then(|(record, gap)| {
+        let this = legacy.gaps.get(gap)?;
+        let mut fallen = remains_of(record)?;
+        fallen
+            .gear
+            .retain(|_| rng.random_range(0..100) < this.survives);
+        fallen.epitaph = remains_told(&state.blueprints, record, state.seed, gap, &this.name);
+        Some(fallen)
+    });
+    crate::base::resolve::Mutate::beside(state).kept.remains = fallen;
     Ok(())
+}
+
+/// How a life's remains are told (`remains.rs`): by the narrator, who knows all the record
+/// holds, from the same facts a ruin is told from, on the `Remains` occasion. `None` when the
+/// content has no words.
+fn remains_told(
+    blueprints: &crate::base::blueprints::Blueprints,
+    record: &Record,
+    world: u64,
+    gap: usize,
+    ago: &str,
+) -> Option<Epitaph> {
+    let words = crate::base::telling::telling(blueprints);
+    if words.angles.is_empty() {
+        return None;
+    }
+    let dungeon = match &record.place {
+        Place::Floor { dungeon, .. } => crate::base::dungeon::dungeon(blueprints, dungeon)
+            .map_or_else(|| dungeon.clone(), |found| found.name.clone()),
+        Place::Camp => return None,
+    };
+    Some(Epitaph {
+        about: About {
+            name: record.name.clone(),
+            pronoun: record.pronoun,
+            dungeon: Some(dungeon),
+        },
+        facts: of_life(blueprints, record, gap, ago),
+        speaker: Speaker::narrator(),
+        seed: world ^ record.seed.rotate_left(17),
+    })
 }
 
 /// `record`'s memoir: who they were and how it ended, skills it can raise to

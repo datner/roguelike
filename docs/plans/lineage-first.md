@@ -3,7 +3,7 @@ title: lineage-first
 permalink: roguelike/plans/lineage-first
 type: plan
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: lineage first
@@ -70,7 +70,7 @@ Writes: `game/src/phase.rs`, `game/src/verbs.rs`, `game/src/dive.rs`, `game/src/
 
 Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 3. Remains where they fell — open (design)
+### 3. Remains where they fell — done (design)
 
 Needs: 1
 Task: T67

@@ -109,6 +109,12 @@ pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
             }
             state.log.push(refusal);
         }
+        Command::Tend(crate::verbs::Tend { actor, .. }, _) => {
+            let Some(why) = crate::remains::refusal(state, actor) else {
+                return false;
+            };
+            state.log.push(why);
+        }
         Command::Fix(Fix { actor, item }, _) => {
             let Some(why) = crate::fix::refusal(state, actor, item) else {
                 return false;

@@ -299,6 +299,22 @@ plain_rules!(Start, "Start", |v, s| {
     cost: Some(cost::STAIRS),
 });
 
+/// Take or bury the remains the actor stands on (`remains::tend`). Leaving them is no action.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Tend {
+    pub actor: Entity,
+    pub choice: crate::base::input::RemainsChoice,
+}
+plain_rules!(Tend, "Tend", |v, s| {
+    actor: v.actor,
+    on: On::Nothing,
+    who: [Some(v.actor), None],
+    cost: Some(match v.choice {
+        crate::base::input::RemainsChoice::Take => cost::PICK_UP,
+        crate::base::input::RemainsChoice::Bury => cost::BURY,
+    }),
+});
+
 /// Fix a hold on the way-landing the actor stands on (`fix::fix`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Fix {

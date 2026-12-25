@@ -338,13 +338,21 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
                     .map(|(entity, ..)| entity)
             })
     })?;
-    // A ruin's epitaph comes first, under its name (docs/plans/telling.md).
+    // A ruin's epitaph comes first, under its name (docs/plans/telling.md); remains below are
+    // told on their own occasion, by the narrator (`remains.rs`).
+    let occasion = if state.part::<crate::entity::Remains>(thing).is_some() {
+        crate::telling::Occasion::Remains
+    } else {
+        crate::telling::Occasion::Ruin
+    };
     let mut lines: Vec<String> = state
         .part::<crate::telling::Epitaph>(thing)
         .map(|epitaph| {
-            crate::base::telling::epitaph::tell(
+            crate::base::telling::epitaph::tell_on(
                 &epitaph,
                 crate::telling::telling(&state.blueprints),
+                occasion,
+                epitaph.seed,
             )
             .text()
         })

@@ -38,6 +38,9 @@ impl Session {
                 }
             },
             InputEvent::Wait => take_turn(state, PlayerAction::Wait),
+            InputEvent::PickUp if game::remains::under(state, state.player()).is_some() => {
+                self.mode = Mode::ChooseRemains(Chooser::default());
+            }
             InputEvent::PickUp => take_turn(state, PlayerAction::PickUp),
             InputEvent::Descend => match start_choice(state) {
                 Some(mode) => self.mode = mode,

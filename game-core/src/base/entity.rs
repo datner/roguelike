@@ -112,6 +112,9 @@ macro_rules! with_components {
                 /// Item part: a hold, used on a way-landing it is fixed there for its
                 /// character (`fix::Fix`) and stays on the tile as a sign.
                 Hold,
+                /// The last life's remains below (`remains.rs`): stood on, they are taken,
+                /// buried or left.
+                Remains,
                 /// Laid-thing part: while it `Lasts`, its tile blocks sight.
                 Obscures,
                 /// Light part: it burns steady, not as a flame.
@@ -1349,6 +1352,11 @@ pub struct Descends;
 /// (`fix::Fix`). Named `Hold`, not `Holds`: that part is a creature keeping to its `Home`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Hold;
+
+/// Marker (docs/plans/lineage-first.md, slice 3): the last life's remains, where it fell. What
+/// they hold and who they were is the character's `Kept.remains`, not the entity's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Remains;
 
 /// Payload part (docs/plans/finds.md): a broken tool lays one thing of this
 /// blueprint on each open tile its burst covers (`laid::lay`). By name:
