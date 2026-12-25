@@ -41,6 +41,7 @@ After this plan a tile's things come in `SpawnSeq` order, before and after a loa
 ### 1. One order and a drift check — open (development)
 
 Needs: none
+Task: T162
 Scout: `scripts/item.sh --range Stands Here::things Here::creature`; `rust_lsp_references` on `Stands::put` and `Stands::leave` (callers in `resolve.rs`, `state/mod.rs`, `state/mutation.rs`, `game/src/assembly/movement.rs`)
 Writes: `game-core/src/base/stands.rs`, `game-core/src/base/state/here.rs`, `game-core/src/base/state/mutation.rs`, `game-core/src/base/resolve.rs`, `game-core/src/base/state/mod.rs`, `game-core/src/base/turn.rs`, `game/src/assembly/movement.rs`, `game/src/assembly/tests/stands.rs`, `game/src/assembly/tests/save.rs`
 
@@ -56,6 +57,7 @@ Done when: the tests pass, the whole test suite runs with the drift check on, `s
 ### 2. Area questions through `Here` — open (development)
 
 Needs: 1
+Task: T163
 Scout: `ast-grep --lang rust -p 'select::<$Q>()' game game-base game-core front bench` filtered to queries naming `Position`; `scripts/item.sh --range Here::ring`; `scripts/item.sh fov::within area::within`
 Writes: `game-core/src/base/state/here.rs`, `game/src/assembly/tests/stands.rs`, and each file whose scan moves (from the Scout query; the brief's table counts about 31)
 
@@ -70,6 +72,7 @@ Done when: no scan asking about one tile, a ring or a radius remains, the tests 
 ### 3. The index lives on the board — open (development)
 
 Needs: 1
+Task: T164
 Scout: `rust_lsp_references` on `GameState::stands`; `scripts/item.sh --range Board Board::enter`; `scripts/item.sh --range from_ron game-core/src/base/save.rs`
 Writes: `game-core/src/base/board.rs`, `game-core/src/base/state/mod.rs`, `game-core/src/base/state/here.rs`, `game-core/src/base/state/mutation.rs`, `game-core/src/base/resolve.rs`, `game-core/src/base/save.rs`, `game/src/assembly/movement.rs`
 
@@ -82,6 +85,7 @@ Done when: `GameState` has no `stands` field, the tests pass, `scripts/check.sh 
 ### 4. What the player sees now is rebuilt, not saved — open (development)
 
 Needs: none
+Task: T165
 Scout: `scripts/item.sh --range Memory game-core/src/base/state/mod.rs`; `scripts/item.sh fov::update fov::keep`; `rust_lsp_references` on `save::from_ron` (callers in `front/src/saves.rs`, `front/src/session/notice.rs`, `game/src/base/origin.rs`)
 Writes: `game-core/src/base/state/mod.rs`, `game-core/src/base/save.rs`, `game/src/lib.rs` or the module that exports `game::save`, `game/src/assembly/tests/save.rs`
 
@@ -94,6 +98,7 @@ Done when: the save holds no `visible`, `los` or `lit`, the tests pass, `scripts
 ### 5. Place questions on the board — open (design)
 
 Needs: 3
+Task: T166
 Scout: `rust_lsp_references` on `map::Terrain` (about 140), kept to callers that run during play, not generation; `scripts/item.sh tiles_of stairs_of floor_candidates`
 Writes: `game-core/src/base/board.rs`, and each live-play caller that moves
 
