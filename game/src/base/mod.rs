@@ -49,6 +49,7 @@ pub use game_core::base::opportunity;
 pub(crate) mod origin;
 pub(crate) mod phase;
 pub use game_core::base::prio;
+pub(crate) mod prosperity;
 pub use game_core::base::provoked;
 pub use game_core::base::ranged;
 pub use game_core::base::rarity;

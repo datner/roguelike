@@ -246,6 +246,8 @@ pub fn bury(dir: &Path, character: &str, state: &GameState) -> Result<(), String
         Err((false, message)) => return Err(message),
     };
     let record = legacy::record(state, character);
+    // The purse is the camp's: the life that ends hands on what it holds now.
+    lineage.purse = game::prosperity::purse(state).clone();
     legacy::add(
         &mut lineage.records,
         record,

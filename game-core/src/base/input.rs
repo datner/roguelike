@@ -175,6 +175,8 @@ pub enum PlayerAction {
     /// Take a carried item apart (`craft::salvage`): it is used up, what it returns
     /// is carried, and its recipe is learned the first time.
     Salvage(ItemRef),
+    /// Sell a carried item with worth at the inn, at camp (`prosperity`).
+    Sell(ItemRef),
     /// Use a carried item that is used on the spot (a knotted rope, beside a chasm).
     Use(ItemRef),
     /// Close an open door beside you.

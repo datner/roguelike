@@ -358,6 +358,7 @@ fn run_inventory(input: OverlayInput, row: &PackRow) -> Option<OverlayAction> {
         OverlayInput::Drop => PlayerAction::Drop(item),
         OverlayInput::Study => PlayerAction::Study(item),
         OverlayInput::Salvage => PlayerAction::Salvage(item),
+        OverlayInput::Sell => PlayerAction::Sell(item),
         OverlayInput::Use => PlayerAction::Use(item),
         OverlayInput::Nock => PlayerAction::Nock(item),
         OverlayInput::Quiver => PlayerAction::Quiver(item),
@@ -419,6 +420,7 @@ fn verb_of(input: OverlayInput) -> Option<&'static str> {
     match input {
         OverlayInput::Study => Some("study"),
         OverlayInput::Salvage => Some("take apart"),
+        OverlayInput::Sell => Some("sell"),
         OverlayInput::Use => Some("use"),
         OverlayInput::Nock => Some("nock"),
         OverlayInput::Quiver => Some("put in a quiver"),

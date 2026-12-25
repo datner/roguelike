@@ -3,7 +3,7 @@ permalink: roguelike/plans/prosperity
 title: prosperity
 type: plan
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: prosperity
@@ -85,7 +85,7 @@ Writes: `game/src/` (a new `worth.rs` part), `data/entities/*.ron` (finds that g
 
 Done when: the test passes, `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 2. The purse, income and selling — open (design)
+### 2. The purse, income and selling — done (design)
 
 Needs: 1
 Task: T78
@@ -96,7 +96,7 @@ Not beside `board` slices 1, 3 or 4, nor `lineage-first` slice 3: they edit `Gam
 
 - Add the camp's purse and its income (the last few homecomings' sales by tag) to what the lineage keeps; bump the lineage file version.
 - Add selling at the inn: things with `Worth` become coin in the purse and leave the game.
-- Run a cycle on each homecoming: income updated, upkeep paid, decline moved.
+- Run a cycle on each homecoming: income updated, upkeep paid, decline moved. Built: `prosperity::cycle` in `dive::ascend` closes the homecoming's sales into income (`data/prosperity.ron` `window`: 3) and pays `upkeep`, which is 0 until slice 3 gives buildings upkeep and stages; decline moves with those stages there. Selling is a `Sell` verb on a carried thing with `Worth`, only at camp (no inn entity stands yet), key `c` in the inventory; the purse lives in `Kept.purse` and `Lineage.purse` (lineage file version 4), handed on by `saves::bury`.
 - Test that a cycle is the same from the same seed and that a haul of 200 leaves a fuller purse than a haul of 20 after three cycles.
 
 Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done and committed.

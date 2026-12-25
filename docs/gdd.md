@@ -339,7 +339,7 @@ Three sources.
 - [rule] **Places last; people change.** A settler founds a place (an inn, a shrine, a forge, a library) and it outlives them. After a short gap the same person, older; after a medium one a named successor; after a long one the place is abandoned or taken up by a newcomer.
 - [rule] **Camp opinion is what its people think**, and beliefs drift with succession.
 - [rule] **Tellers.** Tales need a teller, and the teller is a place. With none, an unwitnessed death is "vanished" and nothing is judged. An inn's rumour mill tells the worst reading, a storyteller a random one, a bard paid in advance the one you chose.
-- [rule] **Trade** is with settlers and with those below who will deal, by barter or for coin.
+- [rule] **Trade** is with settlers and with those below who will deal, by barter or for coin. **Now:** at camp a carried thing with worth sells (inventory `c`): its worth goes into the camp's purse at once and the thing is gone. The purse is the lineage's, kept across lives; each homecoming is a cycle that closes its sales into income (the last three homecomings) and pays upkeep, none yet (`docs/plans/prosperity.md`).
 - [rule] **Once there is a village, a death ruins only the character's own things.**
 - [rule] **Nothing changes at camp during a dive.** Camp grows by lives.
 

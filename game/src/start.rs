@@ -40,7 +40,14 @@ pub fn new_in_lineage(
     origin: Option<&str>,
     records: &[crate::legacy::Record],
 ) -> Result<GameState, BlueprintError> {
-    lineage_and_camp(seed, blueprints, origin, records, &Default::default())
+    lineage_and_camp(
+        seed,
+        blueprints,
+        origin,
+        records,
+        &Default::default(),
+        &Default::default(),
+    )
 }
 
 /// `new_in_lineage` from the whole lineage file: its lives and the camp they grew, which
@@ -51,7 +58,14 @@ pub fn new_of(
     origin: Option<&str>,
     lineage: &crate::legacy::Lineage,
 ) -> Result<GameState, BlueprintError> {
-    lineage_and_camp(seed, blueprints, origin, &lineage.records, &lineage.camp)
+    lineage_and_camp(
+        seed,
+        blueprints,
+        origin,
+        &lineage.records,
+        &lineage.camp,
+        &lineage.purse,
+    )
 }
 
 fn lineage_and_camp(
@@ -60,10 +74,13 @@ fn lineage_and_camp(
     origin: Option<&str>,
     records: &[crate::legacy::Record],
     camp: &crate::camp::CampLayout,
+    purse: &crate::worth::Purse,
 ) -> Result<GameState, BlueprintError> {
     let mut state = bare_in(seed, blueprints, origin, camp)?;
     // What an earlier life was shown, this one has seen.
     let kept = state.beside().kept;
+    // The camp's coin outlives whoever brought it.
+    kept.purse = purse.clone();
     kept.hints.extend(
         records
             .iter()

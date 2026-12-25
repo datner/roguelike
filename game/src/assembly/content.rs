@@ -57,6 +57,7 @@ pub fn loader() -> Loader {
         .register::<Rarities>()
         .register::<vault::Vaults>()
         .register::<Legacy>()
+        .register::<crate::base::prosperity::Prosperity>()
         .register::<Reasons>()
         .register::<Hints>()
         .register::<MeansTable>()
@@ -80,6 +81,7 @@ pub fn loader() -> Loader {
         .want::<Rarities>()
         .want::<vault::Vaults>()
         .want::<Legacy>()
+        .want::<crate::base::prosperity::Prosperity>()
         .want::<Reasons>()
         .want::<Hints>()
         .want::<MeansTable>()
@@ -98,12 +100,13 @@ type Check = fn(&mut Blueprints, &Content) -> Result<(), BlueprintError>;
 /// Each reads only what comes before it: thoughts need the discoveries,
 /// crafting the discoveries' and sparks' recipe grants, the finds the
 /// recipes.
-const CHECKS: [Check; 15] = [
+const CHECKS: [Check; 16] = [
     origin::install,
     phase::install,
     dungeon::install,
     vault::install,
     legacy::install,
+    crate::base::prosperity::install,
     hint::install,
     discovery::check,
     spark::check,

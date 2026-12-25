@@ -65,6 +65,7 @@ mod means;
 mod opportunity;
 pub mod origin;
 pub mod phase;
+pub mod prosperity;
 pub mod ranged;
 pub mod rating;
 pub mod reason;

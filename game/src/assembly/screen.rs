@@ -66,6 +66,12 @@ pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
             }
             state.log.push("There is nothing here to pick up.");
         }
+        Command::Sell(crate::verbs::Sell { actor, item }, _) => {
+            match crate::base::prosperity::sellable(state, actor, item) {
+                Ok(_) => return false,
+                Err(why) => state.log.push(why),
+            }
+        }
         Command::Salvage(Salvage { actor, item }, _) => {
             match crate::craft::salvageable(state, actor, item) {
                 Ok(()) => return false,

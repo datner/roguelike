@@ -78,6 +78,9 @@ pub struct ItemView {
     pub lesson: bool,
     /// It can be taken apart (it has a `Salvage` part).
     pub salvage: bool,
+    /// It can be sold here: it has a `Worth` and the player is at camp, where the inn buys
+    /// (`prosperity::sell`).
+    pub sell: bool,
     /// It can be used on the spot (a `Descends` rope): the inventory's `u`.
     pub usable: bool,
     /// It is a crafting material (a `Material` part): the inventory groups
@@ -309,6 +312,8 @@ impl ItemView {
                 || state.part::<crate::entity::Memoir>(item).is_some()
                 || state.part::<crate::entity::Reveals>(item).is_some(),
             salvage: state.part::<crate::entity::Salvage>(item).is_some(),
+            sell: state.place == crate::dive::Place::Camp
+                && state.part::<crate::worth::Worth>(item).is_some(),
             usable: state.part::<crate::entity::Descends>(item).is_some()
                 || state.part::<crate::entity::Hold>(item).is_some(),
             material: state.part::<crate::entity::Material>(item).is_some(),

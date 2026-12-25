@@ -17,6 +17,8 @@ pub enum OverlayInput {
     Study,
     /// Take the selected item apart.
     Salvage,
+    /// Sell the selected item at the inn, at camp.
+    Sell,
     /// Use the selected item on the spot (a rope, beside a chasm).
     Use,
     Close,

@@ -1,0 +1,5 @@
+// The camp's economy (docs/plans/prosperity.md). Read by game/src/base/prosperity.rs.
+Prosperity(
+    // How many homecomings income remembers: "the last few".
+    window: 3,
+)

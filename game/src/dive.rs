@@ -873,6 +873,8 @@ pub(crate) fn ascend(state: &mut GameState, actor: Entity) {
     let floor = camp_floor(state.seed, &camp, &crate::camp::layout(state));
     enter(state, floor, Place::Camp);
     state.beside().kept.first_dive_fixed = false;
+    // A homecoming is one cycle of the camp's economy (docs/plans/prosperity.md).
+    crate::base::prosperity::cycle(state);
     state.log.push(if on_rope {
         "You climb the rope back to camp."
     } else {

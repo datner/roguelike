@@ -110,6 +110,10 @@ pub struct Kept {
     /// the phase (`dive::ascend`). Reset at floor 1, cleared at camp. Saved.
     #[serde(default)]
     pub reached_landing: bool,
+    /// The camp's coin and income (`prosperity`): the lineage's, seeded from `Lineage.purse`
+    /// and written back into it when a life ends. Saved.
+    #[serde(default)]
+    pub purse: crate::base::worth::Purse,
     /// The way-landings this character has fixed with a hold (`fix.rs`), as (dungeon, floor).
     /// Saved, never written into the `Record`: a hold dies with its character.
     pub held: std::collections::BTreeSet<(String, u32)>,

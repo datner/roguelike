@@ -20,7 +20,7 @@ use crate::base::telling::facts::{CAMP_KNOWS, Fact, Facts, Key, kind_of};
 use crate::base::telling::tell::{About, Know, Speaker, TICS};
 
 /// Bumped on any change to the lineage file's format; a file of another version is ignored.
-pub const LINEAGE_VERSION: u32 = 3;
+pub const LINEAGE_VERSION: u32 = 4;
 
 /// How much a legacy is worth (`data/legacy.ron`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
@@ -207,6 +207,10 @@ pub struct Lineage {
     /// Empty in a file from before the camp grew (version 2 and older).
     #[serde(default)]
     pub camp: crate::base::camp::CampLayout,
+    /// The camp's coin and income (`prosperity`): the camp's, so the lineage's, never a
+    /// life's. Empty in a file from before the purse (version 3 and older).
+    #[serde(default)]
+    pub purse: crate::base::worth::Purse,
 }
 
 /// Reads only the version, so another version's layout can't fail first.
@@ -829,7 +833,7 @@ impl std::fmt::Display for LineageError {
 pub fn from_ron(text: &str) -> Result<Lineage, LineageError> {
     let header: Header = ron::from_str(text).map_err(LineageError::Parse)?;
     // Version 1 lacks only the pronoun, which reads as "they"; 2 and older lack the camp, which
-    // reads as nothing grown yet.
+    // reads as nothing grown yet; 3 and older lack the purse, which reads as empty.
     if !(1..=LINEAGE_VERSION).contains(&header.version) {
         return Err(LineageError::Version {
             found: header.version,

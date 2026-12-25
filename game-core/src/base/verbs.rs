@@ -183,6 +183,20 @@ plain_rules!(Craft, "Craft", |v, s| {
     cost: Some(cost::CRAFT),
 });
 
+/// `actor` sells `item` at the inn (`prosperity::sell`): its worth goes to the purse and it
+/// leaves the game.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Sell {
+    pub actor: Entity,
+    pub item: Entity,
+}
+plain_rules!(Sell, "Sell", |v, s| {
+    actor: v.actor,
+    on: On::Item(v.item),
+    who: [Some(v.actor), Some(v.item)],
+    cost: Some(cost::DROP),
+});
+
 /// `actor` takes `item` apart (`craft::salvage`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Salvage {

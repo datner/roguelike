@@ -112,7 +112,7 @@ fn same_thing(a: &ItemView, b: &ItemView) -> bool {
 /// part the thing has, so a row never offers what the game would refuse;
 /// Drop is always last.
 pub fn item_actions(view: &ItemView) -> Vec<(&'static str, OverlayInput)> {
-    use OverlayInput::{Drop, Nock, Quiver, Salvage, Select, Study, Use};
+    use OverlayInput::{Drop, Nock, Quiver, Salvage, Select, Sell, Study, Use};
     let mut actions = Vec::new();
     if view.ammo {
         actions.extend([("Nock", Nock), ("Put in quiver", Quiver)]);
@@ -128,6 +128,9 @@ pub fn item_actions(view: &ItemView) -> Vec<(&'static str, OverlayInput)> {
     }
     if view.salvage {
         actions.push(("Take apart", Salvage));
+    }
+    if view.sell {
+        actions.push(("Sell", Sell));
     }
     actions.push(("Drop", Drop));
     actions
@@ -162,6 +165,7 @@ mod tests {
             trains: Vec::new(),
             lesson: false,
             salvage: false,
+            sell: false,
             usable: false,
             material: false,
             facts: Vec::new(),
@@ -254,5 +258,16 @@ mod tests {
     fn verbs_name_every_action_but_drop() {
         assert_eq!(verbs(&bow(1)), "equip \u{b7} take apart");
         assert_eq!(verbs(&sapling(1)), "");
+    }
+
+    #[test]
+    fn a_thing_with_worth_at_camp_offers_sell_before_drop() {
+        let ore = ItemView {
+            sell: true,
+            ..view(1, "ironstone")
+        };
+        let labels: Vec<_> = item_actions(&ore).into_iter().map(|(l, _)| l).collect();
+        assert_eq!(labels, ["Sell", "Drop"]);
+        assert_eq!(verbs(&ore), "sell");
     }
 }
