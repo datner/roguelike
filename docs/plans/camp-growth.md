@@ -145,6 +145,7 @@ Done when: the tests pass, the owner has seen each inn stage, `scripts/check.sh`
 ### 8. The camp in the save — open (development)
 
 Needs: 5
+Task: T167
 Scout: `scripts/item.sh --range set_layout layout game/src/base/camp/mod.rs`; `scripts/item.sh --range load save_on_quit bury front/src/saves.rs`; `scripts/item.sh --range lineage_and_camp game/src/start.rs`; `scripts/item.sh --range to_ron read_raw SAVE_VERSION game-core/src/base/save.rs`; `scripts/map.sh --sigs game/src/save.rs`
 Writes: `game/src/save.rs`, `game-core/src/base/save.rs`, `front/src/saves.rs`, `docs/specs/camp-generation.md`
 
