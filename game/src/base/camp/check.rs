@@ -1,11 +1,11 @@
 //! The checks of docs/specs/camp-generation.md (The checks), each a function returning
 //! `Result<(), Fault>`: run on every generated household before it is kept and by the tests over
 //! many seeds. A failure rejects a placement, never ships one. Checks 1, 2, 4, 5 and 6 judge one
-//! building as it is generated (a `Shell`, which still knows its core, pieces and gate); 3 and 9
-//! judge what stands.
+//! building as it is generated (a `Shell`, which still knows its core, pieces and gate); 3, 7, 8
+//! and 9 judge what stands.
 
 use super::furnish::{self, Clearance};
-use super::layout::{ShellTile, Standing};
+use super::layout::{Settled, ShellTile, Standing};
 use super::shell::{Cell, Ground, Item, Shell, chebyshev, n4, sub};
 use super::{Camp, CampLayout, CellSet, lots, wear};
 use crate::map::Tile;
@@ -241,9 +241,89 @@ pub fn on_land(camp: &Camp, building: &Standing) -> Result<(), Fault> {
     Ok(())
 }
 
+/// Check 7: every building of a household lies inside its lot, every back tile too; a wall may
+/// stand on site rock it reuses.
+pub fn in_lot(camp: &Camp, lot: &CellSet, settled: &Settled) -> Result<(), Fault> {
+    let rock = |at: Cell| camp.map.get(at.0, at.1) == Some(&Tile::Wall);
+    for building in &settled.buildings {
+        for &(at, tile) in &building.tiles {
+            if !(lot.contains(at) || tile == ShellTile::Wall && rock(at)) {
+                return Err(fault(
+                    7,
+                    format!("{at:?} of {} is outside its lot", building.kind),
+                ));
+            }
+        }
+        for (at, id) in &building.pieces {
+            if !lot.contains(*at) && !building.tiles.iter().any(|(t, _)| t == at) {
+                return Err(fault(7, format!("the {id} at {at:?} is outside its lot")));
+            }
+        }
+    }
+    for &(at, _) in &settled.back {
+        if !lot.contains(at) {
+            return Err(fault(
+                7,
+                format!("{}'s back at {at:?} is outside its lot", settled.kind),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Check 8: buildings of different households keep a one-tile gap. No household shares a party
+/// wall yet: the dense heart's exception waits for the placer to offer one.
+pub fn apart(layout: &CampLayout) -> Result<(), Fault> {
+    let (width, height) = (layout.lanes.width(), layout.lanes.height());
+    let mut owner: Vec<Option<usize>> = vec![None; usize::try_from(width * height).unwrap_or(0)];
+    let slot = |(x, y): Cell| {
+        (x >= 0 && y >= 0 && x < width && y < height)
+            .then(|| usize::try_from(y * width + x).ok())
+            .flatten()
+    };
+    let cells = |settled: &'_ Settled| -> Vec<Cell> {
+        settled
+            .buildings
+            .iter()
+            .flat_map(|b| {
+                b.tiles
+                    .iter()
+                    .map(|&(at, _)| at)
+                    .chain(b.pieces.iter().map(|(at, _)| *at))
+            })
+            .collect()
+    };
+    for (i, settled) in layout.households.iter().enumerate() {
+        for at in cells(settled) {
+            if let Some(slot) = slot(at).and_then(|s| owner.get_mut(s)) {
+                *slot = Some(i);
+            }
+        }
+    }
+    for (i, settled) in layout.households.iter().enumerate() {
+        for at in cells(settled) {
+            let near = std::iter::once(at).chain(super::shell::n8(at));
+            for n in near {
+                if let Some(Some(other)) = slot(n).and_then(|s| owner.get(s))
+                    && *other != i
+                {
+                    return Err(fault(
+                        8,
+                        format!(
+                            "{} at {at:?} touches {}",
+                            settled.kind, layout.households[*other].kind
+                        ),
+                    ));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
-    use super::super::layout::{Settled, Stage};
+    use super::super::layout::Stage;
     use super::*;
 
     fn camp() -> Camp {

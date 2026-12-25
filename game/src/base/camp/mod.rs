@@ -4,9 +4,11 @@
 //! Each entrance is stairs down into a dungeon; a workbench is where things are made
 //! (docs/plans/crafting.md).
 
+pub mod back;
 mod building;
 pub mod check;
 pub mod furnish;
+pub mod household;
 pub mod layout;
 pub mod lots;
 mod scene;
@@ -20,6 +22,7 @@ use crate::base::resolve::Mutate;
 
 pub(crate) use building::install as install_settlement;
 pub use building::{Building, Door, Feature, Household, Piece, Settlement, settlement};
+pub use household::{Refusal, settle};
 pub use layout::{CampLayout, CellSet, LotId};
 pub use scene::{Beat, FirstDive, Scene};
 pub(crate) use scene::{fix, words};
@@ -94,6 +97,33 @@ pub(crate) mod tests {
         assert_eq!(state.place, crate::base::dive::Place::Camp);
         assert_eq!(state.board.terrain, site);
         assert_eq!((site.width, site.height), (160, 60));
+    }
+
+    /// A grown camp's furniture stands on the camp floor, each piece where the layout put it.
+    #[test]
+    fn a_grown_camps_furniture_stands_on_its_floor() {
+        let (_, layout, settled) = super::household::grow(4, 6);
+        assert!(settled > 0);
+        let pieces: Vec<((i32, i32), String)> = layout
+            .households
+            .iter()
+            .flat_map(|s| &s.buildings)
+            .flat_map(|b| b.pieces.clone())
+            .collect();
+        assert!(!pieces.is_empty());
+        let lineage = crate::base::legacy::Lineage {
+            camp: layout,
+            ..Default::default()
+        };
+        let state = crate::start::new_of(3, crate::testkit::blueprints(), None, &lineage).unwrap();
+        let furniture: Vec<(i32, i32)> = state
+            .select::<(&crate::entity::Position, &crate::entity::Furniture)>()
+            .iter()
+            .map(|(at, _)| (at.x, at.y))
+            .collect();
+        for (at, id) in &pieces {
+            assert!(furniture.contains(at), "the {id} at {at:?} was not spawned");
+        }
     }
 
     #[test]

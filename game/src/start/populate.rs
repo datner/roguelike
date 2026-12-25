@@ -65,7 +65,7 @@ pub(crate) fn populate(state: &mut GameState) -> Result<(), BlueprintError> {
         for line in lines {
             state.log.push_kind(line, crate::state::LineKind::Speech);
         }
-        return Ok(());
+        return place_furniture(state);
     };
     let (floor, phase, dive, dungeon_key) = (*floor, phase.clone(), *dive, dungeon.clone());
     let Some(dungeon) = crate::dungeon::dungeon(&state.blueprints, &dungeon_key).cloned() else {
@@ -76,6 +76,21 @@ pub(crate) fn populate(state: &mut GameState) -> Result<(), BlueprintError> {
     place_items(state, &dungeon, &dungeon_key, &phase, floor, from)?;
     place_fixtures(state, &dungeon, &phase, floor)?;
     announce_arrival(state, &dungeon, &dungeon_key, &phase, dive, floor);
+    Ok(())
+}
+
+/// Each standing building's furniture, through its blueprints, where the stored camp put it
+/// (docs/specs/camp-generation.md): the layout keeps blueprint ids, the camp floor holds things.
+fn place_furniture(state: &mut GameState) -> Result<(), BlueprintError> {
+    let pieces: Vec<((i32, i32), String)> = crate::camp::layout(state)
+        .households
+        .into_iter()
+        .flat_map(|settled| settled.buildings)
+        .flat_map(|building| building.pieces)
+        .collect();
+    for ((x, y), id) in pieces {
+        state.spawn(Spawn::blueprint(&id).at(x, y))?;
+    }
     Ok(())
 }
 

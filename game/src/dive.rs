@@ -870,7 +870,12 @@ pub(crate) fn ascend(state: &mut GameState, actor: Entity) {
     let on_rope = state
         .part::<Position>(actor)
         .is_some_and(|at| state.board.terrain.get(at.x, at.y) == Some(&crate::map::Tile::Rope));
-    let floor = camp_floor(state.seed, &camp, &crate::camp::layout(state));
+    // A homecoming is a cycle: the doors wear their paths and the field fades. Within a life no
+    // gap passes; the gap between lives is prosperity's (docs/plans/prosperity.md, The gap).
+    let mut layout = crate::camp::layout(state);
+    crate::camp::wear::cycle(&camp, &mut layout, 0);
+    let floor = camp_floor(state.seed, &camp, &layout);
+    crate::camp::set_layout(state, layout);
     enter(state, floor, Place::Camp);
     state.beside().kept.first_dive_fixed = false;
     // A homecoming is one cycle of the camp's economy (docs/plans/prosperity.md).

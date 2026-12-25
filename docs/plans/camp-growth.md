@@ -3,7 +3,7 @@ permalink: roguelike/plans/camp-growth
 title: camp-growth
 type: plan
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: camp growth
@@ -98,7 +98,7 @@ Writes: `game/src/camp/shell.rs`, `game/src/camp/furnish.rs`, `game/src/camp/che
 
 Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 5. Households settle — open (design)
+### 5. Households settle — done (design)
 
 Needs: 2, 4
 Task: T74
@@ -108,7 +108,7 @@ Writes: `game/src/base/camp/household.rs`, `game/src/base/camp/back.rs`, `game/s
 - Write placing a household as the spec's six steps, with the front by frontage enumeration and the rest by lean-to first.
 - Write the back with its cap and verges; checks 7 and 8.
 - Spawn each standing building's furniture through its blueprints when the camp floor is built.
-- Call `wear::cycle` at each homecoming with the gap's size, so doors wear their paths and a gap grasses them over (slice 2 wrote it; nothing calls it yet, and before this slice there are no doors to walk).
+- Call `wear::cycle` at each homecoming with the gap's size, so doors wear their paths and a gap grasses them over (slice 2 wrote it; nothing calls it yet, and before this slice there are no doors to walk). Built: `dive::ascend` calls it with a gap of 0, since a homecoming within a life crosses no gap; passing the gap between lives is prosperity's slice 5 (The gap), and writing the grown layout back to the lineage file is not done by anything yet.
 - Add `settle(layout, site, content, household, rng) -> Result<CampLayout, Refusal>` as the one entry prosperity calls, and a test-only `grow(n)`.
 - Test over 200 seeds that growing 20 households on the shipped site places most of them and passes every check, and the time ceiling for one placement.
 

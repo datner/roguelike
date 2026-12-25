@@ -134,18 +134,25 @@ pub fn route(
 /// One cycle's walking: every standing door's way to the inn and to its nearest entrance, each
 /// cell on it gaining wear. The ways are found against the wear the cycle began with.
 pub fn walk(camp: &Camp, layout: &mut CampLayout) {
+    let doors: Vec<(i32, i32)> = layout
+        .households
+        .iter()
+        .flat_map(|settled| &settled.buildings)
+        .map(|building| building.door_out)
+        .collect();
+    walk_from(camp, layout, &doors);
+}
+
+/// `doors`' ways to the inn and to their nearest entrance, each cell on them gaining wear: a
+/// cycle's walk for every door, or a newly settled household wearing its own paths.
+pub(super) fn walk_from(camp: &Camp, layout: &mut CampLayout, doors: &[(i32, i32)]) {
     let terrain = layout.lay(&camp.map);
     let mut entrances = CellSet::new(terrain.width, terrain.height);
     for &(at, _) in &camp.entrances {
         entrances.insert(at);
     }
     let mut worn = Vec::new();
-    let doors = layout
-        .households
-        .iter()
-        .flat_map(|settled| &settled.buildings)
-        .map(|building| building.door_out);
-    for door in doors {
+    for &door in doors {
         for goal in [&camp.inn, &entrances] {
             if let Some(path) = route(&terrain, layout, door, goal) {
                 worn.extend(path);

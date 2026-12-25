@@ -169,21 +169,27 @@ fn distance_from_inn(camp: &Camp, lot: &CellSet) -> i32 {
         .unwrap_or(0)
 }
 
-/// How well a piece fronts a way in: its cells within 2 tiles of the road, or 1 of a lane or a
-/// worn path.
-fn frontage(camp: &Camp, layout: &CampLayout, piece: &CellSet) -> usize {
-    let near = |(x, y): (i32, i32), reach: i32, held: &dyn Fn((i32, i32)) -> bool| {
+/// Whether `at` is a way in: the road, a lane or a worn path.
+pub(super) fn is_way(camp: &Camp, layout: &CampLayout, at: (i32, i32)) -> bool {
+    camp.road.contains(at)
+        || layout.lanes.contains(at)
+        || wear::at(layout, camp.map.width, at) >= wear::TRODDEN
+}
+
+/// Whether `at` fronts a way in: within 2 tiles of the road, or 1 of a lane or a worn path.
+pub(super) fn fronts(camp: &Camp, layout: &CampLayout, (x, y): (i32, i32)) -> bool {
+    let near = |reach: i32, held: &dyn Fn((i32, i32)) -> bool| {
         (-reach..=reach).any(|dy| (-reach..=reach).any(|dx| held((x + dx, y + dy))))
     };
     let width = camp.map.width;
-    piece
-        .iter()
-        .filter(|&at| {
-            near(at, 2, &|c| camp.road.contains(c))
-                || near(at, 1, &|c| layout.lanes.contains(c))
-                || near(at, 1, &|c| wear::at(layout, width, c) >= wear::TRODDEN)
-        })
-        .count()
+    near(2, &|c| camp.road.contains(c))
+        || near(1, &|c| layout.lanes.contains(c))
+        || near(1, &|c| wear::at(layout, width, c) >= wear::TRODDEN)
+}
+
+/// How well a piece fronts a way in: its cells that front one.
+fn frontage(camp: &Camp, layout: &CampLayout, piece: &CellSet) -> usize {
+    piece.iter().filter(|&at| fronts(camp, layout, at)).count()
 }
 
 /// Splits lot `id` for a household that needs `need` cells: while it is bigger than `need` times
