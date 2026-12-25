@@ -103,6 +103,23 @@ fn a_rope_tile_survives_a_round_trip() {
 }
 
 #[test]
+fn a_reloaded_game_sees_what_the_saved_one_saw() {
+    let state = new_game(3);
+    let text = to_ron(&state).unwrap();
+    assert!(!text.contains("visible") && !text.contains("los:") && !text.contains("lit:"));
+    let loaded = reload(
+        &state,
+        crate::base::camp::with_camp(data_blueprints(), None),
+    );
+    let (was, now) = (&state.board.memory, &loaded.board.memory);
+    assert!(
+        was.visible.cells().iter().any(|&seen| seen),
+        "the view is not empty"
+    );
+    assert!(was.visible == now.visible && was.los == now.los && was.lit == now.lit);
+}
+
+#[test]
 fn a_reloaded_game_stands_where_the_saved_one_did() {
     let state = new_game(1);
     let loaded = reload(

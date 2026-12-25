@@ -71,7 +71,7 @@ Layer 0: the kernel, closed lists and core vocabulary (docs/plans/core-lift.md)
 - [module] `game-core/src/base/stands.rs` (~100) — Who stands where, both ways: a tile's things and a thing's tile. Derived from `Position`, never saved (`save::read` rebuilds it), and written only where `Position` is: `GameState`'s spawn and `drop_entity`, and the owner's `place`, `lift` and `relocate` (`assembly/movement.rs`, the `position-owner` rule, ADR 0043).
 - [module] `game-core/src/base/state/here.rs` (~100) — A tile and what stands on it: the one handle for "what is here", over the terrain (`map`) and who stands where (`stands`), so a question about a tile is a lookup and not a scan.
 - [module] `game-core/src/base/state/log.rs` (~500) — The message log: one line type, so a line's text, why, kind and mark can never drift apart. Only the texts are saved.
-- [module] `game-core/src/base/state/mod.rs` (~400) — `GameState`, the message log, and `render_view`, which turns what the player knows into a `Grid<Cell>`.
+- [module] `game-core/src/base/state/mod.rs` (~500) — `GameState`, the message log, and `render_view`, which turns what the player knows into a `Grid<Cell>`.
 - [module] `game-core/src/base/state/mutation.rs` (~200) — Changing the world: `Spawn` creates, the checked helpers change.
 - [module] `game-core/src/base/state/read.rs` (~200) — Reading parts (docs/plans/game-split.md, Part access): one entity asked for typed parts.
 - [module] `game-core/src/base/strike.rs` (~100) — What a strike carries and reports, as a value. The blow's rules stay in `strike`, which re-exports this.
@@ -148,7 +148,7 @@ Layer 9: the systems, over game-core (docs/plans/core-lift.md)
 - [module] `game/src/assembly/tests/means_table.rs` (~100) — (no module doc).
 - [module] `game/src/assembly/tests/mod.rs` (~100) — The core's tests that play a game: they name systems above the core, so they live in the assembly, which names every one (docs/plans/core-lift.md, Where test support lives).
 - [module] `game/src/assembly/tests/reasons.rs` (~100) — (no module doc).
-- [module] `game/src/assembly/tests/save.rs` (~1000) — (no module doc).
+- [module] `game/src/assembly/tests/save.rs` (~1100) — (no module doc).
 - [module] `game/src/assembly/tests/side.rs` (~100) — (no module doc).
 - [module] `game/src/assembly/tests/skill_book.rs` (~500) — (no module doc).
 - [module] `game/src/assembly/tests/stands.rs` (~200) — `Stands`, who stands where: the index answers as the world does, after every way a thing comes to a tile, leaves one, or goes.

@@ -54,7 +54,7 @@ use crate::base::time::{Tick, Timer, TimerKey, Timers};
 use crate::base::worth::Worth;
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
-pub const SAVE_VERSION: u32 = 120;
+pub const SAVE_VERSION: u32 = 121;
 
 #[derive(Debug)]
 pub enum SaveError {
@@ -532,13 +532,6 @@ pub fn read_raw(
     ) != (state.board.terrain.width, state.board.terrain.height)
     {
         return Err(LoadError::BadGrid("remembered_items"));
-    }
-    if (
-        state.board.memory.visible.width,
-        state.board.memory.visible.height,
-    ) != (state.board.terrain.width, state.board.terrain.height)
-    {
-        return Err(LoadError::BadGrid("visible"));
     }
     state.world = world;
     state.stands = crate::base::stands::Stands::of(state.reads());

@@ -48,15 +48,17 @@ pub struct Memory {
     /// Tiles the player sees now: the visible set, as one flag per tile.
     /// Recomputed once per player turn (`Command::UpdateFov`), never per
     /// actor (ADR 0007): in line and near (dark sight) or lit (ADR 0041).
-    #[serde(with = "crate::base::save::saved_grid")]
+    ///
+    /// Not saved: load rebuilds it with `fov::update` (`game::save::read`).
+    #[serde(skip, default = "blank")]
     pub visible: Grid<bool>,
     /// Tiles in line of the player out to `fov::FAR`, nothing opaque between:
     /// by symmetry, the tiles from which the player is in line too. What every
     /// creature's sight starts from (ADR 0041).
-    #[serde(with = "crate::base::save::saved_grid")]
+    #[serde(skip, default = "blank")]
     pub los: Grid<bool>,
     /// Tiles some light reaches this turn (`light::lit_tiles` of every source).
-    #[serde(with = "crate::base::save::saved_grid")]
+    #[serde(skip, default = "blank")]
     pub lit: Grid<bool>,
     /// Tiles the player has ever seen; their terrain is remembered.
     #[serde(with = "crate::base::save::saved_grid")]
@@ -66,6 +68,11 @@ pub struct Memory {
     /// player's memory would.
     #[serde(with = "crate::base::save::saved_grid")]
     pub remembered_items: Grid<Option<crate::base::components::Appearance>>,
+}
+
+/// What a skipped view grid holds between deserializing and `fov::update`, which replaces it.
+fn blank() -> Grid<bool> {
+    Grid::new(0, 0, false)
 }
 
 impl Memory {

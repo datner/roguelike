@@ -7,7 +7,7 @@ pub fn read(
     text: &str,
     blueprints: crate::blueprint::Blueprints,
 ) -> Result<crate::state::GameState, crate::base::save::LoadError> {
-    let state = crate::base::save::read_raw(
+    let mut state = crate::base::save::read_raw(
         text,
         blueprints,
         crate::start::event_registry(),
@@ -20,6 +20,8 @@ pub fn read(
             dungeon.clone(),
         ));
     }
+    // The view is not saved: it is what the player sees from where they stand.
+    crate::fov::update(&mut state);
     Ok(state)
 }
 

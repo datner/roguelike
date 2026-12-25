@@ -3,7 +3,7 @@ title: board
 permalink: roguelike/plans/board
 type: plan
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: board
@@ -82,7 +82,7 @@ Writes: `game-core/src/base/board.rs`, `game-core/src/base/state/mod.rs`, `game-
 
 Done when: `GameState` has no `stands` field, the tests pass, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 4. What the player sees now is rebuilt, not saved — open (development)
+### 4. What the player sees now is rebuilt, not saved — done (development)
 
 Needs: none
 Task: T165
