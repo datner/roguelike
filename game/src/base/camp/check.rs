@@ -322,7 +322,7 @@ pub fn apart(layout: &CampLayout) -> Result<(), Fault> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::super::layout::Stage;
     use super::*;
 
@@ -435,14 +435,93 @@ mod tests {
     }
 
     #[test]
-    fn the_alehouse_mostly_gets_a_bed() {
+    fn the_alehouse_mostly_gets_an_oven() {
         let plot = plot();
         let blueprints = crate::testkit::blueprints();
-        let beds = (0..200)
+        let ovens = (0..200)
             .filter_map(|seed| built(&blueprints, "alehouse", seed, &plot))
-            .filter(|(shell, _)| shell.standing().pieces.iter().any(|(_, id)| id == "Bed"))
+            .filter(|(shell, _)| shell.standing().pieces.iter().any(|(_, id)| id == "Oven"))
             .count();
-        assert!(beds * 2 > 200, "only {beds} of 200 alehouses have a bed");
+        assert!(
+            ovens * 2 > 200,
+            "only {ovens} of 200 alehouses have an oven"
+        );
+    }
+
+    /// Every shipped building with rooms, raised new over 200 seeds: its rooms are sound
+    /// (`rooms::fault`) and each piece that names a room kind stands only in a room of it.
+    #[test]
+    fn a_room_kinds_pieces_stand_only_in_its_rooms() {
+        let plot = plot();
+        let blueprints = crate::testkit::blueprints();
+        let catalogue = crate::base::camp::settlement(&blueprints);
+        let mut divided = 0;
+        for (kind, building) in catalogue
+            .buildings
+            .iter()
+            .filter(|(_, b)| !b.rooms.is_empty())
+        {
+            for seed in 0..200 {
+                let Some((shell, _)) = built(&blueprints, kind, seed, &plot) else {
+                    continue;
+                };
+                let standing = shell.standing();
+                divided += 1;
+                assert_eq!(
+                    super::super::rooms::fault(&standing),
+                    None,
+                    "{kind}, seed {seed}"
+                );
+                assert_eq!(standing.rooms.len(), building.rooms.len(), "{kind}");
+                assert_rooms_hold_their_pieces(&standing, building);
+            }
+        }
+        assert!(divided > 0);
+    }
+
+    /// Each piece of `building` that names a room kind stands only in that kind's rooms.
+    pub(in crate::base::camp) fn assert_rooms_hold_their_pieces(
+        standing: &Standing,
+        building: &crate::base::camp::Building,
+    ) {
+        for piece in building.pieces.iter().filter(|p| p.inside) {
+            let Some(room) = &piece.room else { continue };
+            let ids: Vec<&String> = piece
+                .stamp
+                .iter()
+                .flat_map(|row| row.chars())
+                .filter_map(|glyph| building.legend.get(&glyph))
+                .collect();
+            // Only ids no other room's piece or the core uses tell their room.
+            let shared = |id: &String| {
+                building
+                    .core
+                    .iter()
+                    .flat_map(|r| r.chars())
+                    .any(|g| building.legend.get(&g) == Some(id))
+                    || building.pieces.iter().any(|p| {
+                        p.room.as_ref() != Some(room)
+                            && p.stamp
+                                .iter()
+                                .flat_map(|r| r.chars())
+                                .any(|g| building.legend.get(&g) == Some(id))
+                    })
+            };
+            for (at, id) in &standing.pieces {
+                if !ids.contains(&id) || shared(id) {
+                    continue;
+                }
+                let inside = standing
+                    .rooms
+                    .iter()
+                    .any(|(kind, cells)| kind == room && cells.contains(at));
+                assert!(
+                    inside,
+                    "{}: the {id} at {at:?} is not in a {room}",
+                    standing.kind
+                );
+            }
+        }
     }
 
     #[test]
@@ -530,6 +609,7 @@ mod tests {
             pieces: Vec::new(),
             door_out: (0, 0),
             stage: Stage::Thriving,
+            rooms: Vec::new(),
         }
     }
 
@@ -550,7 +630,7 @@ mod tests {
         layout.households.push(Settled {
             id: 0,
             kind: "x".into(),
-            lot: 0,
+            lot: Some(0),
             buildings: vec![standing(vec![(rock, ShellTile::Door)])],
             back: Vec::new(),
         });

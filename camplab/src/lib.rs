@@ -289,10 +289,12 @@ pub fn camp_export(blueprints: &Blueprints, world_seed: u64, n: usize) -> Result
         let kinds: Vec<&str> = settled.buildings.iter().map(|b| b.kind.as_str()).collect();
         let _ = writeln!(
             extra,
-            "  #{} {} on lot {}: {}",
+            "  #{} {} on {}: {}",
             settled.id,
             settled.kind,
-            settled.lot,
+            settled
+                .lot
+                .map_or("the inn's ground".to_owned(), |lot| format!("lot {lot}")),
             kinds.join(", ")
         );
     }
@@ -308,6 +310,64 @@ pub fn camp_export(blueprints: &Blueprints, world_seed: u64, n: usize) -> Result
         &pic,
         &extra,
     ))
+}
+
+/// The inn settled on its held ground and grown in place through its tiers' buildings
+/// (`camp::rise`), each stage cropped round the held ground, its rooms listed. A stage that
+/// fails ends the export with why.
+pub fn inn_export(blueprints: &Blueprints, world_seed: u64) -> Result<String, String> {
+    let site = camp::camp(blueprints).ok_or("no camp ships")?.clone();
+    let inn = settlement(blueprints)
+        .households
+        .iter()
+        .find(|h| h.lasting)
+        .ok_or("no inn ships")?
+        .clone();
+    let ground: Vec<(i32, i32)> = site.inn.iter().collect();
+    let (Some(x0), Some(x1), Some(y0), Some(y1)) = (
+        ground.iter().map(|c| c.0).min(),
+        ground.iter().map(|c| c.0).max(),
+        ground.iter().map(|c| c.1).min(),
+        ground.iter().map(|c| c.1).max(),
+    ) else {
+        return Err("the camp holds no ground for the inn".into());
+    };
+    let mut out = format!("# camplab export: the inn, seed {world_seed}\n");
+    let mut layout = CampLayout::empty(site.map.width, site.map.height);
+    for (i, tier) in inn.tiers.iter().enumerate() {
+        let mut rng = camp::seed(world_seed, i as u64, 0);
+        let grown = if i == 0 {
+            camp::settle(&layout, &site, blueprints, &inn, &mut rng)
+        } else {
+            camp::rise(
+                &layout,
+                &site,
+                blueprints,
+                &inn.id,
+                &tier.building,
+                &mut rng,
+            )
+        };
+        layout = match grown {
+            Ok(grown) => grown,
+            Err(refusal) => {
+                let _ = writeln!(out, "\n{}: failed: {}", tier.name, refusal.notes.join("; "));
+                return Ok(out);
+            }
+        };
+        let pic = picture(blueprints, &site, &layout);
+        let _ = writeln!(out, "\n## {} ({})\n", tier.name, tier.building);
+        for y in y0 - 2..=y1 + 2 {
+            out.extend((x0 - 3..=x1 + 3).map(|x| pic.glyph((x, y))));
+            out.push('\n');
+        }
+        if let Some(building) = layout.households.first().and_then(|s| s.buildings.first()) {
+            for (kind, cells) in &building.rooms {
+                let _ = writeln!(out, "  {kind}: {} cells", cells.len());
+            }
+        }
+    }
+    Ok(out)
 }
 
 /// The buildings the catalogue holds, by id.
@@ -435,6 +495,14 @@ mod tests {
             let (seed, text) = seeds.next().unwrap_or_else(|| panic!("{id} never fits"));
             golden(&format!("building-{id}-{seed}"), &text);
         }
+    }
+
+    /// The inn's three stages, for the owner to see each grow in place.
+    #[test]
+    fn the_inn_grows_through_its_stages_matching_its_snapshot() {
+        let text = inn_export(&data(), 1).expect("exports");
+        golden("inn-1", &text);
+        assert!(!text.contains("failed"), "{text}");
     }
 
     #[test]

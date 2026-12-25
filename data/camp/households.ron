@@ -7,9 +7,11 @@
 // at once by finds (`takes`: worth of one tag), `Found` only by finds, `Bought` only by coin and
 // never on a lasting household (its lowest tier). A find in an `Either` slot opens the household
 // as its `found` variant, which shares its buildings and is never drawn itself. The inn's list is
-// empty: there is always an inn, so it opens the cycle it comes.
+// empty: there is always an inn, so it opens the cycle it comes. Each tier names the building
+// that stands at it; the inn stands on the camp's held ground, never a lot, and grows in place
+// from one tier's building into the next (`camp::rise`).
 [
-    Household(id: "the inn", buildings: ["alehouse", "cook"], back: [Garden], wants: [Near(Feature(Road)), Near(Feature(Water))], once: true, lasting: true, tiers: [(name: "lean-to", upkeep: 0), (name: "alehouse", upkeep: 4), (name: "crossroads inn", upkeep: 10)]),
+    Household(id: "the inn", buildings: ["lean-to"], once: true, lasting: true, tiers: [(name: "lean-to", upkeep: 0, building: "lean-to"), (name: "alehouse", upkeep: 4, building: "alehouse"), (name: "crossroads inn", upkeep: 10, building: "crossroads")]),
     Household(id: "the smith", buildings: ["smithy", "house"], back: [Garden], wants: [Near(Feature(Water)), Away(Household("the priest"))], trade: Base(Ore), upkeep: 6, found: "the deep smith", slots: [(what: "an anvil", fill: Either, price: 8, takes: (tag: Ore, worth: 6)), (what: "a bellows", fill: Either, price: 4, takes: (tag: Goods, worth: 2)), (what: "a whetstone", fill: Either, price: 2, takes: (tag: Ore, worth: 3))]),
     Household(id: "the deep smith", buildings: ["smithy", "house"], back: [Garden], wants: [Near(Feature(Water)), Away(Household("the priest"))], trade: Base(Ore), upkeep: 6),
     Household(id: "the trader", buildings: ["trader", "house"], back: [Pen], wants: [Near(Feature(Road)), Near(Feature(Entrance))], trade: Base(Goods), upkeep: 5, slots: [(what: "a cart", fill: Either, price: 5, takes: (tag: Goods, worth: 4)), (what: "a scale", fill: Either, price: 3, takes: (tag: Ore, worth: 3))]),

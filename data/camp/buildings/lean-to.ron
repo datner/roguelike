@@ -1,0 +1,10 @@
+// The inn's first stage (docs/plans/camp-growth.md, slice 7): one common room on its held
+// ground, a hearth and a counter. It grows in place into the alehouse, so nothing stands
+// outside it on the ground its rooms grow onto.
+Building(
+    id: "lean-to",
+    legend: {'^': "Hearth", '-': "Counter"},
+    core: ["^.-"],
+    size: (w: (5, 5), h: (5, 5)),
+    rooms: [(kind: "common", min: 9, outer: true)],
+)

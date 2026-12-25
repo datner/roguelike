@@ -2,8 +2,8 @@
 permalink: roguelike/plans/camp-growth
 title: camp-growth
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: camp growth
@@ -129,7 +129,7 @@ Writes: `camplab/` (rewritten), `camplab/snapshots/*.txt`, `Cargo.toml`
 
 Done when: the snapshot tests pass, the owner has seen a grown camp, `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 7. Rooms and growing in place — open (design)
+### 7. Rooms and growing in place — done (design)
 
 Needs: 5, 8
 Task: T76

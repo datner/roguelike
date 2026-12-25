@@ -203,13 +203,14 @@ mod tests {
         layout.households.push(Settled {
             id: 0,
             kind: "test".into(),
-            lot: 0,
+            lot: Some(0),
             buildings: vec![Standing {
                 kind: "test".into(),
                 tiles: Vec::new(),
                 pieces: Vec::new(),
                 door_out,
                 stage: Default::default(),
+                rooms: Vec::new(),
             }],
             back: Vec::new(),
         });

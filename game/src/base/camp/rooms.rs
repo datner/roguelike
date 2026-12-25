@@ -1,0 +1,380 @@
+//! Rooms (docs/specs/camp-generation.md, Rooms and growing in place): a new building's floor
+//! divided into its rooms, and a standing building grown in place into the next.
+//!
+//! A new building is divided by guillotine splits across its street axis: each room but the
+//! first takes a slab off one end of the floor, walled off with one doorway into what is left,
+//! so the first (the common room) keeps the middle and the front door. Growing keeps every
+//! standing wall: each new room is seeded on open ground just outside a wall of the common room
+//! or a hall and grows as a rectangle, along that wall first (so it takes the ground's whole
+//! depth) and then away from it, until it has its area; one cell of the wall it grew from becomes
+//! its doorway (Lopes et al., constrained growth with existing walls fixed).
+
+use rand_pcg::Pcg64;
+
+use super::building::{Building, Room};
+use super::furnish::{Clearance, furnish_rooms};
+use super::layout::{ShellTile, Standing};
+use super::shell::{Cell, Ground, Shell, Side, add, n4, n8, roll, shuffle, sub};
+
+/// The kind of a room every room may be reached through, besides the common room.
+pub const HALL: &str = "hall";
+
+/// How far beyond its standing walls a building may grow.
+const REACH: i32 = 16;
+
+/// The building's rooms with their counts rolled, the first (the common room) always once.
+fn rolled<'a>(building: &'a Building, rng: &mut Pcg64) -> Vec<&'a Room> {
+    let mut out = Vec::new();
+    for (i, room) in building.rooms.iter().enumerate() {
+        let count = if i == 0 { 1 } else { roll(room.count, rng) };
+        for _ in 0..count {
+            out.push(room);
+        }
+    }
+    out
+}
+
+fn sorted(mut cells: Vec<Cell>) -> Vec<Cell> {
+    cells.sort_by_key(|&(x, y)| (y, x));
+    cells
+}
+
+/// Divides a raised shell's floor into `building`'s rooms. A building with none keeps one floor;
+/// a building with one room makes its whole floor that room. An error is a shell that cannot
+/// hold its rooms, and the placer tries its next candidate.
+pub(super) fn divide(
+    shell: &mut Shell,
+    building: &Building,
+    rng: &mut Pcg64,
+) -> Result<(), String> {
+    let rooms = rolled(building, rng);
+    let Some((&common, others)) = rooms.split_first() else {
+        return Ok(());
+    };
+    let floor: Vec<Cell> = shell
+        .cells()
+        .filter(|&at| shell.tile(at) == Some(ShellTile::Floor))
+        .collect();
+    let main = shell.main;
+    // Along the street, the interior runs `lo..=hi`; across it, `depth` cells.
+    let along_x = matches!(shell.street, Side::North | Side::South);
+    let (mut lo, mut hi, depth) = if along_x {
+        (main.x + 1, main.x + main.w - 2, main.h - 2)
+    } else {
+        (main.y + 1, main.y + main.h - 2, main.w - 2)
+    };
+    let cross0 = if along_x { main.y + 1 } else { main.x + 1 };
+    let cell = |a: i32, c: i32| if along_x { (a, c) } else { (c, a) };
+    let column = |a: i32| -> Vec<Cell> { (cross0..cross0 + depth).map(|c| cell(a, c)).collect() };
+    let mut low_end = roll((0, 1), rng) == 0;
+    let mut divided: Vec<(String, Vec<Cell>)> = Vec::new();
+    for room in others {
+        let deep = depth.max(1);
+        let width = ((i32::try_from(room.min).unwrap_or(1) + deep - 1) / deep).max(1);
+        // The slab, then its wall: what is left must still be floor.
+        if hi - lo + 1 < width + 2 {
+            return Err(format!("no room for the {}", room.kind));
+        }
+        let (cells, wall): (Vec<Cell>, i32) = if low_end {
+            let cells = (lo..lo + width).flat_map(&column).collect();
+            let wall = lo + width;
+            lo = wall + 1;
+            (cells, wall)
+        } else {
+            let cells = (hi - width + 1..=hi).flat_map(&column).collect();
+            let wall = hi - width;
+            hi = wall - 1;
+            (cells, wall)
+        };
+        let mut wall_cells = column(wall);
+        for &at in &wall_cells {
+            shell.set_tile(at, Some(ShellTile::Wall));
+        }
+        shuffle(&mut wall_cells, rng);
+        if let Some(&door) = wall_cells.first() {
+            shell.set_tile(door, Some(ShellTile::Door));
+        }
+        divided.push((room.kind.clone(), sorted(cells)));
+        low_end = !low_end;
+    }
+    let taken: Vec<Cell> = divided
+        .iter()
+        .flat_map(|(_, c)| c.iter().copied())
+        .collect();
+    let common_cells: Vec<Cell> = floor
+        .into_iter()
+        .filter(|&at| !taken.contains(&at) && shell.tile(at) == Some(ShellTile::Floor))
+        .collect();
+    if !common_cells.contains(&shell.door_in) {
+        return Err(format!("the door does not open into the {}", common.kind));
+    }
+    if common_cells.len() < usize::try_from(common.min).unwrap_or(0) {
+        return Err(format!("the {} is too small", common.kind));
+    }
+    shell.rooms = vec![(common.kind.clone(), sorted(common_cells))];
+    shell.rooms.extend(divided);
+    for (i, room) in rooms.iter().enumerate() {
+        if room.outer && !touches_outside(shell, &shell.rooms[i].1) {
+            return Err(format!("the {} has no outer wall", room.kind));
+        }
+    }
+    Ok(())
+}
+
+/// Whether some floor of `cells` lies against an outer wall: a wall with open land beyond.
+fn touches_outside(shell: &Shell, cells: &[Cell]) -> bool {
+    cells.iter().flat_map(|&at| n4(at)).any(|wall| {
+        shell.tile(wall) == Some(ShellTile::Wall) && n8(wall).any(|n| !shell.is_building(n))
+    })
+}
+
+/// A rectangle of floor, inclusive.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Span {
+    x0: i32,
+    y0: i32,
+    x1: i32,
+    y1: i32,
+}
+
+impl Span {
+    fn cells(self) -> impl Iterator<Item = Cell> {
+        (self.y0..=self.y1).flat_map(move |y| (self.x0..=self.x1).map(move |x| (x, y)))
+    }
+
+    fn area(self) -> i32 {
+        (self.x1 - self.x0 + 1) * (self.y1 - self.y0 + 1)
+    }
+
+    /// Its wall ring: every cell round it, corners included.
+    fn ring(self) -> impl Iterator<Item = Cell> {
+        (self.y0 - 1..=self.y1 + 1)
+            .flat_map(move |y| (self.x0 - 1..=self.x1 + 1).map(move |x| (x, y)))
+            .filter(move |&(x, y)| x < self.x0 || x > self.x1 || y < self.y0 || y > self.y1)
+    }
+
+    /// One row or column further out through `side`.
+    fn grown(self, side: Side) -> Self {
+        let mut out = self;
+        match side {
+            Side::North => out.y0 -= 1,
+            Side::South => out.y1 += 1,
+            Side::West => out.x0 -= 1,
+            Side::East => out.x1 += 1,
+        }
+        out
+    }
+}
+
+/// Whether a room may stand as `span`: its floor on open ground of the plot nothing stands on,
+/// its ring on standing wall or on ground a wall may take, clear of the front door's step.
+fn fits(shell: &Shell, ground: &Ground, span: Span) -> bool {
+    let free =
+        |at: Cell| shell.tile(at).is_none() && shell.item(at).is_none() && at != shell.door_out;
+    span.cells()
+        .all(|at| free(at) && ground.plot.contains(at) && ground.walkable(at))
+        && span.ring().all(|at| {
+            shell.tile(at) == Some(ShellTile::Wall)
+                || free(at) && (ground.plot.contains(at) || ground.rock(at))
+        })
+}
+
+/// Grows one room of `room`'s kind off a wall of the common room or a hall, or says why not.
+fn grow_room(
+    shell: &mut Shell,
+    ground: &Ground,
+    room: &Room,
+    rng: &mut Pcg64,
+) -> Result<(), String> {
+    let reached: Vec<Cell> = shell
+        .rooms
+        .iter()
+        .enumerate()
+        .filter(|(i, (kind, _))| *i == 0 || kind == HALL)
+        .flat_map(|(_, (_, cells))| cells.iter().copied())
+        .collect();
+    // (seed outside, the wall cell between, the way out from the wall)
+    let mut seeds: Vec<(Cell, Cell, Side)> = reached
+        .iter()
+        .flat_map(|&inside| Side::ALL.map(|side| (inside, side)))
+        .filter_map(|(inside, side)| {
+            let wall = add(inside, side.step());
+            let seed = add(wall, side.step());
+            (shell.tile(wall) == Some(ShellTile::Wall)).then_some((seed, wall, side))
+        })
+        .collect();
+    shuffle(&mut seeds, rng);
+    let min = i32::try_from(room.min).unwrap_or(1).max(1);
+    let target = min + i32::try_from(roll((0, room.min / 2), rng)).unwrap_or(0);
+    for (seed, _, out) in seeds {
+        let mut span = Span {
+            x0: seed.0,
+            y0: seed.1,
+            x1: seed.0,
+            y1: seed.1,
+        };
+        if !fits(shell, ground, span) {
+            continue;
+        }
+        // Along the wall it grew from as far as the ground lets it, then away from it.
+        for side in out.turns() {
+            while fits(shell, ground, span.grown(side)) {
+                span = span.grown(side);
+            }
+        }
+        while span.area() < target && fits(shell, ground, span.grown(out)) {
+            span = span.grown(out);
+        }
+        if span.area() < min {
+            continue;
+        }
+        let was_wall: Vec<Cell> = span.ring().filter(|&at| shell.tile(at).is_some()).collect();
+        for at in span.ring() {
+            if shell.tile(at).is_none() {
+                shell.set_tile(at, Some(ShellTile::Wall));
+            }
+        }
+        let cells: Vec<Cell> = span.cells().collect();
+        for &at in &cells {
+            shell.set_tile(at, Some(ShellTile::Floor));
+        }
+        // Its doorway: a cell of the wall it grew from, between it and a reached room.
+        let mut doors: Vec<Cell> = span
+            .cells()
+            .map(|at| sub(at, out.step()))
+            .filter(|&w| {
+                let inside = sub(w, out.step());
+                shell.tile(w) == Some(ShellTile::Wall)
+                    && reached.contains(&inside)
+                    && shell.item(inside).is_none()
+            })
+            .collect();
+        shuffle(&mut doors, rng);
+        let Some(&door) = doors.first() else {
+            // Furniture stands inside every cell of the wall it grew from: undo, try elsewhere.
+            for &at in &cells {
+                shell.set_tile(at, None);
+            }
+            for at in span.ring() {
+                if !was_wall.contains(&at) {
+                    shell.set_tile(at, None);
+                }
+            }
+            continue;
+        };
+        shell.set_tile(door, Some(ShellTile::Door));
+        if room.outer && !touches_outside(shell, &cells) {
+            return Err(format!("the {} has no outer wall", room.kind));
+        }
+        shell.rooms.push((room.kind.clone(), cells));
+        return Ok(());
+    }
+    Err(format!("no room for the {}", room.kind))
+}
+
+/// Grows `standing` in place into `next`: every room `next` lists that it lacks grows off its
+/// common room or a hall onto `ground`, and is furnished with `next`'s pieces for that kind. What
+/// stood is kept: every wall (one cell of a wall a room grew from becomes its doorway), every
+/// floor and every piece. An error leaves the building as it stands.
+pub fn grow(
+    standing: &Standing,
+    next: &Building,
+    clearance: &Clearance,
+    ground: &Ground,
+    rng: &mut Pcg64,
+) -> Result<Standing, String> {
+    let mut shell = Shell::regrown(standing, REACH)?;
+    if shell.rooms.is_empty() {
+        let floor = shell
+            .cells()
+            .filter(|&at| shell.tile(at) == Some(ShellTile::Floor))
+            .collect();
+        let kind = next.rooms.first().map_or("common", |r| r.kind.as_str());
+        shell.rooms.push((kind.to_owned(), floor));
+    }
+    let mut stood: Vec<String> = shell.rooms.iter().map(|(kind, _)| kind.clone()).collect();
+    let mut grown: Vec<String> = Vec::new();
+    for room in rolled(next, rng).into_iter().skip(1) {
+        if let Some(i) = stood.iter().position(|kind| *kind == room.kind) {
+            stood.remove(i);
+            continue;
+        }
+        grow_room(&mut shell, ground, room, rng)?;
+        if !grown.contains(&room.kind) {
+            grown.push(room.kind.clone());
+        }
+    }
+    shell.kind = next.id.clone();
+    let kinds: Vec<&str> = grown.iter().map(String::as_str).collect();
+    furnish_rooms(&mut shell, next, clearance, ground, &kinds, rng);
+    super::check::reached_inside(&shell).map_err(|f| f.why)?;
+    super::check::nothing_shut_in(&shell).map_err(|f| f.why)?;
+    super::check::kept_clear(&shell, clearance).map_err(|f| f.why)?;
+    let mut out = shell.standing();
+    out.stage = standing.stage;
+    Ok(out)
+}
+
+/// What is wrong with a building's rooms: a room's cell that is not floor, a cell in two rooms,
+/// a floor in none, a room without exactly one doorway, or one not reached from the common room
+/// or a hall. A building with no rooms has nothing wrong.
+pub fn fault(standing: &Standing) -> Option<String> {
+    standing.rooms.first()?;
+    let tile = |at: Cell| {
+        standing
+            .tiles
+            .iter()
+            .find(|(t, _)| *t == at)
+            .map(|&(_, tile)| tile)
+    };
+    let room_of = |at: Cell| {
+        standing
+            .rooms
+            .iter()
+            .position(|(_, cells)| cells.contains(&at))
+    };
+    for &(at, t) in &standing.tiles {
+        if t == ShellTile::Floor && room_of(at).is_none() {
+            return Some(format!("the floor at {at:?} is in no room"));
+        }
+    }
+    for (i, (kind, cells)) in standing.rooms.iter().enumerate() {
+        for &at in cells {
+            if tile(at) != Some(ShellTile::Floor) {
+                return Some(format!("the {kind} at {at:?} is not floor"));
+            }
+            if room_of(at) != Some(i) {
+                return Some(format!("{at:?} is in two rooms"));
+            }
+        }
+        if i == 0 {
+            if !n4(standing.door_out).iter().any(|&d| {
+                tile(d) == Some(ShellTile::Door) && cells.iter().any(|c| n4(*c).contains(&d))
+            }) {
+                return Some(format!("the front door does not open into the {kind}"));
+            }
+            continue;
+        }
+        let mut doors: Vec<Cell> = cells
+            .iter()
+            .flat_map(|&at| n4(at))
+            .filter(|&d| tile(d) == Some(ShellTile::Door))
+            .collect();
+        doors.sort_unstable();
+        doors.dedup();
+        let [door] = doors[..] else {
+            return Some(format!("the {kind} has {} doorways", doors.len()));
+        };
+        let through = n4(door)
+            .into_iter()
+            .find_map(|n| room_of(n).filter(|&j| j != i));
+        let reached = through
+            .is_some_and(|j| j == 0 || standing.rooms.get(j).is_some_and(|(k, _)| k == HALL));
+        if !reached {
+            return Some(format!(
+                "the {kind} is not reached through the common room or a hall"
+            ));
+        }
+    }
+    None
+}

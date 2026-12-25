@@ -282,6 +282,8 @@ struct Try<'a> {
     /// Keep-clear is waived among this piece's own tiles only, and for the core not at all
     /// against nothing (the core goes first).
     piece: usize,
+    /// The floor of the room an inside piece stands in; `None` is anywhere inside.
+    room: Option<&'a [Cell]>,
 }
 
 impl Try<'_> {
@@ -304,6 +306,14 @@ impl Try<'_> {
             .map(|&(d, _)| add(anchor, d))
             .collect();
         for (&(_, glyph), &at) in tiles.iter().zip(&cells) {
+            if self.inside
+                && self.room.is_some_and(|room| {
+                    room.binary_search_by_key(&(at.1, at.0), |&(x, y)| (y, x))
+                        .is_err()
+                })
+            {
+                return None;
+            }
             let fits = if glyph == '.' {
                 shell.free_floor(at) && reach.reaches(at)
             } else {
@@ -396,6 +406,8 @@ fn core(
     ground: &Ground,
     rng: &mut Pcg64,
 ) -> Result<(), String> {
+    // The core stands in the common room.
+    let rooms = shell.rooms.clone();
     let attempt = Try {
         building,
         clearance,
@@ -403,6 +415,7 @@ fn core(
         inside: true,
         wall: true,
         piece: 0,
+        room: rooms.first().map(|(_, cells)| cells.as_slice()),
     };
     let reach = Reach::of(shell);
     let mut candidates: Vec<(Cell, u8)> = shell
@@ -437,29 +450,55 @@ fn piece(
     ground: &Ground,
     rng: &mut Pcg64,
 ) -> bool {
-    let attempt = Try {
-        building,
-        clearance,
-        ground,
-        inside: piece.inside,
-        wall: piece.wall,
-        piece: shell.pieces,
+    // Each room of its kind in a seeded order, the first it fits in.
+    let mut rooms: Vec<Option<Vec<Cell>>> = match &piece.room {
+        Some(kind) if piece.inside => shell
+            .rooms
+            .iter()
+            .filter(|(k, _)| k == kind)
+            .map(|(_, cells)| Some(cells.clone()))
+            .collect(),
+        _ => vec![None],
     };
-    let Some((mut placed, stamp)) = attempt.first_fit(shell, &piece.stamp, rng) else {
-        return false;
-    };
+    shuffle(&mut rooms, rng);
+    for room in &rooms {
+        let attempt = Try {
+            building,
+            clearance,
+            ground,
+            inside: piece.inside,
+            wall: piece.wall,
+            piece: shell.pieces,
+            room: room.as_deref(),
+        };
+        if let Some(first) = attempt.first_fit(shell, &piece.stamp, rng) {
+            return placed_piece(shell, &attempt, piece, first, rng);
+        }
+    }
+    false
+}
+
+/// A piece's stamp placed: moved near its feature if it wants one, then its `around` glyphs.
+fn placed_piece(
+    shell: &mut Shell,
+    attempt: &Try,
+    piece: &Piece,
+    (mut placed, stamp): (Placed, Vec<Cell>),
+    rng: &mut Pcg64,
+) -> bool {
+    let ground = attempt.ground;
     if let Some(feature) = piece.near
         && !stamp.iter().any(|&at| near(ground, at, feature))
     {
         // Only spots near the feature count: try again over them alone.
         undo(shell, placed);
-        let Some(found) = near_fit(shell, &attempt, piece, feature, rng) else {
+        let Some(found) = near_fit(shell, attempt, piece, feature, rng) else {
             return false;
         };
         placed = found.0;
-        return gather(shell, &attempt, piece, found.1, placed, rng);
+        return gather(shell, attempt, piece, found.1, placed, rng);
     }
-    gather(shell, &attempt, piece, stamp, placed, rng)
+    gather(shell, attempt, piece, stamp, placed, rng)
 }
 
 /// The first fit among anchors near `feature`.
@@ -535,12 +574,44 @@ pub fn furnish(
     rng: &mut Pcg64,
 ) -> Result<(), String> {
     core(shell, building, clearance, ground, rng)?;
+    let pieces: Vec<&Piece> = building.pieces.iter().collect();
+    lay_pieces(shell, building, clearance, ground, pieces, rng);
+    Ok(())
+}
+
+/// Furnishes the rooms of `kinds` a building grew in place (`rooms::grow`): only the inside
+/// pieces that name one of them, in the spec's order. What stood keeps its furniture.
+pub(super) fn furnish_rooms(
+    shell: &mut Shell,
+    building: &Building,
+    clearance: &Clearance,
+    ground: &Ground,
+    kinds: &[&str],
+    rng: &mut Pcg64,
+) {
+    let pieces: Vec<&Piece> = building
+        .pieces
+        .iter()
+        .filter(|p| p.inside && p.room.as_deref().is_some_and(|k| kinds.contains(&k)))
+        .collect();
+    lay_pieces(shell, building, clearance, ground, pieces, rng);
+}
+
+/// Wall pieces, free pieces, outside pieces, each rolled for its count; a piece that fits
+/// nowhere is dropped with a note.
+fn lay_pieces(
+    shell: &mut Shell,
+    building: &Building,
+    clearance: &Clearance,
+    ground: &Ground,
+    mut pieces: Vec<&Piece>,
+    rng: &mut Pcg64,
+) {
     let order = |p: &Piece| match (p.inside, p.wall) {
         (true, true) => 0,
         (true, false) => 1,
         (false, _) => 2,
     };
-    let mut pieces: Vec<&Piece> = building.pieces.iter().collect();
     pieces.sort_by_key(|p| order(p));
     for p in pieces {
         let count = roll(p.count, rng);
@@ -552,5 +623,4 @@ pub fn furnish(
             }
         }
     }
-    Ok(())
 }

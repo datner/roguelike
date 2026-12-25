@@ -291,7 +291,8 @@ pub struct Settled {
     pub id: HouseholdId,
     /// Its id in `data/camp/households.ron`.
     pub kind: String,
-    pub lot: LotId,
+    /// `None` for the inn, which stands on the camp's held ground (`Camp.inn`), never a lot.
+    pub lot: Option<LotId>,
     /// Front first.
     pub buildings: Vec<Standing>,
     pub back: Vec<((i32, i32), BackTile)>,
@@ -308,6 +309,10 @@ pub struct Standing {
     /// The cell outside its door its paths start from.
     pub door_out: (i32, i32),
     pub stage: Stage,
+    /// Each room's kind and floor cells (row-major), the common room its door opens into first.
+    /// Empty for a building with one undivided floor.
+    #[serde(default)]
+    pub rooms: Vec<(String, Vec<(i32, i32)>)>,
 }
 
 /// What a building's shell lays on a cell.

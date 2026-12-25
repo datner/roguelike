@@ -1,0 +1,15 @@
+// The inn's third stage: the alehouse with a bedroom off a hall. Grown in place from the
+// alehouse on the inn's held ground; raised new it is one shell divided into its rooms.
+Building(
+    id: "crossroads",
+    legend: {'^': "Hearth", '-': "Counter", 'o': "Table", 'r': "Chair", 'b': "Bed", '%': "Barrel", 'n': "Oven"},
+    core: ["^.-"],
+    size: (w: (11, 12), h: (5, 5)),
+    rooms: [(kind: "common", min: 9, outer: true), (kind: "kitchen", min: 3), (kind: "bedroom", min: 6)],
+    pieces: [
+        (inside: true, stamp: ["n"], wall: true, room: Some("kitchen")),
+        (inside: true, stamp: ["bb"], wall: true, room: Some("bedroom")),
+        (inside: true, stamp: ["o"], around: [(glyph: 'r', count: (1, 3))], count: (1, 2), room: Some("common")),
+        (inside: false, stamp: ["%"], count: (1, 3)),
+    ],
+)

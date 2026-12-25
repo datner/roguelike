@@ -11,6 +11,7 @@ pub mod furnish;
 pub mod household;
 pub mod layout;
 pub mod lots;
+pub mod rooms;
 mod scene;
 pub mod shell;
 mod site;
@@ -22,10 +23,10 @@ use crate::base::resolve::Mutate;
 
 pub(crate) use building::install as install_settlement;
 pub use building::{
-    Building, Door, Feature, Fill, Household, Piece, Settlement, Slot, Takes, Tier, Trade,
+    Building, Door, Feature, Fill, Household, Piece, Room, Settlement, Slot, Takes, Tier, Trade,
     settlement,
 };
-pub use household::{Refusal, settle};
+pub use household::{Refusal, rise, settle};
 pub use layout::{CampLayout, CellSet, LotId};
 pub use scene::{Beat, FirstDive, Scene};
 pub(crate) use scene::{fix, words};

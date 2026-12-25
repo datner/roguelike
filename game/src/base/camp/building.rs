@@ -53,6 +53,28 @@ pub struct Piece {
     pub near: Option<Feature>,
     #[serde(default = "once")]
     pub count: (u32, u32),
+    /// The room kind an inside piece stands in (one of its building's `rooms`); `None` stands
+    /// anywhere inside.
+    #[serde(default)]
+    pub room: Option<String>,
+}
+
+/// One kind of room a building is divided into (docs/plans/camp-growth.md, slice 7).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Room {
+    pub kind: String,
+    #[serde(default = "once")]
+    pub count: (u32, u32),
+    /// Floor cells it needs at least.
+    #[serde(default = "one")]
+    pub min: u32,
+    /// It must have floor against an outer wall.
+    #[serde(default)]
+    pub outer: bool,
+}
+
+fn one() -> u32 {
+    1
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,6 +104,10 @@ pub struct Building {
     /// Percent chance of a fenced yard behind the open side.
     #[serde(default)]
     pub yard: Option<u8>,
+    /// The rooms its floor is divided into, the first the one its door opens into and its core
+    /// stands in; empty keeps one undivided floor.
+    #[serde(default)]
+    pub rooms: Vec<Room>,
 }
 
 /// What a household's back holds.
@@ -193,6 +219,8 @@ pub struct Takes {
 pub struct Tier {
     pub name: String,
     pub upkeep: u64,
+    /// The building that stands at this rung; the inn grows into the next one in place.
+    pub building: String,
 }
 
 impl Household {
@@ -298,6 +326,24 @@ fn check_building(stem: &str, building: &Building, blueprints: &Blueprints) -> R
         if piece.stamp.iter().all(|row| row.trim().is_empty()) {
             return Err(format!("building {id:?}: a piece's stamp is empty"));
         }
+        if let Some(room) = &piece.room {
+            if !piece.inside {
+                return Err(format!(
+                    "building {id:?}: an outside piece names the room {room:?}"
+                ));
+            }
+            if !building.rooms.iter().any(|r| r.kind == *room) {
+                return Err(format!(
+                    "building {id:?}: a piece names the room {room:?}, which it does not list"
+                ));
+            }
+        }
+    }
+    if let Some(room) = building.rooms.iter().find(|r| r.count.0 > r.count.1) {
+        return Err(format!(
+            "building {id:?}: room {:?}'s count runs backwards",
+            room.kind
+        ));
     }
     if building.core.iter().all(|row| row.trim().is_empty()) {
         return Err(format!("building {id:?}: the core is empty"));
@@ -342,6 +388,24 @@ fn check_household(
         ));
     }
     check_slots(household)?;
+    if let Some(tier) = household
+        .tiers
+        .iter()
+        .find(|t| !settlement.buildings.contains_key(&t.building))
+    {
+        return Err(format!(
+            "household {id:?}: tier {:?} names unknown building {:?}",
+            tier.name, tier.building
+        ));
+    }
+    if let Some(first) = household.tiers.first()
+        && household.buildings.first() != Some(&first.building)
+    {
+        return Err(format!(
+            "household {id:?}: its first building is not its first tier's {:?}",
+            first.building
+        ));
+    }
     if let Some(variant) = &household.found {
         let Some(other) = settlement.households.iter().find(|h| h.id == *variant) else {
             return Err(format!(
@@ -424,7 +488,7 @@ mod tests {
     #[test]
     fn the_shipped_catalogue_loads() {
         let settlement = shipped();
-        assert_eq!(settlement.buildings.len(), 7);
+        assert_eq!(settlement.buildings.len(), 9);
         // Seven trades and the smith's found variant.
         assert_eq!(settlement.households.len(), 8);
         check(&settlement, &crate::testkit::blueprints()).expect("it is valid");
@@ -476,6 +540,20 @@ mod tests {
             s.buildings.get_mut("house").unwrap().pieces[0].stamp = vec![" ".into()];
         });
         assert!(why.contains("stamp is empty"), "{why}");
+    }
+
+    #[test]
+    fn a_piece_names_a_room_its_building_lists() {
+        let why = refused(|s| {
+            s.buildings.get_mut("alehouse").unwrap().pieces[0].room = Some("cellar".into());
+        });
+        assert!(why.contains("does not list"), "{why}");
+    }
+
+    #[test]
+    fn a_tier_names_a_known_building() {
+        let why = refused(|s| s.households[0].tiers[1].building = "castle".into());
+        assert!(why.contains("unknown building"), "{why}");
     }
 
     #[test]

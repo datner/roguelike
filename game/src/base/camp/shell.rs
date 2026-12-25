@@ -281,6 +281,9 @@ pub struct Shell {
     pub pieces: usize,
     /// Every drop, for camplab and a debug view.
     pub notes: Vec<String>,
+    /// Each room's kind and floor cells, the common room its door opens into first
+    /// (`rooms::divide`); empty for one undivided floor.
+    pub rooms: Vec<(String, Vec<Cell>)>,
 }
 
 impl Shell {
@@ -364,7 +367,74 @@ impl Shell {
                 .collect(),
             door_out: self.door_out,
             stage: Stage::Thriving,
+            rooms: self.rooms.clone(),
         }
+    }
+
+    /// A standing building back on a local grid `reach` cells wider each way, to grow in place
+    /// (`rooms::grow`). Its furniture counts as one piece (0), so keep-clear spares it among
+    /// itself and judges only what is added.
+    pub(super) fn regrown(standing: &Standing, reach: i32) -> Result<Shell, String> {
+        let cells: Vec<Cell> = standing.tiles.iter().map(|&(at, _)| at).collect();
+        let (Some(x0), Some(x1), Some(y0), Some(y1)) = (
+            cells.iter().map(|c| c.0).min(),
+            cells.iter().map(|c| c.0).max(),
+            cells.iter().map(|c| c.1).min(),
+            cells.iter().map(|c| c.1).max(),
+        ) else {
+            return Err(format!("no {} stands", standing.kind));
+        };
+        let door = n4(standing.door_out)
+            .into_iter()
+            .find(|&n| standing.tiles.contains(&(n, ShellTile::Door)))
+            .ok_or_else(|| format!("the {} has no door by its step", standing.kind))?;
+        let step = sub(standing.door_out, door);
+        let street = Side::ALL
+            .into_iter()
+            .find(|side| side.step() == step)
+            .unwrap_or(Side::South);
+        let grown = reach + MARGIN;
+        let origin = (x0 - grown, y0 - grown);
+        let (width, height) = (x1 - x0 + 1 + 2 * grown, y1 - y0 + 1 + 2 * grown);
+        let size = usize::try_from(width * height).unwrap_or(0);
+        let mut shell = Shell {
+            kind: standing.kind.clone(),
+            origin,
+            width,
+            height,
+            tiles: vec![None; size],
+            items: vec![None; size],
+            main: Rect {
+                x: x0,
+                y: y0,
+                w: x1 - x0 + 1,
+                h: y1 - y0 + 1,
+            },
+            street,
+            door,
+            door_in: sub(door, step),
+            door_out: standing.door_out,
+            open: None,
+            gate: None,
+            core: Vec::new(),
+            reserved: Vec::new(),
+            pieces: 1,
+            notes: Vec::new(),
+            rooms: standing.rooms.clone(),
+        };
+        for &(at, tile) in &standing.tiles {
+            shell.set_tile(at, Some(tile));
+        }
+        for (at, id) in &standing.pieces {
+            shell.set_item(
+                *at,
+                Some(Item {
+                    piece: 0,
+                    id: id.clone(),
+                }),
+            );
+        }
+        Ok(shell)
     }
 
     /// The main rectangle's straight wall cells on `side` that could be left open: not its
@@ -516,6 +586,7 @@ pub fn raise(
         reserved: Vec::new(),
         pieces: 0,
         notes: Vec::new(),
+        rooms: Vec::new(),
     };
     let inside = |at: Cell| {
         footprint
@@ -549,6 +620,11 @@ pub fn raise(
         .find_map(|side| {
             let mut cells = shell.door_cells(side, ground);
             shuffle(&mut cells, rng);
+            if building.rooms.len() > 1 {
+                // Rooms at both ends leave the common room the middle: its door goes there.
+                let (cx, cy) = (main.x + main.w / 2, main.y + main.h / 2);
+                cells.sort_by_key(|&(x, y)| (x - cx).abs() + (y - cy).abs());
+            }
             cells.first().map(|&at| (side, at))
         });
     let Some((side, door)) = door_side else {
@@ -580,6 +656,7 @@ pub fn raise(
             None => shell.notes.push("no side could be left open".into()),
         }
     }
+    super::rooms::divide(&mut shell, building, rng)?;
     Ok(shell)
 }
 

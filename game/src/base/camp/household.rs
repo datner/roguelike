@@ -85,6 +85,9 @@ pub fn settle(
     if start.lots.is_empty() {
         lots::first_cut(camp, &mut start, rng);
     }
+    if household.lasting {
+        return settle_held(start, camp, content, household, &buildings, rng);
+    }
     let need = buildings
         .iter()
         .map(|b| usize::try_from(b.size.w.1 * b.size.h.1).unwrap_or(0))
@@ -409,7 +412,7 @@ impl Placing<'_> {
         layout.households.push(Settled {
             id: self.id,
             kind: self.household.id.clone(),
-            lot: self.lot,
+            lot: Some(self.lot),
             buildings,
             back,
         });
@@ -565,6 +568,129 @@ impl Placing<'_> {
     }
 }
 
+/// The inn's held ground (`Camp.inn`) less what any other household holds and the gap round it
+/// (check 8): where a lasting household stands and grows.
+fn held(camp: &Camp, layout: &CampLayout, except: Option<HouseholdId>) -> Land {
+    // Its own standing cells are not shut to it with a gap: `rooms::grow` keeps and leans on
+    // them, and the grown shell already holds them.
+    let mut others = layout.clone();
+    others.households.retain(|s| Some(s.id) != except);
+    Land::of(camp, &others, &camp.inn)
+}
+
+/// Settles a lasting household (the inn) on the camp's held ground, never a lot: its first
+/// building in the middle of the ground, its door to the north or south so both ends stay free
+/// to grow into (`rise`). It has no back: the held ground is the inn's alone.
+fn settle_held(
+    mut layout: CampLayout,
+    camp: &Camp,
+    content: &Blueprints,
+    household: &Household,
+    buildings: &[&Building],
+    rng: &mut Pcg64,
+) -> Result<CampLayout, Refusal> {
+    let Some(&building) = buildings.first() else {
+        return Err(refused("a household with no building"));
+    };
+    let land = held(camp, &layout, None);
+    let ground = land.ground(camp);
+    let cells: Vec<Cell> = camp.inn.iter().collect();
+    let (Some(x0), Some(x1), Some(y0), Some(y1)) = (
+        cells.iter().map(|c| c.0).min(),
+        cells.iter().map(|c| c.0).max(),
+        cells.iter().map(|c| c.1).min(),
+        cells.iter().map(|c| c.1).max(),
+    ) else {
+        return Err(refused("the camp holds no ground for the inn"));
+    };
+    let centre = (x0 + x1, y0 + y1);
+    let mut candidates: Vec<(i64, Footprint)> = Vec::new();
+    for street in [Side::South, Side::North] {
+        for &(width, depth, _) in &shapes(building, rng) {
+            for y in y0..=y1 {
+                for x in x0..=x1 {
+                    let footprint = Footprint::new((x, y), street, width, depth, None);
+                    if !land.holds(&footprint) {
+                        continue;
+                    }
+                    let main = footprint.main;
+                    let off = (2 * main.x + main.w - 1 - centre.0).abs()
+                        + (2 * main.y + main.h - 1 - centre.1).abs();
+                    candidates.push((-i64::from(off), footprint));
+                }
+            }
+        }
+    }
+    candidates.sort_by_key(|(score, _)| std::cmp::Reverse(*score));
+    let clearance = Clearance::of(building, content);
+    let shell = candidates
+        .iter()
+        .take(TRIES)
+        .find_map(|(_, footprint)| {
+            let mut shell = raise(building, footprint, &ground, rng).ok()?;
+            furnish(&mut shell, building, &clearance, &ground, rng).ok()?;
+            check::building(&shell, &clearance, &ground).ok()?;
+            Some(shell)
+        })
+        .ok_or_else(|| {
+            refused(format!(
+                "no room for the {} on the inn's ground",
+                building.id
+            ))
+        })?;
+    let standing = shell.standing();
+    let door = standing.door_out;
+    layout.households.push(Settled {
+        id: next_id(&layout),
+        kind: household.id.clone(),
+        lot: None,
+        buildings: vec![standing],
+        back: Vec::new(),
+    });
+    wear::walk_from(camp, &mut layout, &[door]);
+    check::apart(&layout)
+        .and_then(|()| check::reached_from_road(camp, &layout))
+        .map_err(|fault| refused(format!("check {} failed: {}", fault.check, fault.why)))?;
+    Ok(layout)
+}
+
+/// The camp with its lasting household `kind` (the inn) grown in place into `next`, the building
+/// of its next tier (`rooms::grow`), on its held ground: every wall that stood still stands. An
+/// error leaves it as it stands; raising the tier is prosperity's.
+pub fn rise(
+    layout: &CampLayout,
+    camp: &Camp,
+    content: &Blueprints,
+    kind: &str,
+    next: &str,
+    rng: &mut Pcg64,
+) -> Result<CampLayout, Refusal> {
+    let building = settlement(content)
+        .buildings
+        .get(next)
+        .ok_or_else(|| refused(format!("no building {next:?}")))?;
+    let Some(i) = layout.households.iter().position(|s| s.kind == kind) else {
+        return Err(refused(format!("{kind} has not settled")));
+    };
+    let settled = &layout.households[i];
+    let standing = settled
+        .buildings
+        .first()
+        .ok_or_else(|| refused(format!("{kind} has no building")))?;
+    let land = held(camp, layout, Some(settled.id));
+    let clearance = Clearance::of(building, content);
+    let grown = super::rooms::grow(standing, building, &clearance, &land.ground(camp), rng)
+        .map_err(refused)?;
+    let mut out = layout.clone();
+    if let Some(first) = out.households[i].buildings.first_mut() {
+        *first = grown;
+    }
+    check::apart(&out)
+        .and_then(|()| check::reached_from_road(camp, &out))
+        .map_err(|fault| refused(format!("check {} failed: {}", fault.check, fault.why)))?;
+    Ok(out)
+}
+
 /// Grows `n` households on a fresh camp, as prosperity would over `n` cycles: the catalogue's
 /// households in turn, each a cycle, a refused one waiting. The layout and how many settled.
 #[cfg(test)]
@@ -605,7 +731,12 @@ mod tests {
             check::reached_from_road(&camp, &layout).unwrap();
             check::apart(&layout).unwrap();
             for household in &layout.households {
-                let lot = &layout.lots[household.lot];
+                let Some(lot) = household.lot.map(|lot| &layout.lots[lot]) else {
+                    // The inn stands on its held ground.
+                    let mut tiles = household.buildings.iter().flat_map(|b| &b.tiles);
+                    assert!(tiles.all(|&(at, _)| camp.inn.contains(at)), "seed {seed}");
+                    continue;
+                };
                 assert_eq!(lot.taken, Some(household.id), "seed {seed}");
                 check::in_lot(&camp, &lot.cells, household).unwrap();
                 for building in &household.buildings {
@@ -680,6 +811,101 @@ mod tests {
         if layout.households.iter().any(|s| s.kind == inn.id) {
             let mut rng = super::super::seed(3, 50, next_id(&layout));
             assert!(settle(&layout, &camp, &blueprints, &inn, &mut rng).is_err());
+        }
+    }
+
+    /// The inn settled on a fresh camp and grown through its tiers' buildings, each rise drawing
+    /// from its own stream. The layout after each stage, or why one failed.
+    pub(crate) fn inn_stages(
+        blueprints: &Blueprints,
+        world_seed: u64,
+    ) -> Result<(Camp, Vec<CampLayout>), String> {
+        let camp = super::super::camp(blueprints).ok_or("no camp")?.clone();
+        let inn = settlement(blueprints)
+            .households
+            .iter()
+            .find(|h| h.lasting)
+            .ok_or("no inn")?
+            .clone();
+        let mut layout = CampLayout::empty(camp.map.width, camp.map.height);
+        let mut rng = super::super::seed(world_seed, 0, 0);
+        layout =
+            settle(&layout, &camp, blueprints, &inn, &mut rng).map_err(|r| r.notes.join("; "))?;
+        let mut stages = vec![layout.clone()];
+        for (i, tier) in inn.tiers.iter().enumerate().skip(1) {
+            let mut rng = super::super::seed(world_seed, i as u64, 0);
+            layout = rise(
+                &layout,
+                &camp,
+                blueprints,
+                &inn.id,
+                &tier.building,
+                &mut rng,
+            )
+            .map_err(|r| format!("{}: {}", tier.building, r.notes.join("; ")))?;
+            stages.push(layout.clone());
+        }
+        Ok((camp, stages))
+    }
+
+    /// Over 200 seeds the inn stands on its held ground and grows through its three stages: each
+    /// keeps every wall of the last, stays on the held ground, keeps its rooms sound, and its
+    /// rooms' pieces stand only in their rooms.
+    #[test]
+    fn the_inn_grows_in_place_keeping_every_wall() {
+        let blueprints = testkit::blueprints();
+        let catalogue = settlement(&blueprints);
+        for seed in 0..200 {
+            let (camp, stages) =
+                inn_stages(&blueprints, seed).unwrap_or_else(|why| panic!("seed {seed}: {why}"));
+            assert_eq!(stages.len(), 3);
+            let inn = |layout: &CampLayout| layout.households[0].buildings[0].clone();
+            for pair in stages.windows(2) {
+                let (was, now) = (inn(&pair[0]), inn(&pair[1]));
+                for &(at, tile) in was.tiles.iter().filter(|(_, t)| *t == ShellTile::Wall) {
+                    let kept = now.tiles.iter().find(|(t, _)| *t == at).map(|&(_, t)| t);
+                    // A wall a room grew from may give one cell to its doorway.
+                    assert!(
+                        matches!(kept, Some(ShellTile::Wall | ShellTile::Door)),
+                        "seed {seed}: the {} lost its wall at {at:?} ({tile:?} -> {kept:?})",
+                        now.kind
+                    );
+                }
+                assert!(
+                    now.tiles.len() > was.tiles.len(),
+                    "seed {seed}: the {} did not grow",
+                    now.kind
+                );
+                for (at, id) in &was.pieces {
+                    assert!(
+                        now.pieces.contains(&(*at, id.clone())),
+                        "seed {seed}: the {id} at {at:?} went"
+                    );
+                }
+            }
+            for layout in &stages {
+                let building = inn(layout);
+                assert_eq!(layout.households[0].lot, None);
+                assert!(
+                    building.tiles.iter().all(|&(at, _)| camp.inn.contains(at)),
+                    "seed {seed}"
+                );
+                assert_eq!(
+                    super::super::rooms::fault(&building),
+                    None,
+                    "seed {seed}: {}",
+                    building.kind
+                );
+                let kind = &catalogue.buildings[&building.kind];
+                assert_eq!(
+                    building.rooms.len(),
+                    kind.rooms.len(),
+                    "seed {seed}: {}",
+                    building.kind
+                );
+                super::super::check::tests::assert_rooms_hold_their_pieces(&building, kind);
+                check::reached_from_road(&camp, layout).unwrap();
+            }
         }
     }
 }

@@ -19,7 +19,7 @@ How the camp lays out its lots, households, buildings, furniture and paths, for 
 
 ## Where it lives
 
-- A module directory `game/src/camp/`, replacing `game/src/camp.rs`: `site.rs` (the land, loaded), `layout.rs` (the stored camp), `lots.rs`, `household.rs`, `shell.rs`, `furnish.rs`, `back.rs`, `wear.rs`, `check.rs`. The scene and first-dive parts of today's `camp.rs` move to `camp/scene.rs` unchanged.
+- A module directory `game/src/camp/`, replacing `game/src/camp.rs`: `site.rs` (the land, loaded), `layout.rs` (the stored camp), `lots.rs`, `household.rs`, `shell.rs`, `rooms.rs`, `furnish.rs`, `back.rs`, `wear.rs`, `check.rs`. The scene and first-dive parts of today's `camp.rs` move to `camp/scene.rs` unchanged.
 - Generation is pure functions over plain grids: no ECS, no `GameState`. It takes a site, the stored layout, content and an RNG, and returns a new layout or a refusal with its reason. The game turns a layout into a `Floor` and spawns furniture through blueprints when the camp floor is built (`dive::camp_floor`), so mutation stays in the command queue (invariant 2).
 - camplab is rewritten as a thin frontend over these functions, reading `data/` (development) or `fixtures/data/` (its snapshot tests). Nothing of its generator survives.
 
@@ -27,7 +27,7 @@ How the camp lays out its lots, households, buildings, furniture and paths, for 
 
 ### Content
 
-- **The site** stays hand-drawn: `data/camp.ron` grows to a 160×60 layout (owner, 2026-12-18) of the land only: rock, water, trees, the road in, dungeon entrances, the legacy ruin spots (`x`), and the inn's ground (a marked area held for the inn's three stages). camplab generated land as a stand-in; the game never does.
+- **The site** stays hand-drawn: `data/camp.ron` grows to a 160×60 layout (owner, 2026-12-18) of the land only: rock, water, trees, the road in, dungeon entrances, the legacy ruin spots (`x`), and the inn's ground (a marked area held for the inn's three stages: `Camp.inn`, never cut into lots; the inn stands there, `Settled.lot` `None`). camplab generated land as a stand-in; the game never does.
 - **Furniture is blueprints.** A piece of furniture is an entity in `data/entities/` (Bed, Table, Chair, Anvil, Forge, Oven, Counter, Altar, Candle, Barrel, Trough, Coop, ...) with `Name`, `Appearance` and new parts: `Furniture` (marker; blocks walking unless `walkable`) and `KeepsClear(u8)` (tiles round it no other furniture takes, both ways: a fire's 1). camplab named glyphs in a catalogue-wide table; in the game the blueprint carries its name (display data in its own entry, per one concern per part) and its glyph.
 - **Buildings** are `data/camp/buildings/*.ron`, one file each:
 
@@ -46,11 +46,12 @@ Building(
         (inside: false, stamp: ["%"], count: (0, 2)),
     ],
     yard: Some(70),            // % chance; the yard opens behind the open side
+    rooms: [],                 // e.g. [(kind: "common", min: 9, outer: true), (kind: "kitchen", min: 3)]
 )
 ```
 
-  The legend is per building: a stamp's characters are local names for blueprints, so two buildings never fight over a glyph. Load validation (ADR 0042, one phase): every legend id is a known blueprint with `Furniture`, the core fits the smallest shell, and a piece's stamp is non-empty.
-- **Households** are `data/camp/households.ron`: `id`, `buildings` (front first), `back` (`Garden`, `Coop`, `Pen`), `wants` (`Near`/`Away` of `Water`, `Road`, `Entrance`, `Rock`, `Household(id)`), `once`. Prosperity's newcomer is a household; its base or service trade is the household's.
+  The legend is per building: a stamp's characters are local names for blueprints, so two buildings never fight over a glyph. Load validation (ADR 0042, one phase): every legend id is a known blueprint with `Furniture`, the core fits the smallest shell, and a piece's stamp is non-empty. A piece may name its room (`room: Some("kitchen")`, inside pieces only), which must be one its building lists; the first room listed is the common room the door opens into.
+- **Households** are `data/camp/households.ron`: `id`, `buildings` (front first), `back` (`Garden`, `Coop`, `Pen`), `wants` (`Near`/`Away` of `Water`, `Road`, `Entrance`, `Rock`, `Household(id)`), `once`. A lasting household's `tiers` each name their building (`building`); the inn's first is `lean-to`, its `buildings`. Prosperity's newcomer is a household; its base or service trade is the household's.
 
 ### The stored camp
 
@@ -67,7 +68,7 @@ pub struct Lot { pub cells: CellSet, pub taken: Option<HouseholdId> }
 pub struct Settled {
     pub id: HouseholdId,                // monotonic, never reused
     pub kind: String,                   // households.ron id
-    pub lot: LotId,
+    pub lot: Option<LotId>,             // None: the inn, on the held ground
     pub buildings: Vec<Standing>,
     pub back: Vec<(Cell, BackTile)>,
 }
@@ -77,6 +78,7 @@ pub struct Standing {
     pub pieces: Vec<(Cell, String)>,    // blueprint id per furniture tile
     pub door_out: Cell,
     pub stage: Stage,                   // Thriving | Struggling | Shuttered | Ruin (prosperity)
+    pub rooms: Vec<(String, Vec<Cell>)>, // each room's kind and floor, the common room first
 }
 ```
 
@@ -160,10 +162,11 @@ Each is a function in `camp/check.rs` returning `Result<(), Fault>`, run on ever
 - Budget: a placement is bounded by its enumeration (frontage positions × sizes × turns), capped at 4096 candidate shells per building; it runs at homecoming, so the cap is a frame budget, measured by a test with a time ceiling.
 - Every drop is a note on the household (`no room for the yard`, `the yard's side could not be left open`), kept in the layout for camplab and a debug view.
 
-## Rooms and growing in place (later slices)
+## Rooms and growing in place
 
-- A new building with rooms: divide the shell (guillotine splits on whole tiles, Watabou's Dwellings order), then assign the building's room types (common room, bedrooms, kitchen) by size and outer-wall needs; a piece belongs to a room type, not the whole building. camplab put beds in the common room for want of this.
-- An extension (the lean-to to alehouse to crossroads inn): constrained growth (Lopes et al.): new rooms seeded outside the standing walls grow cell by cell, standing walls fixed, under adjacency (bedrooms off the common room) and the checks. The inn's ground on the site is what keeps room for it.
+- A new building with rooms (`rooms::divide`, run by `raise`): guillotine splits across the street axis on whole tiles; each room after the first takes a slab off alternate ends, sized from its `min`, walled off with one doorway into what is left, so the first, the common room, keeps the middle and the front door (a building with rooms puts its door near the middle). A piece that names a room stands only in a room of that kind (`furnish`); the core stands in the common room. camplab put beds in the common room for want of this.
+- An extension (the lean-to to alehouse to crossroads inn, `camp::rise` over `rooms::grow`): constrained growth (Lopes et al.), with the standing walls fixed: each room the next building lists that the standing one lacks is seeded just outside a wall of the common room or a hall, grows as a rectangle along that wall as far as the ground allows (the held ground's whole depth), then away from it to its area; one cell of that wall becomes its doorway. Only the grown rooms are furnished; what stood keeps its furniture. The inn's held ground is 14×5, so the stages are common; common and kitchen; common, kitchen and one bedroom, each growing sideways (docs/plans/camp-growth.md, slice 7). `rooms::fault` judges a building's rooms: every floor in exactly one, each room after the first with one doorway into the common room or a hall.
+- Nothing raises the inn's tier yet; calling `rise` when it does is prosperity's.
 
 ## Testing
 
