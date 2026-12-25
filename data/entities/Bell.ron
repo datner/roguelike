@@ -1,0 +1,9 @@
+// Bell.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("bell"),
+        Appearance(glyph: '♠', fg: (200, 170, 80), bg: (0, 0, 0)),
+        Furniture,
+        BlocksMovement,
+    ],
+)

@@ -1,0 +1,9 @@
+// Stool.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("stool"),
+        Appearance(glyph: 'ı', fg: (140, 100, 60), bg: (0, 0, 0)),
+        Furniture,
+        BlocksMovement,
+    ],
+)

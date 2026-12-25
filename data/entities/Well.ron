@@ -1,0 +1,9 @@
+// Well.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("well"),
+        Appearance(glyph: '◎', fg: (120, 130, 140), bg: (0, 0, 0)),
+        Furniture,
+        BlocksMovement,
+    ],
+)

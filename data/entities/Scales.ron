@@ -1,0 +1,9 @@
+// Scales.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("scales"),
+        Appearance(glyph: '⚖', fg: (190, 190, 170), bg: (0, 0, 0)),
+        Furniture,
+        BlocksMovement,
+    ],
+)

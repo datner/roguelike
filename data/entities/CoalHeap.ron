@@ -1,0 +1,9 @@
+// CoalHeap.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("coal heap"),
+        Appearance(glyph: '▲', fg: (70, 70, 75), bg: (0, 0, 0)),
+        Furniture,
+        BlocksMovement,
+    ],
+)
