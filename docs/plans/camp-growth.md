@@ -3,7 +3,7 @@ permalink: roguelike/plans/camp-growth
 title: camp-growth
 type: plan
 status: open
-open_slices: 2
+open_slices: 3
 ---
 
 # Plan: camp growth
@@ -28,6 +28,8 @@ Prosperity decides who comes and why; this plan decides where they go and what t
 - [why] New paths join old ones, unused ones grass over, and the gap rule reads on the ground.
 - [decision] **The layout is stored, never regenerated from seeds.** The lineage file keeps lots, lanes, households with their tiles and pieces, and wear.
 - [why] A content change would otherwise move every standing building; the camp is history, not a function of its seed.
+- [decision] **During a life the save carries the camp; the lineage file only hands it over.** A new life reads the layout from the lineage once; the save keeps it from then on; burying writes it back to the lineage.
+- [why] ADR 0026: after a game starts the lineage file is never read again for that character. Slice 5 grew the layout but nothing kept it, so the camp reset on every load and every new life (T74's hand-back, 2026-12-25).
 - [decision] **The site is hand-drawn and larger; the camp is generated on it.** 160×60 (owner, 2026-12-18).
 - [why] camplab: 80×30 holds ten buildings and shows no density gradient; 160×60 is the smallest where a heart and edges show.
 - [decision] **Furniture is blueprints, and a building's glyphs are a per-building legend of blueprint ids.** `Furniture` and `KeepsClear(u8)` are new parts.
@@ -129,7 +131,7 @@ Done when: the snapshot tests pass, the owner has seen a grown camp, `scripts/ch
 
 ### 7. Rooms and growing in place — open (design)
 
-Needs: 5
+Needs: 5, 8
 Task: T76
 Scout: `scripts/item.sh --range Standing game/src/base/camp/layout.rs`; `cargo rq show camp`
 Writes: `game/src/base/camp/rooms.rs`, `game/src/base/camp/shell.rs`, `game/src/base/camp/furnish.rs`, `data/camp/buildings/*.ron`
@@ -139,6 +141,20 @@ Writes: `game/src/base/camp/rooms.rs`, `game/src/base/camp/shell.rs`, `game/src/
 - Test that a room type's pieces stand only in its rooms and that each inn stage keeps every standing wall of the last.
 
 Done when: the tests pass, the owner has seen each inn stage, `scripts/check.sh` is green, the slice is marked done and committed.
+
+### 8. The camp in the save — open (development)
+
+Needs: 5
+Scout: `scripts/item.sh --range set_layout layout game/src/base/camp/mod.rs`; `scripts/item.sh --range load save_on_quit bury front/src/saves.rs`; `scripts/item.sh --range lineage_and_camp game/src/start.rs`; `scripts/item.sh --range to_ron read_raw SAVE_VERSION game-core/src/base/save.rs`; `scripts/map.sh --sigs game/src/save.rs`
+Writes: `game/src/save.rs`, `game-core/src/base/save.rs`, `front/src/saves.rs`, `docs/specs/camp-generation.md`
+
+- Write the camp layout into the save and read it back on load; bump `SAVE_VERSION`. `GameState.given` stays unsaved: the layout is game's type and the save writer is game-core's, so game wraps the core save with the layout rather than game-core learning the camp.
+- Drop the lineage overlay in `saves::load`: a loaded life reads nothing from the lineage file (ADR 0026).
+- In `bury`, write the life's layout to `lineage.camp` beside the purse, before the save is removed.
+- Change the spec's "the save carries nothing new" line to the decision above.
+- Test that a camp grown by `grow(n)` survives a save round-trip unchanged, that a load ignores a different `lineage.camp`, and that a buried life's layout is the next life's starting layout.
+
+Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
 
 ## Out of scope
 
@@ -160,7 +176,7 @@ Done when: the tests pass, the owner has seen each inn stage, `scripts/check.sh`
 
 **Read by**
 - dives: `camp_floor` builds the camp floor from the site and the stored layout
-- legacy: the lineage file keeps the layout across lives
+- legacy: the lineage file keeps the layout across lives; burying writes it back, and a life's save carries it meanwhile *(planned: camp-growth 8)*
 - settlers: a household that cannot settle waits, its site staked *(planned: camp-growth 5)*
 
 ## Relations
