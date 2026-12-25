@@ -154,6 +154,9 @@ pub fn picture(blueprints: &Blueprints, camp: &Camp, layout: &CampLayout) -> Pic
             } else if camp.inn.contains(at) && tile == Tile::Floor {
                 pic.put(at, '_', "the inn's ground");
             }
+            if layout.bridges.contains(at) {
+                pic.put(at, '=', "bridge");
+            }
             if matches!(tile, Tile::Floor | Tile::Grass) {
                 match wear::ground(wear::at(layout, terrain.width, at)) {
                     wear::Ground::Grass => {}

@@ -62,8 +62,16 @@ fn base(tile: Tile) -> Option<u32> {
 
 /// The cells a walker on `from` steps to, with whether the step is a diagonal. A step may not cut
 /// the corner of a wall.
-pub(super) fn steps(terrain: &Terrain, (x, y): (i32, i32)) -> Vec<((i32, i32), bool)> {
-    let way = |at: (i32, i32)| Tile::is_way(terrain.get(at.0, at.1));
+pub(super) fn steps(terrain: &Terrain, at: (i32, i32)) -> Vec<((i32, i32), bool)> {
+    steps_over(terrain, at, false)
+}
+
+/// `steps`, with deep water a step too when `swim`: how a walker plans a bridge.
+fn steps_over(terrain: &Terrain, (x, y): (i32, i32), swim: bool) -> Vec<((i32, i32), bool)> {
+    let way = |at: (i32, i32)| {
+        let tile = terrain.get(at.0, at.1);
+        Tile::is_way(tile) || (swim && tile == Some(&Tile::DeepWater))
+    };
     let mut out = Vec::new();
     for dy in -1..=1 {
         for dx in -1..=1 {
@@ -90,6 +98,23 @@ pub fn route(
     from: (i32, i32),
     goal: &CellSet,
 ) -> Option<Vec<(i32, i32)>> {
+    route_with(terrain, layout, from, goal, false)
+}
+
+/// What stepping onto deep water costs when a walk may bridge it: dear enough that a way round
+/// of a few dozen tiles is still the cheaper, so bridges go only where there is no way round.
+const WATER: u32 = 60;
+/// The most water a walk may bridge: past it the walk keeps to the shore.
+const SPAN: usize = 3;
+
+/// `route`, bridging deep water when `bridging`.
+fn route_with(
+    terrain: &Terrain,
+    layout: &CampLayout,
+    from: (i32, i32),
+    goal: &CellSet,
+    bridging: bool,
+) -> Option<Vec<(i32, i32)>> {
     let width = terrain.width;
     let index = |(x, y): (i32, i32)| usize::try_from(y * width + x).ok();
     let cells = usize::try_from(width * terrain.height).ok()?;
@@ -113,8 +138,12 @@ pub fn route(
             path.reverse();
             return Some(path);
         }
-        for (next, diagonal) in steps(terrain, here) {
-            let Some(ground) = terrain.get(next.0, next.1).copied().and_then(base) else {
+        for (next, diagonal) in steps_over(terrain, here, bridging) {
+            let tile = terrain.get(next.0, next.1).copied();
+            let Some(ground) = (match tile {
+                Some(Tile::DeepWater) if bridging => Some(WATER),
+                _ => tile.and_then(base),
+            }) else {
                 continue;
             };
             let worn = u32::from(at(layout, width, next));
@@ -129,6 +158,26 @@ pub fn route(
         }
     }
     None
+}
+
+/// The way a door walks: bridging at most `SPAN` tiles of water if that is the cheapest, else
+/// keeping to the shore.
+fn way(
+    terrain: &Terrain,
+    layout: &CampLayout,
+    from: (i32, i32),
+    goal: &CellSet,
+) -> Option<Vec<(i32, i32)>> {
+    if let Some(path) = route_with(terrain, layout, from, goal, true) {
+        let wet = path
+            .iter()
+            .filter(|&&(x, y)| terrain.get(x, y) == Some(&Tile::DeepWater))
+            .count();
+        if wet <= SPAN {
+            return Some(path);
+        }
+    }
+    route_with(terrain, layout, from, goal, false)
 }
 
 /// One cycle's walking: every standing door's way to the inn and to its nearest entrance, each
@@ -146,7 +195,10 @@ pub fn walk(camp: &Camp, layout: &mut CampLayout) {
 /// `doors`' ways to the inn and to their nearest entrance, each cell on them gaining wear: a
 /// cycle's walk for every door, or a newly settled household wearing its own paths.
 pub(super) fn walk_from(camp: &Camp, layout: &mut CampLayout, doors: &[(i32, i32)]) {
-    let terrain = layout.lay(&camp.map);
+    let mut terrain = layout.lay(&camp.map);
+    if layout.bridges.width() != terrain.width || layout.bridges.height() != terrain.height {
+        layout.bridges = CellSet::new(terrain.width, terrain.height);
+    }
     let mut entrances = CellSet::new(terrain.width, terrain.height);
     for &(at, _) in &camp.entrances {
         entrances.insert(at);
@@ -154,7 +206,14 @@ pub(super) fn walk_from(camp: &Camp, layout: &mut CampLayout, doors: &[(i32, i32
     let mut worn = Vec::new();
     for &door in doors {
         for goal in [&camp.inn, &entrances] {
-            if let Some(path) = route(&terrain, layout, door, goal) {
+            if let Some(path) = way(&terrain, layout, door, goal) {
+                // A walk over water lays its bridge: rubble, and walked on from now on.
+                for &(x, y) in &path {
+                    if terrain.get(x, y) == Some(&Tile::DeepWater) {
+                        terrain.set(x, y, Tile::Rubble);
+                        layout.bridges.insert((x, y));
+                    }
+                }
                 worn.extend(path);
             }
         }
@@ -249,6 +308,50 @@ mod tests {
             layout.wear[usize::try_from(y * map.width + x).unwrap()] = 255;
         }
         assert_eq!(route(&map, &layout, door, &camp.inn).unwrap(), first);
+    }
+
+    /// A strip of water of `wet` tiles across a corridor with no way round: a walk bridges it up
+    /// to `SPAN` tiles, laying rubble, and leaves a wider lake unbridged.
+    fn across(wet: i32) -> (Terrain, CampLayout, CellSet) {
+        let width = wet + 4;
+        let mut map = Terrain::new(width, 3, Tile::Wall);
+        for x in 1..width - 1 {
+            map.set(
+                x,
+                1,
+                if (2..2 + wet).contains(&x) {
+                    Tile::DeepWater
+                } else {
+                    Tile::Floor
+                },
+            );
+        }
+        let mut goal = CellSet::new(width, 3);
+        goal.insert((width - 2, 1));
+        (map, CampLayout::empty(width, 3), goal)
+    }
+
+    #[test]
+    fn a_walk_bridges_a_narrow_water_and_not_a_wide_one() {
+        let (map, layout, goal) = across(3);
+        let path = way(&map, &layout, (1, 1), &goal).unwrap();
+        assert_eq!(path.last(), Some(&(5, 1)));
+        let (map, layout, goal) = across(4);
+        assert!(way(&map, &layout, (1, 1), &goal).is_none());
+    }
+
+    #[test]
+    fn a_bridge_is_kept_as_rubble() {
+        let (map, mut layout, goal) = across(2);
+        let mut camp = settled_camp().0;
+        camp.map = map;
+        camp.inn = goal;
+        camp.entrances.clear();
+        layout.households = settled_camp().1.households;
+        layout.households[0].buildings[0].door_out = (1, 1);
+        walk_from(&camp, &mut layout, &[(1, 1)]);
+        assert_eq!(layout.bridges.len(), 2);
+        assert_eq!(layout.lay(&camp.map).get(2, 1), Some(&Tile::Rubble));
     }
 
     #[test]

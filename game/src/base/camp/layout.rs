@@ -210,6 +210,9 @@ pub struct CampLayout {
     /// newcomer's interest becomes a site).
     #[serde(default)]
     pub sites: Vec<Site>,
+    /// Water a walk has bridged: rubble from then on (`lay`), drawn as a bridge.
+    #[serde(default)]
+    pub bridges: CellSet,
 }
 
 /// A newcomer's interest: its lot staked and its buildings placed by `settle`, held back from
@@ -250,6 +253,9 @@ impl CampLayout {
     pub fn lay(&self, site: &crate::map::Terrain) -> crate::map::Terrain {
         use crate::map::Tile;
         let mut terrain = site.clone();
+        for (x, y) in self.bridges.iter() {
+            terrain.set(x, y, crate::map::Tile::Rubble);
+        }
         let standing = self
             .households
             .iter()
@@ -274,6 +280,7 @@ impl CampLayout {
             households: Vec::new(),
             wear: vec![0; cells],
             sites: Vec::new(),
+            bridges: CellSet::new(width, height),
         }
     }
 }
