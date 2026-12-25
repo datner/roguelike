@@ -1,7 +1,10 @@
 //! camplab over `game::camp`: no generator of its own. Buildings mode raises one building of the
 //! catalogue on a plot; camp mode grows households on the shipped site. Both draw to a `Picture`
 //! (glyphs and what each is) and export as text, which the golden snapshots in `snapshots/`
-//! compare byte for byte (docs/plans/camp-growth.md, slice 6).
+//! compare byte for byte (docs/plans/camp-growth.md, slice 6). Household mode (`lab`) settles one
+//! household on a made land: rock, a lake, a desire path, a cliff.
+
+pub mod lab;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -249,14 +252,39 @@ pub struct Grown {
 /// households in turn, a refused one waiting. The same walk as the game's own test grower.
 pub fn grow(blueprints: &Blueprints, world_seed: u64, n: usize) -> Result<(Camp, Grown), String> {
     let site = camp::camp(blueprints).ok_or("no camp ships")?.clone();
-    let households = settlement(blueprints).households.clone();
-    let mut layout = CampLayout::empty(site.map.width, site.map.height);
+    let layout = CampLayout::empty(site.map.width, site.map.height);
+    grow_on(blueprints, site, layout, world_seed, n, None)
+}
+
+/// `grow` on any `site` and starting `layout` (household mode's made lands), only the household
+/// `only` names when given.
+pub fn grow_on(
+    blueprints: &Blueprints,
+    site: Camp,
+    mut layout: CampLayout,
+    world_seed: u64,
+    n: usize,
+    only: Option<&str>,
+) -> Result<(Camp, Grown), String> {
+    let households: Vec<_> = settlement(blueprints)
+        .households
+        .iter()
+        .filter(|h| only.is_none_or(|id| h.id == id))
+        .cloned()
+        .collect();
+    if households.is_empty() {
+        return Err(format!("no household {:?}", only.unwrap_or("")));
+    }
     let mut log = Vec::new();
     let mut settled = 0;
     let mut turn = households.iter().cycle();
     for cycle in 0..n {
-        let Some(household) =
-            turn.find(|h| !(h.once && layout.households.iter().any(|s| s.kind == h.id)))
+        // One lap at most: when every household is `once` and settled, `find` on the endless
+        // cycle would never return.
+        let Some(household) = turn
+            .by_ref()
+            .take(households.len())
+            .find(|h| !(h.once && layout.households.iter().any(|s| s.kind == h.id)))
         else {
             break;
         };

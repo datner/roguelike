@@ -2,6 +2,7 @@
 //! building on a plot; camp mode grows households on the shipped site. Both export text to
 //! `camplab/exports/` (docs/plans/camp-growth.md).
 
+use camplab::lab::{self, Land, Size};
 use camplab::{
     Picture, building_export, building_ids, camp_export, grow, live, load, picture, preview,
 };
@@ -37,6 +38,7 @@ impl Grid {
 enum Mode {
     Buildings,
     Camp,
+    Household,
 }
 
 fn colour(glyph: char) -> Color32 {
@@ -78,6 +80,10 @@ struct App {
     world: Option<(Camp, CampLayout)>,
     log: Vec<String>,
     grid: Grid,
+    households: Vec<String>,
+    household: usize,
+    land: Land,
+    count: usize,
 }
 
 impl App {
@@ -87,6 +93,10 @@ impl App {
         let blueprints = load(&live()).expect("data/ loads");
         Self {
             buildings: building_ids(&blueprints),
+            households: lab::household_ids(&blueprints),
+            household: 0,
+            land: Land::plain(Size::Medium),
+            count: 1,
             blueprints,
             mode: Mode::Camp,
             sel: 0,
@@ -149,6 +159,7 @@ impl eframe::App for App {
             ui.horizontal(|ui| {
                 ui.selectable_value(&mut self.mode, Mode::Buildings, "Buildings");
                 ui.selectable_value(&mut self.mode, Mode::Camp, "Camp");
+                ui.selectable_value(&mut self.mode, Mode::Household, "Household");
                 ui.separator();
                 ui.selectable_value(&mut self.grid, Grid::Terminal, "terminal");
                 ui.selectable_value(&mut self.grid, Grid::Gui, "gui");
@@ -165,11 +176,67 @@ impl eframe::App for App {
         match self.mode {
             Mode::Buildings => self.buildings_mode(ui),
             Mode::Camp => self.camp_mode(ui),
+            Mode::Household => self.household_mode(ui),
         }
     }
 }
 
 impl App {
+    /// Household mode: one household on a land made to order, redrawn at every change.
+    fn household_mode(&mut self, ui: &mut egui::Ui) {
+        egui::Panel::left("household")
+            .exact_size(200.0)
+            .show(ui, |ui| {
+                for (i, id) in self.households.iter().enumerate() {
+                    if ui.selectable_label(self.household == i, id).clicked() {
+                        self.household = i;
+                    }
+                }
+                ui.separator();
+                for size in Size::ALL {
+                    ui.selectable_value(&mut self.land.size, size, size.name());
+                }
+                ui.checkbox(&mut self.land.rocks, "rocks");
+                ui.checkbox(&mut self.land.lake, "lake");
+                ui.checkbox(&mut self.land.path, "desire path");
+                ui.checkbox(&mut self.land.cliff, "cliff");
+                ui.horizontal(|ui| {
+                    ui.label("households");
+                    ui.add(egui::DragValue::new(&mut self.count).range(1..=12));
+                });
+                if ui.button("export").clicked()
+                    && let Some(id) = self.households.get(self.household).cloned()
+                {
+                    match lab::household_export(
+                        &self.blueprints,
+                        &self.land,
+                        &id,
+                        self.seed,
+                        self.count,
+                    ) {
+                        Ok(text) => self.write(&format!("household-{id}-seed{}", self.seed), &text),
+                        Err(why) => self.log.push(why),
+                    }
+                }
+            });
+        egui::CentralPanel::default().show(ui, |ui| {
+            let Some(id) = self.households.get(self.household) else {
+                return;
+            };
+            match lab::lab_picture(&self.blueprints, &self.land, id, self.seed, self.count) {
+                Ok((pic, grown)) => {
+                    for line in grown.log.iter().filter(|line| line.contains("waits")) {
+                        ui.label(line);
+                    }
+                    egui::ScrollArea::both().show(ui, |ui| self.draw(ui, &pic));
+                }
+                Err(why) => {
+                    ui.label(why);
+                }
+            }
+        });
+    }
+
     fn buildings_mode(&mut self, ui: &mut egui::Ui) {
         egui::Panel::left("ids").exact_size(160.0).show(ui, |ui| {
             for (i, id) in self.buildings.iter().enumerate() {

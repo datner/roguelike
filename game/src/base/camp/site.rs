@@ -63,6 +63,29 @@ pub struct Camp {
 }
 
 impl Camp {
+    /// A camp on a made `map` with `road` in and nothing else held: no ruins, no inn, no scene.
+    /// For labs and tests that draw a land by hand instead of loading `camp.ron`.
+    pub fn made(
+        map: Terrain,
+        arrival: (i32, i32),
+        entrances: Vec<((i32, i32), String)>,
+        road: CellSet,
+    ) -> Self {
+        let inn = CellSet::new(map.width, map.height);
+        Self {
+            arrival_line: String::new(),
+            first_arrival: None,
+            map,
+            arrival,
+            entrances,
+            ruins: Vec::new(),
+            road,
+            inn,
+            first_dive: None,
+            walls: crate::base::surface::Walls::default(),
+        }
+    }
+
     /// The scene a lineage's first character arrives to, for a frontend to
     /// play. The game itself only logs its text (`arrival_lines`).
     pub fn scene(&self) -> Option<&Scene> {
