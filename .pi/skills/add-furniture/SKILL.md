@@ -10,7 +10,7 @@ Furniture is a blueprint in `data/entities/NAME.ron` with the `Furniture` part. 
 ## Steps
 
 1. **Check it is new.** `cargo rq names` (tool `rq`, command `names`) or `rq show NAME`: a name that exists is an edit, not an add.
-2. **Pick a glyph and colour** that no other piece in the same building will share. Glyphs are local to a building's legend, so the entity's `Appearance` glyph is what the camp draws; it must not read as terrain (`#` wall, `.` floor, `"` grass, `~` water, trees: see `data/tiles.ron`). Colours: wood is brown (140,100,60), metal grey, fire orange, cloth by trade.
+2. **Pick a glyph and colour** that no other piece in the same building will share. Glyphs are local to a building's legend, so the entity's `Appearance` glyph is what the camp draws; prefer a distinctive Unicode glyph over an ASCII letter (the bundled font covers nearly all of it, so `▦` beats `c`); it must not read as terrain (`#` wall, `.` floor, `"` grass, `~` water, trees: see `data/tiles.ron`). Colours: wood is brown (140,100,60), metal grey, fire orange, cloth by trade.
 3. **Write the file**, named `PascalCase.ron`, copying this shape:
 
 ```ron
