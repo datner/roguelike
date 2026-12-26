@@ -348,6 +348,8 @@ struct Try<'a> {
     inside: bool,
     /// Some tile must touch a real wall.
     wall: bool,
+    /// No tile may touch a real wall, even at a corner.
+    away: bool,
     /// Keep-clear is waived among this piece's own tiles only, and for the core not at all
     /// against nothing (the core goes first).
     piece: usize,
@@ -397,6 +399,13 @@ impl Try<'_> {
             if !fits {
                 return None;
             }
+        }
+        if self.away
+            && furniture
+                .iter()
+                .any(|&at| n8(at).any(|n| real_wall(shell, n)))
+        {
+            return None;
         }
         if self.wall
             && !furniture
@@ -514,6 +523,7 @@ fn core(
             ground,
             inside: true,
             wall: true,
+            away: false,
             piece: 0,
             room: home,
         };
@@ -594,6 +604,7 @@ fn piece(
             ground,
             inside: piece.inside,
             wall: piece.wall,
+            away: piece.away,
             piece: shell.pieces,
             room: room.as_deref(),
         };

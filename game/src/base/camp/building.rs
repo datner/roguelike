@@ -48,6 +48,9 @@ pub struct Piece {
     /// An inside piece that keeps to a wall.
     #[serde(default)]
     pub wall: bool,
+    /// An inside piece that keeps off every wall, so it stands free in the room's middle.
+    #[serde(default)]
+    pub away: bool,
     /// An outside piece that stands close to this feature.
     #[serde(default)]
     pub near: Option<Feature>,
