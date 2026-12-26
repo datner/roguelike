@@ -145,11 +145,11 @@ impl Scan<'_> {
     /// Recursion depth is bounded by `radius`: rows past it are never
     /// scanned, and every tile in them would be out of range anyway.
     fn row(&mut self, mut row: Row) {
-        if row.depth > self.radius {
+        if row.depth > self.radius || row.depth > crate::MAX_DEPTH as i32 {
             return;
         }
         let mut prev_wall = None;
-        for col in row.cols() {
+        for col in row.cols().take(crate::MAX_ITERATIONS) {
             let (x, y) = self.quadrant.to_map(self.origin, row.depth, col);
             let wall = !Tile::is_transparent(self.map.get(x, y))
                 || self

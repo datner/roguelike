@@ -59,6 +59,8 @@ pub enum BlueprintError {
     },
     /// Names along the cycle, starting and ending with the same blueprint.
     InheritanceCycle(Vec<String>),
+    /// A recursive walk hit `MAX_DEPTH` or a resolution budget ran out.
+    TooDeep(String),
     EquipmentCycle(Vec<String>),
     /// `item` can't be equipped, or `owner`'s `Body` has no free part for it.
     EquipmentDoesNotFit {

@@ -80,10 +80,18 @@ impl Cond {
     /// Its strength over these facts, or `None` when it fails. A key that several facts share
     /// (a floor's families) gives the heaviest's weight.
     fn strength(&self, facts: &Facts) -> Option<u32> {
+        self.strength_at(facts, 0)
+    }
+
+    fn strength_at(&self, facts: &Facts, depth: usize) -> Option<u32> {
+        if depth > crate::MAX_DEPTH {
+            return None;
+        }
         let weight = |key| {
             facts
                 .0
                 .iter()
+                .take(crate::MAX_ITERATIONS)
                 .filter(|weighed| weighed.fact.key() == key)
                 .map(|weighed| weighed.weight)
                 .max()
@@ -91,7 +99,11 @@ impl Cond {
         match self {
             Self::Has(key) => weight(*key),
             Self::Not(key) => weight(*key).is_none().then_some(100),
-            Self::Any(keys) => keys.iter().filter_map(|&key| weight(key)).max(),
+            Self::Any(keys) => keys
+                .iter()
+                .take(crate::MAX_ITERATIONS)
+                .filter_map(|&key| weight(key))
+                .max(),
             Self::Count(least) => facts
                 .find(|fact| matches!(fact, Fact::Numbers(n) if n >= least))
                 .map(|weighed| weighed.weight),
@@ -112,13 +124,21 @@ impl Cond {
                 .has(|fact| fact.key() == *key && fact.band() == Some(*band))
                 .then_some(100),
             Self::Families(least) => {
-                let mut families: Vec<&str> =
-                    facts.0.iter().filter_map(|w| w.fact.family()).collect();
+                let mut families: Vec<&str> = facts
+                    .0
+                    .iter()
+                    .take(crate::MAX_ITERATIONS)
+                    .filter_map(|w| w.fact.family())
+                    .collect();
                 families.sort_unstable();
                 families.dedup();
                 (u32::try_from(families.len()).unwrap_or(u32::MAX) >= *least).then_some(100)
             }
-            Self::Either(conds) => conds.iter().filter_map(|cond| cond.strength(facts)).max(),
+            Self::Either(conds) => conds
+                .iter()
+                .take(crate::MAX_ITERATIONS)
+                .filter_map(|cond| cond.strength_at(facts, depth + 1))
+                .max(),
         }
     }
 }

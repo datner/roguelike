@@ -274,7 +274,12 @@ pub fn layout(words: &Words, angle: &Angle, facts: &Facts) -> Vec<Slot> {
         });
     }
     // More sentences than a telling has: the lightest in the middle hangs on another.
+    let mut passes = 0usize;
     while slots.iter().filter(|slot| slot.role != Role::Aside).count() > SENTENCES {
+        passes += 1;
+        if passes > crate::MAX_ITERATIONS {
+            break;
+        }
         let middle = slots.len().saturating_sub(1);
         let lightest = (1..middle)
             .filter(|&i| slots[i].role != Role::Aside)
@@ -395,9 +400,17 @@ fn counted(fact: &Fact) -> Option<u32> {
 
 /// Where `word` stands in `text` as a whole word, ignoring case.
 fn find_word(text: &str, word: &str) -> Option<usize> {
+    if word.is_empty() {
+        return None;
+    }
     let lower = text.to_ascii_lowercase();
     let mut from = 0;
+    let mut steps = 0usize;
     while let Some(at) = lower[from..].find(word) {
+        steps += 1;
+        if steps > crate::MAX_ITERATIONS {
+            return None;
+        }
         let start = from + at;
         let end = start + word.len();
         let before = lower[..start].chars().next_back();
@@ -673,7 +686,12 @@ fn fill(text: &str, words: &Words, about: &About, facts: &Facts, refs: &mut Refs
     };
     let mut out = String::new();
     let mut rest = text;
+    let mut steps = 0usize;
     while let Some(open) = rest.find('{') {
+        steps += 1;
+        if steps > crate::MAX_ITERATIONS {
+            break;
+        }
         out.push_str(&rest[..open]);
         let Some(close) = rest[open..].find('}') else {
             break;
@@ -842,8 +860,17 @@ pub(super) fn words_in(text: &str) -> usize {
 /// Draws the fragments' order: each as likely as its weight, without putting one back.
 pub(super) fn shuffle<T: Copy>(rng: &mut Pcg64, mut items: Vec<(T, u32)>) -> Vec<T> {
     let mut out = Vec::new();
+    let mut steps = 0usize;
     while !items.is_empty() {
-        let weights: Vec<u32> = items.iter().map(|&(_, weight)| weight).collect();
+        steps += 1;
+        if steps > crate::MAX_ITERATIONS {
+            break;
+        }
+        let weights: Vec<u32> = items
+            .iter()
+            .take(crate::MAX_ITERATIONS)
+            .map(|&(_, weight)| weight)
+            .collect();
         let at = pick(rng, &weights).unwrap_or(0);
         out.push(items.remove(at).0);
     }

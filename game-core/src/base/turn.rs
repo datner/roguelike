@@ -143,11 +143,16 @@ impl Turn {
         cause: Option<ActionId>,
         matching: impl Fn(&Action) -> bool,
     ) -> Option<Exit<V::Result>> {
-        let entry = self.entries.iter().rev().find(|entry| {
-            entry.action.verb == VerbId(V::NAME)
-                && entry.action.cause == cause
-                && matching(&entry.action)
-        })?;
+        let entry = self
+            .entries
+            .iter()
+            .rev()
+            .take(crate::MAX_ITERATIONS)
+            .find(|entry| {
+                entry.action.verb == VerbId(V::NAME)
+                    && entry.action.cause == cause
+                    && matching(&entry.action)
+            })?;
         self.exit::<V>(entry.action.id)
     }
 
@@ -177,6 +182,7 @@ impl Turn {
         std::iter::successors(self.action(id).and_then(|a| a.cause), |&cause| {
             self.action(cause).and_then(|a| a.cause)
         })
+        .take(crate::MAX_ITERATIONS)
     }
 
     /// `id`'s causes, nearest first: where the log looks for the line a new

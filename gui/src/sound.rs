@@ -255,10 +255,16 @@ pub fn soundings(turn: &[Timed], ear: &Ear, ground: &Grid<Terrain>, still: bool)
             None => kept.push(sounding),
         }
     }
+    let mut steps = 0usize;
     while kept.len() > AT_ONCE {
+        steps += 1;
+        if steps > game::MAX_ITERATIONS {
+            break;
+        }
         // The quietest, the latest of equals.
         let Some(quietest) = (0..kept.len())
             .rev()
+            .take(game::MAX_ITERATIONS)
             .min_by(|&a, &b| kept[a].level.total_cmp(&kept[b].level))
         else {
             break;

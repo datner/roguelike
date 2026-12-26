@@ -111,7 +111,12 @@ impl Reach {
             low.insert(root, 0);
             stack.push((root, 0));
         }
+        let mut steps = 0usize;
         while let Some(top) = stack.last_mut() {
+            steps += 1;
+            if steps > crate::MAX_ITERATIONS {
+                break;
+            }
             let (here, next) = *top;
             if next < 4 {
                 top.1 += 1;
@@ -435,7 +440,7 @@ fn core(
         .filter(|r| r.holds_core)
         .map(|r| r.kind.as_str())
         .collect();
-    let mut homes: Vec<&[Cell]> = rooms
+    let mut homes: Vec<Option<&[Cell]>> = rooms
         .iter()
         .enumerate()
         .filter(|(i, (kind, _))| {
@@ -445,14 +450,20 @@ fn core(
                 holders.contains(&kind.as_str())
             }
         })
-        .map(|(_, (_, cells))| cells.as_slice())
+        .map(|(_, (_, cells))| Some(cells.as_slice()))
         .collect();
+    if homes.is_empty() {
+        // A building without rooms is one floor: the core stands anywhere on it.
+        homes.push(None);
+    }
     shuffle(&mut homes, rng);
     let reach = Reach::of(shell);
     let first = shell.rooms.first().map(|(_, cells)| cells.clone());
     for home in homes {
         // In a symmetric room the core can only stand on its axis, as its own reflection.
-        let axis = shell.axis.filter(|_| first.as_deref() == Some(home));
+        let axis = shell
+            .axis
+            .filter(|_| home.is_some() && first.as_deref() == home);
         let attempt = Try {
             building,
             clearance,
@@ -460,11 +471,14 @@ fn core(
             inside: true,
             wall: true,
             piece: 0,
-            room: Some(home),
+            room: home,
         };
-        let mut candidates: Vec<(Cell, u8)> = home
-            .iter()
-            .copied()
+        let floor: Vec<Cell> = match home {
+            Some(cells) => cells.to_vec(),
+            None => shell.cells().collect(),
+        };
+        let mut candidates: Vec<(Cell, u8)> = floor
+            .into_iter()
             .filter(|&at| shell.tile(at) == Some(ShellTile::Floor))
             .flat_map(|at| (0..4u8).map(move |turn| (at, turn)))
             .collect();

@@ -265,6 +265,7 @@ pub fn log_page_back(state: &GameState, width: usize, why: bool, back: usize) ->
     let step = log_shown(state, width, why, back).saturating_sub(1).max(1);
     let len = state.log.len();
     let oldest = (0..len)
+        .take(game::MAX_ITERATIONS)
         .find(|&b| b + log_shown(state, width, why, b) >= len)
         .unwrap_or(0);
     (back + step).min(oldest.max(back))
@@ -277,7 +278,12 @@ pub fn log_page_forward(state: &GameState, width: usize, why: bool, back: usize)
         .saturating_sub(1)
         .clamp(1, back.max(1))
         .min(back);
+    let mut steps = 0usize;
     while step > 1 {
+        steps += 1;
+        if steps > game::MAX_ITERATIONS {
+            break;
+        }
         let to = back - step;
         if (to + log_shown(state, width, why, to)).saturating_sub(1) >= back {
             break;
@@ -334,9 +340,14 @@ pub fn wrap(text: &str, width: usize, indent: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();
     let mut len = 0;
-    for word in text.split_whitespace() {
+    for word in text.split_whitespace().take(game::MAX_ITERATIONS) {
         let mut word: Vec<char> = word.chars().collect();
+        let mut steps = 0usize;
         loop {
+            steps += 1;
+            if steps > game::MAX_ITERATIONS {
+                break;
+            }
             let room = if out.is_empty() {
                 width
             } else {
@@ -387,7 +398,12 @@ fn log_blocks(
     let pushed = state.log.pushed();
     let width = width.saturating_sub(GUTTER_CELLS).max(1);
     let mut used = 0;
-    for (i, (line, because, kind, mark)) in state.log.recent_with_mark(usize::MAX).enumerate() {
+    for (i, (line, because, kind, mark)) in state
+        .log
+        .recent_with_mark(usize::MAX)
+        .take(game::MAX_ITERATIONS)
+        .enumerate()
+    {
         if i < back {
             below.push(mark);
             continue;

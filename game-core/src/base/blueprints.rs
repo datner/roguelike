@@ -335,6 +335,7 @@ impl std::fmt::Display for BlueprintError {
                 "blueprint {owner:?} applies effect {effect:?} on hit, which has no Duration"
             ),
             Self::InheritanceCycle(path) => write!(f, "inheritance cycle: {}", path.join(" -> ")),
+            Self::TooDeep(what) => write!(f, "{what} is nested too deeply"),
             Self::EquipmentCycle(path) => write!(f, "equipment cycle: {}", path.join(" -> ")),
             Self::EquipmentDoesNotFit { owner, item } => {
                 write!(
@@ -1032,10 +1033,16 @@ fn check_equipment_cycles(resolved: &[ResolvedBlueprint]) -> Result<(), Blueprin
             }
             Mark::New => {}
         }
+        if path.len() >= crate::MAX_DEPTH {
+            return Err(BlueprintError::TooDeep("equipment graph".to_owned()));
+        }
         marks[id] = Mark::Open;
         path.push(id);
         let held = resolved[id].equipment.iter().chain(&resolved[id].spells);
-        for item in held.chain(&resolved[id].techniques) {
+        for item in held
+            .chain(&resolved[id].techniques)
+            .take(crate::MAX_ITERATIONS)
+        {
             visit(resolved, item.0 as usize, marks, path)?;
         }
         path.pop();
@@ -1044,7 +1051,7 @@ fn check_equipment_cycles(resolved: &[ResolvedBlueprint]) -> Result<(), Blueprin
     }
 
     let mut marks = vec![Mark::New; resolved.len()];
-    for id in 0..resolved.len() {
+    for id in (0..resolved.len()).take(crate::MAX_ITERATIONS) {
         visit(resolved, id, &mut marks, &mut Vec::new())?;
     }
     Ok(())
@@ -1134,6 +1141,9 @@ fn resolve_one(
         let mut cycle = stack[start..].to_vec();
         cycle.push(name.to_string());
         return Err(BlueprintError::InheritanceCycle(cycle));
+    }
+    if stack.len() >= crate::MAX_DEPTH {
+        return Err(BlueprintError::TooDeep(format!("blueprint {name:?}")));
     }
     let blueprint = &raw[name];
 

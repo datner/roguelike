@@ -6,6 +6,9 @@
 // GameState::give/take/forget/drop_entity (game/clippy.toml).
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
+/// Shared iteration and recursion caps (`game_core`).
+pub use game_core::{MAX_DEPTH, MAX_ITERATIONS};
+
 pub mod assembly;
 pub mod base;
 pub mod health;

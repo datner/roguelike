@@ -149,7 +149,10 @@ pub fn apply_step_command(state: &mut GameState, routing: Routing, command: Comm
 
 fn finish(state: &mut GameState) {
     // Every command that could name a corpse has run: reap, in queue order.
-    for entity in std::mem::take(&mut state.reaping) {
+    for entity in std::mem::take(&mut state.reaping)
+        .into_iter()
+        .take(crate::MAX_ITERATIONS)
+    {
         crate::holding::drop_with_holdings(state, entity);
     }
     // Both queues are empty: the turn's actions have all resolved.

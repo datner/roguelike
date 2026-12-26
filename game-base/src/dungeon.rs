@@ -505,7 +505,12 @@ pub fn gather(
     let mut seen = vec![anchor];
     let mut queue = std::collections::VecDeque::from([(anchor, 0)]);
     let mut found = Vec::new();
+    let mut budget = 0usize;
     while let Some((at, steps)) = queue.pop_front() {
+        budget += 1;
+        if budget > game_core::MAX_ITERATIONS {
+            break;
+        }
         if found.len() >= wanted {
             break;
         }
@@ -617,7 +622,7 @@ pub fn check(key: &str, dungeon: &Dungeon, blueprints: &Blueprints) -> Result<()
     if dungeon.floors == 0 || dungeon.landing_every == 0 {
         return Err(bad("floors and landing_every must be at least 1".into()));
     }
-    for encounter in &dungeon.encounters {
+    for encounter in dungeon.encounters.iter().take(game_core::MAX_ITERATIONS) {
         if encounter.members.is_empty() {
             return Err(bad("an encounter needs at least one member".into()));
         }
@@ -693,7 +698,7 @@ pub fn check_floors_change(dungeon: &Dungeon, blueprints: &Blueprints) -> Result
                 .flat_map(|e| e.members.iter().map(|m| m.blueprint.as_str()))
                 .collect::<std::collections::BTreeSet<_>>()
         };
-        for floor in 2..=dungeon.floors {
+        for floor in (2..=dungeon.floors).take(game_core::MAX_ITERATIONS) {
             if kinds(floor) == kinds(floor - 1) {
                 return Err(format!(
                     "floor {floor} places the same kinds as floor {} in phase {:?}",
@@ -787,7 +792,7 @@ pub fn generate_rooms(zone_seed: u64, params: &RoomsParams) -> (Terrain, Pcg64, 
     let mut rng = Pcg64::new(u128::from(mix(zone_seed, 0)), stream::MAP);
     let mut terrain = Grid::new(params.width, params.height, Tile::Wall);
     let mut rooms: Vec<Room> = Vec::new();
-    for _ in 0..params.attempts {
+    for _ in (0..params.attempts).take(game_core::MAX_ITERATIONS) {
         let w = rng.random_range(params.min_size..=params.max_size);
         let h = rng.random_range(params.min_size..=params.max_size);
         let x = rng.random_range(1..=(params.width - w - 1).max(1));
@@ -896,11 +901,17 @@ fn connect(terrain: &mut Terrain, rooms: &[Room], rng: &mut Pcg64) {
         let ((ax, ay), (bx, by)) = (a.centre(), b.centre());
         (ax - bx).pow(2) + (ay - by).pow(2)
     };
+    let mut budget = 0usize;
     while let Some((next, to)) = (0..rooms.len())
+        .take(game_core::MAX_ITERATIONS)
         .filter(|&i| !done[i])
         .flat_map(|i| (0..rooms.len()).filter(|&j| done[j]).map(move |j| (i, j)))
         .min_by_key(|&(i, j)| (distance(rooms[i], rooms[j]), i, j))
     {
+        budget += 1;
+        if budget > game_core::MAX_ITERATIONS {
+            break;
+        }
         let ((ax, ay), (bx, by)) = (rooms[next].centre(), rooms[to].centre());
         // Horizontal first or vertical first, so corridors vary.
         let corner = if rng.random_bool(0.5) {

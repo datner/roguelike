@@ -186,7 +186,12 @@ fn grow(build: &Build, start_runs: &[&DiveRun], dive_floors: u32) -> Build {
 /// The highest level whose XP `xp` reaches (`skill::xp_for` inverted).
 fn level_for(xp: f64) -> u32 {
     let mut level = 0;
+    let mut steps = 0usize;
     while f64::from(game::skill::xp_for(level + 1)) <= xp {
+        steps += 1;
+        if steps > game::MAX_ITERATIONS {
+            break;
+        }
         level += 1;
     }
     level

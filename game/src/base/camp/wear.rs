@@ -123,7 +123,12 @@ fn route_with(
     let mut heap = BinaryHeap::new();
     *cost.get_mut(index(from)?)? = 0;
     heap.push(Reverse((0u32, from.1, from.0)));
+    let mut steps = 0usize;
     while let Some(Reverse((spent, y, x))) = heap.pop() {
+        steps += 1;
+        if steps > crate::MAX_ITERATIONS {
+            return None;
+        }
         let here = (x, y);
         if spent > *cost.get(index(here)?)? {
             continue;
@@ -131,7 +136,12 @@ fn route_with(
         if goal.contains(here) {
             let mut path = vec![here];
             let mut at = here;
+            let mut back_steps = 0usize;
             while let Some(&Some(back)) = index(at).and_then(|i| came.get(i)) {
+                back_steps += 1;
+                if back_steps > crate::MAX_ITERATIONS {
+                    return None;
+                }
                 path.push(back);
                 at = back;
             }

@@ -646,26 +646,34 @@ fn save_order(world: &World) -> Result<Vec<Entity>, SaveError> {
 
     let mut order = Vec::new();
     let mut visited = BTreeSet::new();
-    for (_, root) in sequenced {
+    for (_, root) in sequenced.into_iter().take(crate::MAX_ITERATIONS) {
         visit(world, root, &mut order, &mut visited);
     }
     Ok(order)
 }
 
-fn visit(world: &World, entity: Entity, order: &mut Vec<Entity>, visited: &mut BTreeSet<Entity>) {
-    if !world.contains(entity) || !visited.insert(entity) {
-        return;
-    }
-    order.push(entity);
-    let mut carried = world
-        .get::<&Attachments>(entity)
-        .map(|attachments| attachments.0.clone())
-        .unwrap_or_default();
-    if let Ok(inventory) = world.get::<&Inventory>(entity) {
-        carried.extend(inventory.0.iter().copied());
-    }
-    for item in carried {
-        visit(world, item, order, visited);
+fn visit(world: &World, root: Entity, order: &mut Vec<Entity>, visited: &mut BTreeSet<Entity>) {
+    let mut stack = vec![root];
+    let mut steps = 0usize;
+    while let Some(entity) = stack.pop() {
+        steps += 1;
+        if steps > crate::MAX_ITERATIONS {
+            break;
+        }
+        if !world.contains(entity) || !visited.insert(entity) {
+            continue;
+        }
+        order.push(entity);
+        let mut carried = world
+            .get::<&Attachments>(entity)
+            .map(|attachments| attachments.0.clone())
+            .unwrap_or_default();
+        if let Ok(inventory) = world.get::<&Inventory>(entity) {
+            carried.extend(inventory.0.iter().copied());
+        }
+        for item in carried.into_iter().rev().take(crate::MAX_ITERATIONS) {
+            stack.push(item);
+        }
     }
 }
 

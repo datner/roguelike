@@ -285,21 +285,31 @@ impl Loader {
         };
         let mut include = vec![false; self.registered.len()];
         let mut stack = Vec::new();
-        for id in &self.wanted {
+        for id in self.wanted.iter().take(crate::MAX_ITERATIONS) {
             stack.push(find(id, "wanted table")?);
         }
+        let mut steps = 0usize;
         while let Some(index) = stack.pop() {
+            steps += 1;
+            if steps > crate::MAX_ITERATIONS {
+                return Err(BlueprintError::Missing("a content table"));
+            }
             if std::mem::replace(&mut include[index], true) {
                 continue;
             }
             let entry = &self.registered[index];
-            for need in &entry.needs {
+            for need in entry.needs.iter().take(crate::MAX_ITERATIONS) {
                 stack.push(find(need, entry.name)?);
             }
         }
         let mut done = vec![false; self.registered.len()];
         let mut order = Vec::new();
+        let mut passes = 0usize;
         loop {
+            passes += 1;
+            if passes > crate::MAX_ITERATIONS {
+                return Err(BlueprintError::Missing("a content table"));
+            }
             let next = (0..self.registered.len()).find(|&i| {
                 include[i]
                     && !done[i]

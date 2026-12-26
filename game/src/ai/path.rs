@@ -28,6 +28,9 @@ pub(super) fn reach(state: &GameState, actor: Entity, from: Position) -> Reach {
     let mut next = 0;
     while let Some(&(x, y)) = order.get(next) {
         next += 1;
+        if next > crate::MAX_ITERATIONS {
+            break;
+        }
         let step = first.get(x, y).copied().flatten();
         for dir in Dir::ALL {
             let (dx, dy) = dir.delta();

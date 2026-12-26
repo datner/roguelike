@@ -558,7 +558,12 @@ impl Shell {
             field.set(at, 0);
             open.push_back(at);
         }
+        let mut steps = 0usize;
         while let Some(here) = open.pop_front() {
+            steps += 1;
+            if steps > crate::MAX_ITERATIONS {
+                break;
+            }
             let next = field.get(here).unwrap_or(0) + 1;
             for to in n8(here) {
                 let diagonal = to.0 != here.0 && to.1 != here.1;
@@ -705,8 +710,10 @@ pub fn raise(
                 score += if toward.is_some() { 20 } else { 120 };
             }
             if building.rooms.len() > 1 {
-                // Rooms at both ends leave the common room the middle: its door goes there.
-                score -= (at.0 - cx).abs() + (at.1 - cy).abs();
+                // Rooms at both ends leave the common room the middle: its door goes there, and
+                // no walk to the road is worth a door opening into a side room's slab
+                // (`rooms::divide` refuses it).
+                score -= ((at.0 - cx).abs() + (at.1 - cy).abs()) * 30;
             }
             score += i32::try_from(roll((0, 3), rng)).unwrap_or(0);
             if best.is_none_or(|(top, _, _)| score > top) {

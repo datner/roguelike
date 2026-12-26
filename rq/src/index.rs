@@ -3,6 +3,9 @@
 use crate::tree::{Kind, Node, parse};
 use std::path::{Path, PathBuf};
 
+const MAX_ITERATIONS: usize = 1_000_000;
+const MAX_DEPTH: usize = 64;
+
 /// Directories whose files are one entry each, keyed by file stem (the loader's rule).
 const STEM_DIRS: [&str; 3] = ["entities", "vaults", "dungeons"];
 /// Fields that name a list file's row, in order.
@@ -27,15 +30,21 @@ pub struct Index {
     pub errors: Vec<(PathBuf, String)>,
 }
 
-fn files(dir: &Path, out: &mut Vec<PathBuf>) {
+fn files(dir: &Path, out: &mut Vec<PathBuf>, depth: usize) {
+    if depth > MAX_DEPTH || out.len() >= MAX_ITERATIONS {
+        return;
+    }
     let Ok(rd) = std::fs::read_dir(dir) else {
         return;
     };
-    let mut paths: Vec<PathBuf> = rd.filter_map(|e| e.ok().map(|e| e.path())).collect();
+    let mut paths: Vec<PathBuf> = rd
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .take(MAX_ITERATIONS)
+        .collect();
     paths.sort();
     for p in paths {
         if p.is_dir() {
-            files(&p, out);
+            files(&p, out, depth + 1);
         } else if p.extension().is_some_and(|e| e == "ron") {
             out.push(p);
         }
@@ -62,12 +71,12 @@ impl Index {
     /// Reads every `.ron` under `root` (`data` or `fixtures/data`).
     pub fn load(root: &Path) -> Index {
         let mut paths = Vec::new();
-        files(root, &mut paths);
+        files(root, &mut paths, 0);
         let mut index = Index {
             entries: Vec::new(),
             errors: Vec::new(),
         };
-        for path in paths {
+        for path in paths.into_iter().take(MAX_ITERATIONS) {
             let src = match std::fs::read_to_string(&path) {
                 Ok(s) => s,
                 Err(e) => {
@@ -102,14 +111,14 @@ impl Index {
         let group = parts.join("/");
         match node.kind {
             Kind::List => {
-                for (i, row) in node.children.iter().enumerate() {
+                for (i, row) in node.children.iter().take(MAX_ITERATIONS).enumerate() {
                     let key = row_key(row, i);
                     let span = (start_of(row), row.span.1);
                     self.push(group.clone(), key, path.clone(), span, row.clone());
                 }
             }
             Kind::Map => {
-                for pair in node.children.chunks(2) {
+                for pair in node.children.chunks(2).take(MAX_ITERATIONS) {
                     let [k, v] = pair else { continue };
                     let span = (start_of(k), v.span.1);
                     self.push(group.clone(), k.text.clone(), path.clone(), span, v.clone());

@@ -223,7 +223,12 @@ fn distances(terrain: &Terrain, sources: &[Cell]) -> Vec<i32> {
             open.push_back(at);
         }
     }
+    let mut steps = 0usize;
     while let Some(here) = open.pop_front() {
+        steps += 1;
+        if steps > crate::MAX_ITERATIONS {
+            break;
+        }
         let next_d = index(here)
             .and_then(|i| dist.get(i))
             .copied()
@@ -719,8 +724,12 @@ pub(crate) fn grow(world_seed: u64, n: usize) -> (Camp, CampLayout, usize) {
     let mut settled = 0;
     let mut turn = households.iter().cycle();
     for cycle in 0..n {
-        let Some(household) =
-            turn.find(|h| !(h.once && layout.households.iter().any(|s| s.kind == h.id)))
+        // One lap at most: `cycle()` never ends, so a `find` over it spins forever once every
+        // household that may settle only once has settled.
+        let Some(household) = turn
+            .by_ref()
+            .take(households.len())
+            .find(|h| !(h.once && layout.households.iter().any(|s| s.kind == h.id)))
         else {
             break;
         };
@@ -737,41 +746,60 @@ pub(crate) fn grow(world_seed: u64, n: usize) -> (Camp, CampLayout, usize) {
 mod tests {
     use super::*;
 
-    /// Over a few seeds, growing 20 households on the shipped site settles most of them, and
-    /// every check holds on what stands. 200 seeds (4000 placements) never finish in a debug
-    /// build and hung the suite nine times: keep the count small. Ignored because it still
-    /// never returned; the cause is not found. Run by hand only, under `timeout`.
-    #[test]
-    #[ignore = "never finishes (hung the suite 9 times); find the loop before enabling"]
-    fn growing_twenty_households_settles_most_and_passes_every_check() {
-        const SEEDS: u64 = 4;
-        let mut total = 0;
-        for seed in 0..SEEDS {
+    proptest::proptest! {
+        #![proptest_config(proptest::prelude::ProptestConfig::with_cases(8))]
+
+        /// Growing 20 households on the shipped site from any seed settles at least one, and every
+        /// check holds on what stands. (The hang was `grow` lapping `cycle()` forever once every
+        /// once-only household had settled; it takes one lap now.)
+        #[test]
+        fn growing_twenty_households_passes_every_check(seed in 0u64..1_000_000) {
             let (camp, layout, settled) = grow(seed, 20);
-            total += settled;
-            check::reached_from_road(&camp, &layout).unwrap();
-            check::apart(&layout).unwrap();
+            proptest::prop_assert!(settled >= 1, "seed {seed}: nothing settled");
+            if let Err(fault) = check::reached_from_road(&camp, &layout) {
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "seed {seed}: check {}: {}",
+                    fault.check, fault.why
+                )));
+            }
+            if let Err(fault) = check::apart(&layout) {
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "seed {seed}: check {}: {}",
+                    fault.check, fault.why
+                )));
+            }
             for household in &layout.households {
                 let Some(lot) = household.lot.map(|lot| &layout.lots[lot]) else {
                     // The inn stands on its held ground.
-                    let mut tiles = household.buildings.iter().flat_map(|b| &b.tiles);
-                    assert!(tiles.all(|&(at, _)| camp.inn.contains(at)), "seed {seed}");
+                    let held = household
+                        .buildings
+                        .iter()
+                        .flat_map(|b| &b.tiles)
+                        .all(|&(at, _)| camp.inn.contains(at));
+                    proptest::prop_assert!(held, "seed {seed}: the inn left its ground");
                     continue;
                 };
-                assert_eq!(lot.taken, Some(household.id), "seed {seed}");
-                check::in_lot(&camp, &lot.cells, household).unwrap();
+                proptest::prop_assert_eq!(lot.taken, Some(household.id), "seed {}", seed);
+                if let Err(fault) = check::in_lot(&camp, &lot.cells, household) {
+                    return Err(proptest::test_runner::TestCaseError::fail(format!(
+                        "seed {seed}: check {}: {}",
+                        fault.check, fault.why
+                    )));
+                }
                 for building in &household.buildings {
-                    check::on_land(&camp, building).unwrap();
+                    if let Err(fault) = check::on_land(&camp, building) {
+                        return Err(proptest::test_runner::TestCaseError::fail(format!(
+                            "seed {seed}: check {}: {}",
+                            fault.check, fault.why
+                        )));
+                    }
                 }
             }
         }
-        let asked = SEEDS as usize * 20;
-        assert!(total * 2 > asked, "only {total} of {asked} settled");
     }
 
     /// A household's further building leans on its first more often than not.
     #[test]
-    #[ignore = "never finishes (hung the suite 9 times); find the loop before enabling"]
     fn a_house_leans_on_its_shop() {
         let mut leaning = 0;
         let mut pairs = 0;

@@ -498,7 +498,12 @@ pub fn standing(
 fn related(builds: &[Build], a: &Build, b: &Build) -> bool {
     let reaches = |from: &Build, to: &str| {
         let mut at = from;
+        let mut steps = 0usize;
         while let Some(next) = &at.extends {
+            steps += 1;
+            if steps > game::MAX_ITERATIONS {
+                return false;
+            }
             if next == to {
                 return true;
             }

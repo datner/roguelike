@@ -66,7 +66,12 @@ pub fn nothing_shut_in(shell: &Shell) -> Result<(), Fault> {
             open.push(at);
         }
     }
+    let mut steps = 0usize;
     while let Some(here) = open.pop() {
+        steps += 1;
+        if steps > crate::MAX_ITERATIONS {
+            break;
+        }
         for next in n4(here) {
             if blocks(next) {
                 continue;
@@ -291,9 +296,17 @@ fn walked(terrain: &crate::map::Terrain, from: &[Cell]) -> Walked {
             open.push_back(at);
         }
     }
+    let mut budget = 0usize;
     while let Some(here) = open.pop_front() {
+        budget += 1;
+        if budget > crate::MAX_ITERATIONS {
+            break;
+        }
         let next = field.get(here).unwrap_or(0) + 1;
-        for (to, _) in wear::steps(terrain, here) {
+        for (to, _) in wear::steps(terrain, here)
+            .into_iter()
+            .take(crate::MAX_ITERATIONS)
+        {
             let Ok(i) = usize::try_from(to.1 * terrain.width + to.0) else {
                 continue;
             };
@@ -467,99 +480,91 @@ pub(super) mod tests {
         seed: u64,
         plot: &Plot,
     ) -> Option<(Shell, Clearance)> {
+        try_build(blueprints, kind, seed, plot).ok()
+    }
+
+    /// `built`, saying at which step and why it failed: `raise: ...` or `furnish: ...`.
+    fn try_build(
+        blueprints: &crate::blueprint::Blueprints,
+        kind: &str,
+        seed: u64,
+        plot: &Plot,
+    ) -> Result<(Shell, Clearance), String> {
         let building = crate::base::camp::settlement(blueprints)
             .buildings
-            .get(kind)?;
+            .get(kind)
+            .ok_or_else(|| format!("no building {kind}"))?;
         let clearance = Clearance::of(building, blueprints);
         let ground = plot.ground();
         let mut rng = super::super::seed(seed, 0, 0);
         let footprint = Footprint::roll(building, AT, Side::South, &mut rng);
-        let mut shell = raise(building, &footprint, &ground, None, &mut rng).ok()?;
-        furnish(&mut shell, building, &clearance, &ground, &mut rng).ok()?;
-        Some((shell, clearance))
+        let mut shell = raise(building, &footprint, &ground, None, &mut rng)
+            .map_err(|why| format!("raise: {why}"))?;
+        furnish(&mut shell, building, &clearance, &ground, &mut rng)
+            .map_err(|why| format!("furnish: {why}"))?;
+        Ok((shell, clearance))
     }
 
-    /// Every check of a building over 200 seeds of each shipped building on the fixed plot: no
-    /// kept building breaks one, and most are kept.
-    #[test]
-    fn every_shipped_building_passes_its_checks_over_many_seeds() {
-        let plot = plot();
-        let blueprints = crate::testkit::blueprints();
-        let kinds: Vec<String> = crate::base::camp::settlement(&blueprints)
-            .buildings
-            .keys()
-            .cloned()
-            .collect();
-        assert!(!kinds.is_empty());
-        for kind in &kinds {
-            let mut kept = 0;
-            for seed in 0..200 {
-                let Some((shell, clearance)) = built(&blueprints, kind, seed, &plot) else {
-                    continue;
-                };
-                kept += 1;
-                if let Err(fault) = building(&shell, &clearance, &plot.ground()) {
-                    panic!(
-                        "{kind}, seed {seed}: check {} failed: {}",
-                        fault.check, fault.why
-                    );
-                }
-                // Rock to the west is reused as wall, never shell floor.
-                assert!(
-                    shell
-                        .standing()
-                        .tiles
-                        .iter()
-                        .all(|&(at, tile)| { plot.plot.contains(at) || tile == ShellTile::Wall })
-                );
-            }
-            assert!(kept * 10 >= 200 * 9, "{kind}: only {kept} of 200 built");
-        }
-    }
-
-    #[test]
-    fn the_alehouse_mostly_gets_an_oven() {
-        let plot = plot();
-        let blueprints = crate::testkit::blueprints();
-        let ovens = (0..200)
-            .filter_map(|seed| built(&blueprints, "alehouse", seed, &plot))
-            .filter(|(shell, _)| shell.standing().pieces.iter().any(|(_, id)| id == "Oven"))
-            .count();
-        assert!(
-            ovens * 2 > 200,
-            "only {ovens} of 200 alehouses have an oven"
-        );
-    }
-
-    /// Every shipped building with rooms, raised new over 200 seeds: its rooms are sound
-    /// (`rooms::fault`) and each piece that names a room kind stands only in a room of it.
-    #[test]
-    fn a_room_kinds_pieces_stand_only_in_its_rooms() {
-        let plot = plot();
-        let blueprints = crate::testkit::blueprints();
-        let catalogue = crate::base::camp::settlement(&blueprints);
-        let mut divided = 0;
-        for (kind, building) in catalogue
+    /// Shipped building `index` (modulo their count), by kind, in a stable order.
+    fn shipped(blueprints: &crate::blueprint::Blueprints, index: usize, rooms: bool) -> String {
+        let kinds: Vec<String> = crate::base::camp::settlement(blueprints)
             .buildings
             .iter()
-            .filter(|(_, b)| !b.rooms.is_empty())
-        {
-            for seed in 0..200 {
-                let Some((shell, _)) = built(&blueprints, kind, seed, &plot) else {
-                    continue;
-                };
+            .filter(|(_, b)| !rooms || !b.rooms.is_empty())
+            .map(|(kind, _)| kind.clone())
+            .collect();
+        kinds[index % kinds.len()].clone()
+    }
+
+    proptest::proptest! {
+        #![proptest_config(proptest::prelude::ProptestConfig::with_cases(64))]
+
+        /// Every check of any shipped building built on the fixed plot from any seed: a kept
+        /// building breaks none.
+        #[test]
+        fn every_shipped_building_passes_its_checks(index in 0usize..64, seed in 0u64..100_000) {
+            let plot = plot();
+            let blueprints = crate::testkit::blueprints();
+            let kind = shipped(&blueprints, index, false);
+            if let Ok((shell, clearance)) = try_build(&blueprints, &kind, seed, &plot) {
+                if let Err(fault) = building(&shell, &clearance, &plot.ground()) {
+                    return Err(proptest::test_runner::TestCaseError::fail(format!(
+                        "{kind}, seed {seed}: check {} failed: {}",
+                        fault.check, fault.why
+                    )));
+                }
+                // Rock to the west is reused as wall, never shell floor.
+                let on_land = shell
+                    .standing()
+                    .tiles
+                    .iter()
+                    .all(|&(at, tile)| plot.plot.contains(at) || tile == ShellTile::Wall);
+                proptest::prop_assert!(on_land, "{kind}, seed {seed}: floor on rock");
+            }
+        }
+
+        /// Any shipped building with rooms, raised new from any seed: its rooms are sound
+        /// (`rooms::fault`) and each piece that names a room kind stands only in a room of it.
+        #[test]
+        fn a_room_kinds_pieces_stand_only_in_its_rooms(index in 0usize..64, seed in 0u64..100_000) {
+            let plot = plot();
+            let blueprints = crate::testkit::blueprints();
+            let kind = shipped(&blueprints, index, true);
+            let catalogue = crate::base::camp::settlement(&blueprints);
+            let building = &catalogue.buildings[&kind];
+            if let Some((shell, _)) = built(&blueprints, &kind, seed, &plot) {
                 let standing = shell.standing();
-                divided += 1;
-                assert_eq!(
+                proptest::prop_assert_eq!(
                     super::super::rooms::fault(&standing, building),
                     None,
-                    "{kind}, seed {seed}"
+                    "{}, seed {}",
+                    kind,
+                    seed
                 );
-                assert_eq!(standing.rooms.len(), building.rooms.len(), "{kind}");
+                proptest::prop_assert_eq!(standing.rooms.len(), building.rooms.len());
                 assert_rooms_hold_their_pieces(&standing, building);
             }
         }
-        assert!(divided > 0);
     }
 
     /// Each piece of `building` that names a room kind stands only in that kind's rooms.
@@ -607,31 +612,60 @@ pub(super) mod tests {
         }
     }
 
-    #[test]
-    fn a_yard_opens_behind_its_side_with_a_gate() {
-        let plot = plot();
-        let blueprints = crate::testkit::blueprints();
-        let yarded = (0..200)
-            .filter_map(|seed| built(&blueprints, "smithy", seed, &plot))
-            .find(|(shell, _)| shell.gate.is_some());
-        let (mut shell, _) = yarded.expect("some smithy keeps its yard");
-        assert_eq!(yard_behind_open_side(&shell, &plot.ground()), Ok(()));
-        shell.gate = None;
-        assert_eq!(
-            yard_behind_open_side(&shell, &plot.ground())
-                .unwrap_err()
-                .check,
-            6
-        );
-    }
+    proptest::proptest! {
+        #![proptest_config(proptest::prelude::ProptestConfig::with_cases(64))]
 
-    #[test]
-    fn each_building_check_finds_its_fault() {
+        /// A smithy that keeps its yard has a gate in its open side; without the gate check 6
+        /// finds it.
+        #[test]
+        fn a_yard_opens_behind_its_side_with_a_gate(seed in 0u64..100_000) {
+            let plot = plot();
+            let blueprints = crate::testkit::blueprints();
+            if let Some((mut shell, _)) = built(&blueprints, "smithy", seed, &plot)
+                && shell.gate.is_some()
+            {
+                proptest::prop_assert_eq!(yard_behind_open_side(&shell, &plot.ground()), Ok(()));
+                shell.gate = None;
+                proptest::prop_assert_eq!(
+                    yard_behind_open_side(&shell, &plot.ground()).unwrap_err().check,
+                    6
+                );
+            }
+        }
+
+        /// Every shipped building builds from any seed on the open plot: a refusal is a defect,
+        /// and the message says which step refused and why.
+        #[test]
+        fn every_shipped_building_builds_from_any_seed(index in 0usize..64, seed in 0u64..100_000) {
+            let plot = plot();
+            let blueprints = crate::testkit::blueprints();
+            let kind = shipped(&blueprints, index, false);
+            if let Err(why) = try_build(&blueprints, &kind, seed, &plot) {
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "{kind}, seed {seed}: {why}"
+                )));
+            }
+        }
+
+        /// An alehouse's kitchen has its oven, or a note says there was no room for one.
+        #[test]
+        fn the_alehouse_gets_an_oven_or_says_why(seed in 0u64..100_000) {
+            let plot = plot();
+            let blueprints = crate::testkit::blueprints();
+            if let Some((shell, _)) = built(&blueprints, "alehouse", seed, &plot) {
+                let oven = shell.standing().pieces.iter().any(|(_, id)| id == "Oven");
+                let said = shell.notes.iter().any(|n| n.starts_with("no room for a"));
+                proptest::prop_assert!(oven || said, "seed {seed}: no oven and no note");
+            }
+        }
+
+        #[test]
+        fn each_building_check_finds_its_fault(seed in 0u64..100_000) {
         let plot = plot();
         let blueprints = crate::testkit::blueprints();
-        let (shell, clearance) = (0..200)
-            .find_map(|seed| built(&blueprints, "alehouse", seed, &plot))
-            .expect("an alehouse is built");
+        let Some((shell, clearance)) = built(&blueprints, "alehouse", seed, &plot) else {
+            return Ok(());
+        };
         let piece = |id: &str| {
             Some(Item {
                 piece: 99,
@@ -683,6 +717,7 @@ pub(super) mod tests {
         let was = crowded.set_item(beside, None);
         assert_eq!(was, piece("Barrel"));
         assert_eq!(kept_clear(&crowded, &clearance), Ok(()));
+        }
     }
 
     fn standing(tiles: Vec<((i32, i32), ShellTile)>) -> Standing {

@@ -77,6 +77,11 @@ struct Token {
     end_line: usize,
 }
 
+/// Upper bound on any single loop here, so even hostile input terminates.
+const MAX_ITERATIONS: usize = 10_000_000;
+/// Upper bound on nesting, keeping parser recursion finite.
+const MAX_DEPTH: usize = 256;
+
 fn err<T>(line: usize, msg: impl Into<String>) -> Result<T, ParseError> {
     Err(ParseError {
         line,
@@ -89,7 +94,12 @@ fn lex(src: &str) -> Result<Vec<Token>, ParseError> {
     let mut i = 0;
     let mut line = 1;
     let mut out = Vec::new();
+    let mut steps = 0usize;
     while i < c.len() {
+        steps += 1;
+        if steps > MAX_ITERATIONS {
+            return err(line, "document has too many tokens");
+        }
         let ch = c[i];
         let start_line = line;
         match ch {
@@ -302,7 +312,12 @@ fn lex(src: &str) -> Result<Vec<Token>, ParseError> {
 
 fn raw_string_ahead(c: &[char], i: usize) -> bool {
     let mut j = i + 1;
+    let mut steps = 0usize;
     while c.get(j) == Some(&'#') {
+        steps += 1;
+        if steps > MAX_ITERATIONS {
+            return false;
+        }
         j += 1;
     }
     c.get(j) == Some(&'"')
@@ -338,7 +353,12 @@ fn decode_escape(
             }
             *i += 1;
             let mut h = String::new();
+            let mut steps = 0usize;
             while let Some(&d) = c.get(*i) {
+                steps += 1;
+                if steps > MAX_ITERATIONS {
+                    return err(*line, "\\u escape is too long");
+                }
                 *i += 1;
                 if d == '}' {
                     break;
@@ -366,6 +386,8 @@ fn decode_escape(
 struct Parser {
     toks: Vec<Token>,
     pos: usize,
+    /// Current recursive nesting depth, bounded by `MAX_DEPTH`.
+    depth: usize,
     /// Comments read but not yet given to a node.
     pending: Vec<Comment>,
 }
@@ -373,12 +395,17 @@ struct Parser {
 impl Parser {
     /// Moves comment tokens at `pos` into `pending`.
     fn skip_comments(&mut self) {
+        let mut steps = 0usize;
         while let Some(Token {
             tok: Tok::Comment(t),
             line,
             end_line,
         }) = self.toks.get(self.pos)
         {
+            steps += 1;
+            if steps > MAX_ITERATIONS {
+                return;
+            }
             self.pending.push(Comment {
                 line: *line,
                 end_line: *end_line,
@@ -418,6 +445,16 @@ impl Parser {
     }
 
     fn value(&mut self) -> Result<Node, ParseError> {
+        if self.depth >= MAX_DEPTH {
+            return err(self.last_line(), "values are nested too deeply");
+        }
+        self.depth += 1;
+        let out = self.value_at_depth();
+        self.depth -= 1;
+        out
+    }
+
+    fn value_at_depth(&mut self) -> Result<Node, ParseError> {
         let Some(t) = self.next() else {
             return err(self.last_line(), "expected a value, found the end");
         };
@@ -577,6 +614,7 @@ pub fn parse(src: &str) -> Result<Node, ParseError> {
     let mut p = Parser {
         toks,
         pos: 0,
+        depth: 0,
         pending: Vec::new(),
     };
     let mut root = p.value()?;

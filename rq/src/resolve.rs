@@ -129,6 +129,10 @@ fn list_of(e: &Entry, key: &str) -> Option<Listed> {
     })
 }
 
+/// Caps loops and recursion over content graphs and trees.
+const MAX_ITERATIONS: usize = 1_000_000;
+const MAX_DEPTH: usize = 64;
+
 fn by_key<'a>(index: &'a Index, key: &str) -> Option<&'a Entry> {
     entities(index).find(|e| e.key == key)
 }
@@ -138,7 +142,16 @@ fn by_key<'a>(index: &'a Index, key: &str) -> Option<&'a Entry> {
 pub fn resolve(index: &Index, entity: &Entry) -> Resolved {
     let mut out = Resolved::default();
     let mut walk = vec![entity];
+    let mut steps = 0usize;
     while let Some(&last) = walk.last() {
+        steps += 1;
+        if steps > MAX_ITERATIONS {
+            out.problems.push(format!(
+                "{}: inheritance chain is too long",
+                last.path.display()
+            ));
+            break;
+        }
         out.chain.push(last.key.clone());
         let Some((parent, line)) = parent_of(last) else {
             break;
@@ -281,9 +294,17 @@ fn descend<'a>(
     seen: &mut Vec<&'a str>,
     out: &mut Vec<String>,
 ) {
+    if depth > MAX_DEPTH || out.len() >= MAX_ITERATIONS {
+        return;
+    }
     seen.push(&e.key);
     out.push(tree_line(index, e, depth));
-    for k in kids.get(e.key.as_str()).into_iter().flatten() {
+    for k in kids
+        .get(e.key.as_str())
+        .into_iter()
+        .flatten()
+        .take(MAX_ITERATIONS)
+    {
         if !seen.contains(&k.key.as_str()) {
             descend(index, kids, k, depth + 1, seen, out);
         }

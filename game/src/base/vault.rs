@@ -281,7 +281,10 @@ pub(crate) fn first_dive_floor(
     dive: u32,
     index: u64,
 ) -> Option<u32> {
-    let above = (1..).take_while(|&f| !dungeon.is_landing(f)).count();
+    let above = (1..)
+        .take(crate::MAX_ITERATIONS)
+        .take_while(|&f| !dungeon.is_landing(f))
+        .count();
     let count = u64::try_from(above).ok().filter(|&n| n > 0)?;
     let pick = mix(floor_seed(world_seed, dungeon_key, phase, dive, 1), index) % count;
     u32::try_from(1 + pick).ok()
@@ -323,7 +326,12 @@ fn walk(
     let mut came = Grid::new(terrain.width, terrain.height, None);
     came.set(from.0, from.1, Some(from));
     let mut queue = VecDeque::from([from]);
+    let mut steps = 0usize;
     while let Some((x, y)) = queue.pop_front() {
+        steps += 1;
+        if steps > crate::MAX_ITERATIONS {
+            break;
+        }
         for (dx, dy) in (-1..=1).flat_map(|dy| (-1..=1).map(move |dx| (dx, dy))) {
             let next = (x + dx, y + dy);
             if (dx, dy) != (0, 0)
@@ -349,7 +357,12 @@ pub(crate) fn shortest(
     let came = walk(terrain, from, &BTreeSet::new());
     let mut path = vec![to];
     let mut at = to;
+    let mut steps = 0usize;
     while at != from {
+        steps += 1;
+        if steps > crate::MAX_ITERATIONS {
+            return None;
+        }
         at = (*came.get(at.0, at.1)?)?;
         path.push(at);
     }

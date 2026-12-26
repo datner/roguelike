@@ -350,7 +350,12 @@ pub fn region(terrain: &Terrain, start: (i32, i32), seen: &mut Grid<bool>) -> Ve
     }
     seen.set(start.0, start.1, true);
     let mut queue = VecDeque::from([start]);
+    let mut steps = 0usize;
     while let Some((x, y)) = queue.pop_front() {
+        steps += 1;
+        if steps > crate::MAX_ITERATIONS {
+            break;
+        }
         if terrain.get(x, y) == Some(&Tile::Floor) {
             found.push((x, y));
         }

@@ -37,7 +37,7 @@ fn hash(index: u64) -> u64 {
 /// first drip of all). Gap `k` and side `k` are hashes of `k`.
 pub fn next_drip(since: Duration) -> Drip {
     let mut at = Duration::ZERO;
-    for index in 0u64.. {
+    for index in (0u64..).take(game::MAX_ITERATIONS) {
         let h = hash(index);
         at += Duration::from_millis(GAP_MIN + h % (GAP_MAX - GAP_MIN + 1));
         if at > since {
@@ -49,7 +49,7 @@ pub fn next_drip(since: Duration) -> Drip {
             };
         }
     }
-    unreachable!("the gaps are never zero, so a later drip always comes")
+    Drip { at, pan: 1.0 }
 }
 
 /// Every drip that falls within `length` of the air's start, as soundings for
@@ -57,7 +57,12 @@ pub fn next_drip(since: Duration) -> Drip {
 pub fn drips(length: Duration) -> Vec<Sounding> {
     let mut out = Vec::new();
     let mut drip = next_drip(Duration::ZERO);
+    let mut steps = 0usize;
     while drip.at < length {
+        steps += 1;
+        if steps > game::MAX_ITERATIONS {
+            break;
+        }
         out.push(Sounding {
             cue: Cue::Drip,
             start: drip.at,
