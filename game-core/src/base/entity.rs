@@ -122,6 +122,9 @@ macro_rules! with_components {
                 /// A piece of a building's furnishing, what a building's legend may name
                 /// (docs/specs/camp-generation.md).
                 Furniture,
+                /// Furniture part: no door opens beside it, a bed's feng shui; furnishing lays it
+                /// off every door when the room lets it (`camp::furnish`).
+                Shy,
             ],
             state_markers: [Dead, Found, Sprinting, Doused, Dozing, Noted, Left, Steadied],
             resolved: [
@@ -1148,6 +1151,11 @@ pub struct Light {
     pub tint: Rgb,
     pub tint_bp: u32,
 }
+
+/// Furniture part: no door opens beside it (a bed's feel). A marker, so every building that
+/// names the blueprint keeps it, with nothing restated per building.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Shy;
 
 /// A piece of furniture: what a building's legend names and furnishing places. It blocks
 /// walking through its blueprint's `BlocksMovement`, which a walkable piece leaves out.

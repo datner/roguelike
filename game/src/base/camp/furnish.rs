@@ -31,7 +31,7 @@ const NEAR: i32 = 3;
 
 /// Each blueprint's keep-clear distance, by id; furniture without `KeepsClear` keeps none.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Clearance(BTreeMap<String, u8>);
+pub struct Clearance(BTreeMap<String, u8>, Vec<String>);
 
 impl Clearance {
     /// The distances of every blueprint `building`'s legend names.
@@ -52,7 +52,23 @@ impl Clearance {
                 (id.clone(), keeps)
             })
             .collect();
-        Self(distances)
+        // Furniture with the `Shy` part: no door opens beside it.
+        let shy = building
+            .legend
+            .values()
+            .filter(|id| {
+                blueprints
+                    .get(id)
+                    .is_some_and(|b| b.components.iter().any(|c| matches!(c, ComponentDef::Shy)))
+            })
+            .cloned()
+            .collect();
+        Self(distances, shy)
+    }
+
+    /// Whether `id` is furniture no door opens beside.
+    pub fn shy(&self, id: &str) -> bool {
+        self.1.iter().any(|shy| shy == id)
     }
 
     pub fn get(&self, id: &str) -> i32 {
@@ -244,7 +260,7 @@ fn inside_ok(shell: &Shell, reach: &Reach, at: Cell, taken: &[Cell]) -> bool {
 }
 
 /// Whether a door stands on `at` or any cell touching it: where a bedroom's bed is laid last,
-/// as a door opening onto the sleeper is the worst siting (`Building::shy`).
+/// as a door opening onto the sleeper is the worst siting (the `Shy` part).
 fn by_door(shell: &Shell, at: Cell) -> bool {
     std::iter::once(at)
         .chain(n8(at))
@@ -501,9 +517,13 @@ fn core(
         // A bed lies off the door when the room lets it, and anywhere it fits when it does not
         // (stable, so the seeded order holds within each tier).
         candidates.sort_by_key(|&(anchor, turn)| {
-            turned(&building.core, turn)
-                .iter()
-                .any(|&(d, glyph)| building.shy.contains(&glyph) && by_door(shell, add(anchor, d)))
+            turned(&building.core, turn).iter().any(|&(d, glyph)| {
+                building
+                    .legend
+                    .get(&glyph)
+                    .is_some_and(|id| clearance.shy(id))
+                    && by_door(shell, add(anchor, d))
+            })
         });
         for (anchor, turn) in candidates {
             let tiles = turned(&building.core, turn);

@@ -4,6 +4,7 @@
         Name("bed"),
         Appearance(glyph: 'b', fg: (190, 170, 150), bg: (0, 0, 0)),
         Furniture,
+        Shy,
         BlocksMovement,
     ],
 )

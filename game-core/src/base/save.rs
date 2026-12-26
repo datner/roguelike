@@ -39,7 +39,7 @@ use crate::base::entity::{
 use crate::base::entity::{
     Braced, Desperate, Doused, Dozing, Drawn, Draws, Eyes, Fleeing, Furniture, Glimpse, Hardiness,
     Held, Holds, Home, KeepsClear, Left, Loosed, Noted, Opportunist, Quiet, Rallies, Ripples,
-    Roams, Route, Skirmish, Skittish, Sleeps, SprintAi, Sprinting, Steadied, Strode, Stumbles,
+    Roams, Route, Shy, Skirmish, Skittish, Sleeps, SprintAi, Sprinting, Steadied, Strode, Stumbles,
     TakesCover, Telegraph, Unwatched, WindUp, Wounds,
 };
 use crate::base::health::BaseHealth;
