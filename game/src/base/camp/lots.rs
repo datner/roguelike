@@ -128,10 +128,48 @@ fn cut(piece: &CellSet, rng: &mut Pcg64) -> (CellSet, Vec<CellSet>) {
     (alley, parts(&rest))
 }
 
+/// The footprint (width, depth) of the smallest building in the catalogue: a lot that cannot hold
+/// even that, turned either way, is no lot.
+pub fn least_footprint(catalogue: &super::Settlement) -> (i32, i32) {
+    catalogue
+        .buildings
+        .values()
+        .map(|b| (b.size.w.0, b.size.h.0))
+        .min_by_key(|&(w, h)| w * h)
+        .map_or((0, 0), |(w, h)| {
+            (i32::try_from(w).unwrap_or(0), i32::try_from(h).unwrap_or(0))
+        })
+}
+
+/// Whether `piece` holds a solid rectangle of `least` cells, either way round. A lot round a lake
+/// can be big and still be arms too thin for any building.
+pub fn holds(piece: &CellSet, least: (i32, i32)) -> bool {
+    let rect = |w: i32, h: i32| {
+        let mut up = vec![0i32; usize::try_from(piece.width()).unwrap_or(0)];
+        for y in 0..piece.height() {
+            for (x, run) in up.iter_mut().enumerate() {
+                let at = (i32::try_from(x).unwrap_or(0), y);
+                *run = if piece.contains(at) { *run + 1 } else { 0 };
+            }
+            let w = usize::try_from(w).unwrap_or(0);
+            if w > 0 && up.windows(w).any(|span| span.iter().all(|&run| run >= h)) {
+                return true;
+            }
+        }
+        w <= 0 || h <= 0
+    };
+    rect(least.0, least.1) || rect(least.1, least.0)
+}
+
 /// The first cut of a fresh camp: the cuttable land split to stop sizes into lots, appended to
 /// `layout` (their cut lines to its `lanes`). Returns the cells that went back to the land: parts
-/// under `SMALLEST`.
-pub fn first_cut(camp: &Camp, layout: &mut CampLayout, rng: &mut Pcg64) -> CellSet {
+/// under `SMALLEST`, and lots too thin to hold the `least` footprint.
+pub fn first_cut(
+    camp: &Camp,
+    layout: &mut CampLayout,
+    least: (i32, i32),
+    rng: &mut Pcg64,
+) -> CellSet {
     let land = cuttable(camp);
     let mut back = CellSet::new(land.width(), land.height());
     let mut open = parts(&land);
@@ -143,6 +181,8 @@ pub fn first_cut(camp: &Camp, layout: &mut CampLayout, rng: &mut Pcg64) -> CellS
             let (alley, pieces) = cut(&piece, rng);
             layout.lanes.union_with(&alley);
             open.extend(pieces.into_iter().rev());
+        } else if !holds(&piece, least) {
+            back.union_with(&piece);
         } else {
             layout.lots.push(super::layout::Lot {
                 cells: piece,
@@ -189,10 +229,33 @@ pub(super) fn fronts(camp: &Camp, layout: &CampLayout, (x, y): (i32, i32)) -> bo
     let near = |reach: i32, held: &dyn Fn((i32, i32)) -> bool| {
         (-reach..=reach).any(|dy| (-reach..=reach).any(|dx| held((x + dx, y + dy))))
     };
+    near(2, &|c| camp.road.contains(c)) || near(1, &|c| layout.lanes.contains(c))
+}
+
+/// Whether `at` is within a tile of worn ground: the frontage of a lot that has none of the
+/// road's or a lane's, so a lot is never faced to a path while one faces the road.
+pub(super) fn fronts_worn(camp: &Camp, layout: &CampLayout, (x, y): (i32, i32)) -> bool {
     let width = camp.map.width;
-    near(2, &|c| camp.road.contains(c))
-        || near(1, &|c| layout.lanes.contains(c))
-        || near(1, &|c| wear::at(layout, width, c) >= wear::TRODDEN)
+    (-1..=1).any(|dy| (-1..=1).any(|dx| wear::at(layout, width, (x + dx, y + dy)) >= wear::TRODDEN))
+}
+
+/// The cells of `lot` that front a way: by road or lane, or, if it has none anywhere, by worn
+/// ground. Worked out once per lot, never per cell.
+pub(super) fn fronting(camp: &Camp, layout: &CampLayout, lot: &CellSet) -> CellSet {
+    let mut out = CellSet::new(lot.width(), lot.height());
+    for at in lot.iter() {
+        if fronts(camp, layout, at) {
+            out.insert(at);
+        }
+    }
+    if out.is_empty() {
+        for at in lot.iter() {
+            if fronts_worn(camp, layout, at) {
+                out.insert(at);
+            }
+        }
+    }
+    out
 }
 
 /// How much a lot gains from the trodden ground across it: a path through a lot says it is
@@ -207,7 +270,7 @@ pub(super) fn crossing(camp: &Camp, layout: &CampLayout, cells: &CellSet) -> i64
 
 /// How well a piece fronts a way in: its cells that front one.
 fn frontage(camp: &Camp, layout: &CampLayout, piece: &CellSet) -> usize {
-    piece.iter().filter(|&at| fronts(camp, layout, at)).count()
+    fronting(camp, layout, piece).len()
 }
 
 /// Splits lot `id` for a household that needs `need` cells: while it is bigger than `need` times
@@ -220,6 +283,7 @@ pub fn split(
     layout: &mut CampLayout,
     id: LotId,
     need: usize,
+    least: (i32, i32),
     rng: &mut Pcg64,
 ) -> LotId {
     for _ in 0..16 {
@@ -234,7 +298,7 @@ pub fn split(
         let (alley, pieces) = cut(&lot.cells, rng);
         let mut best: Option<(usize, usize)> = None;
         for (i, piece) in pieces.iter().enumerate() {
-            if piece.len() < need.max(SMALLEST) {
+            if piece.len() < need.max(SMALLEST) || !holds(piece, least) {
                 continue;
             }
             let score = frontage(camp, layout, piece);
@@ -249,7 +313,7 @@ pub fn split(
         for (i, piece) in pieces.into_iter().enumerate() {
             if i == keep {
                 layout.lots[id].cells = piece;
-            } else if piece.len() >= SMALLEST {
+            } else if piece.len() >= SMALLEST && holds(&piece, least) {
                 layout.lots.push(super::layout::Lot {
                     cells: piece,
                     taken: None,
@@ -270,6 +334,30 @@ mod tests {
             .clone()
     }
 
+    fn least() -> (i32, i32) {
+        least_footprint(super::super::settlement(&crate::testkit::blueprints()))
+    }
+
+    /// A lot of two long thin arms holds no building, though it has the cells for one.
+    #[test]
+    fn a_horseshoe_of_thin_arms_holds_no_footprint() {
+        let mut ring = CellSet::new(20, 12);
+        for x in 0..20 {
+            for y in 0..2 {
+                ring.insert((x, y));
+            }
+        }
+        for y in 2..10 {
+            for x in [0, 1, 18, 19] {
+                ring.insert((x, y));
+            }
+        }
+        assert!(ring.len() > 60);
+        assert!(!holds(&ring, (5, 5)));
+        assert!(holds(&ring, (20, 2)));
+        assert!(holds(&ring, (2, 20)));
+    }
+
     /// Over 200 seeds of the shipped site, the first cut's lots, lanes and returned land make
     /// exactly the cuttable land, lots never overlap and none is under 12 cells.
     #[test]
@@ -280,7 +368,7 @@ mod tests {
         for seed in 0..200 {
             let mut rng = super::super::seed(seed, 0, 0);
             let mut layout = CampLayout::empty(camp.map.width, camp.map.height);
-            let back = first_cut(&camp, &mut layout, &mut rng);
+            let back = first_cut(&camp, &mut layout, least(), &mut rng);
             let mut seen = CellSet::new(camp.map.width, camp.map.height);
             for lot in &layout.lots {
                 assert!(lot.cells.len() >= SMALLEST, "seed {seed}: a small lot");
@@ -306,7 +394,7 @@ mod tests {
         for seed in 0..200 {
             let mut rng = super::super::seed(seed, 0, 0);
             let mut layout = CampLayout::empty(camp.map.width, camp.map.height);
-            first_cut(&camp, &mut layout, &mut rng);
+            first_cut(&camp, &mut layout, least(), &mut rng);
             if layout.lots.is_empty() {
                 continue;
             }
@@ -318,7 +406,7 @@ mod tests {
                 .map(|(i, _)| i)
                 .unwrap();
             let mut rng = super::super::seed(seed, 1, 1);
-            let kept = split(&camp, &mut layout, id, 30, &mut rng);
+            let kept = split(&camp, &mut layout, id, 30, least(), &mut rng);
             assert_eq!(kept, id);
             let mut seen = CellSet::new(camp.map.width, camp.map.height);
             for lot in &layout.lots {

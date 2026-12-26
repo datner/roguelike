@@ -71,6 +71,20 @@ pub struct Room {
     /// It must have floor against an outer wall.
     #[serde(default)]
     pub outer: bool,
+    /// A hub: rooms grow off it and are reached through it, as off the common room. A kind is a
+    /// class, so what a room does is said here, never by its name.
+    #[serde(default)]
+    pub hub: bool,
+    /// The building's core stands in a room of this kind; with no room flagged it stands in the
+    /// common room.
+    #[serde(default)]
+    pub holds_core: bool,
+    /// The room has a mirror axis, from the middle of its door wall to the far wall: its door
+    /// stands on the axis, furniture goes down in reflected pairs and its core, if it holds one,
+    /// stands on the axis against the far wall. Only the first room (the one with the front door)
+    /// may be symmetric.
+    #[serde(default)]
+    pub symmetric: bool,
 }
 
 fn one() -> u32 {
@@ -347,6 +361,33 @@ fn check_building(stem: &str, building: &Building, blueprints: &Blueprints) -> R
     }
     if building.core.iter().all(|row| row.trim().is_empty()) {
         return Err(format!("building {id:?}: the core is empty"));
+    }
+    if let Some(room) = building
+        .rooms
+        .iter()
+        .find(|r| r.holds_core && r.count.0 == 0)
+    {
+        return Err(format!(
+            "building {id:?}: room {:?} holds the core but may be rolled away",
+            room.kind
+        ));
+    }
+    if building.rooms.iter().skip(1).any(|r| r.symmetric) {
+        return Err(format!(
+            "building {id:?}: only the first room, the one with the front door, may be symmetric"
+        ));
+    }
+    if building.rooms.first().is_some_and(|r| r.symmetric) {
+        // Mirrored about an axis, a core that is not its own reflection could not stand on it.
+        let mirrored = building.core.iter().all(|row| {
+            let cells: Vec<char> = row.chars().collect();
+            cells.iter().eq(cells.iter().rev())
+        });
+        if !mirrored {
+            return Err(format!(
+                "building {id:?}: a symmetric room's core must read the same mirrored"
+            ));
+        }
     }
     let (min_w, min_h) = (building.size.w.0, building.size.h.0);
     if building.size.w.0 > building.size.w.1 || building.size.h.0 > building.size.h.1 {

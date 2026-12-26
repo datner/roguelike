@@ -24,6 +24,7 @@ How to write one: the `knowledge-base` skill.
 - [[Human side channels]] — one-off questions use an isolated read-only background agent, and its answer must surface without entering the main model context
 - [[Keyboard-first controls]] — mouse only complements keyboard flows
 - [[One concern per part]] — language/display data get their own component or entry, in the same file unless the words are a body or have no one home
+- [[Never run the hanging tests]] — the household sweep tests hung nine times; never run them, keep seed sweeps small, and run no tests when told not to
 - [[Seen before done]] — a visual or UI fix is done only once its output was seen (owner, export, shot), never on green tests or an assumed API
 - [[Slices by tier]] — tag slices mechanical/development/design; dispatch to the tier's pi profile; mechanical means writing, not problem solving; a mechanical slice names its Scout queries; trip one tier up; images go to Haiku
 

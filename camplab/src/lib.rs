@@ -445,7 +445,7 @@ pub fn preview(blueprints: &Blueprints, id: &str, seed: u64) -> Result<Picture, 
     let mut rng = camp::seed(seed, 0, 1);
     let footprint = Footprint::roll(building, (3, 3), Side::South, &mut rng);
     let clearance = Clearance::of(building, blueprints);
-    let mut shell = raise(building, &footprint, &ground, &mut rng)?;
+    let mut shell = raise(building, &footprint, &ground, None, &mut rng)?;
     furnish(&mut shell, building, &clearance, &ground, &mut rng)?;
     check::building(&shell, &clearance, &ground).map_err(|fault| format!("{fault:?}"))?;
     let mut pic = Picture::new(w, h);

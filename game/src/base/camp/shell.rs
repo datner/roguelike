@@ -240,6 +240,35 @@ impl Ground<'_> {
     }
 }
 
+/// What a doorstep with no way to the road counts as: further than any real walk.
+const UNREACHED: i32 = 200;
+
+/// Steps from the road to each cell (see `Shell::road_steps`).
+struct RoadSteps {
+    width: i32,
+    steps: Vec<Option<i32>>,
+}
+
+impl RoadSteps {
+    fn index(&self, (x, y): Cell) -> Option<usize> {
+        (x >= 0 && y >= 0 && x < self.width)
+            .then(|| usize::try_from(y * self.width + x).ok())
+            .flatten()
+    }
+
+    fn get(&self, at: Cell) -> Option<i32> {
+        self.steps.get(self.index(at)?).copied().flatten()
+    }
+
+    fn set(&mut self, at: Cell, steps: i32) {
+        if let Some(i) = self.index(at)
+            && let Some(slot) = self.steps.get_mut(i)
+        {
+            *slot = Some(steps);
+        }
+    }
+}
+
 /// A piece of furniture on a cell: its blueprint and which placed piece it belongs to (0 is the
 /// core), so keep-clear spares a piece's own tiles.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -284,6 +313,9 @@ pub struct Shell {
     /// Each room's kind and floor cells, the common room its door opens into first
     /// (`rooms::divide`); empty for one undivided floor.
     pub rooms: Vec<(String, Vec<Cell>)>,
+    /// A symmetric common room's mirror axis: whether the street runs along x, and the
+    /// coordinate along it. Furniture in that room goes down in reflected pairs about it.
+    pub axis: Option<(bool, i32)>,
 }
 
 impl Shell {
@@ -421,6 +453,7 @@ impl Shell {
             pieces: 1,
             notes: Vec::new(),
             rooms: standing.rooms.clone(),
+            axis: None,
         };
         for &(at, tile) in &standing.tiles {
             shell.set_tile(at, Some(tile));
@@ -511,6 +544,37 @@ impl Shell {
         Some((yard, fence, gate))
     }
 
+    /// Steps from the road to each walkable cell outside this building, by 8-way walking that may
+    /// not cut a corner, with the building's own cells in the way. `None` is no way.
+    fn road_steps(&self, ground: &Ground) -> RoadSteps {
+        let (width, height) = (ground.map.width, ground.map.height);
+        let mut field = RoadSteps {
+            width,
+            steps: vec![None; usize::try_from(width * height).unwrap_or(0)],
+        };
+        let free = |at: Cell| ground.walkable(at) && !self.is_building(at);
+        let mut open = std::collections::VecDeque::new();
+        for at in ground.road.iter() {
+            field.set(at, 0);
+            open.push_back(at);
+        }
+        while let Some(here) = open.pop_front() {
+            let next = field.get(here).unwrap_or(0) + 1;
+            for to in n8(here) {
+                let diagonal = to.0 != here.0 && to.1 != here.1;
+                if !free(to)
+                    || field.get(to).is_some()
+                    || diagonal && !(free((to.0, here.1)) && free((here.0, to.1)))
+                {
+                    continue;
+                }
+                field.set(to, next);
+                open.push_back(to);
+            }
+        }
+        field
+    }
+
     /// The main rectangle's wall cells on `side` a door can take: floor inside, open ground out.
     fn door_cells(&self, side: Side, ground: &Ground) -> Vec<Cell> {
         self.main
@@ -555,6 +619,7 @@ pub fn raise(
     building: &Building,
     footprint: &Footprint,
     ground: &Ground,
+    toward: Option<Cell>,
     rng: &mut Pcg64,
 ) -> Result<Shell, String> {
     let main = footprint.main;
@@ -587,6 +652,7 @@ pub fn raise(
         pieces: 0,
         notes: Vec::new(),
         rooms: Vec::new(),
+        axis: None,
     };
     let inside = |at: Cell| {
         footprint
@@ -613,20 +679,42 @@ pub fn raise(
     {
         lay_yard(&mut shell, preferred, ground, rng);
     }
-    let door_side = sides
-        .iter()
-        .copied()
-        .filter(|&side| Some(side) != shell.open)
-        .find_map(|side| {
-            let mut cells = shell.door_cells(side, ground);
-            shuffle(&mut cells, rng);
+    // Every side's cells are scored, not the first side with any: a door counts what a walk from
+    // its doorstep to the road really is (round the building, round a lake), so a shop does not
+    // face a shore it cannot cross. The preferred side wins ties and small differences.
+    let field = shell.road_steps(ground);
+    let (cx, cy) = (main.x + main.w / 2, main.y + main.h / 2);
+    let mut best: Option<(i32, Side, Cell)> = None;
+    for &side in sides.iter().filter(|&&side| Some(side) != shell.open) {
+        let mut cells = shell.door_cells(side, ground);
+        shuffle(&mut cells, rng);
+        for at in cells {
+            // No way to the road (or no road on this ground) is a bad door, not no door: check 3
+            // judges the walk, and a plot without a road still takes a building.
+            let steps = field.get(add(at, side.step())).unwrap_or(UNREACHED);
+            // A house's door opens towards its shop's, the road counting for less; a shop's
+            // towards the road alone.
+            let mut score = match toward {
+                Some(shop) => -chebyshev(add(at, side.step()), shop) * 8 - steps * 2,
+                None => -steps * 8,
+            };
+            // The building's own preference stands unless the walk makes it absurd (a lake, a
+            // wall of rock): a few steps' difference never turns a back door to the street. A
+            // house, scored on its shop, bends further.
+            if side == preferred {
+                score += if toward.is_some() { 20 } else { 120 };
+            }
             if building.rooms.len() > 1 {
                 // Rooms at both ends leave the common room the middle: its door goes there.
-                let (cx, cy) = (main.x + main.w / 2, main.y + main.h / 2);
-                cells.sort_by_key(|&(x, y)| (x - cx).abs() + (y - cy).abs());
+                score -= (at.0 - cx).abs() + (at.1 - cy).abs();
             }
-            cells.first().map(|&at| (side, at))
-        });
+            score += i32::try_from(roll((0, 3), rng)).unwrap_or(0);
+            if best.is_none_or(|(top, _, _)| score > top) {
+                best = Some((score, side, at));
+            }
+        }
+    }
+    let door_side = best.map(|(_, side, at)| (side, at));
     let Some((side, door)) = door_side else {
         return Err("no wall takes a door".into());
     };
@@ -656,7 +744,7 @@ pub fn raise(
             None => shell.notes.push("no side could be left open".into()),
         }
     }
-    super::rooms::divide(&mut shell, building, rng)?;
+    super::rooms::divide(&mut shell, building, ground, rng)?;
     Ok(shell)
 }
 

@@ -190,39 +190,122 @@ pub fn building(shell: &Shell, clearance: &Clearance, ground: &Ground) -> Result
     yard_behind_open_side(shell, ground)
 }
 
-/// Check 3: every dungeon entrance and every standing door is reached from the road, walking.
+/// Check 3: every dungeon entrance and every standing door is reached from the road, walking, and
+/// not by a detour: its walk is at most `max(straight * 5 / 2, straight + 6)` steps, `straight`
+/// being its Chebyshev distance to the nearest road cell. A way round a lake that is no way at all
+/// fails here, and a door that faces away from the road is moved or the lot given up.
 pub fn reached_from_road(camp: &Camp, layout: &CampLayout) -> Result<(), Fault> {
     let terrain = layout.lay(&camp.map);
-    let mut reached = CellSet::new(terrain.width, terrain.height);
-    let mut open: Vec<(i32, i32)> = camp.road.iter().collect();
-    for &at in &open {
-        reached.insert(at);
-    }
-    while let Some(here) = open.pop() {
-        for (next, _) in wear::steps(&terrain, here) {
-            if !reached.contains(next) {
-                reached.insert(next);
-                open.push(next);
-            }
-        }
-    }
+    let roads: Vec<Cell> = camp.road.iter().collect();
+    let field = walked(&terrain, &roads);
+    // A building's doorstep: an inner door's walk is through the building, no detour of the camp's.
     let doors = layout
         .households
         .iter()
         .flat_map(|settled| &settled.buildings)
-        .flat_map(|building| &building.tiles)
-        .filter(|&&(_, tile)| tile == ShellTile::Door)
-        .map(|&(at, _)| at);
-    let stairs = camp.entrances.iter().map(|&(at, _)| at);
-    for at in stairs.chain(doors) {
-        if !reached.contains(at) {
-            return Err(Fault {
-                check: 3,
-                why: format!("{at:?} is not reached from the road"),
-            });
+        .map(|building| building.door_out);
+    // The way into the dungeons is the site's, not the household's: it must be reached, but a
+    // winding one never refuses a household.
+    for &(at, _) in &camp.entrances {
+        if field.get(at).is_none() {
+            return Err(fault(3, format!("{at:?} is not reached from the road")));
+        }
+    }
+    for at in doors {
+        let Some(steps) = field.get(at) else {
+            return Err(fault(3, format!("{at:?} is not reached from the road")));
+        };
+        let straight = roads
+            .iter()
+            .map(|&road| chebyshev(at, road))
+            .min()
+            .unwrap_or(0);
+        let cap = (straight * 5 / 2).max(straight + 6);
+        if steps > cap {
+            return Err(fault(
+                3,
+                format!("{at:?} is {steps} steps from the road, {straight} as the crow walks"),
+            ));
         }
     }
     Ok(())
+}
+
+/// Check 10: a household's other buildings' doors are not a walk round the block from its first
+/// building's: within `max(straight * 2, straight + 8)` steps of it, the house to its shop.
+pub fn commute(camp: &Camp, layout: &CampLayout, settled: &Settled) -> Result<(), Fault> {
+    let Some((shop, others)) = settled.buildings.split_first() else {
+        return Ok(());
+    };
+    let terrain = layout.lay(&camp.map);
+    let field = walked(&terrain, &[shop.door_out]);
+    for other in others {
+        let straight = chebyshev(shop.door_out, other.door_out);
+        let cap = (straight * 2).max(straight + 8);
+        match field.get(other.door_out) {
+            Some(steps) if steps <= cap => {}
+            found => {
+                return Err(fault(
+                    10,
+                    format!(
+                        "{}: the {} door is {} from the {} door (at most {cap})",
+                        settled.kind,
+                        other.kind,
+                        found.map_or("out of reach".to_string(), |s| format!("{s} steps")),
+                        shop.kind
+                    ),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Steps walked from the nearest of `from` to each cell, by `wear::steps`.
+struct Walked {
+    width: i32,
+    steps: Vec<Option<i32>>,
+}
+
+impl Walked {
+    fn get(&self, (x, y): Cell) -> Option<i32> {
+        if x < 0 || y < 0 || x >= self.width {
+            return None;
+        }
+        let i = usize::try_from(y * self.width + x).ok()?;
+        self.steps.get(i).copied().flatten()
+    }
+}
+
+fn walked(terrain: &crate::map::Terrain, from: &[Cell]) -> Walked {
+    let mut field = Walked {
+        width: terrain.width,
+        steps: vec![None; usize::try_from(terrain.width * terrain.height).unwrap_or(0)],
+    };
+    let mut open = std::collections::VecDeque::new();
+    for &at in from {
+        if let Some(i) = usize::try_from(at.1 * terrain.width + at.0).ok()
+            && let Some(slot) = field.steps.get_mut(i)
+        {
+            *slot = Some(0);
+            open.push_back(at);
+        }
+    }
+    while let Some(here) = open.pop_front() {
+        let next = field.get(here).unwrap_or(0) + 1;
+        for (to, _) in wear::steps(terrain, here) {
+            let Ok(i) = usize::try_from(to.1 * terrain.width + to.0) else {
+                continue;
+            };
+            if let Some(slot) = field.steps.get_mut(i)
+                && slot.is_none()
+            {
+                *slot = Some(next);
+                open.push_back(to);
+            }
+        }
+    }
+    field
 }
 
 /// Check 9: a standing building's cells are on buildable site land, or on site rock it reuses as
@@ -391,7 +474,7 @@ pub(super) mod tests {
         let ground = plot.ground();
         let mut rng = super::super::seed(seed, 0, 0);
         let footprint = Footprint::roll(building, AT, Side::South, &mut rng);
-        let mut shell = raise(building, &footprint, &ground, &mut rng).ok()?;
+        let mut shell = raise(building, &footprint, &ground, None, &mut rng).ok()?;
         furnish(&mut shell, building, &clearance, &ground, &mut rng).ok()?;
         Some((shell, clearance))
     }
@@ -468,7 +551,7 @@ pub(super) mod tests {
                 let standing = shell.standing();
                 divided += 1;
                 assert_eq!(
-                    super::super::rooms::fault(&standing),
+                    super::super::rooms::fault(&standing, building),
                     None,
                     "{kind}, seed {seed}"
                 );

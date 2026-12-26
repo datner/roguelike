@@ -262,6 +262,26 @@ fn near(ground: &Ground, at: Cell, feature: Feature) -> bool {
         })
 }
 
+/// `at` reflected about a symmetric room's axis (`Shell::axis`).
+fn reflect((x, y): Cell, (along_x, mid): (bool, i32)) -> Cell {
+    if along_x {
+        (2 * mid - x, y)
+    } else {
+        (x, 2 * mid - y)
+    }
+}
+
+/// Whether a stamp at `anchor` reads the same reflected about `axis`: what a core must do to
+/// stand in a symmetric room.
+fn on_axis(tiles: &[(Cell, char)], anchor: Cell, axis: (bool, i32)) -> bool {
+    tiles.iter().all(|&(d, glyph)| {
+        let r = reflect(add(anchor, d), axis);
+        tiles
+            .iter()
+            .any(|&(e, other)| add(anchor, e) == r && other == glyph)
+    })
+}
+
 /// What a placement changed, to restore on undo.
 struct Placed(Vec<(Cell, Option<Item>)>);
 
@@ -406,35 +426,64 @@ fn core(
     ground: &Ground,
     rng: &mut Pcg64,
 ) -> Result<(), String> {
-    // The core stands in the common room.
+    // The core stands in a room of a kind that holds it, in a seeded order, the first it fits in;
+    // with no kind flagged, in the common room.
     let rooms = shell.rooms.clone();
-    let attempt = Try {
-        building,
-        clearance,
-        ground,
-        inside: true,
-        wall: true,
-        piece: 0,
-        room: rooms.first().map(|(_, cells)| cells.as_slice()),
-    };
-    let reach = Reach::of(shell);
-    let mut candidates: Vec<(Cell, u8)> = shell
-        .cells()
-        .filter(|&at| shell.tile(at) == Some(ShellTile::Floor))
-        .flat_map(|at| (0..4u8).map(move |turn| (at, turn)))
+    let holders: Vec<&str> = building
+        .rooms
+        .iter()
+        .filter(|r| r.holds_core)
+        .map(|r| r.kind.as_str())
         .collect();
-    shuffle(&mut candidates, rng);
-    for (anchor, turn) in candidates {
-        let tiles = turned(&building.core, turn);
-        if attempt.stamp(shell, &reach, anchor, &tiles).is_some() {
-            shell.core = tiles.iter().map(|&(d, _)| add(anchor, d)).collect();
-            shell.reserved = tiles
-                .iter()
-                .filter(|&&(_, glyph)| glyph == '.')
-                .map(|&(d, _)| add(anchor, d))
-                .collect();
-            shell.pieces = 1;
-            return Ok(());
+    let mut homes: Vec<&[Cell]> = rooms
+        .iter()
+        .enumerate()
+        .filter(|(i, (kind, _))| {
+            if holders.is_empty() {
+                *i == 0
+            } else {
+                holders.contains(&kind.as_str())
+            }
+        })
+        .map(|(_, (_, cells))| cells.as_slice())
+        .collect();
+    shuffle(&mut homes, rng);
+    let reach = Reach::of(shell);
+    let first = shell.rooms.first().map(|(_, cells)| cells.clone());
+    for home in homes {
+        // In a symmetric room the core can only stand on its axis, as its own reflection.
+        let axis = shell.axis.filter(|_| first.as_deref() == Some(home));
+        let attempt = Try {
+            building,
+            clearance,
+            ground,
+            inside: true,
+            wall: true,
+            piece: 0,
+            room: Some(home),
+        };
+        let mut candidates: Vec<(Cell, u8)> = home
+            .iter()
+            .copied()
+            .filter(|&at| shell.tile(at) == Some(ShellTile::Floor))
+            .flat_map(|at| (0..4u8).map(move |turn| (at, turn)))
+            .collect();
+        shuffle(&mut candidates, rng);
+        for (anchor, turn) in candidates {
+            let tiles = turned(&building.core, turn);
+            if axis.is_some_and(|axis| !on_axis(&tiles, anchor, axis)) {
+                continue;
+            }
+            if attempt.stamp(shell, &reach, anchor, &tiles).is_some() {
+                shell.core = tiles.iter().map(|&(d, _)| add(anchor, d)).collect();
+                shell.reserved = tiles
+                    .iter()
+                    .filter(|&&(_, glyph)| glyph == '.')
+                    .map(|&(d, _)| add(anchor, d))
+                    .collect();
+                shell.pieces = 1;
+                return Ok(());
+            }
         }
     }
     Err("the core fits against no wall".into())
@@ -461,6 +510,7 @@ fn piece(
         _ => vec![None],
     };
     shuffle(&mut rooms, rng);
+    let common = shell.rooms.first().map(|(_, cells)| cells.clone());
     for room in &rooms {
         let attempt = Try {
             building,
@@ -471,11 +521,49 @@ fn piece(
             piece: shell.pieces,
             room: room.as_deref(),
         };
+        // In a symmetric room every placement is a reflected pair (one on the axis stands
+        // alone), so a count there counts placements, not tiles.
+        let mirror = shell
+            .axis
+            .filter(|_| room.is_some() && room.as_deref() == common.as_deref());
         if let Some(first) = attempt.first_fit(shell, &piece.stamp, rng) {
-            return placed_piece(shell, &attempt, piece, first, rng);
+            return placed_piece(shell, &attempt, piece, first, mirror, rng);
         }
     }
     false
+}
+
+/// The reflection of a placed stamp about `axis`, stamped under the same rules: the tiles whose
+/// reflection is not already part of the stamp. `None` when it does not fit.
+fn mirrored(
+    shell: &mut Shell,
+    attempt: &Try,
+    stamp: &[Cell],
+    axis: (bool, i32),
+) -> Option<(Placed, Vec<Cell>)> {
+    let tiles: Vec<(Cell, char)> = stamp
+        .iter()
+        .filter_map(|&at| {
+            let there = reflect(at, axis);
+            if stamp.contains(&there) {
+                return None;
+            }
+            let id = &shell.item(at)?.id;
+            let glyph = attempt
+                .building
+                .legend
+                .iter()
+                .find(|(_, name)| *name == id)?
+                .0;
+            Some((there, *glyph))
+        })
+        .collect();
+    if tiles.is_empty() {
+        return Some((Placed(Vec::new()), Vec::new()));
+    }
+    let reach = Reach::of(shell);
+    let placed = attempt.stamp(shell, &reach, (0, 0), &tiles)?;
+    Some((placed, tiles.iter().map(|&(at, _)| at).collect()))
 }
 
 /// A piece's stamp placed: moved near its feature if it wants one, then its `around` glyphs.
@@ -484,9 +572,19 @@ fn placed_piece(
     attempt: &Try,
     piece: &Piece,
     (mut placed, stamp): (Placed, Vec<Cell>),
+    mirror: Option<(bool, i32)>,
     rng: &mut Pcg64,
 ) -> bool {
     let ground = attempt.ground;
+    let mut stamp = stamp;
+    if let Some(axis) = mirror {
+        let Some((twin, cells)) = mirrored(shell, attempt, &stamp, axis) else {
+            undo(shell, placed);
+            return false;
+        };
+        placed.0.extend(twin.0);
+        stamp.extend(cells);
+    }
     if let Some(feature) = piece.near
         && !stamp.iter().any(|&at| near(ground, at, feature))
     {

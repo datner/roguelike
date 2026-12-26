@@ -257,7 +257,7 @@ mod tests {
             .clone();
         let mut layout = CampLayout::empty(camp.map.width, camp.map.height);
         let mut rng = super::super::seed(1, 0, 0);
-        super::super::lots::first_cut(&camp, &mut layout, &mut rng);
+        super::super::lots::first_cut(&camp, &mut layout, (0, 0), &mut rng);
         let door_out = layout.lots[0].cells.iter().next().unwrap();
         layout.households.push(Settled {
             id: 0,
