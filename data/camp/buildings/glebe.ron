@@ -1,16 +1,16 @@
-// The priest's glebe house, paid for by the church: a hall with the hearth and a long table, and off
-// it a bedroom, a study and a store, each its own room with a door onto the hall.
+// The priest's glebe house, paid for by the church: a hall with the hearth and a long table, and
+// behind it a bedroom, a study and a store side by side, each with a door onto the hall.
 Building(
     id: "glebe",
     legend: {'b': "Bed", '^': "Hearth", 'o': "Table", 'r': "Chair", '⌗': "Desk", '❐': "Chest", '%': "Barrel"},
     core: ["b"],
-    size: (w: (10, 12), h: (5, 5)),
-    door: Side,
+    size: (w: (10, 11), h: (6, 6)),
+    door: Street,
     rooms: [
         (kind: "hall", min: 6, outer: true),
-        (kind: "bedroom", min: 3, holds_core: true),
-        (kind: "study", min: 3),
-        (kind: "store", min: 3),
+        (kind: "bedroom", min: 2, holds_core: true, rear: true),
+        (kind: "study", min: 2, rear: true),
+        (kind: "store", min: 2, rear: true),
     ],
     pieces: [
         (inside: true, stamp: ["^"], wall: true, room: Some("hall")),

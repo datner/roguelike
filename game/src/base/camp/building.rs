@@ -85,6 +85,11 @@ pub struct Room {
     /// may be symmetric.
     #[serde(default)]
     pub symmetric: bool,
+    /// A small room cut off the back wall: it sits side by side with its kind-mates behind the
+    /// common room, each two cells wide and entered from it by a door in the wall between. A
+    /// building whose other rooms are all `rear` is divided so, not in slabs across its depth.
+    #[serde(default)]
+    pub rear: bool,
 }
 
 fn one() -> u32 {
@@ -529,7 +534,7 @@ mod tests {
     #[test]
     fn the_shipped_catalogue_loads() {
         let settlement = shipped();
-        assert_eq!(settlement.buildings.len(), 12);
+        assert_eq!(settlement.buildings.len(), 13);
         // Ten trades and the smith's found variant.
         assert_eq!(settlement.households.len(), 11);
         check(&settlement, &crate::testkit::blueprints()).expect("it is valid");

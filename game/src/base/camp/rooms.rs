@@ -103,7 +103,20 @@ pub(super) fn divide(
         return Err("the symmetric room's width is even".into());
     }
     let mut divided: Vec<(String, Vec<Cell>)> = Vec::new();
-    for (i, room) in others.iter().enumerate() {
+    let rear = !others.is_empty() && others.iter().all(|r| r.rear);
+    if rear {
+        // The street's side is the front: the rooms sit at the far end of the depth.
+        let back_low = matches!(shell.street, Side::South | Side::East);
+        divided = rear_row(
+            shell,
+            others,
+            (lo, hi),
+            (cross0, depth),
+            (along_x, back_low),
+            rng,
+        )?;
+    }
+    for (i, room) in others.iter().enumerate().filter(|_| !rear) {
         let width = slab(room) + i32::from(widen && i == 0);
         // The slab, then its wall: what is left must still be floor.
         if hi - lo + 1 < width + 2 {
@@ -157,6 +170,71 @@ pub(super) fn divide(
         }
     }
     Ok(())
+}
+
+/// Cuts `rooms` side by side off the back wall: each at least two cells wide and deep enough for
+/// its minimum, split by walls, with a wall across their front and a door through it into the
+/// hall for each. Spare width goes to the rooms in turn.
+fn rear_row(
+    shell: &mut Shell,
+    rooms: &[&Room],
+    (lo, hi): (i32, i32),
+    (cross0, depth): (i32, i32),
+    (along_x, back_low): (bool, bool),
+    rng: &mut Pcg64,
+) -> Result<Vec<(String, Vec<Cell>)>, String> {
+    let cell = |a: i32, c: i32| if along_x { (a, c) } else { (c, a) };
+    let n = i32::try_from(rooms.len()).unwrap_or(1);
+    let row = rooms
+        .iter()
+        .map(|r| (i32::try_from(r.min).unwrap_or(2) + 1) / 2)
+        .max()
+        .unwrap_or(1)
+        .max(1);
+    let need = 3 * n - 1;
+    let span = hi - lo + 1;
+    if span < need {
+        return Err("no width for the rear rooms".into());
+    }
+    if depth - row - 1 < 1 {
+        return Err("no depth for a hall before the rear rooms".into());
+    }
+    let (row_cs, wall_c): (Vec<i32>, i32) = if back_low {
+        ((cross0..cross0 + row).collect(), cross0 + row)
+    } else {
+        (
+            (cross0 + depth - row..cross0 + depth).collect(),
+            cross0 + depth - row - 1,
+        )
+    };
+    for a in lo..=hi {
+        shell.set_tile(cell(a, wall_c), Some(ShellTile::Wall));
+    }
+    let extra = span - need;
+    let mut order: Vec<&Room> = rooms.to_vec();
+    shuffle(&mut order, rng);
+    let mut out = Vec::new();
+    let mut a = lo;
+    for (i, room) in order.iter().enumerate() {
+        let i = i32::try_from(i).unwrap_or(0);
+        let width = 2 + extra / n + i32::from(i < extra % n);
+        let cells: Vec<Cell> = (a..a + width)
+            .flat_map(|x| row_cs.iter().map(move |&c| (x, c)))
+            .map(|(x, c)| cell(x, c))
+            .collect();
+        let door =
+            a + i32::try_from(roll((0, u32::try_from(width - 1).unwrap_or(0)), rng)).unwrap_or(0);
+        shell.set_tile(cell(door, wall_c), Some(ShellTile::Door));
+        out.push((room.kind.clone(), sorted(cells)));
+        a += width;
+        if i < n - 1 {
+            for &c in &row_cs {
+                shell.set_tile(cell(a, c), Some(ShellTile::Wall));
+            }
+            a += 1;
+        }
+    }
+    Ok(out)
 }
 
 /// Whether some floor of `cells` lies against an outer wall: a wall with open land beyond.
