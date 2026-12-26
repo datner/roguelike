@@ -1,9 +1,12 @@
+// A trader lives in the shop: a counter at the door, a hearth, and the bed in a corner of the one room.
 Building(
     id: "trader",
-    legend: {'-': "Counter", '%': "Barrel"},
+    legend: {'-': "Counter", '%': "Barrel", 'b': "Bed", '^': "Hearth"},
     core: ["--"],
-    size: (w: (5, 8), h: (4, 5)),
+    size: (w: (6, 8), h: (4, 5)),
     pieces: [
+        (inside: true, stamp: ["b"], wall: true),
+        (inside: true, stamp: ["^"], wall: true),
         (inside: false, stamp: ["%%"], count: (1, 2)),
     ],
     yard: Some(50),

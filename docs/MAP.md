@@ -387,7 +387,7 @@ Layer 10: the campaign lab
 
 - [module] `camplab/src/lab.rs` (~300) — Household mode: one household settled on a land made to order, so a placement bug shows in seconds instead of inside a whole grown camp. The land is a small site with a road in, an entrance, and whatever the spec asks for: rock, a lake, a desire path cut across it, a cliff. The generator is the game's (`camp::settle`); only the ground is the lab's.
 - [module] `camplab/src/lib.rs` (~600) — camplab over `game::camp`: no generator of its own. Buildings mode raises one building of the catalogue on a plot; camp mode grows households on the shipped site. Both draw to a `Picture` (glyphs and what each is) and export as text, which the golden snapshots in `snapshots/` compare byte for byte (docs/plans/camp-growth.md, slice 6). Household mode (`lab`) settles one household on a made land: rock, a lake, a desire path, a cliff.
-- [module] `camplab/src/main.rs` (~300) — camplab: a window over `game::camp`. `cargo run -p camplab`. Buildings mode previews one building on a plot; camp mode grows households on the shipped site. Both export text to `camplab/exports/` (docs/plans/camp-growth.md).
+- [module] `camplab/src/main.rs` (~400) — camplab: a window over `game::camp`. `cargo run -p camplab`. Buildings mode previews one building on a plot; camp mode grows households on the shipped site. Both export text to `camplab/exports/` (docs/plans/camp-growth.md).
 
 ## Relations
 

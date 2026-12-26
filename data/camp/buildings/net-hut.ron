@@ -1,0 +1,19 @@
+// The fisher's hut: nets, racks and a salting tub in the one room he lives in, a drying line and a
+// boat outside, by the water.
+Building(
+    id: "net-hut",
+    legend: {'b': "Bed", '^': "Hearth", '⌬': "FishRack", '⊖': "SaltingTub", '⋰': "Net", '⛴': "Boat", '⚊': "DryingLine", '⏣': "WaterButt"},
+    core: ["b"],
+    size: (w: (6, 8), h: (4, 5)),
+    door: Side,
+    pieces: [
+        (inside: true, stamp: ["^"], wall: true),
+        (inside: true, stamp: ["⌬⌬"], wall: true),
+        (inside: true, stamp: ["⊖"], count: (1, 1)),
+        (inside: true, stamp: ["⋰"], count: (1, 2)),
+        (inside: false, stamp: ["⛴⛴"], near: Some(Water)),
+        (inside: false, stamp: ["⚊⚊⚊"], count: (1, 1)),
+        (inside: false, stamp: ["⏣"], count: (0, 1)),
+    ],
+    yard: Some(40),
+)

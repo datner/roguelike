@@ -1,0 +1,15 @@
+// The healer's hut: herb racks, a sickbed or two and bandages in the one room she also lives in.
+Building(
+    id: "herb-hut",
+    legend: {'⸎': "HerbRack", '▱': "Sickbed", '≋': "Bandages", 'b': "Bed", '^': "Hearth", '🝓': "Sconce"},
+    core: ["b"],
+    size: (w: (6, 8), h: (4, 5)),
+    door: Side,
+    pieces: [
+        (inside: true, stamp: ["^"], wall: true),
+        (inside: true, stamp: ["⸎⸎"], wall: true, count: (1, 1)),
+        (inside: true, stamp: ["▱"], count: (1, 2), wall: true),
+        (inside: true, stamp: ["≋"], count: (0, 2)),
+        (inside: true, stamp: ["🝓"], wall: true, count: (0, 1)),
+    ],
+)
