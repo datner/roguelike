@@ -5,7 +5,7 @@
 //! and 9 judge what stands.
 
 use super::furnish::{self, Clearance};
-use super::layout::{Settled, ShellTile, Standing};
+use super::layout::{BackTile, Settled, ShellTile, Standing};
 use super::shell::{Cell, Ground, Item, Shell, chebyshev, n4, sub};
 use super::{Camp, CampLayout, CellSet, lots, wear};
 use crate::map::Tile;
@@ -358,8 +358,9 @@ pub fn in_lot(camp: &Camp, lot: &CellSet, settled: &Settled) -> Result<(), Fault
             }
         }
     }
-    for &(at, _) in &settled.back {
-        if !lot.contains(at) {
+    for &(at, tile) in &settled.back {
+        // The fence is the homestead's own ring, claimed into the lot after the checks.
+        if tile != BackTile::Fence && !lot.contains(at) {
             return Err(fault(
                 7,
                 format!("{}'s back at {at:?} is outside its lot", settled.kind),

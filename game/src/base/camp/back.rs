@@ -8,7 +8,7 @@ use rand_pcg::Pcg64;
 
 use super::building::Back;
 use super::layout::{BackTile, ShellTile, Standing};
-use super::shell::{Cell, Side, chebyshev, n4, n8, shuffle};
+use super::shell::{Cell, Side, chebyshev, n8, shuffle};
 use super::{Camp, CampLayout, CellSet, lots};
 use crate::map::Tile;
 
@@ -150,53 +150,54 @@ fn footprint(buildings: &[Standing]) -> usize {
     })
 }
 
-/// The outline of the homestead: the free cells just outside everything the household holds,
-/// its buildings and its back, so its bounds read at a glance. It leaves each door's way open
-/// and stops where a way or another household's land is: a gap there is where people walk.
+/// The outline of the homestead (the caller claims it into the lot): the border of the rectangle round its buildings and back, so
+/// where it starts and ends reads at a glance. It leaves a gate at each door and stops at a
+/// way, rock or another household's land: a gap there is where people walk.
 fn fence(
     camp: &Camp,
     layout: &CampLayout,
-    lot: &CellSet,
     back: &[(Cell, BackTile)],
     buildings: &[Standing],
 ) -> Vec<Cell> {
-    let mut hull = CellSet::new(lot.width(), lot.height());
-    let mut held = CellSet::new(lot.width(), lot.height());
-    // A building's verge is held back from `free`, so its hull reaches two cells out.
-    let grow = |hull: &mut CellSet, at: Cell, reach: i32| {
-        for dy in -reach..=reach {
-            for dx in -reach..=reach {
-                hull.insert((at.0 + dx, at.1 + dy));
-            }
-        }
+    // The homestead is a rectangle: the box round everything the household holds, a step out.
+    // A defined shape reads as a plot; a shrink-wrap of the placed things reads as litter.
+    let held: Vec<Cell> = back
+        .iter()
+        .map(|&(at, _)| at)
+        .chain(
+            buildings
+                .iter()
+                .flat_map(|b| b.tiles.iter().map(|&(at, _)| at)),
+        )
+        .collect();
+    let (Some(x0), Some(x1), Some(y0), Some(y1)) = (
+        held.iter().map(|c| c.0).min(),
+        held.iter().map(|c| c.0).max(),
+        held.iter().map(|c| c.1).min(),
+        held.iter().map(|c| c.1).max(),
+    ) else {
+        return Vec::new();
     };
-    for &(at, _) in back {
-        held.insert(at);
-        grow(&mut hull, at, 1);
-    }
-    for building in buildings {
-        for &(at, _) in &building.tiles {
-            held.insert(at);
-            grow(&mut hull, at, 2);
-        }
-    }
-    let near_way = |at: Cell| {
-        (-2..=2).any(|dy| (-2..=2).any(|dx| lots::is_way(camp, layout, (at.0 + dx, at.1 + dy))))
-    };
+    let (x0, x1, y0, y1) = (x0 - 1, x1 + 1, y0 - 1, y1 + 1);
     // Open floor only: not rock, water or another household's walls.
     let terrain = layout.lay(&camp.map);
-    hull.iter()
-        .filter(|&at| {
-            lot.contains(at)
-                && terrain.get(at.0, at.1) == Some(&Tile::Floor)
-                && !held.contains(at)
-                // The way out of each door stays open, and so does the frontage: a fence is a
-                // homestead's back and sides, never a wall across its street.
-                && buildings.iter().all(|b| chebyshev(at, b.door_out) > 2)
-                && !near_way(at)
-                && n4(at).iter().any(|&near| !hull.contains(near))
-        })
-        .collect()
+    let mut border = Vec::new();
+    for y in y0..=y1 {
+        for x in x0..=x1 {
+            let edge = x == x0 || x == x1 || y == y0 || y == y1;
+            let at = (x, y);
+            // The cell outside each door is its gate, left open.
+            if edge
+                && terrain.get(x, y) == Some(&Tile::Floor)
+                && !held.contains(&at)
+                && !lots::is_way(camp, layout, at)
+                && buildings.iter().all(|b| chebyshev(at, b.door_out) > 1)
+            {
+                border.push(at);
+            }
+        }
+    }
+    border
 }
 
 /// Lays `wants` (in the household's order) on the back of `lot` behind `buildings`, whose front
@@ -245,7 +246,7 @@ pub fn lay(
             }
         }
     }
-    let fenced = fence(camp, layout, lot, &tiles, buildings);
+    let fenced = fence(camp, layout, &tiles, buildings);
     tiles.extend(fenced.into_iter().map(|at| (at, BackTile::Fence)));
     (tiles, notes)
 }

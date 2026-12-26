@@ -12,7 +12,7 @@ use rand_pcg::Pcg64;
 
 use super::building::{Building, Feature, Household, Target, Want, settlement};
 use super::furnish::{Clearance, furnish};
-use super::layout::{HouseholdId, Settled, ShellTile};
+use super::layout::{BackTile, HouseholdId, Settled, ShellTile};
 use super::shell::{Cell, Footprint, Ground, Shell, Side, Wing, add, chebyshev, n4, raise};
 use super::{Camp, CampLayout, CellSet, LotId, back, check, lots, wear};
 use crate::base::blueprints::Blueprints;
@@ -432,6 +432,22 @@ impl Placing<'_> {
             rng,
         );
         let doors: Vec<Cell> = buildings.iter().map(|b| b.door_out).collect();
+        // Once taken the homestead has a shape: its fence's ring is its own ground, whoever's
+        // spare lot it was cut from.
+        let ring: Vec<Cell> = back
+            .iter()
+            .filter(|(_, tile)| *tile == BackTile::Fence)
+            .map(|&(at, _)| at)
+            .collect();
+        for (id, other) in layout.lots.iter_mut().enumerate() {
+            for &at in &ring {
+                if id == self.lot {
+                    other.cells.insert(at);
+                } else {
+                    other.cells.remove(at);
+                }
+            }
+        }
         if let Some(taken) = layout.lots.get_mut(self.lot) {
             taken.taken = Some(self.id);
         }
