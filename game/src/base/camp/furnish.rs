@@ -243,6 +243,14 @@ fn inside_ok(shell: &Shell, reach: &Reach, at: Cell, taken: &[Cell]) -> bool {
     })
 }
 
+/// Whether a door stands on `at` or any cell touching it: where a bedroom's bed is laid last,
+/// as a door opening onto the sleeper is the worst siting (`Building::shy`).
+fn by_door(shell: &Shell, at: Cell) -> bool {
+    std::iter::once(at)
+        .chain(n8(at))
+        .any(|near| shell.tile(near) == Some(ShellTile::Door))
+}
+
 /// Whether one outside tile may take furniture: open ground on the plot, off the building, near
 /// it, and clear of its door and its yard's gate.
 fn outside_ok(shell: &Shell, ground: &Ground, at: Cell) -> bool {
@@ -490,6 +498,13 @@ fn core(
             .flat_map(|at| (0..4u8).map(move |turn| (at, turn)))
             .collect();
         shuffle(&mut candidates, rng);
+        // A bed lies off the door when the room lets it, and anywhere it fits when it does not
+        // (stable, so the seeded order holds within each tier).
+        candidates.sort_by_key(|&(anchor, turn)| {
+            turned(&building.core, turn)
+                .iter()
+                .any(|&(d, glyph)| building.shy.contains(&glyph) && by_door(shell, add(anchor, d)))
+        });
         for (anchor, turn) in candidates {
             let tiles = turned(&building.core, turn);
             if axis.is_some_and(|axis| !on_axis(&tiles, anchor, axis)) {

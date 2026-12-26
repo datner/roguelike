@@ -118,6 +118,10 @@ pub struct Building {
     /// Percent chance of a fenced yard behind the open side.
     #[serde(default)]
     pub yard: Option<u8>,
+    /// Core glyphs no door should open beside, a bedroom's feel: the core tries the cells off
+    /// every door first and takes one beside a door only when there is no other.
+    #[serde(default)]
+    pub shy: Vec<char>,
     /// The rooms its floor is divided into, the first the one its door opens into and its core
     /// stands in; empty keeps one undivided floor.
     #[serde(default)]
