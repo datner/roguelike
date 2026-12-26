@@ -4,7 +4,7 @@ Building(
     id: "glebe",
     legend: {'b': "Bed", '^': "Hearth", 'o': "Table", 'r': "Chair", '⌗': "Desk", '❐': "Chest", '%': "Barrel"},
     core: ["b"],
-    size: (w: (10, 10), h: (7, 8)),
+    size: (w: (7, 7), h: (8, 8)),
     door: Street,
     rooms: [
         (kind: "hall", min: 6, outer: true),

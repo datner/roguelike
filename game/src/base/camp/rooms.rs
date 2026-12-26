@@ -172,8 +172,8 @@ pub(super) fn divide(
     Ok(())
 }
 
-/// Cuts `rooms` side by side off the back wall: each at least two cells wide and deep enough for
-/// its minimum, split by walls, with a wall across their front and a door through it into the
+/// Cuts `rooms` side by side off the back wall: each a cell wide at least, as deep as the
+/// largest minimum, split by walls, with a wall across their front and a door through it into the
 /// hall for each. Spare width goes to the rooms in turn.
 fn rear_row(
     shell: &mut Shell,
@@ -187,11 +187,11 @@ fn rear_row(
     let n = i32::try_from(rooms.len()).unwrap_or(1);
     let row = rooms
         .iter()
-        .map(|r| (i32::try_from(r.min).unwrap_or(2) + 1) / 2)
+        .map(|r| i32::try_from(r.min).unwrap_or(2))
         .max()
         .unwrap_or(1)
         .max(1);
-    let need = 3 * n - 1;
+    let need = 2 * n - 1;
     let span = hi - lo + 1;
     if span < need {
         return Err("no width for the rear rooms".into());
@@ -217,7 +217,7 @@ fn rear_row(
     let mut a = lo;
     for (i, room) in order.iter().enumerate() {
         let i = i32::try_from(i).unwrap_or(0);
-        let width = 2 + extra / n + i32::from(i < extra % n);
+        let width = 1 + extra / n + i32::from(i < extra % n);
         let cells: Vec<Cell> = (a..a + width)
             .flat_map(|x| row_cs.iter().map(move |&c| (x, c)))
             .map(|(x, c)| cell(x, c))
