@@ -773,6 +773,8 @@ fn main_cell(main: Rect) -> Cell {
 fn lay_yard(shell: &mut Shell, door: Side, ground: &Ground, rng: &mut Pcg64) {
     let mut sides: Vec<Side> = Side::ALL.into_iter().filter(|&s| s != door).collect();
     shuffle(&mut sides, rng);
+    // Nobody keeps a yard where everyone wants a building: the street's side is the last resort.
+    sides.sort_by_key(|&s| s == shell.street);
     let mut opened = false;
     for side in sides {
         let run = shell.open_run(side, ground);

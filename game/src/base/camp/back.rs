@@ -10,7 +10,6 @@ use super::building::Back;
 use super::layout::{BackTile, ShellTile, Standing};
 use super::shell::{Cell, Side, n4, n8, shuffle};
 use super::{Camp, CampLayout, CellSet, lots};
-use crate::map::Tile;
 
 /// A garden is at most this many times the house's footprint.
 const CAP: usize = 3;
@@ -150,23 +149,26 @@ fn footprint(buildings: &[Standing]) -> usize {
     })
 }
 
-/// The lot's edge cells that are free ground: one with a neighbour outside the lot. `free`
-/// already holds back a verge from every way, so the frontage is never fenced and the household
-/// can always walk out.
-fn fence(camp: &Camp, free: &CellSet, lot: &CellSet) -> Vec<Cell> {
-    // Only where the lot meets open ground, a neighbour's or the commons: rock, water and a
-    // drop already say where the land ends.
-    let open = |at: Cell| {
-        !lot.contains(at)
-            && camp.map.get(at.0, at.1).is_some_and(|tile| {
-                !matches!(
-                    tile,
-                    Tile::Wall | Tile::DeepWater | Tile::Chasm | Tile::Boulder
-                )
-            })
-    };
+/// The outline of what the back holds: the cells one step round its tiles (a garden's rows
+/// and the grass between them count as one plot) that are free ground. It is only ever behind
+/// the house, so the street side stays open, and it stops where a building, a way or the lot's
+/// edge is: a gap there is where the household walks through, never a hole to mend.
+fn fence(free: &CellSet, back: &[(Cell, BackTile)]) -> Vec<Cell> {
+    let mut hull = CellSet::new(free.width(), free.height());
+    let mut held = CellSet::new(free.width(), free.height());
+    for &(at, _) in back {
+        held.insert(at);
+        hull.insert(at);
+        for near in n8(at) {
+            hull.insert(near);
+        }
+    }
     free.iter()
-        .filter(|&at| n4(at).iter().any(|&near| open(near)))
+        .filter(|&at| {
+            hull.contains(at)
+                && !held.contains(at)
+                && n4(at).iter().any(|&near| !hull.contains(near))
+        })
         .collect()
 }
 
@@ -182,13 +184,9 @@ pub fn lay(
     rng: &mut Pcg64,
 ) -> (Vec<(Cell, BackTile)>, Vec<String>) {
     let mut free = free(camp, layout, lot, buildings);
+    let ground = free.clone();
     let mut tiles = Vec::new();
     let mut notes = Vec::new();
-    // The boundary first, so no row or pen takes its cells.
-    for at in fence(camp, &free, lot) {
-        free.remove(at);
-        tiles.push((at, BackTile::Fence));
-    }
     for want in wants {
         match want {
             Back::Pen | Back::Coop => {
@@ -221,6 +219,8 @@ pub fn lay(
             }
         }
     }
+    let fenced = fence(&ground, &tiles);
+    tiles.extend(fenced.into_iter().map(|at| (at, BackTile::Fence)));
     (tiles, notes)
 }
 
