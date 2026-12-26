@@ -196,7 +196,7 @@ fn rear_row(
     if span < need {
         return Err("no width for the rear rooms".into());
     }
-    if depth - row - 1 < 2 {
+    if depth - row - 1 < 3 {
         return Err("no depth for a hall before the rear rooms".into());
     }
     let (row_cs, wall_c): (Vec<i32>, i32) = if back_low {
