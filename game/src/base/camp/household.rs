@@ -26,6 +26,9 @@ const LOTS: usize = 8;
 const CAP: usize = 4096;
 /// Best candidates raised and furnished per building before the lot is given up.
 const TRIES: usize = 24;
+
+/// Valid buildings raised per building before the best is kept.
+const BEST_OF: usize = 4;
 /// Cells of back a household with one needs beyond its buildings.
 const BACK: usize = 16;
 
@@ -612,12 +615,44 @@ impl Placing<'_> {
         candidates.sort_by_key(|(score, _)| std::cmp::Reverse(*score));
         let clearance = Clearance::of(building, self.content);
         let ground = land.ground(self.camp);
-        candidates.iter().take(TRIES).find_map(|(_, footprint)| {
-            let mut shell = raise(building, footprint, &ground, toward, rng).ok()?;
-            furnish(&mut shell, building, &clearance, &ground, rng).ok()?;
-            check::building(&shell, &clearance, &ground).ok()?;
-            Some(shell)
-        })
+        // Best of a few: the checks only say a building is valid, so several valid ones are
+        // built and the best-liked kept, which spreads quality over a household's tries instead
+        // of over the seed.
+        let mut best: Option<(i64, Shell)> = None;
+        let mut passed = 0;
+        for (score, footprint) in candidates.iter().take(TRIES) {
+            let Ok(mut shell) = raise(building, footprint, &ground, toward, rng) else {
+                continue;
+            };
+            if furnish(&mut shell, building, &clearance, &ground, rng).is_err()
+                || check::building(&shell, &clearance, &ground).is_err()
+            {
+                continue;
+            }
+            let total = score + self.liking(&shell);
+            if best.as_ref().is_none_or(|(top, _)| total > *top) {
+                best = Some((total, shell));
+            }
+            passed += 1;
+            if passed >= BEST_OF {
+                break;
+            }
+        }
+        best.map(|(_, shell)| shell)
+    }
+
+    /// How well a valid building suits its place: a door that opens toward the road, a floor
+    /// that is furnished, and a plan that is not a corridor.
+    fn liking(&self, shell: &Shell) -> i64 {
+        let (x, y) = shell.door_out;
+        let road = (-4..=4)
+            .flat_map(|dy| (-4..=4).map(move |dx| (dx, dy)))
+            .filter(|&(dx, dy)| self.camp.road.contains((x + dx, y + dy)))
+            .count();
+        let furnished = shell.cells().filter(|&at| shell.item(at).is_some()).count();
+        let main = shell.main;
+        i64::try_from(road.min(8)).unwrap_or(0) * 6 + i64::try_from(furnished).unwrap_or(0) * 2
+            - long(main.w, main.h) * 16
     }
 }
 
