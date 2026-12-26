@@ -172,15 +172,20 @@ impl eframe::App for App {
         });
         // The sliders are on every mode's window, as they weigh every building a camp raises.
         egui::Panel::right("tuning")
-            .exact_size(210.0)
+            .exact_size(240.0)
             .show(ui, |ui| {
-                ui.label("building choice");
+                ui.heading("building choice");
                 let t = &mut self.tuning;
-                ui.add(egui::Slider::new(&mut t.best_of, 1..=12).text("best of"));
-                ui.add(egui::Slider::new(&mut t.road, 0..=30).text("door by road"));
-                ui.add(egui::Slider::new(&mut t.furnished, 0..=10).text("furnished"));
-                ui.add(egui::Slider::new(&mut t.long, 0..=40).text("long penalty"));
-                ui.add(egui::Slider::new(&mut t.front_road, 0..=400).text("front on road"));
+                ui.label("best of");
+                ui.add(egui::Slider::new(&mut t.best_of, 1..=12));
+                ui.label("door by road");
+                ui.add(egui::Slider::new(&mut t.road, 0..=30));
+                ui.label("furnished");
+                ui.add(egui::Slider::new(&mut t.furnished, 0..=10));
+                ui.label("long penalty");
+                ui.add(egui::Slider::new(&mut t.long, 0..=40));
+                ui.label("front on road");
+                ui.add(egui::Slider::new(&mut t.front_road, 0..=400));
                 if ui.button("reset").clicked() {
                     *t = Tuning::SHIPPED;
                 }
