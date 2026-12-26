@@ -159,6 +159,16 @@ fn fence(
     back: &[(Cell, BackTile)],
     buildings: &[Standing],
 ) -> Vec<Cell> {
+    // A yard is already a fenced ground with its own gate onto the way: a second fence would
+    // only wall the business off.
+    let yarded = buildings.iter().any(|b| {
+        b.tiles
+            .iter()
+            .any(|(_, t)| matches!(t, ShellTile::Yard | ShellTile::Fence))
+    });
+    if yarded {
+        return Vec::new();
+    }
     // The homestead is a rectangle: the box round everything the household holds, a step out.
     // A defined shape reads as a plot; a shrink-wrap of the placed things reads as litter.
     let held: Vec<Cell> = back
@@ -190,6 +200,8 @@ fn fence(
             if edge
                 && terrain.get(x, y) == Some(&Tile::Floor)
                 && !held.contains(&at)
+                // Never along a way: the frontage stays open to the street.
+                && !n8(at).any(|near| lots::is_way(camp, layout, near))
                 && !lots::is_way(camp, layout, at)
                 && buildings.iter().all(|b| chebyshev(at, b.door_out) > 1)
             {
