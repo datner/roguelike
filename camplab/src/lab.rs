@@ -287,6 +287,18 @@ mod tests {
         }
     }
 
+    /// A garden grows from the house's own ground: the healer of seed 4 once ran a row up a
+    /// one-wide neck into a far arm of her lot, hanging off nothing.
+    #[test]
+    fn a_garden_never_runs_off_down_a_neck() {
+        let blueprints = load(&crate::live()).unwrap();
+        let (_, grown) =
+            settle_on(&blueprints, &Land::plain(Size::Small), "the healer", 4, 1).unwrap();
+        let back = &grown.layout.households[0].back;
+        let strays: Vec<_> = back.iter().filter(|((_, y), _)| *y < 8).collect();
+        assert!(strays.is_empty(), "garden up the neck: {strays:?}");
+    }
+
     #[test]
     fn a_land_is_the_same_for_the_same_seed() {
         let a = land(&Land::rough(Size::Medium), 7);

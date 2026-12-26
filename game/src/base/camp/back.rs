@@ -47,6 +47,23 @@ fn free(camp: &Camp, layout: &CampLayout, lot: &CellSet, buildings: &[Standing])
     free
 }
 
+/// `free` without its necks and slivers: a cell stays only if some 3×3 block of free ground
+/// holds it. A plot behind a one-wide neck is another place, not the house's back, so a row
+/// never runs off down a gap to a far arm of the lot.
+fn opened(free: &CellSet) -> CellSet {
+    let mut out = CellSet::new(free.width(), free.height());
+    for at in free
+        .iter()
+        .filter(|&at| n8(at).all(|near| free.contains(near)))
+    {
+        out.insert(at);
+        for near in n8(at) {
+            out.insert(near);
+        }
+    }
+    out
+}
+
 /// How far from its house a garden reaches, in steps over free ground: a long lot would
 /// otherwise send the rows to its far end, hanging off nothing.
 const REACH: u32 = 7;
@@ -163,7 +180,7 @@ pub fn lay(
             }
             Back::Garden => {
                 let rows = garden(
-                    &joined(&free, buildings),
+                    &joined(&opened(&free), buildings),
                     lot,
                     street,
                     CAP * footprint(buildings),
