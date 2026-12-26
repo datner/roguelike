@@ -41,6 +41,11 @@ pub struct Tuning {
     pub long: i64,
     /// A front building's bonus for a door on the road itself rather than a lot's inner lane.
     pub front_road: i64,
+    /// Percent of a candidate's placement score (frontage, wants) kept when valid buildings are
+    /// compared: 0 lets the weights above decide alone.
+    pub placement: i64,
+    /// Candidates raised before giving up, best placement first.
+    pub tries: usize,
 }
 
 impl Tuning {
@@ -50,6 +55,8 @@ impl Tuning {
         furnished: 2,
         long: 16,
         front_road: 200,
+        placement: 100,
+        tries: TRIES,
     };
 }
 
@@ -656,7 +663,7 @@ impl Placing<'_> {
         // of over the seed.
         let mut best: Option<(i64, Shell)> = None;
         let mut passed = 0;
-        for (score, footprint) in candidates.iter().take(TRIES) {
+        for (score, footprint) in candidates.iter().take(tuning().tries) {
             let Ok(mut shell) = raise(building, footprint, &ground, toward, rng) else {
                 continue;
             };
@@ -665,7 +672,7 @@ impl Placing<'_> {
             {
                 continue;
             }
-            let total = score + self.liking(&shell);
+            let total = score * tuning().placement / 100 + self.liking(&shell);
             if best.as_ref().is_none_or(|(top, _)| total > *top) {
                 best = Some((total, shell));
             }

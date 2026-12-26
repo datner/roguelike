@@ -186,6 +186,10 @@ impl eframe::App for App {
                 ui.add(egui::Slider::new(&mut t.long, 0..=40));
                 ui.label("front on road");
                 ui.add(egui::Slider::new(&mut t.front_road, 0..=400));
+                ui.label("placement score %");
+                ui.add(egui::Slider::new(&mut t.placement, 0..=100));
+                ui.label("tries");
+                ui.add(egui::Slider::new(&mut t.tries, 1..=200));
                 if ui.button("reset").clicked() {
                     *t = Tuning::SHIPPED;
                 }
