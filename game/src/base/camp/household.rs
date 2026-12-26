@@ -502,6 +502,11 @@ impl Placing<'_> {
                 }
             }
             for start in edge.iter() {
+                // A door on the road is the front; one on a cut lane in a lot's own interior leads
+                // nowhere the camp walks to, so the road's side wins unless it cannot be had.
+                let road = (-2..=2).any(|dy| {
+                    (-2..=2).any(|dx| self.camp.road.contains((start.0 + dx, start.1 + dy)))
+                });
                 for &(width, depth, wing) in &shapes {
                     let along = street.along();
                     let on_edge = (0..width)
@@ -519,7 +524,8 @@ impl Placing<'_> {
                         continue;
                     }
                     let score = i64::from(width.min(depth * 2)) * 8 - long(width, depth) * 16
-                        + self.wants.score(middle(&footprint));
+                        + self.wants.score(middle(&footprint))
+                        + if road { 200 } else { 0 };
                     out.push((score, footprint));
                     if out.len() >= CAP {
                         return out;

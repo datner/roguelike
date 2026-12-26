@@ -4,11 +4,13 @@
 //! edge cottage never gets a field; the rest stays grass, the household's common ground. A
 //! one-tile verge round every building and along every way keeps rows out of lanes and doors.
 
+use std::collections::BTreeSet;
+
 use rand_pcg::Pcg64;
 
 use super::building::Back;
 use super::layout::{BackTile, ShellTile, Standing};
-use super::shell::{Cell, Side, chebyshev, n8, shuffle};
+use super::shell::{Cell, Side, add, chebyshev, n8, shuffle};
 use super::{Camp, CampLayout, CellSet, lots};
 use crate::map::Tile;
 
@@ -150,67 +152,96 @@ fn footprint(buildings: &[Standing]) -> usize {
     })
 }
 
-/// The outline of the homestead (the caller claims it into the lot): the border of the rectangle round its buildings and back, so
-/// where it starts and ends reads at a glance. It leaves a gate at each door and stops at a
-/// way, rock or another household's land: a gap there is where people walk.
+/// The outline of the back: a box a step out round its garden, pen and coop. The top and bottom
+/// lines run on to the nearest building wall (a fence meeting a wall closes the plot), and a
+/// side that wall closes is left out. Only a garden or a pen is fenced: a coop alone is not
+/// worth a plot. It keeps off ways, doors and rock, on open ground only.
 fn fence(
     camp: &Camp,
     layout: &CampLayout,
     back: &[(Cell, BackTile)],
     buildings: &[Standing],
 ) -> Vec<Cell> {
-    // A yard is already a fenced ground with its own gate onto the way: a second fence would
-    // only wall the business off.
-    let yarded = buildings.iter().any(|b| {
-        b.tiles
-            .iter()
-            .any(|(_, t)| matches!(t, ShellTile::Yard | ShellTile::Fence))
-    });
-    // A bare cottage keeps nothing to fence off: no back, no fence.
-    if yarded || back.is_empty() {
+    if !back
+        .iter()
+        .any(|(_, tile)| matches!(tile, BackTile::Garden | BackTile::Pen))
+    {
         return Vec::new();
     }
-    // The homestead is a rectangle: the box round everything the household holds, a step out.
-    // A defined shape reads as a plot; a shrink-wrap of the placed things reads as litter.
-    let held: Vec<Cell> = back
+    let solid: BTreeSet<Cell> = buildings
+        .iter()
+        .flat_map(|b| b.tiles.iter().map(|&(at, _)| at))
+        .collect();
+    let held: BTreeSet<Cell> = back
         .iter()
         .map(|&(at, _)| at)
-        .chain(
-            buildings
-                .iter()
-                .flat_map(|b| b.tiles.iter().map(|&(at, _)| at)),
-        )
+        .chain(solid.iter().copied())
         .collect();
     let (Some(x0), Some(x1), Some(y0), Some(y1)) = (
-        held.iter().map(|c| c.0).min(),
-        held.iter().map(|c| c.0).max(),
-        held.iter().map(|c| c.1).min(),
-        held.iter().map(|c| c.1).max(),
+        back.iter().map(|b| b.0.0).min(),
+        back.iter().map(|b| b.0.0).max(),
+        back.iter().map(|b| b.0.1).min(),
+        back.iter().map(|b| b.0.1).max(),
     ) else {
         return Vec::new();
     };
     let (x0, x1, y0, y1) = (x0 - 1, x1 + 1, y0 - 1, y1 + 1);
-    // Open floor only: not rock, water or another household's walls.
     let terrain = layout.lay(&camp.map);
-    let mut border = Vec::new();
-    for y in y0..=y1 {
-        for x in x0..=x1 {
-            let edge = x == x0 || x == x1 || y == y0 || y == y1;
-            let at = (x, y);
-            // The cell outside each door is its gate, left open.
-            if edge
-                && terrain.get(x, y) == Some(&Tile::Floor)
-                && !held.contains(&at)
-                // Never along a way: the frontage stays open to the street.
-                && !n8(at).any(|near| lots::is_way(camp, layout, near))
-                && !lots::is_way(camp, layout, at)
-                && buildings.iter().all(|b| chebyshev(at, b.door_out) > 1)
-            {
-                border.push(at);
+    let open = |at: Cell| {
+        terrain.get(at.0, at.1) == Some(&Tile::Floor)
+            && !held.contains(&at)
+            && !lots::is_way(camp, layout, at)
+            && !n8(at).any(|near| lots::is_way(camp, layout, near))
+            && buildings.iter().all(|b| chebyshev(at, b.door_out) > 1)
+    };
+    let touches = |at: Cell| n8(at).any(|near| solid.contains(&near));
+    // From a corner, on along `step` to the first cell touching a building: that run, or
+    // nothing when no wall is within reach.
+    let run = |from: Cell, step: Cell| -> Option<Vec<Cell>> {
+        if touches(from) {
+            return Some(Vec::new());
+        }
+        let mut cells = Vec::new();
+        let mut at = from;
+        for _ in 0..6 {
+            at = add(at, step);
+            if !open(at) {
+                return None;
+            }
+            cells.push(at);
+            if touches(at) {
+                return Some(cells);
+            }
+        }
+        None
+    };
+    let mut out = Vec::new();
+    let mut closed = [[false; 2]; 2];
+    for (row, y) in [y0, y1].into_iter().enumerate() {
+        out.extend((x0..=x1).map(|x| (x, y)).filter(|&at| open(at)));
+        for (col, (from, step)) in [((x0, y), (-1, 0)), ((x1, y), (1, 0))]
+            .into_iter()
+            .enumerate()
+        {
+            if let Some(cells) = run(from, step) {
+                closed[row][col] = true;
+                out.extend(cells);
             }
         }
     }
-    border
+    for (col, x) in [x0, x1].into_iter().enumerate() {
+        if closed[0][col] && closed[1][col] {
+            continue;
+        }
+        out.extend(
+            (y0 + 1..y1)
+                .map(|y| (x, y))
+                .filter(|&at| open(at) && !touches(at)),
+        );
+    }
+    out.sort_unstable();
+    out.dedup();
+    out
 }
 
 /// Lays `wants` (in the household's order) on the back of `lot` behind `buildings`, whose front

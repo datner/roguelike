@@ -261,6 +261,13 @@ fn inside_ok(shell: &Shell, reach: &Reach, at: Cell, taken: &[Cell]) -> bool {
 
 /// Whether a door stands on `at` or any cell touching it: where a bedroom's bed is laid last,
 /// as a door opening onto the sleeper is the worst siting (the `Shy` part).
+/// Whether `at` lies on a row or column with a door of the shell, beyond its step: a bed the
+/// door looks straight down at is the second-worst siting.
+fn in_line(shell: &Shell, at: Cell) -> bool {
+    let door = shell.door_in;
+    at != door && (at.0 == door.0 || at.1 == door.1)
+}
+
 fn by_door(shell: &Shell, at: Cell) -> bool {
     std::iter::once(at)
         .chain(n8(at))
@@ -517,13 +524,16 @@ fn core(
         // A bed lies off the door when the room lets it, and anywhere it fits when it does not
         // (stable, so the seeded order holds within each tier).
         candidates.sort_by_key(|&(anchor, turn)| {
-            turned(&building.core, turn).iter().any(|&(d, glyph)| {
-                building
-                    .legend
-                    .get(&glyph)
-                    .is_some_and(|id| clearance.shy(id))
-                    && by_door(shell, add(anchor, d))
-            })
+            let shy = |test: &dyn Fn(Cell) -> bool| {
+                turned(&building.core, turn).iter().any(|&(d, glyph)| {
+                    building
+                        .legend
+                        .get(&glyph)
+                        .is_some_and(|id| clearance.shy(id))
+                        && test(add(anchor, d))
+                })
+            };
+            (shy(&|at| by_door(shell, at)), shy(&|at| in_line(shell, at)))
         });
         for (anchor, turn) in candidates {
             let tiles = turned(&building.core, turn);

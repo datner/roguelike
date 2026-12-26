@@ -13,6 +13,7 @@ How to write one: the `knowledge-base` skill.
 ## Notes
 - [[Actionable status panels]] — status panels lead with decisions and exceptions, not progress heuristics
 - [[Best tool, not the owner's taste]] — recommend the technically best design and hold it; a stated preference of the owner's is not an argument
+- [[Check once at the end]] — while iterating on a look or a tweak, view the one probe export and stop; run project_check and bless snapshots once, when the owner says it is done
 - [[Closed lists stay closed]] — Command, the component list, Blueprints, Rngs stay enums and fields naming every system; never propose a trait registry in their place
 - [[Commits and breaking changes]] — commit at slice ends without asking; land by rebase, never a merge commit; breaking changes need no permission
 - [[Design for the invariants]] — design for the system's guarantees (all writes through commands, deterministic); never hedge a design around tests, hypothetical rule-breakers or defensive cases the system rules out
@@ -23,8 +24,8 @@ How to write one: the `knowledge-base` skill.
 - [[GUI terminal look]] — terminal-looking chrome; light, sprites, effects welcome
 - [[Human side channels]] — one-off questions use an isolated read-only background agent, and its answer must surface without entering the main model context
 - [[Keyboard-first controls]] — mouse only complements keyboard flows
+- [[Never run the hanging tests]] — never run household sweep tests (a_house_leans_on_its_shop, growing_twenty_households_...); they hung the session nine times, and a test sweep stays small
 - [[One concern per part]] — language/display data get their own component or entry, in the same file unless the words are a body or have no one home
-- [[Never run the hanging tests]] — the household sweep tests hung nine times; never run them, keep seed sweeps small, and run no tests when told not to
 - [[Seen before done]] — a visual or UI fix is done only once its output was seen (owner, export, shot), never on green tests or an assumed API
 - [[Slices by tier]] — tag slices mechanical/development/design; dispatch to the tier's pi profile; mechanical means writing, not problem solving; a mechanical slice names its Scout queries; trip one tier up; images go to Haiku
 
