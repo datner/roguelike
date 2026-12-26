@@ -190,7 +190,7 @@ fn rear_row(
         .map(|r| (i32::try_from(r.min).unwrap_or(2) + 1) / 2)
         .max()
         .unwrap_or(1)
-        .max(2);
+        .max(1);
     let need = 3 * n - 1;
     let span = hi - lo + 1;
     if span < need {
