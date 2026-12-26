@@ -122,6 +122,7 @@ fn back_glyph(tile: BackTile) -> (char, &'static str) {
         BackTile::Garden => ('g', "garden"),
         BackTile::Coop => ('c', "coop"),
         BackTile::Pen => ('p', "pen"),
+        BackTile::Fence => ('f', "fence"),
     }
 }
 

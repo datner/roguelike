@@ -8,8 +8,9 @@ use rand_pcg::Pcg64;
 
 use super::building::Back;
 use super::layout::{BackTile, ShellTile, Standing};
-use super::shell::{Cell, Side, n8, shuffle};
+use super::shell::{Cell, Side, n4, n8, shuffle};
 use super::{Camp, CampLayout, CellSet, lots};
+use crate::map::Tile;
 
 /// A garden is at most this many times the house's footprint.
 const CAP: usize = 3;
@@ -149,6 +150,26 @@ fn footprint(buildings: &[Standing]) -> usize {
     })
 }
 
+/// The lot's edge cells that are free ground: one with a neighbour outside the lot. `free`
+/// already holds back a verge from every way, so the frontage is never fenced and the household
+/// can always walk out.
+fn fence(camp: &Camp, free: &CellSet, lot: &CellSet) -> Vec<Cell> {
+    // Only where the lot meets open ground, a neighbour's or the commons: rock, water and a
+    // drop already say where the land ends.
+    let open = |at: Cell| {
+        !lot.contains(at)
+            && camp.map.get(at.0, at.1).is_some_and(|tile| {
+                !matches!(
+                    tile,
+                    Tile::Wall | Tile::DeepWater | Tile::Chasm | Tile::Boulder
+                )
+            })
+    };
+    free.iter()
+        .filter(|&at| n4(at).iter().any(|&near| open(near)))
+        .collect()
+}
+
 /// Lays `wants` (in the household's order) on the back of `lot` behind `buildings`, whose front
 /// faces `street`. Returns the tiles and a note for each part that found no room.
 pub fn lay(
@@ -163,6 +184,11 @@ pub fn lay(
     let mut free = free(camp, layout, lot, buildings);
     let mut tiles = Vec::new();
     let mut notes = Vec::new();
+    // The boundary first, so no row or pen takes its cells.
+    for at in fence(camp, &free, lot) {
+        free.remove(at);
+        tiles.push((at, BackTile::Fence));
+    }
     for want in wants {
         match want {
             Back::Pen | Back::Coop => {

@@ -340,6 +340,9 @@ pub enum BackTile {
     Garden,
     Coop,
     Pen,
+    /// The lot's edge where it meets a neighbour, so a homestead reads as one (never along a
+    /// way: that side stays open).
+    Fence,
 }
 
 /// How a building is doing (docs/plans/prosperity.md); only stored here, its looks per stage are
