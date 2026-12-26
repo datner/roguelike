@@ -8,8 +8,9 @@ use rand_pcg::Pcg64;
 
 use super::building::Back;
 use super::layout::{BackTile, ShellTile, Standing};
-use super::shell::{Cell, Side, n4, n8, shuffle};
+use super::shell::{Cell, Side, chebyshev, n4, n8, shuffle};
 use super::{Camp, CampLayout, CellSet, lots};
+use crate::map::Tile;
 
 /// A garden is at most this many times the house's footprint.
 const CAP: usize = 3;
@@ -149,24 +150,50 @@ fn footprint(buildings: &[Standing]) -> usize {
     })
 }
 
-/// The outline of what the back holds: the cells one step round its tiles (a garden's rows
-/// and the grass between them count as one plot) that are free ground. It is only ever behind
-/// the house, so the street side stays open, and it stops where a building, a way or the lot's
-/// edge is: a gap there is where the household walks through, never a hole to mend.
-fn fence(free: &CellSet, back: &[(Cell, BackTile)]) -> Vec<Cell> {
-    let mut hull = CellSet::new(free.width(), free.height());
-    let mut held = CellSet::new(free.width(), free.height());
+/// The outline of the homestead: the free cells just outside everything the household holds,
+/// its buildings and its back, so its bounds read at a glance. It leaves each door's way open
+/// and stops where a way or another household's land is: a gap there is where people walk.
+fn fence(
+    camp: &Camp,
+    layout: &CampLayout,
+    lot: &CellSet,
+    back: &[(Cell, BackTile)],
+    buildings: &[Standing],
+) -> Vec<Cell> {
+    let mut hull = CellSet::new(lot.width(), lot.height());
+    let mut held = CellSet::new(lot.width(), lot.height());
+    // A building's verge is held back from `free`, so its hull reaches two cells out.
+    let grow = |hull: &mut CellSet, at: Cell, reach: i32| {
+        for dy in -reach..=reach {
+            for dx in -reach..=reach {
+                hull.insert((at.0 + dx, at.1 + dy));
+            }
+        }
+    };
     for &(at, _) in back {
         held.insert(at);
-        hull.insert(at);
-        for near in n8(at) {
-            hull.insert(near);
+        grow(&mut hull, at, 1);
+    }
+    for building in buildings {
+        for &(at, _) in &building.tiles {
+            held.insert(at);
+            grow(&mut hull, at, 2);
         }
     }
-    free.iter()
+    let near_way = |at: Cell| {
+        (-2..=2).any(|dy| (-2..=2).any(|dx| lots::is_way(camp, layout, (at.0 + dx, at.1 + dy))))
+    };
+    // Open floor only: not rock, water or another household's walls.
+    let terrain = layout.lay(&camp.map);
+    hull.iter()
         .filter(|&at| {
-            hull.contains(at)
+            lot.contains(at)
+                && terrain.get(at.0, at.1) == Some(&Tile::Floor)
                 && !held.contains(at)
+                // The way out of each door stays open, and so does the frontage: a fence is a
+                // homestead's back and sides, never a wall across its street.
+                && buildings.iter().all(|b| chebyshev(at, b.door_out) > 2)
+                && !near_way(at)
                 && n4(at).iter().any(|&near| !hull.contains(near))
         })
         .collect()
@@ -184,7 +211,6 @@ pub fn lay(
     rng: &mut Pcg64,
 ) -> (Vec<(Cell, BackTile)>, Vec<String>) {
     let mut free = free(camp, layout, lot, buildings);
-    let ground = free.clone();
     let mut tiles = Vec::new();
     let mut notes = Vec::new();
     for want in wants {
@@ -219,7 +245,7 @@ pub fn lay(
             }
         }
     }
-    let fenced = fence(&ground, &tiles);
+    let fenced = fence(camp, layout, lot, &tiles, buildings);
     tiles.extend(fenced.into_iter().map(|at| (at, BackTile::Fence)));
     (tiles, notes)
 }
