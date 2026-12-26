@@ -14,7 +14,7 @@ Building(
     ],
     pieces: [
         (inside: true, stamp: ["^"], wall: true, room: Some("hall")),
-        (inside: true, stamp: ["ooo"], around: [(glyph: 'r', count: (3, 5))], room: Some("hall")),
+        (inside: true, stamp: ["ooo"], room: Some("hall")),
         (inside: true, stamp: ["⌗"], wall: true, room: Some("study")),
         (inside: true, stamp: ["❐"], wall: true, count: (0, 1), room: Some("study")),
         (inside: true, stamp: ["%"], wall: true, count: (1, 2), room: Some("store")),
