@@ -236,8 +236,10 @@ pub fn reached_from_road(camp: &Camp, layout: &CampLayout) -> Result<(), Fault> 
     Ok(())
 }
 
-/// Check 10: a household's other buildings' doors are not a walk round the block from its first
-/// building's: within `max(straight * 2, straight + 8)` steps of it, the house to its shop.
+/// Check 10: a household's other buildings' doors can be reached from its first building's: the
+/// house from its shop. An access test, not a taste: how the owner goes (by the yard, round the
+/// back, out and along the street) is the doors' siting, so only a walk no one would make, a
+/// block round (`max(straight * 3, straight + 16)` steps), or none at all, fails it.
 pub fn commute(camp: &Camp, layout: &CampLayout, settled: &Settled) -> Result<(), Fault> {
     let Some((shop, others)) = settled.buildings.split_first() else {
         return Ok(());
@@ -246,7 +248,7 @@ pub fn commute(camp: &Camp, layout: &CampLayout, settled: &Settled) -> Result<()
     let field = walked(&terrain, &[shop.door_out]);
     for other in others {
         let straight = chebyshev(shop.door_out, other.door_out);
-        let cap = (straight * 2).max(straight + 8);
+        let cap = (straight * 3).max(straight + 16);
         match field.get(other.door_out) {
             Some(steps) if steps <= cap => {}
             found => {

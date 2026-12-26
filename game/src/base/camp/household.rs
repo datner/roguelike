@@ -264,6 +264,13 @@ fn middle(footprint: &Footprint) -> Cell {
     (main.x + main.w / 2, main.y + main.h / 2)
 }
 
+/// How far a shell's proportions run past two to one: a long thin house is not how anyone
+/// builds, whatever the frontage it would take.
+fn long(width: i32, depth: i32) -> i64 {
+    let (long, short) = (width.max(depth), width.min(depth));
+    i64::from((long - short * 2).max(0))
+}
+
 /// Every size in `building`'s ranges with each wing it may take: none, or one at either end
 /// (both mirrorings) when its chance comes up this placement.
 fn shapes(building: &Building, rng: &mut Pcg64) -> Vec<(i32, i32, Option<Wing>)> {
@@ -495,7 +502,8 @@ impl Placing<'_> {
                     if !land.holds(&footprint) {
                         continue;
                     }
-                    let score = i64::from(width) * 8 + self.wants.score(middle(&footprint));
+                    let score = i64::from(width.min(depth * 2)) * 8 - long(width, depth) * 16
+                        + self.wants.score(middle(&footprint));
                     out.push((score, footprint));
                     if out.len() >= CAP {
                         return out;
@@ -556,7 +564,8 @@ impl Placing<'_> {
                     let behind = depth(street, middle(&footprint)) - front;
                     let score = i64::try_from(shared).unwrap_or(0) * 100
                         + if off { 10 } else { 0 }
-                        + i64::from(behind) * 2;
+                        + i64::from(behind) * 2
+                        - long(width, d) * 16;
                     out.push((score, footprint));
                     if out.len() >= CAP {
                         return out;

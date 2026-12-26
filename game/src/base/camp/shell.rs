@@ -709,6 +709,14 @@ pub fn raise(
             if side == preferred {
                 score += if toward.is_some() { 20 } else { 120 };
             }
+            // Doors of one household do not face each other across a gap: a house's door a
+            // step or two from its shop's, on the same line, is not an auspicious siting.
+            if let Some(shop) = toward {
+                let out = add(at, side.step());
+                if chebyshev(out, shop) <= 3 && (out.0 == shop.0 || out.1 == shop.1) {
+                    score -= 60;
+                }
+            }
             if building.rooms.len() > 1 {
                 // Rooms at both ends leave the common room the middle: its door goes there, and
                 // no walk to the road is worth a door opening into a side room's slab

@@ -21,6 +21,11 @@ use crate::map::Tile;
 /// How far an outside piece stands from its building.
 const OUTSIDE: i32 = 2;
 
+/// How far from its door the front of a building reaches: with the yard, the only ground an
+/// outside piece may stand on, so crates and barrels sit where the household works and never
+/// scatter to wherever they fit.
+const FRONT: i32 = 4;
+
 /// How close an outside piece stands to the feature it is `near`.
 const NEAR: i32 = 3;
 
@@ -252,7 +257,9 @@ fn outside_ok(shell: &Shell, ground: &Ground, at: Cell) -> bool {
     let close = (-OUTSIDE..=OUTSIDE)
         .flat_map(|dy| (-OUTSIDE..=OUTSIDE).map(move |dx| (dx, dy)))
         .any(|d| shell.is_building(add(at, d)));
-    free && !gate && !door && close
+    // Its zone: the yard, or the front of the building at its door.
+    let zone = shell.tile(at) == Some(ShellTile::Yard) || chebyshev(at, shell.door_out) <= FRONT;
+    free && !gate && !door && close && zone
 }
 
 fn near(ground: &Ground, at: Cell, feature: Feature) -> bool {
