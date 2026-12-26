@@ -27,8 +27,44 @@ const CAP: usize = 4096;
 /// Best candidates raised and furnished per building before the lot is given up.
 const TRIES: usize = 24;
 
-/// Valid buildings raised per building before the best is kept.
-const BEST_OF: usize = 4;
+/// The weights that choose among valid buildings, for camplab's sliders. The defaults are the
+/// shipped ones; nothing in the game sets them, so a camp stays a function of its seed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Tuning {
+    /// Valid buildings raised per building before the best is kept (1 keeps the first).
+    pub best_of: usize,
+    /// Per road cell within 4 of the door, up to 8: a door that opens toward the road.
+    pub road: i64,
+    /// Per furnished floor cell.
+    pub furnished: i64,
+    /// Per tile a plan runs past two to one.
+    pub long: i64,
+    /// A front building's bonus for a door on the road itself rather than a lot's inner lane.
+    pub front_road: i64,
+}
+
+impl Tuning {
+    pub const SHIPPED: Self = Self {
+        best_of: 4,
+        road: 6,
+        furnished: 2,
+        long: 16,
+        front_road: 200,
+    };
+}
+
+thread_local! {
+    static TUNING: std::cell::Cell<Tuning> = const { std::cell::Cell::new(Tuning::SHIPPED) };
+}
+
+/// Sets this thread's weights; camplab calls it before growing.
+pub fn set_tuning(tuning: Tuning) {
+    TUNING.with(|t| t.set(tuning));
+}
+
+fn tuning() -> Tuning {
+    TUNING.with(std::cell::Cell::get)
+}
 /// Cells of back a household with one needs beyond its buildings.
 const BACK: usize = 16;
 
@@ -528,7 +564,7 @@ impl Placing<'_> {
                     }
                     let score = i64::from(width.min(depth * 2)) * 8 - long(width, depth) * 16
                         + self.wants.score(middle(&footprint))
-                        + if road { 200 } else { 0 };
+                        + if road { tuning().front_road } else { 0 };
                     out.push((score, footprint));
                     if out.len() >= CAP {
                         return out;
@@ -634,7 +670,7 @@ impl Placing<'_> {
                 best = Some((total, shell));
             }
             passed += 1;
-            if passed >= BEST_OF {
+            if passed >= tuning().best_of {
                 break;
             }
         }
@@ -651,8 +687,10 @@ impl Placing<'_> {
             .count();
         let furnished = shell.cells().filter(|&at| shell.item(at).is_some()).count();
         let main = shell.main;
-        i64::try_from(road.min(8)).unwrap_or(0) * 6 + i64::try_from(furnished).unwrap_or(0) * 2
-            - long(main.w, main.h) * 16
+        let t = tuning();
+        i64::try_from(road.min(8)).unwrap_or(0) * t.road
+            + i64::try_from(furnished).unwrap_or(0) * t.furnished
+            - long(main.w, main.h) * t.long
     }
 }
 

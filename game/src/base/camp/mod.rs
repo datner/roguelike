@@ -26,7 +26,7 @@ pub use building::{
     Building, Door, Feature, Fill, Household, Piece, Room, Settlement, Slot, Takes, Tier, Trade,
     settlement,
 };
-pub use household::{Refusal, rise, settle};
+pub use household::{Refusal, Tuning, rise, set_tuning, settle};
 pub use layout::{CampLayout, CellSet, LotId};
 pub use scene::{Beat, FirstDive, Scene};
 pub(crate) use scene::{fix, words};

@@ -8,7 +8,7 @@ use camplab::{
 };
 use eframe::egui::{self, Color32, FontId, Pos2, Sense, Vec2};
 use game::blueprint::Blueprints;
-use game::camp::{Camp, CampLayout};
+use game::camp::{Camp, CampLayout, Tuning, set_tuning};
 
 /// The gui's bundled font, so the gui grid looks as the game will.
 const FONT: &[u8] = include_bytes!("../../gui/assets/JuliaMono-Regular.ttf");
@@ -84,6 +84,7 @@ struct App {
     household: usize,
     land: Land,
     count: usize,
+    tuning: Tuning,
 }
 
 impl App {
@@ -97,6 +98,7 @@ impl App {
             household: 0,
             land: Land::plain(Size::Medium),
             count: 1,
+            tuning: Tuning::SHIPPED,
             blueprints,
             mode: Mode::Camp,
             sel: 0,
@@ -168,6 +170,22 @@ impl eframe::App for App {
                 ui.add(egui::DragValue::new(&mut self.seed));
             });
         });
+        // The sliders are on every mode's window, as they weigh every building a camp raises.
+        egui::Panel::right("tuning")
+            .exact_size(210.0)
+            .show(ui, |ui| {
+                ui.label("building choice");
+                let t = &mut self.tuning;
+                ui.add(egui::Slider::new(&mut t.best_of, 1..=12).text("best of"));
+                ui.add(egui::Slider::new(&mut t.road, 0..=30).text("door by road"));
+                ui.add(egui::Slider::new(&mut t.furnished, 0..=10).text("furnished"));
+                ui.add(egui::Slider::new(&mut t.long, 0..=40).text("long penalty"));
+                ui.add(egui::Slider::new(&mut t.front_road, 0..=400).text("front on road"));
+                if ui.button("reset").clicked() {
+                    *t = Tuning::SHIPPED;
+                }
+            });
+        set_tuning(self.tuning);
         egui::Panel::bottom("log").show(ui, |ui| {
             for line in self.log.iter().rev().take(4) {
                 ui.monospace(line);
