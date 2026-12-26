@@ -5,7 +5,7 @@ Building(
     size: (w: (4, 6), h: (4, 4)),
     door: Side,
     pieces: [
-        (inside: true, stamp: ["^"], wall: true),
+        (inside: true, stamp: ["^"], place: Wall),
         (inside: true, stamp: ["o"], around: [(glyph: 'r', count: (1, 1))]),
     ],
 )

@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 use rand_pcg::Pcg64;
 
-use super::building::{Building, Feature, Piece};
+use super::building::{Building, Feature, Piece, Place};
 use super::layout::ShellTile;
 use super::shell::{Cell, Ground, Item, Shell, add, chebyshev, n4, n8, roll, shuffle};
 use crate::base::blueprints::{Blueprints, ComponentDef};
@@ -346,10 +346,8 @@ struct Try<'a> {
     clearance: &'a Clearance,
     ground: &'a Ground<'a>,
     inside: bool,
-    /// Some tile must touch a real wall.
-    wall: bool,
-    /// No tile may touch a real wall, even at a corner.
-    away: bool,
+    /// Whether a tile must touch a real wall, or none may.
+    place: Place,
     /// Keep-clear is waived among this piece's own tiles only, and for the core not at all
     /// against nothing (the core goes first).
     piece: usize,
@@ -400,19 +398,12 @@ impl Try<'_> {
                 return None;
             }
         }
-        if self.away
-            && furniture
-                .iter()
-                .any(|&at| n8(at).any(|n| real_wall(shell, n)))
-        {
-            return None;
-        }
-        if self.wall
-            && !furniture
-                .iter()
-                .any(|&at| n4(at).iter().any(|&n| real_wall(shell, n)))
-        {
-            return None;
+        let touches = |at: Cell| n4(at).iter().any(|&n| real_wall(shell, n));
+        let corners = |at: Cell| n8(at).any(|n| real_wall(shell, n));
+        match self.place {
+            Place::Wall if !furniture.iter().any(|&at| touches(at)) => return None,
+            Place::Away if furniture.iter().any(|&at| corners(at)) => return None,
+            _ => {}
         }
         let mut placed = Placed(Vec::new());
         for &(d, glyph) in tiles {
@@ -522,8 +513,7 @@ fn core(
             clearance,
             ground,
             inside: true,
-            wall: true,
-            away: false,
+            place: Place::Wall,
             piece: 0,
             room: home,
         };
@@ -603,8 +593,7 @@ fn piece(
             clearance,
             ground,
             inside: piece.inside,
-            wall: piece.wall,
-            away: piece.away,
+            place: piece.place,
             piece: shell.pieces,
             room: room.as_deref(),
         };
@@ -792,9 +781,9 @@ fn lay_pieces(
     mut pieces: Vec<&Piece>,
     rng: &mut Pcg64,
 ) {
-    let order = |p: &Piece| match (p.inside, p.wall) {
-        (true, true) => 0,
-        (true, false) => 1,
+    let order = |p: &Piece| match (p.inside, p.place) {
+        (true, Place::Wall) => 0,
+        (true, _) => 1,
         (false, _) => 2,
     };
     pieces.sort_by_key(|p| order(p));

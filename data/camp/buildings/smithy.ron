@@ -6,7 +6,7 @@ Building(
     wing: 30,
     open_side: true,
     pieces: [
-        (inside: true, stamp: ["-"], wall: true),
+        (inside: true, stamp: ["-"], place: Wall),
         (inside: false, stamp: ["uu"], near: Some(Water)),
         (inside: false, stamp: ["%"], count: (0, 2)),
     ],

@@ -7,7 +7,7 @@ Building(
     door: Street,
     pieces: [
         (inside: true, stamp: ["♨"], count: (0, 2)),
-        (inside: true, stamp: ["🝓"], wall: true, count: (0, 2)),
+        (inside: true, stamp: ["🝓"], place: Wall, count: (0, 2)),
         (inside: true, stamp: ["░░░"], count: (0, 1)),
         (inside: true, stamp: ["═══"], count: (0, 2)),
         (inside: true, stamp: ["⛲"], count: (0, 1)),

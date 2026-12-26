@@ -5,8 +5,8 @@ Building(
     core: ["--"],
     size: (w: (6, 8), h: (4, 5)),
     pieces: [
-        (inside: true, stamp: ["b"], wall: true),
-        (inside: true, stamp: ["^"], wall: true),
+        (inside: true, stamp: ["b"], place: Wall),
+        (inside: true, stamp: ["^"], place: Wall),
         (inside: false, stamp: ["%%"], count: (1, 2)),
     ],
     yard: Some(50),

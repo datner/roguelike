@@ -38,6 +38,17 @@ fn once() -> (u32, u32) {
     (1, 1)
 }
 
+/// How an inside piece stands to the walls: it cannot both keep to one and off every one.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Place {
+    #[default]
+    Anywhere,
+    /// Some tile touches a wall.
+    Wall,
+    /// No tile touches a wall, even at a corner: it stands free in the room's middle.
+    Away,
+}
+
 /// One rigid stamp, turned at random, with loose glyphs gathered round it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Piece {
@@ -45,12 +56,9 @@ pub struct Piece {
     pub stamp: Vec<String>,
     #[serde(default)]
     pub around: Vec<Around>,
-    /// An inside piece that keeps to a wall.
+    /// Where an inside piece stands against the walls.
     #[serde(default)]
-    pub wall: bool,
-    /// An inside piece that keeps off every wall, so it stands free in the room's middle.
-    #[serde(default)]
-    pub away: bool,
+    pub place: Place,
     /// An outside piece that stands close to this feature.
     #[serde(default)]
     pub near: Option<Feature>,

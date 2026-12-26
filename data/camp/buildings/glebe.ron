@@ -13,10 +13,10 @@ Building(
         (kind: "store", min: 1, max: 2, rear: true),
     ],
     pieces: [
-        (inside: true, stamp: ["^"], wall: true, room: Some("hall")),
-        (inside: true, stamp: ["ooo"], away: true, room: Some("hall")),
-        (inside: true, stamp: ["⌗"], wall: true, room: Some("study")),
-        (inside: true, stamp: ["❐"], wall: true, count: (0, 1), room: Some("study")),
-        (inside: true, stamp: ["%"], wall: true, count: (1, 2), room: Some("store")),
+        (inside: true, stamp: ["^"], place: Wall, room: Some("hall")),
+        (inside: true, stamp: ["ooo"], place: Away, room: Some("hall")),
+        (inside: true, stamp: ["⌗"], place: Wall, room: Some("study")),
+        (inside: true, stamp: ["❐"], place: Wall, count: (0, 1), room: Some("study")),
+        (inside: true, stamp: ["%"], place: Wall, count: (1, 2), room: Some("store")),
     ],
 )

@@ -7,8 +7,8 @@ Building(
     size: (w: (6, 8), h: (4, 5)),
     door: Side,
     pieces: [
-        (inside: true, stamp: ["^"], wall: true),
-        (inside: true, stamp: ["⌬⌬"], wall: true),
+        (inside: true, stamp: ["^"], place: Wall),
+        (inside: true, stamp: ["⌬⌬"], place: Wall),
         (inside: true, stamp: ["⊖"], count: (1, 1)),
         (inside: true, stamp: ["⋰"], count: (1, 2)),
         (inside: false, stamp: ["⛴⛴"], near: Some(Water)),

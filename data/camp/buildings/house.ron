@@ -6,7 +6,7 @@ Building(
     wing: 20,
     door: Side,
     pieces: [
-        (inside: true, stamp: ["^"], wall: true),
+        (inside: true, stamp: ["^"], place: Wall),
         (inside: true, stamp: ["o"], around: [(glyph: 'r', count: (1, 2))]),
     ],
 )
