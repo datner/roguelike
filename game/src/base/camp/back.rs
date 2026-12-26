@@ -166,7 +166,8 @@ fn fence(
             .iter()
             .any(|(_, t)| matches!(t, ShellTile::Yard | ShellTile::Fence))
     });
-    if yarded {
+    // A bare cottage keeps nothing to fence off: no back, no fence.
+    if yarded || back.is_empty() {
         return Vec::new();
     }
     // The homestead is a rectangle: the box round everything the household holds, a step out.
