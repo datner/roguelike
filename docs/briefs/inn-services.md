@@ -3,20 +3,19 @@ title: inn-services
 type: brief
 permalink: roguelike/briefs/inn-services
 updated: 2026-12-27
-commit: "53403744"
+commit: "82db859c"
 ---
 
 # inn-services
 
-What a session needs to finish or follow slice 6 of [[prosperity]], the keeper's words (T82), and to start its slice 7, the stash, the bank and the proof (T168). The keeper's line is written and its tests pass, but on 2026-12-27 it was uncommitted on `tsk/t82-6-services-by-tier-and-the`; positions are of that tree, on top of the commit above. Lines marked "Scout" were reported by an agent and not read by the author.
+What a session needs to finish or follow slice 6 of [[prosperity]], the keeper's words (T82), and to start its slice 7, the stash, the bank and the proof (T168). The keeper's line is built and committed on `tsk/t82-6-services-by-tier-and-the`; positions are of that commit. Lines marked "Scout" were reported by an agent and not read by the author.
 
 ## Where slice 6 stands
 
 - [find] The owner split the slice: 6 is only the keeper's homecoming line and its tests; stash lock, bank, fees and proof are slice 7. The bed is free at every tier and the heal in `rest.rs` stays as it is.
 - [find] This branch's copy of the plan is older than the split. The owner asked that slice 6 only be marked done under its heading as it stands, docs/plans/prosperity.md:149; the main session settles the heading when it lands.
 - [find] Passing on 2026-12-27: the workspace compiles, `prosperity::` 20 tests, `telling::` 52 tests in `game`.
-- [open] Not yet run or done: `project_check` (changed), the README check for user-visible behaviour, marking the slice, the commit, ticking steps 7 and 8, the hand-back.
-- [open] `front` and `gui` tests load `fixtures/data`, which has none of the new telling files. Whether they need a refresh was not seen; the check will tell.
+- [open] A bug older than the slice: the glebe cannot be raised from seeds 25822 and 34009, "no depth for a hall before the rear rooms". The first fails on the commit before the slice's code too. The test draws random seeds and failed both checks of 2026-12-27, so the slice's gate is red and its heading stays open. game/src/base/camp/check.rs:618
 
 ## The keeper's line
 
