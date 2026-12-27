@@ -16,7 +16,7 @@ The owner declares the main session with `/main`; only it is woken by board-watc
 
 ## Tools
 
-Work the board through the `tsk` tool, not the CLI: `board`, `show`, `dispatch` (`again` relaunches), `land`, `finish`. `tsk edit T<n> --on owner` has no tool action: run it in bash.
+Work the board through the `tsk` tool, not the CLI: `board`, `show`, `dispatch` (`again` relaunches), `land`, `finish`.
 
 ## Dispatch
 
@@ -34,7 +34,7 @@ Do the audit in one parallel batch: the tools in one `codemode` call or one turn
 2. Read the commit's file list (`git show --stat HASH`) against the slice's `Writes:` line, and the diff of anything unusual. Judge it against `.pi/skills/slice/SKILL.md`: Out of scope respected, plan heading marked `done (TIER)`, docs updated, bench report committed if numbers moved, no weakened test.
 3. A check you did not see is the builder's word: say so in the report, never present it as verified. If a Done-when clause is not met (a red nudge, a missing check), say so.
 4. Land: `tsk land`. Then `project_check` (changed); it says "nothing changed" after a cherry-pick, so it proves nothing: name the evidence you actually have.
-5. `tsk finish`, then `git push origin main`, then `tsk edit T<n> --on owner`.
+5. `tsk finish`, then `git push origin main`.
 6. If the plan has a next slice, add and dispatch it (above). A plan whose last slice landed: confirm `status: done` and `open_slices: 0` in its frontmatter.
 
 ## Blocked

@@ -225,7 +225,7 @@ export default function boardWatch(pi: ExtensionAPI) {
             // session is what CLAUDE.md forbids.
             content:
               status === "review"
-                ? `T${row.number} (${row.title}) is review on the main session. Load the main-session skill, audit it against .pi/skills/slice/SKILL.md, then land it and \`tsk edit T${row.number} --on owner\`.\n${text}`
+                ? `T${row.number} (${row.title}) is review on the main session. Load the main-session skill, audit it against .pi/skills/slice/SKILL.md, then land and finish it.\n${text}`
                 : `T${row.number} (${row.title}) is blocked on the main session. Load the main-session skill. Tell the owner; do not build it here (CLAUDE.md, Sessions: on \`blocked: tier\`, settle the question and re-dispatch one tier up).\n${text}`,
             display: true,
           },

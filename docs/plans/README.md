@@ -12,7 +12,7 @@ Build plans, one per file, each a handoff: goal, decisions, slices marked done a
 
 `scripts/plans.sh` lists every plan with its status and open slices; `scripts/plans.sh NAME` outlines one; `scripts/plans.sh NAME PART...` prints only those parts (a slice by number, a section by words of its heading). Read a whole plan only to edit most of it. `scripts/doc.sh` reads any markdown file this way.
 
-The board: `scripts/plans.sh --board [NAME]` puts each open slice on the owner's tsk board as a task on the plan's thread, waiting (`after`) on its `Needs:`, with the slice text as notes and its bullets as steps, and writes its `Task:` line (commit it with the plan). Run it when a plan is written or a slice added. `--drift [NAME]` lists where plan and board disagree. The plan holds what a slice is; the board holds where it stands, and only the owner sets a task `done`. After auditing a builder's report the main session runs `tsk edit T<n> --on owner`.
+The board: `scripts/plans.sh --board [NAME]` puts each open slice on the owner's tsk board as a task on the plan's thread, waiting (`after`) on its `Needs:`, with the slice text as notes and its bullets as steps, and writes its `Task:` line (commit it with the plan). Run it when a plan is written or a slice added. `--drift [NAME]` lists where plan and board disagree. The plan holds what a slice is; the board holds where it stands, and the main session sets a task `done` when it finishes it after landing (Landing, below).
 
 ## Format
 
