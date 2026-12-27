@@ -1,5 +1,4 @@
 // The words for `Shuttered`, the innkeeper's: a household has closed its doors.
-// [Claude]: not yet passed by the owner.
 [
     (id: "shuttered-shut", role: Headline, form: Sentence, tone: Flat, person: true, text: "{shuttered} has shut the door"),
     (id: "shuttered-no-work", role: Headline, form: Sentence, tone: Hard, person: true, tempers: ["blunt", "practical"], text: "{shuttered} has closed, and it takes money to open again"),

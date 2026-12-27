@@ -1,5 +1,4 @@
 // The words for `PurseEmpty`, the innkeeper's: nothing is in the purse.
-// [Claude]: not yet passed by the owner.
 [
     (id: "purse-empty-till", role: Headline, form: Sentence, tone: Flat, person: true, text: "The till is empty"),
     (id: "purse-empty-nothing", role: Headline, form: Sentence, tone: Hard, person: true, tempers: ["blunt", "practical"], text: "There is nothing left in the till"),

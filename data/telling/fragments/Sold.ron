@@ -1,6 +1,5 @@
 // The words for `Sold`, the innkeeper's: something from below was sold since the homecoming before
 // this one. It was sold on that visit, so what the player carries now is not in it.
-// [Claude]: not yet passed by the owner.
 [
     (id: "sold-last-time", role: Headline, form: Sentence, tone: Flat, person: true, text: "What you sold last time has gone out by the road"),
     (id: "sold-good-of-you", role: Headline, form: Sentence, tone: Gentle, person: true, tempers: ["fond", "pious"], text: "What you sold here last time did us good"),

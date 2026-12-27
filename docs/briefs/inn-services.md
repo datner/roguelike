@@ -30,7 +30,7 @@ What a session needs to finish or follow slice 6 of [[prosperity]], the keeper's
 - [find] A new `Key` also needs `Key::ALL` and its count, a `fragments/KEY.ron`, the test helper `fact` in `tell.rs`, and a row in `SLOTS` if a fragment has a slot for it. game/src/base/telling/words.rs:489
 - [find] The no-digit test runs every purse band with every mix of the other facts, 60 seeds each, and fails if a homecoming angle is never told. game/src/base/prosperity.rs:1028:8
 - [find] The lean-to test: health 1 to full, purse unchanged, one keeper's line without a digit. game/src/base/prosperity.rs:1081:8
-- [open] All the new words are `[Claude]`, not passed by the owner. The plan leaves how exact she is to a playtest.
+- The keeper's words are passed by the owner. The plan leaves how exact she is to a playtest.
 - [open] The line is said at every homecoming. Nobody has judged in play whether that repeats too much.
 
 ## For slice 7

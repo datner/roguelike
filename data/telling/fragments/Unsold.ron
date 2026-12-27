@@ -1,6 +1,5 @@
 // The words for `Unsold`, the innkeeper's: nothing from below was sold since the homecoming before
 // this one. It must also hold at the first homecoming, when there was no time before.
-// [Claude]: not yet passed by the owner.
 [
     (id: "unsold-nothing", role: Headline, form: Sentence, tone: Flat, person: true, text: "I have had nothing from below to sell"),
     (id: "unsold-bring", role: Headline, form: Sentence, tone: Hard, person: true, tempers: ["blunt", "practical"], text: "Nothing has come in, so sell me something"),
