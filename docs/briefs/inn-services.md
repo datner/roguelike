@@ -3,12 +3,37 @@ title: inn-services
 type: brief
 permalink: roguelike/briefs/inn-services
 updated: 2026-12-27
-commit: "43654f8f"
+commit: "ce07bb6b"
 ---
 
 # inn-services
 
-What a session needs to finish or follow slice 6 of [[prosperity]], the keeper's words (T82), and to start its slice 7, the stash, the bank and the proof (T168). The keeper's line is built and committed on `tsk/t82-6-services-by-tier-and-the`; positions are of that commit. Lines marked "Scout" were reported by an agent and not read by the author.
+What a session needs to finish slice 7 of [[prosperity]], the stash lock, the box and the tally (T168), and to follow slice 6, the keeper's words (T82). Slice 7's code, content and tests are written on `tsk/t168-7-the-inn-s-services` but not committed; what is left is listed first. Positions under "Slice 7 as built" are of that working tree, the older ones of 43654f8f. Lines marked "Scout" were reported by an agent and not read by the author.
+
+## What is left of slice 7
+
+- [find] Steps 1 to 5 and 7 are ticked. Step 6 lacks only the GDD: the built rules go in its Camp part, docs/gdd.md
+- [find] Passing on 2026-12-27 in `game`: `prosperity::` 32 tests, `legacy::` 34, `telling::` 52, `remains::` 8. The workspace compiles. `front` and `gui` tests, the balance run and `check.sh` have not been run since the change.
+- [find] The lore agent passed every box line but two, and both are reworded in data/telling/fragments/BoxShort.ron and BoxHanded.ron. The telling tests ran before that rewording.
+- [open] `SAVE_VERSION` is not bumped. `Kept` and `Fallen` got new `#[serde(default)]` fields; ADR 0008 decides whether that counts as a format change.
+- [open] `fixtures/data` has none of the new content: `locks` and `strongbox`, the `Box` angle, the `Box*` fragments, the two tallies. Whether `front` tests need it shows when they run; refresh only the files touched, with `scripts/fixtures.sh FILE...`
+- [open] README's Controls may need the two inventory keys: `b` leaves a thing at the inn, `t` claims a box. gui/src/input.rs
+- [find] Then: mark slice 7 done in the plan, run `check.sh --changed`, commit code and docs, hand back with one check per Done-when clause.
+
+## Slice 7 as built
+
+- [find] `Kept.credit` grows by each sale's worth and is zeroed where `dive.rs` stashes the camp for a new dive. A fee lowers the credit only; no coin moves.
+- [find] `depositable` and `claimable` hold every rule and return `No`, either a plain log line or a keeper's fact. The screen, the view and the appliers all ask them. game/src/base/prosperity.rs:787:15
+- [find] `offers_box` decides if the inventory shows the action: it does when she would refuse in words, so the player hears why. game/src/base/prosperity.rs:811:15
+- [find] `locks` and `strongbox` (fee 6, holds 3, first guesses) sit on the inn's tiers. The tier in force counts its fall: a struggling crossroads inn acts as an alehouse, a shuttered one locks nothing. data/camp/households.ron
+- [find] A lower inn takes nothing new and still hands a box over for its tally.
+- [find] A lock reads the next shorter gap's `survives`; at the shortest gap it keeps everything. `Record.locked` stores it when the life ends. game/src/base/legacy.rs:305:4
+- [find] `legacy::end` now writes the purse, with the worth of an unclaimed `left_box` added, and passes `own_box` on as the next `left_box`. `bury` in front/src/saves.rs no longer sets the purse. `LINEAGE_VERSION` is 7.
+- [find] Tally placement: died below, always on the remains (`Fallen.tally`); died at camp, in the ruin after the gap's roll; abandoned, nowhere. The heir finds an `OldTally`, never a `Tally`, so the two boxes cannot be confused.
+- [find] `box_waits` adds a second line of hers at each homecoming while the last life's box is unclaimed. game/src/base/prosperity.rs:851:15
+- [open] Nobody has judged in play whether that second line repeats too much.
+- [find] `keeper::of_box` words one box fact through the `Box` occasion. game/src/base/telling/keeper.rs:51:15
+- [find] `next_life` in the tests ends a life in a chosen way and starts the heir through the lineage file's text. game/src/base/prosperity.rs:1088:8
 
 ## Where slice 6 stands
 
@@ -33,20 +58,21 @@ What a session needs to finish or follow slice 6 of [[prosperity]], the keeper's
 - The keeper's words are passed by the owner. The plan leaves how exact she is to a playtest.
 - [open] The line is said at every homecoming. Nobody has judged in play whether that repeats too much.
 
-## For slice 7
+## What slice 7 started from
 
 - [find] Characters have no coin: `sell` puts a find's worth straight into the camp's purse. game/src/base/prosperity.rs:687
 - [find] Arriving at camp heals in full and refills the rest budget, free; there is no sleep action. game/src/rest.rs:168:15
 - [find] The stash is only items lying on the camp floor (`Stashed`), with no deposit, lock or store; `stash` swaps their `Position` for it when a dive starts. game/src/dive.rs:717, the part at game-core/src/base/entity.rs:1444
 - [find] What a gap leaves of the stash is rolled item by item against the gap's `survives` percent, a field, not a function. game/src/base/legacy.rs:657
 - [find] A life ends only as `Died` or `Abandoned`, so the plan's "held by a living predecessor" cannot happen yet.
-- [find] Scout: no token or proof item exists in the data; `data/entities/Strongbox.ron` and `Bed.ron` are plain furniture.
+- [find] Scout: `data/entities/Strongbox.ron` and `Bed.ron` are plain furniture; the box itself is no entity.
 - [find] Inn tiers and upkeep: lean-to 0, alehouse 4, crossroads inn 10. data/camp/households.ron:14
 - [rejected] A priced bed, by barter or by a personal coin: the owner took the split and kept the bed free.
 - [find] How a fee is paid, what becomes of the box and how the proof works were open when this session blocked; the plan's Decisions and slice 7 now settle them.
 
 ## Gotchas
 
+- [gotcha] The guards refuse `rg` with a symbol name in it, even inside a longer pattern; `rust_lsp_workspace_symbols` gives positions.
 - [gotcha] The slice's `Writes:` in the tsk brief omits `base/`; the code is under `game/src/base/`, and the facts are in `game-core`, outside the listed writes.
 - [gotcha] Parallel tool calls can reach the lookup guard before an edit in the same batch is counted, so it refused reads with "no edit by call 30" although edits had landed. The owner called that a timing fault, not a reason to block.
 - [gotcha] An edit call with one `oldText` that does not match applies none of its edits; look at the file before sending the batch again.
