@@ -575,6 +575,8 @@ State as of 2026-12-25, read from `scripts/plans.sh`. Every open slice is a task
 2. `prosperity` (`docs/plans/prosperity.md`: who comes and why): slice 1 built. 2 now; 3 after 2 and camp-growth 5; 4, 5 and 6 after 3. Its trades are camp-growth's households, given economic fields, never a second building list.
 3. `lineage-first` (`docs/plans/lineage-first.md`): slices 1–2 built. 3 now; 6 after 3; 4 after prosperity 6; 5 after 3, 4 and prosperity 5.
 4. `board` (`docs/plans/board.md`, 2026-12-25, from `docs/briefs/space-api.md`) runs beside these three: they reach the board only through `Floor` and `Board::enter`. Slices 1–4 `development`, 5 `design`; 1 and 4 first, 2 and 3 after 1, 5 after 3. It gates `area-sweep` and `sight-reads`, which ask its area and view questions.
+5. `stretch-rest` (`docs/plans/stretch-rest.md`, 2026-12-27, from the owner's play: dives are decisions without risk): one slice, `development`.
+6. `rolled-casts` (`docs/plans/rolled-casts.md`, 2026-12-27: a known floor has a known cast): 1 and 2 `development`, 3 `design`, in order. Best after `stretch-rest`, so its bench baseline is taken once.
 
 The chain that sets the pace: camp-growth 5 → prosperity 3 → prosperity 6 → lineage-first 4 → lineage-first 5.
 
