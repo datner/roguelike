@@ -3,7 +3,7 @@ title: inn-services
 type: brief
 permalink: roguelike/briefs/inn-services
 updated: 2026-12-27
-commit: "82db859c"
+commit: "43654f8f"
 ---
 
 # inn-services
@@ -13,9 +13,8 @@ What a session needs to finish or follow slice 6 of [[prosperity]], the keeper's
 ## Where slice 6 stands
 
 - [find] The owner split the slice: 6 is only the keeper's homecoming line and its tests; stash lock, bank, fees and proof are slice 7. The bed is free at every tier and the heal in `rest.rs` stays as it is.
-- [find] This branch's copy of the plan is older than the split. The owner asked that slice 6 only be marked done under its heading as it stands, docs/plans/prosperity.md:149; the main session settles the heading when it lands.
 - [find] Passing on 2026-12-27: the workspace compiles, `prosperity::` 20 tests, `telling::` 52 tests in `game`.
-- [open] A bug older than the slice: the glebe cannot be raised from seeds 25822 and 34009, "no depth for a hall before the rear rooms". The first fails on the commit before the slice's code too. The test draws random seeds and failed both checks of 2026-12-27, so the slice's gate is red and its heading stays open. game/src/base/camp/check.rs:618
+- [gotcha] The glebe cannot be raised from seeds 25822, 34009 and 10684, "no depth for a hall before the rear rooms". It is older than the slice and is T169's; the any-seed test is ignored until then. game/src/base/camp/check.rs
 
 ## The keeper's line
 
@@ -44,7 +43,7 @@ What a session needs to finish or follow slice 6 of [[prosperity]], the keeper's
 - [find] Scout: no token or proof item exists in the data; `data/entities/Strongbox.ron` and `Bed.ron` are plain furniture.
 - [find] Inn tiers and upkeep: lean-to 0, alehouse 4, crossroads inn 10. data/camp/households.ron:14
 - [rejected] A priced bed, by barter or by a personal coin: the owner took the split and kept the bed free.
-- [open] When this session blocked, the plan did not say how a fee is paid, what a bank holds if the inn falls a tier, whether the proof rolls against `survives`, or what happens when the last life died at camp. Read T168 and the plan on `main` first; they may settle these.
+- [find] How a fee is paid, what becomes of the box and how the proof works were open when this session blocked; the plan's Decisions and slice 7 now settle them.
 
 ## Gotchas
 

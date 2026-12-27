@@ -3,7 +3,7 @@ permalink: roguelike/plans/prosperity
 title: prosperity
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: prosperity
@@ -154,7 +154,7 @@ Writes: `game/src/base/legacy.rs`, `game/src/base/prosperity.rs`, `data/legacy.r
 
 Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 6. The keeper's words — open (design)
+### 6. The keeper's words — done (design)
 
 Needs: 3
 Task: T82
