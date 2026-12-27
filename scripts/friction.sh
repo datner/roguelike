@@ -12,6 +12,7 @@
 #                                      14), worktrees and calls inside codemode
 #                                      included: blocks per kind, scripts lost to
 #                                      a nested block, and the guards' rewrites
+#                                      and notes per rule
 #
 # Why: a hook or tool change is judged by whether blocks went down, not by how
 # the last session felt. Blocks are tool results refused by a PreToolUse hook;
@@ -65,11 +66,14 @@ if [[ $mode == pi ]]; then
     | [$m[] | select(.role == "toolResult" and .toolName == "codemode" and .isError)
         | select(.content | text | test("Blocked|calls since|no edit to a project"))] as $lost
     | [.[] | select(.type == "custom" and .customType == "guards" and .data.kind == "rewrite") | .data] as $rw
+    | [.[] | select(.type == "custom" and .customType == "guards" and .data.kind == "note") | .data.rule] as $notes
     | ($direct + ($nested | length)) as $calls
     | "calls: \($calls) (\($nested | length) inside codemode)",
       "blocks: \(($db + $nb) | length) (\($nb | length) inside codemode), \(if $calls > 0 then (($db + $nb) | length) * 1000 / $calls | round / 10 else 0 end) per 100 calls",
       "scripts lost to a nested block: \($lost | length)",
       "rewrites: \($rw | length) (\([$rw[] | select(.nested)] | length) inside codemode)",
+      "notes: \($notes | length)",
+      ($notes | group_by(.) | map({r: .[0], n: length}) | sort_by(-.n) | .[] | "  \(.n) \(.r)"),
       "", "blocks per kind:",
       (($db + $nb) | group_by(.) | map("  \(length) \(.[0])") | sort_by(-(split(" ")[2] | tonumber? // 0)) | .[])
   ' <<<"$files" | { echo "pi sessions, last $n days: $(wc -l <<<"$files" | tr -d ' ')"; cat; }

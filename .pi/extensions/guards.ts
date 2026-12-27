@@ -468,18 +468,26 @@ export default function guardsExtension(pi: ExtensionAPI) {
   // rustfmt after the edit, so style never costs a failed check. Silent.
   pi.on("tool_result", async (event, ctx) => {
     /**
-     * Notes go after the result's text. A new `content` drops the tool's
-     * structuredContent unless it is passed on, and a codemode script reads that.
+     * Notes go after the result's text, tagged so they can't be read as the
+     * tool's output. Each is logged by rule: friction.sh --pi counts them. A new
+     * `content` drops the tool's structuredContent unless it is passed on, and a
+     * codemode script reads that.
      */
-    const append = (notes: (string | undefined)[]) => {
-      const texts = notes.filter((s): s is string => !!s);
-      if (!texts.length) return undefined;
+    type Note = { rule: string; text: string } | undefined;
+    const append = (notes: Note[]) => {
+      const given = notes.filter((n) => !!n);
+      if (!given.length) return undefined;
+      const nested = !!event.parentToolCallId;
+      for (const { rule } of given) pi.appendEntry("guards", { kind: "note", rule, nested });
       return {
-        content: [...event.content, ...texts.map((text) => ({ type: "text" as const, text }))],
+        content: [
+          ...event.content,
+          ...given.map(({ text }) => ({ type: "text" as const, text: `\n<guard>${text}</guard>` })),
+        ],
         ...(event.structuredContent === undefined ? {} : { structuredContent: event.structuredContent }),
       };
     };
-    let sizeNote: string | undefined;
+    let sizeNote: Note;
     if (event.toolName === "codemode") {
       codemodes = Math.max(0, codemodes - 1);
       if (codemodes === 0 && !event.parentToolCallId) {
@@ -488,16 +496,20 @@ export default function guardsExtension(pi: ExtensionAPI) {
         if (more > 0 && !(editedInScript && !tier)) {
           if (tier) calls += more;
           else lookups += more;
-          sizeNote = `\n[guards] this script returned ${Math.round(size / 1000)}k chars, counted as ${more + 1} calls. Filter in the script and return only what the next step needs.`;
+          sizeNote = {
+            rule: "script-size",
+            text: `This script returned ${Math.round(size / 1000)}k chars, counted as ${more + 1} calls. Filter in the script and return only what the next step needs.`,
+          };
         }
         editedInScript = false;
       }
     }
     const rewrite = clamped.get(event.toolCallId);
     clamped.delete(event.toolCallId);
-    const clampNote =
-      rewrite &&
-      `\n[guards] rg context ${rewrite.join(", ")} was clamped to ${RG_CONTEXT_CAP} lines, the cap: this output is shorter than you asked. For more of a file, Read at the hit's line with offset/limit.`;
+    const clampNote: Note = rewrite && {
+      rule: "rg-context",
+      text: `rg context ${rewrite.join(", ")} was clamped to ${RG_CONTEXT_CAP} lines, the cap: this output is shorter than you asked. For more of a file, Read at the hit's line with offset/limit.`,
+    };
     const file = (event.input as { path?: string }).path;
     // A scratch edit (/tmp) would dodge the orientation stop; only the project counts.
     if ((event.toolName === "edit" || event.toolName === "write") && !event.isError && inProject(ctx.cwd, file)) {
@@ -508,15 +520,27 @@ export default function guardsExtension(pi: ExtensionAPI) {
     }
     // rg exits 1 on no match: the clamp note rides on errors too.
     if (event.isError) return append([clampNote]);
-    const nudge =
+    const nudge: Note =
       tier && codemodes === 0 && !edited && calls >= ORIENTATION_NUDGE
-        ? `\n[guards] ${calls} calls, no edit yet (stop at ${ORIENTATION_CALLS[tier]}). A question that needs a decision, not a lookup, is a tsk block now; more reading will not settle it.`
+        ? {
+            rule: "orientation",
+            text: `${calls} calls, no edit yet (stop at ${ORIENTATION_CALLS[tier]}). A question that needs a decision, not a lookup, is a tsk block now; more reading will not settle it.`,
+          }
         : !tier && ctx.hasUI && codemodes === 0 && lookups >= MAIN_NUDGE && lookups <= MAIN_LOOKUPS
-          ? `\n[guards] ${lookups} of ${MAIN_LOOKUPS} calls with no edit since the owner's message. If no line you are about to write depends on the next lookup, write now.`
+          ? {
+              rule: "main-budget",
+              text: `${lookups} of ${MAIN_LOOKUPS} calls with no edit since the owner's message. If no line you are about to write depends on the next lookup, write now.`,
+            }
           : tier && codemodes === 0 && lookups >= BUILDER_STREAK && lookups % BUILDER_STREAK === 0
-            ? `\n[guards] ${lookups} calls in a row with no edit and no subagent. The question they chase (how X spawns, where Y is decided, what a change touches) is one subagent call: scout for code, design or lore for the docs, content for data/. Its answer costs a few hundred tokens; these hits stay in your context for the rest of the slice.`
+            ? {
+                rule: "delegate",
+                text: `${lookups} calls in a row with no edit and no subagent. The question they chase (how X spawns, where Y is decided, what a change touches) is one subagent call: scout for code, design or lore for the docs, content for data/. Its answer costs a few hundred tokens; these hits stay in your context for the rest of the slice.`,
+              }
             : tier && codemodes === 0 && editsSinceTick >= TICK_EVERY && editsSinceTick % TICK_EVERY === 0
-              ? `\n[guards] ${editsSinceTick} edits since your last tick. If a step (a slice bullet) is built and compiles, tick it now with the tsk tool: the board's progress comes only from ticks.`
+              ? {
+                  rule: "tick",
+                  text: `${editsSinceTick} edits since your last tick. If a step (a slice bullet) is built and compiles, tick it now with the tsk tool: the board's progress comes only from ticks.`,
+                }
               : undefined;
     // An rg for a Rust definition: the rg runs, and its result carries the
     // call that replaces the rg-then-read loop (a note, not a block: blocks
@@ -524,7 +548,12 @@ export default function guardsExtension(pi: ExtensionAPI) {
     if (event.toolName === "bash") {
       const note = await hookNote(ctx.cwd, "lsp-for-symbols.sh", event.input as Record<string, unknown>);
       const rqNote = await hookNote(ctx.cwd, "rq-for-data.sh", event.input as Record<string, unknown>);
-      return append([clampNote, note && `\n${note}`, rqNote && `\n${rqNote}`, nudge]);
+      return append([
+        clampNote,
+        note ? { rule: "lsp-for-symbols", text: note } : undefined,
+        rqNote ? { rule: "rq-for-data", text: rqNote } : undefined,
+        nudge,
+      ]);
     }
     if (event.toolName !== "edit" && event.toolName !== "write") {
       return append([sizeNote, nudge]);
