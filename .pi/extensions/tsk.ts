@@ -406,7 +406,7 @@ export default function tskExtension(pi: ExtensionAPI) {
           }
           const r = await sh(cwd, "tsk", ["dispatch", `T${n}`], signal);
           if (r.code !== 0) {
-            const hint = /already dispatched/.test(r.out) ? "\nIt ran before: dispatch with again=true (the old tab is closed for you)." : "";
+            const hint = /already.dispatched/.test(r.out) ? "\nIt ran before: dispatch with again=true (the old tab is closed for you)." : "";
             throw new Error(`${r.out}${hint}`);
           }
           return text(r.out);
