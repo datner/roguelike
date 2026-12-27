@@ -9,7 +9,7 @@ open_slices: 1
 # Plan: stretch-rest (the rest budget spans a stretch)
 
 Summary: The rest budget lasts from camp to the way-landings instead of refilling on every floor, so harm wears down across a dive.
-Read first: `docs/gdd.md` (Health and rest; Dungeons: way-landings), `docs/plans/rest.md`, `docs/plans/sturdiness.md`, ADR 0006.
+Read first: `docs/briefs/dive-risk.md` (live: what the code does now), `docs/gdd.md` (Health and rest; Dungeons: way-landings), `docs/plans/rest.md`, `docs/plans/sturdiness.md`, ADR 0006.
 Crate: game (its rules stay in `game/src/rest.rs`)
 
 ## Goal
@@ -74,3 +74,4 @@ Done when: the tests above pass, no `per_floor` is left on `Regeneration`, the G
 - builds_on [[rest]]
 - builds_on [[sturdiness]]
 - relates_to [[rolled-casts]]
+- relates_to [[dive-risk]]

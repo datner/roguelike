@@ -245,13 +245,14 @@ decisions() {
     function val(s) { sub(/^[^:]*: */, "", s); gsub(/^["'"'"']|["'"'"']$/, "", s); return s }
     FNR == 1 { fm = ($0 == "---"); fence = 0; next }
     fm && /^---$/ { fm = 0; next }
-    fm && /^(type|status|open_slices|supersedes|superseded_by):/ {
+    fm && /^(type|status|open_slices|supersedes|superseded_by|updated|commit):/ {
       k = $0; sub(/:.*/, "", k); f[FILENAME, k] = val($0); next
     }
     fm { next }
     /^ *(```|~~~)/ { fence = !fence; next }
     # basic-memory reads an observation from any list item, at any depth, outside code.
     !fence && /^ *([-*+]|[0-9]+\.) +\[decision\] +[^ ]/ { dec[FILENAME] = 1 }
+    !fence && /^ *([-*+]|[0-9]+\.) +\[find\] +[^ ]/ { found[FILENAME] = 1 }
     ENDFILE { files[++n] = FILENAME }
     END {
       for (i = 1; i <= n; i++) {
@@ -277,6 +278,10 @@ decisions() {
           st = f[x, "status"]
           if (st != "open" && st != "done") print x ": status '"'"'" st "'"'"' is not open or done (docs/schemas/plan.md)"
           if (f[x, "open_slices"] !~ /^[0-9]+$/) print x ": open_slices is not an integer (docs/schemas/plan.md)"
+        } else if (t == "brief") {
+          if (!found[x]) print x ": no [find] line (docs/schemas/brief.md)"
+          if (f[x, "updated"] !~ /^[0-9]+-[0-9]+-[0-9]+$/) print x ": updated is not a date (docs/schemas/brief.md)"
+          if (f[x, "commit"] == "") print x ": no commit (docs/schemas/brief.md)"
         }
       }
     }')

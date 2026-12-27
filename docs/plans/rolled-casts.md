@@ -9,7 +9,7 @@ open_slices: 3
 # Plan: rolled-casts (who holds this floor)
 
 Summary: Each floor rolls who holds it, by danger and then by rarity, so a floor known from an earlier dive or life is a new question.
-Read first: `docs/gdd.md` (Creatures and encounters, Finds, Situations), `docs/plans/encounters.md`, `docs/plans/strata.md`, `docs/plans/finds.md` (Decisions: the find table), ADR 0004, ADR 0005, ADR 0045.
+Read first: `docs/briefs/dive-risk.md` (live: what the code does now), `docs/gdd.md` (Creatures and encounters, Finds, Situations), `docs/plans/encounters.md`, `docs/plans/strata.md`, `docs/plans/finds.md` (Decisions: the find table), ADR 0004, ADR 0005, ADR 0045.
 Crate: game-base (the cast and its checks, beside `Encounter`); the roll is called from `game/src/start/populate.rs`
 
 ## Goal
@@ -43,7 +43,7 @@ thing far above par. Content can be added to it for years without moving how dan
 
 Needs: none
 Scout: `scripts/item.sh --range Encounter Dungeon check check_floors_change materials place_encounters announce_arrival new_here Rarities FindDef`; `scripts/item.sh roll game-core/src/base/rarity.rs`; `rg -n '\.encounters' game game-base bench front rq --glob '*.rs'`; `rg -n 'TELLING' game game-core game-base --glob '*.rs'`
-Writes: `game-base/src/dungeon.rs`, `game-core/src/base/rng.rs` or wherever `stream::TELLING` is, `game/src/start/populate.rs`, `game/src/base/telling/arrival.rs`, `game/src/base/telling/traces.rs`, `game/src/balance.rs`, `data/danger.ron`, `fixtures/data/danger.ron`, `docs/glossary.md`, `docs/MAP.md`
+Writes: `game-base/src/dungeon.rs`, `game-core/src/base/rng.rs`, `game/src/start/populate.rs`, `game/src/base/telling/arrival.rs`, `game/src/base/telling/traces.rs`, `game/src/balance.rs`, `data/danger.ron`, `fixtures/data/danger.ron`, `docs/glossary.md`, `docs/MAP.md`
 
 - Add `Cast`, `Dungeon.casts` and `Dungeon.par` (both default empty), and the `danger.ron` table: name, odds, band. Refuse odds that don't sum to 100, as `Rarities::new` does.
 - Add `Dungeon::groups()`, every `Encounter` in `encounters` and in the casts with the floors and phases it can stand on. Move every reader of `.encounters` that asks what could live here onto it. `place_encounters` and the bottom's checks keep reading `encounters`.
@@ -114,3 +114,4 @@ Done when: no Caves cast is off target, the load check passes in every phase, th
 - builds_on [[0005-rng-streams]]
 - builds_on [[0045-the-meter-and-the-rating]]
 - relates_to [[stretch-rest]]
+- relates_to [[dive-risk]]
