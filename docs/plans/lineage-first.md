@@ -121,10 +121,11 @@ Writes: `data/vaults/LostArm.ron`, `data/entities/` (the friend's remains, the l
 - Add a camp verb, `Confront`, listing what the character can show (the locket, the ring) or say ("I saw him leave", only for the witness). Using it throws him out and the trader's trade is lost.
 - After that, she leaves as the Decisions say. The inn stands empty (no sales, no lending, the purse kept), then a stranger keeper takes it, drawn from a list.
 - Rewrite the `[Claude]` drafts (his lines, the sabre beside the ape, "a goblin took it") with the owner. Test each path, including no evidence at all.
+- Count the man exposed per later life in the lineage bot (`bench/src/lineage.rs`, slice 6's count left to this slice).
 
 Done when: the tests pass, each path is driven through a `front::Session`, `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 6. The lineage bot — open (development)
+### 6. The lineage bot — done (development)
 
 Needs: 1, 2, 3
 Task: T70
@@ -139,8 +140,8 @@ Writes: `bench/src/lineage.rs`, `bench/src/main.rs`, `bench/targets.ron`, `bench
 - Count remains reached and holds' signs seen in the life's kept state, set where the game resolves them; the bench reads them and counts nothing by inference.
 
 - Run five lives in a row with the competent bot over N seeds, through deaths, gaps and homecomings.
-- Count per later life: remains reached, a hold's sign seen, a held-landing start used, and the man exposed once slice 5 lands.
-- Add `cargo balance --lineage` and a headline in the report. Its targets are guesses, marked so, for the owner's F1 call.
+- Count per later life: remains reached, a hold's sign seen and a held-landing start used (the man exposed is slice 5's). "Reached" and "seen" are counted where the floor lays them on arrival at their depth (`remains::lay`).
+- Add the lineage bot to the indicator run (the report's Lineage section, 8 lineages a build) and `cargo balance --lineage`, which plays it alone and prints only that section. Its targets are guesses, marked so, for the owner's F1 call.
 
 Done when: the run produces its headline on the shipped data, `scripts/check.sh` is green, the slice is marked done and committed.
 

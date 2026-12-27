@@ -3,12 +3,14 @@
 //! model's. The `bench` program drives it; nothing in play calls it.
 
 pub(crate) mod floors;
+mod life;
 
 use std::collections::BTreeMap;
 
 use crate::base::resolve::Mutate;
 
 pub use floors::{Dive, DiveRun, End, Fight, FloorRun, dive, dive_death};
+pub use life::{LifeRun, life};
 
 use hecs::Entity;
 use serde::{Deserialize, Serialize};

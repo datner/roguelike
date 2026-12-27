@@ -13,6 +13,9 @@
 //! dives, ~7 min in all), written as `bench/raw.json` (gitignored), no `report.*`.
 //! It refuses `--check`; narrowed, it prints the rows instead. Off a terminal, stderr carries a
 //! plain progress line at every 10% of each part.
+//!
+//! The indicator run also plays the lineage bot (`lineage.rs`, the report's Lineage section);
+//! `--lineage` plays it alone and prints only that section.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -39,6 +42,7 @@ fn run() -> Result<(), String> {
     let mut seeds = None;
     let mut mode = Mode::Write;
     let mut full = false;
+    let mut lineage = false;
     let mut only = bench::Narrow::default();
     let mut args = std::env::args().skip(1).peekable();
     while let Some(arg) = args.next() {
@@ -53,6 +57,7 @@ fn run() -> Result<(), String> {
                 seeds = Some(value()?.parse().map_err(|_| "--seeds takes a number")?);
             }
             "--full" => full = true,
+            "--lineage" => lineage = true,
             "--check" => mode = Mode::Check,
             "--print" => mode = Mode::Print,
             "--page" => mode = Mode::Page(value()?),
@@ -87,6 +92,14 @@ fn run() -> Result<(), String> {
     let blueprints =
         game::assembly::content::load(&root.join("../data")).map_err(|err| err.to_string())?;
     let bench = bench::narrow(bench::load(root)?, &only)?;
+    if lineage {
+        let seeds = seeds.unwrap_or(bench::lineage::SEEDS);
+        let rows = bench::lineage::measure(&blueprints, &bench, seeds)?;
+        let mut out = String::new();
+        bench::lineage::report(&mut out, &rows, seeds, &bench.targets.lineage);
+        print!("{out}");
+        return Ok(());
+    }
     if full {
         // The report run: the dives at `full_seeds`, raw rows out; no doll rows or headlines yet.
         let dives = if only.part == Some(bench::Part::Dolls) {
@@ -133,7 +146,13 @@ fn run() -> Result<(), String> {
     let read = |path: &Path| {
         std::fs::read_to_string(path).map_err(|err| format!("{}: {err}", path.display()))
     };
-    let report = bench::report(&blueprints, &bench, &rows, &dives, (seeds, dive_seeds));
+    let mut report = bench::report(&blueprints, &bench, &rows, &dives, (seeds, dive_seeds));
+    // A narrowed run has no lineages: `--lineage` prints them alone.
+    if only.is_full() {
+        let seeds = bench::lineage::SEEDS;
+        let lives = bench::lineage::measure(&blueprints, &bench, seeds)?;
+        bench::lineage::report(&mut report, &lives, seeds, &bench.targets.lineage);
+    }
     let numbers = || bench::json(&blueprints, &bench, &rows, &dives, seeds);
     let committed = root.join("report.md");
     if !comparable || mode == Mode::Print {

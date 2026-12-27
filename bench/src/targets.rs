@@ -31,6 +31,16 @@ pub struct Targets {
     /// Where the first spark should land (docs/plans/sparks.md, slice 7).
     #[serde(default)]
     pub spark: Vec<SparkTarget>,
+    /// What a later life meets of earlier ones (`lineage.rs`).
+    pub lineage: LineageTarget,
+}
+
+/// The share of later lives that should meet each thing an earlier one left, as ranges.
+#[derive(Debug, Clone, Deserialize)]
+pub struct LineageTarget {
+    pub remains: (f64, f64),
+    pub sign: (f64, f64),
+    pub held: (f64, f64),
 }
 
 /// At least `share` of the runs of `builds` should land their first spark on a floor within
@@ -130,6 +140,11 @@ impl Default for Targets {
             survival: Vec::new(),
             variety: Vec::new(),
             spark: Vec::new(),
+            lineage: LineageTarget {
+                remains: (0.0, 1.0),
+                sign: (0.0, 1.0),
+                held: (0.0, 1.0),
+            },
         }
     }
 }
@@ -415,6 +430,7 @@ mod tests {
             runs: vec![run(0, &[250, 250, 250, 250, 250, 250])],
         };
         let targets = Targets {
+            lineage: Targets::default().lineage,
             actions_per_hour: 1000.0,
             fight: (3.0, 8.0),
             floor: (150.0, 300.0),

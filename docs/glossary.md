@@ -134,6 +134,7 @@ you which meaning keeps the bare word. Each entry is one `- [term] **word** — 
 - [term] **stand-in** — a sound synthesised from a recipe in `gui/assets/sounds.ron`, in place until a recording replaces its row.
 - [term] **discipline** — a way of paying for a spell: mana, heat, reagents, HP. Say: a **school** is a spell's family (`School`); a **domain** a skill's (`skill::Domain`).
 - [term] **origin** — the background a character starts from (`Origin`, ADR 0025). "class" only to say there are none.
+- [term] **lineage bot** — the bench's competent bot living five lives in a row, each from the lineage the last left (`game::balance::life`, `bench/src/lineage.rs`); the report says how often a later life meets remains, a hold's sign or a held landing.
 - [term] **legacy** — what a dead character leaves the next of the lineage (`legacy::Legacy`).
 - [term] **worth** — what the camp can do with a find that it could not without the dungeons: feed, show or trade out (`prosperity`). Surface-common things have none.
 - [term] **purse** — the camp's coin, mostly the inn's till: upkeep is paid from it and it carries over (`prosperity`). **income** is the last few homecomings' sales by tag; newcomers judge the camp by it.

@@ -45,8 +45,9 @@ pub(crate) fn lay(state: &mut GameState, arrival: (i32, i32), near: &[(i32, i32)
         if let Some(epitaph) = fallen.epitaph {
             remains = remains.with(epitaph);
         }
-        if let Err(err) = state.spawn(remains) {
-            state.log.push(format!("The remains are lost: {err}."));
+        match state.spawn(remains) {
+            Ok(_) => state.beside().kept.met_remains += 1,
+            Err(err) => state.log.push(format!("The remains are lost: {err}.")),
         }
     }
     let signed = state.kept().signs.contains(&(dungeon.clone(), floor));
@@ -60,6 +61,7 @@ pub(crate) fn lay(state: &mut GameState, arrival: (i32, i32), near: &[(i32, i32)
             Ok(sign) => {
                 state.forget::<crate::entity::Hold>(sign);
                 state.give(sign, crate::entity::Left);
+                state.beside().kept.met_signs.insert((dungeon, floor));
             }
             Err(err) => state.log.push(format!("The sign is lost: {err}.")),
         }
@@ -269,6 +271,7 @@ mod tests {
         down_to(&mut state, 1);
         assert!(laid(&state).is_none(), "not on another floor");
         down_to(&mut state, 2);
+        assert_eq!(state.kept().met_remains, 1, "the lineage bot's count");
         let at = laid(&state).expect("on their floor");
         let arrival = state
             .part::<Position>(state.player())
@@ -379,6 +382,7 @@ mod tests {
             .map(|(entity, ..)| entity)
             .collect();
         assert_eq!(signs.len(), 1, "one sign");
+        assert_eq!(state.kept().met_signs.len(), 1);
         assert!(
             !state.entity(signs[0]).unwrap().has::<crate::entity::Hold>(),
             "spent"

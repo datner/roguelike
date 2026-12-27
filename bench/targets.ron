@@ -40,6 +40,9 @@
     spark: [
         (builds: ["pit fighter", "duelist", "hedge mage", "wanderer"], dives: ["Caves"], floors: (1.0, 2.0), share: 0.75),
     ],
+    // What a later life of a lineage meets of earlier ones (docs/plans/lineage-first.md, slice 6),
+    // as shares of lives 2-5. GUESSES, not the owner's: set for the call on a shorter life.
+    lineage: (remains: (0.3, 0.8), sign: (0.1, 0.6), held: (0.1, 0.6)),
     levels: [
         (level: 5, floors: (3.0, 12.0), stands_for: "the first style principle, within 1-2 dives"),
         (level: 10, floors: (12.0, 48.0), stands_for: "an advanced style, by the middle of a life (4-8 dives)"),

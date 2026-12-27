@@ -135,6 +135,12 @@ The design session's answers. The lineage-first plan (`docs/plans/lineage-first.
 - Talking by bumping does not exist; her note shows through look. Asking the one-armed man (slice 5) needs a verb.
 - `fixtures/data` has no inn (no `prosperity.ron`, older `households.ron`), so no committed shot can show her until a full `scripts/fixtures.sh`; copying single telling files fails to load. Her homecoming was seen in a temporary shot on live `data/`: play `first_floor`, set the player's tile to `StairsUp`, `Ascend`.
 
+## The lineage bot (slice 6, built)
+
+- `game/src/balance/life.rs` (`life`) plays one life; `bench/src/lineage.rs` chains five through `legacy::end` and `camp::layout`. Counters are `Kept.met_remains`/`met_signs`, set in `remains::lay`. Slice 5 adds the man's count there the same way.
+- On the shipped data (2026-12-28) later lives reach the remains ~70% of the time, but signs and held starts read 0%: a competent origin build dies around floor 2-3 and a hold lies on floor 5 of the Caves (`data/dungeons/Caves.ron`, IronPiton). The path is driven only by the `sabre (competent)` test in `life.rs`.
+- The bot comes home at the first landing, then one landing deeper each dive, and gives a life up after 8 dives.
+
 ## Open questions for the owner
 
 - Whether this plan jumps the roadmap queue: answered for camp-growth (it goes first, 2026-12-18); lineage-first follows prosperity.

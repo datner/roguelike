@@ -288,3 +288,21 @@ Each hostile's rating (read from its blueprint) beside the median health the sta
 | MossyHorse | 30 | 28.0 |
 | StormStag | 30 | 18.0 |
 | StandingFigure | 33 | 30.0 |
+
+## Lineage
+
+The competent bot lives 5 lives in a row in the Caves, 8 lineages a build (duelist (competent), fletcher (competent), hedge mage (competent), pit fighter (competent), wanderer (competent)). It comes home at a way-landing, one deeper each dive, fixes the holds it finds and starts its next dive at the deepest. The man's exposure waits on lineage-first slice 5. Targets are **guesses** (`bench/targets.ron`), for the owner's call on a shorter life.
+
+**70% of later lives met something an earlier one left** (remains or a hold's sign).
+
+- later lives that reached the last life's remains: 70% (guessed target 30-80%)
+- later lives that reached a hold's sign: 0% (guessed target 10-60%, off target)
+- later lives that started a dive on a held landing: 0% (guessed target 10-60%, off target)
+
+| life | remains | sign | held start | died | dives | homecomings | deepest |
+|---|---|---|---|---|---|---|---|
+| 1 | 0% | 0% | 0% | 100% | 1.3 | 0.3 | 2.9 |
+| 2 | 60% | 0% | 0% | 100% | 1.1 | 0.1 | 2.3 |
+| 3 | 70% | 0% | 0% | 95% | 1.2 | 0.2 | 2.3 |
+| 4 | 70% | 0% | 0% | 90% | 1.1 | 0.1 | 2.2 |
+| 5 | 80% | 0% | 0% | 92% | 1.1 | 0.1 | 2.1 |

@@ -30,7 +30,7 @@ const TURNS_PER_FLOOR: u32 = 2000;
 /// on, as a person would.
 const FRUITLESS: u32 = 30;
 /// Steps the bot may take in camp to reach the dungeon's entrance.
-const CAMP_STEPS: u32 = 500;
+pub(super) const CAMP_STEPS: u32 = 500;
 
 /// A dive to play, as written in `bench/dives.ron`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -187,6 +187,11 @@ fn wait_for(state: &mut GameState, phase: &str) -> Result<(), String> {
 /// Walks from wherever the player stands in camp to `dungeon`'s entrance and
 /// takes it, exploring camp when the way is not yet known.
 pub(crate) fn enter(state: &mut GameState, dungeon: &str) -> Result<(), String> {
+    enter_at(state, dungeon, 1)
+}
+
+/// `enter`, starting the dive on `start`: floor 1 or a landing the player holds there.
+pub(super) fn enter_at(state: &mut GameState, dungeon: &str, start: u32) -> Result<(), String> {
     // The bot is no newcomer: the first dive's fix is for a person's first character.
     state.lift_first_dive();
     let Some(entrance) = crate::camp::camp(&state.blueprints).and_then(|camp| {
@@ -199,7 +204,7 @@ pub(crate) fn enter(state: &mut GameState, dungeon: &str) -> Result<(), String> 
     };
     for _ in 0..CAMP_STEPS {
         if position(state, state.player()) == Some(entrance) {
-            take_turn(state, PlayerAction::Descend);
+            take_turn(state, PlayerAction::Start(start));
             return match state.place {
                 Place::Floor { .. } => Ok(()),
                 Place::Camp => Err(format!("the entrance to {dungeon:?} did not lead down")),
@@ -242,7 +247,7 @@ pub(super) fn play(state: &mut GameState, build: &Build, floors: u32) -> DiveRun
 
 /// One floor, played until the bot stands on the stairs down with nowhere
 /// left to explore (`None`), or dies or gets stuck.
-fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
+pub(super) fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
     let player = state.player();
     let start = state.now;
     let xp_before = xp(state);

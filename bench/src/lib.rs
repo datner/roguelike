@@ -6,6 +6,7 @@ pub mod calibrate;
 mod floors;
 mod growth;
 mod jobs;
+pub mod lineage;
 pub mod moved;
 mod ratings;
 pub mod raw;

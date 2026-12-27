@@ -126,6 +126,14 @@ pub struct Kept {
     /// spent hold as a sign when this character reaches it, and is no start. Saved.
     #[serde(default)]
     pub signs: std::collections::BTreeSet<(String, u32)>,
+    /// The depths this character reached where the last life's remains lay (`remains::lay`):
+    /// what the lineage bot counts (docs/plans/lineage-first.md, slice 6). Saved.
+    #[serde(default)]
+    pub met_remains: u32,
+    /// The last life's spent holds this character reached, as (dungeon, floor), each once
+    /// (`remains::lay`). Saved.
+    #[serde(default)]
+    pub met_signs: std::collections::BTreeSet<(String, u32)>,
     /// The worth sold since coming home, less the keeper's fees: what this character can still
     /// ask of her (`prosperity`). It is no coin (the sale's is in the purse) and lapses at the
     /// next dive. Saved.
