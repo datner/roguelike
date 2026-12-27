@@ -7,7 +7,7 @@
 [
     (
         name: "blunt",
-        angles: [("went-down", 300), ("what-they-had", 60), ("who-says", 60)],
+        angles: [("went-down", 300), ("what-they-had", 60), ("who-says", 60), ("short", 200)],
         tics: [
             (id: "tic-blunt-all", form: Sentence, text: "That's all.", closes: [Headline, Close]),
             (id: "tic-blunt-nothing-more", form: Sentence, text: "Nothing more to it.", closes: [Close]),
@@ -17,7 +17,7 @@
     ),
     (
         name: "fond",
-        angles: [("what-they-had", 300), ("went-down", 60)],
+        angles: [("what-they-had", 300), ("went-down", 60), ("neighbours", 300)],
         tics: [
             (id: "tic-fond-liked", form: Sentence, text: "I liked that one.", closes: [Headline, Close]),
             (id: "tic-fond-poor-thing", form: Phrase, text: ", poor thing", closes: [Close]),
@@ -27,7 +27,7 @@
     ),
     (
         name: "bitter",
-        angles: [("went-down", 200), ("who-says", 150), ("what-they-had", 40)],
+        angles: [("went-down", 200), ("who-says", 150), ("what-they-had", 40), ("short", 300)],
         tics: [
             (id: "tic-bitter-most-dont", form: Sentence, text: "Most of them don't.", closes: [Close]),
             (id: "tic-bitter-nobody-learns", form: Sentence, text: "Nobody learns.", closes: [Headline, Close]),
@@ -37,7 +37,7 @@
     ),
     (
         name: "pious",
-        angles: [("who-says", 300), ("what-they-had", 80)],
+        angles: [("who-says", 300), ("what-they-had", 80), ("neighbours", 200)],
         tics: [
             (id: "tic-pious-keeps", form: Sentence, text: "The place keeps what it takes.", closes: [Close]),
             (id: "tic-pious-quiet", form: Sentence, text: "May it be quiet down there.", closes: [Close]),
@@ -46,7 +46,7 @@
     ),
     (
         name: "practical",
-        angles: [("what-they-had", 200), ("who-says", 150), ("went-down", 60)],
+        angles: [("what-they-had", 200), ("who-says", 150), ("went-down", 60), ("short", 200)],
         tics: [
             (id: "tic-practical-long-short", form: Phrase, text: ", and that's the long and short of it", closes: [Close]),
             (id: "tic-practical-ask-me", form: Phrase, text: ", if you ask me", closes: [Headline]),

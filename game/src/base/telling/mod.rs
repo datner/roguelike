@@ -6,6 +6,7 @@
 
 pub mod arrival;
 pub mod epitaph;
+pub mod keeper;
 pub use game_base::telling::{facts, ledger, record};
 pub mod samples;
 pub mod tell;

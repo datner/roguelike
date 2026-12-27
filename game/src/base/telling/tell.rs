@@ -667,6 +667,14 @@ struct Refs {
     plural: bool,
 }
 
+/// A household as someone at camp names it: known to both, so "a labourer" is "the labourer".
+fn neighbour(household: &str) -> String {
+    match household.strip_prefix("a ") {
+        Some(rest) => format!("the {rest}"),
+        None => household.to_string(),
+    }
+}
+
 /// Fills a fragment's slots.
 fn fill(text: &str, words: &Words, about: &About, facts: &Facts, refs: &mut Refs) -> String {
     let (they, them, their, themselves) = match about.pronoun {
@@ -806,6 +814,14 @@ fn fill(text: &str, words: &Words, about: &About, facts: &Facts, refs: &mut Refs
             },
             "carried" => match fact(Key::Carried) {
                 Some(Fact::Carried { item }) => item.clone(),
+                _ => String::new(),
+            },
+            "struggling" => match fact(Key::Struggling) {
+                Some(Fact::Struggling { household }) => neighbour(household),
+                _ => String::new(),
+            },
+            "shuttered" => match fact(Key::Shuttered) {
+                Some(Fact::Shuttered { household }) => neighbour(household),
                 _ => String::new(),
             },
             "ago" => match fact(Key::Ago) {
@@ -1156,6 +1172,18 @@ mod tests {
                 gap: "years".into(),
             },
             Key::Hearsay => Fact::Hearsay,
+            Key::PurseFull => Fact::PurseFull,
+            Key::PurseEnough => Fact::PurseEnough,
+            Key::PurseLow => Fact::PurseLow,
+            Key::PurseEmpty => Fact::PurseEmpty,
+            Key::Sold => Fact::Sold,
+            Key::Unsold => Fact::Unsold,
+            Key::Struggling => Fact::Struggling {
+                household: "the smith".into(),
+            },
+            Key::Shuttered => Fact::Shuttered {
+                household: "a labourer".into(),
+            },
             Key::Dwellers => Fact::Dwellers {
                 family: "Rat".into(),
                 band: crate::telling::Band::Several,

@@ -14,6 +14,7 @@ use crate::base::entity::{Furniture, Note, Position};
 use crate::base::grammar::Subject;
 use crate::base::resolve::{Mutate, Resolve};
 use crate::base::state::GameState;
+use crate::base::telling::{Fact, Facts};
 use crate::base::worth::Tag;
 use crate::base::worth::{Purse, Sales, Worth};
 
@@ -29,6 +30,9 @@ pub struct Prosperity {
     /// How many homecomings an ordered slot takes to arrive: "a few cycles".
     #[serde(default = "three_cycles")]
     pub arrives: u32,
+    /// How many homecomings' upkeep the purse holds before the keeper calls it full.
+    #[serde(default = "three_cycles")]
+    pub full: u32,
 }
 
 fn three() -> usize {
@@ -43,6 +47,7 @@ static NONE: Prosperity = Prosperity {
     window: 1,
     sites: 3,
     arrives: 3,
+    full: 3,
 };
 
 /// Content without `prosperity.ron` remembers a single homecoming.
@@ -430,6 +435,49 @@ fn advance(state: &GameState, layout: &CampLayout, paid: bool, owed: u64) -> (Ca
     }
     open(settlement, &mut layout);
     (layout, coin)
+}
+
+/// How the camp stands, as the keeper knows it (`telling::keeper`): the purse against the bill,
+/// whether anything sold, and who is in trouble. `None` with no inn standing, so no keeper.
+/// The bill is at least the inn's at its best: a camp that has fallen owes less, and a purse that
+/// could not raise it again must not read as full.
+pub(crate) fn standing(state: &GameState) -> Option<Facts> {
+    let settlement = camp::settlement(&state.blueprints);
+    let layout = camp::layout(state);
+    let inn = layout
+        .households
+        .iter()
+        .filter_map(|settled| household(settlement, settled))
+        .find(|owner| owner.lasting)?;
+    let best = inn.due(inn.tiers.len().saturating_sub(1));
+    let bill = upkeep(settlement, &layout).max(best);
+    let full = bill.saturating_mul(u64::from(prosperity(&state.blueprints).full));
+    let purse = purse(state);
+    let mut facts = Facts::default();
+    let held = match purse.coin {
+        0 => Fact::PurseEmpty,
+        coin if coin < bill => Fact::PurseLow,
+        coin if coin < full => Fact::PurseEnough,
+        _ => Fact::PurseFull,
+    };
+    facts.add(held, 80);
+    let sold = purse.income.first().is_some_and(|s| *s != Sales::default());
+    facts.add(if sold { Fact::Sold } else { Fact::Unsold }, 50);
+    // The inn is left out: she keeps it, and at its lowest it is still open.
+    let first = |stage: Stage| {
+        layout
+            .households
+            .iter()
+            .find(|s| stage_of(s) == stage && household(settlement, s).is_some_and(|h| !h.lasting))
+            .map(|s| s.kind.clone())
+    };
+    if let Some(household) = first(Stage::Struggling) {
+        facts.add(Fact::Struggling { household }, 80);
+    }
+    if let Some(household) = first(Stage::Shuttered) {
+        facts.add(Fact::Shuttered { household }, 70);
+    }
+    Some(facts)
 }
 
 /// One homecoming's cycle (docs/plans/prosperity.md, A cycle is one homecoming): what was
@@ -973,6 +1021,121 @@ mod tests {
         assert_eq!(purse(&state).income.len(), window);
         assert_eq!(income(purse(&state)).ore, 10);
         assert_eq!(purse(&state).sold, Sales::default());
+    }
+
+    /// The camp's told lines over many keepers and homecomings, for each way it can stand.
+    #[test]
+    fn the_keeper_tells_the_purse_and_never_a_digit() {
+        use crate::base::telling::{About, Key, Occasion, keeper, telling};
+        let blueprints = crate::testkit::blueprints();
+        let words = telling(&blueprints);
+        let about = About {
+            name: "Ana".into(),
+            pronoun: crate::base::components::Pronoun::She,
+            dungeon: None,
+        };
+        let household = || camp::settlement(&blueprints).households[1].id.clone();
+        let mut angles = std::collections::BTreeSet::new();
+        for purse in [
+            Fact::PurseFull,
+            Fact::PurseEnough,
+            Fact::PurseLow,
+            Fact::PurseEmpty,
+        ] {
+            for state in 0..8 {
+                let mut facts = Facts::default();
+                facts.add(purse.clone(), 80);
+                let sold = state & 1 == 0;
+                facts.add(if sold { Fact::Sold } else { Fact::Unsold }, 50);
+                if state & 2 != 0 {
+                    let household = household();
+                    facts.add(Fact::Struggling { household }, 80);
+                }
+                if state & 4 != 0 {
+                    let household = household();
+                    facts.add(Fact::Shuttered { household }, 70);
+                }
+                for seed in 0..60 {
+                    let telling = keeper::tell(words, &about, &facts, seed, seed * 7);
+                    let text = telling.text();
+                    assert!(!text.is_empty(), "{facts:?}");
+                    assert!(!text.chars().any(|c| c.is_ascii_digit()), "{text}");
+                    assert!(!text.contains(['{', '}']), "{text}");
+                    let stated = telling.stated();
+                    assert!(stated.contains(&purse.key()), "no purse: {text}");
+                    assert!(stated.iter().all(|&key: &Key| facts.of(key).is_some()));
+                    angles.insert(telling.angle);
+                }
+            }
+        }
+        for angle in &words.angles {
+            if angle.occasion == Occasion::Homecoming {
+                assert!(angles.contains(&angle.name), "{} never told", angle.name);
+            }
+        }
+    }
+
+    /// The inn at its lowest still takes the player in: healed in full, nothing charged, and the
+    /// keeper's word in the log.
+    #[test]
+    fn coming_home_to_the_lean_to_heals_in_full_and_free() {
+        use crate::base::health::Health;
+        let mut state = camp(5);
+        cycle(&mut state);
+        let mut layout = camp::layout(&state);
+        let settlement = camp::settlement(&state.blueprints);
+        let inn = layout
+            .households
+            .iter_mut()
+            .find(|s| household(settlement, s).is_some_and(|h| h.lasting))
+            .expect("an inn stands");
+        for building in &mut inn.buildings {
+            building.stage = Stage::Shuttered;
+        }
+        assert_eq!(upkeep(settlement, &layout), 0, "a lean-to costs nothing");
+        camp::set_layout(&mut state, layout);
+        state.beside().kept.purse.coin = 7;
+        let player = state.player();
+        state.parts::<&mut Health>(player).unwrap().current = 1;
+        crate::dive::ascend(&mut state, player);
+        let health = state
+            .part::<Health>(player)
+            .map(|health| (health.current, health.max))
+            .expect("the player has health");
+        assert_eq!(health.0, health.1);
+        assert_eq!(purse(&state).coin, 7);
+        let said: Vec<&String> = state
+            .log
+            .recent(20)
+            .filter(|line| line.ends_with("the innkeeper says."))
+            .collect();
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(!said[0].chars().any(|c| c.is_ascii_digit()), "{said:?}");
+    }
+
+    #[test]
+    fn the_keeper_reads_the_purse_against_the_camps_bill() {
+        use crate::base::telling::Key;
+        let (mut state, layout, _) = grown_camp();
+        let settlement = camp::settlement(&state.blueprints);
+        let bill = upkeep(settlement, &layout);
+        let full = bill * u64::from(prosperity(&state.blueprints).full);
+        for (coin, key) in [
+            (0, Key::PurseEmpty),
+            (bill - 1, Key::PurseLow),
+            (bill, Key::PurseEnough),
+            (full, Key::PurseFull),
+        ] {
+            state.beside().kept.purse.coin = coin;
+            let facts = standing(&state).expect("an inn stands");
+            assert!(facts.of(key).is_some(), "{coin}: {facts:?}");
+            assert!(facts.of(Key::Sold).is_some());
+        }
+        let mut fallen = layout;
+        decline(camp::settlement(&state.blueprints), &mut fallen);
+        camp::set_layout(&mut state, fallen);
+        let facts = standing(&state).expect("an inn stands");
+        assert!(facts.of(Key::Struggling).is_some(), "{facts:?}");
     }
 
     /// A camp grown on rich homecomings, and its purse.

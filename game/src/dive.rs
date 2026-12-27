@@ -894,6 +894,10 @@ pub(crate) fn ascend(state: &mut GameState, actor: Entity) {
     {
         state.log.push(air);
     }
+    // After the cycle, so she speaks of the camp as it now stands.
+    if let Some(said) = crate::base::telling::keeper::line(state) {
+        state.log.push_kind(said, crate::state::LineKind::Speech);
+    }
     crate::hint::fire(state, crate::hint::Trigger::ArrivalHome);
     if let Err(err) = crate::start::populate(state) {
         state.log.push(format!("The camp is empty: {err}."));

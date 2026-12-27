@@ -1,0 +1,8 @@
+// The words for `PurseLow`, the innkeeper's: the purse does not pay the next homecoming's upkeep.
+// [Claude]: not yet passed by the owner.
+[
+    (id: "purse-low-till", role: Headline, form: Sentence, tone: Flat, person: true, text: "The till is low"),
+    (id: "purse-low-next", role: Headline, form: Sentence, tone: Hard, person: true, tempers: ["blunt", "practical"], text: "What is in the till will not cover us next time"),
+    (id: "purse-low-bottom", role: Headline, form: Sentence, tone: Wry, person: true, tempers: ["bitter"], text: "I can see the bottom of the till"),
+    (id: "purse-low-thin", role: Headline, form: Sentence, tone: Gentle, person: true, tempers: ["fond", "pious"], text: "There is a little in the till, and it is not enough"),
+]

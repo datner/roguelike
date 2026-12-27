@@ -298,6 +298,28 @@ pub enum Fact {
     },
     /// The teller only heard it: they were not there when it happened.
     Hearsay,
+    // How the camp stands at a homecoming (docs/plans/prosperity.md, The player reads the camp),
+    // read from the purse. One key per band, so an angle can want one and a fragment can never
+    // word another; no coin is counted here, so none can be told.
+    /// The purse pays the camp's upkeep for several homecomings.
+    PurseFull,
+    /// It pays the next one.
+    PurseEnough,
+    /// It does not pay the next one.
+    PurseLow,
+    /// Nothing is in it.
+    PurseEmpty,
+    /// Something was sold since the homecoming before.
+    Sold,
+    Unsold,
+    /// A household whose upkeep went unpaid, by its id ("the smith").
+    Struggling {
+        household: String,
+    },
+    /// One that has closed its doors.
+    Shuttered {
+        household: String,
+    },
     // What a floor shows on arrival (docs/plans/telling.md, A floor's arrival is observed):
     // each names a family, by the blueprint whose traces word it.
     /// Members of the family live on the floor.
@@ -385,6 +407,14 @@ pub enum Key {
     Carried,
     Ago,
     Hearsay,
+    PurseFull,
+    PurseEnough,
+    PurseLow,
+    PurseEmpty,
+    Sold,
+    Unsold,
+    Struggling,
+    Shuttered,
     Dwellers,
     Sleeping,
     Roaming,
@@ -396,7 +426,7 @@ pub enum Key {
 impl Key {
     /// Every key, in the order things happen: the state going in, the fight, the blow, what
     /// it amounted to. The planner lays out facts no angle placed in this order.
-    pub const ALL: [Self; 34] = [
+    pub const ALL: [Self; 42] = [
         Self::Origin,
         Self::Carried,
         Self::Asleep,
@@ -425,6 +455,14 @@ impl Key {
         Self::NotBack,
         Self::Hearsay,
         Self::Ago,
+        Self::PurseFull,
+        Self::PurseEnough,
+        Self::PurseLow,
+        Self::PurseEmpty,
+        Self::Sold,
+        Self::Unsold,
+        Self::Struggling,
+        Self::Shuttered,
         Self::Ground,
         Self::Dwellers,
         Self::New,
@@ -491,6 +529,14 @@ impl Fact {
             Self::Carried { .. } => Key::Carried,
             Self::Ago { .. } => Key::Ago,
             Self::Hearsay => Key::Hearsay,
+            Self::PurseFull => Key::PurseFull,
+            Self::PurseEnough => Key::PurseEnough,
+            Self::PurseLow => Key::PurseLow,
+            Self::PurseEmpty => Key::PurseEmpty,
+            Self::Sold => Key::Sold,
+            Self::Unsold => Key::Unsold,
+            Self::Struggling { .. } => Key::Struggling,
+            Self::Shuttered { .. } => Key::Shuttered,
             Self::Dwellers { .. } => Key::Dwellers,
             Self::Sleeping { .. } => Key::Sleeping,
             Self::Roaming { .. } => Key::Roaming,

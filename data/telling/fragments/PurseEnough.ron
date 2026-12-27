@@ -1,0 +1,9 @@
+// The words for `PurseEnough`, the innkeeper's: the purse pays the next homecoming's upkeep, and
+// not much past it.
+// [Claude]: not yet passed by the owner.
+[
+    (id: "purse-enough-for-now", role: Headline, form: Sentence, tone: Flat, person: true, text: "There is enough in the till for now"),
+    (id: "purse-enough-next", role: Headline, form: Sentence, tone: Flat, person: true, tempers: ["practical", "blunt"], text: "The till will see us to your next time home"),
+    (id: "purse-enough-no-more", role: Headline, form: Sentence, tone: Wry, person: true, tempers: ["bitter"], text: "There is enough in the till, and no more than enough"),
+    (id: "purse-enough-manage", role: Headline, form: Sentence, tone: Gentle, person: true, tempers: ["fond", "pious"], text: "We have what we need for now"),
+]

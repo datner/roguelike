@@ -30,7 +30,8 @@ This is a Cargo workspace with four crates:
   - Camp (`data/camp.ron`, drawn as rows of characters): a new game starts
     there, nothing hostile comes there, and each entrance is stairs down
     into a dungeon. Taking one starts a dive; climbing any floor's stairs
-    up comes back to camp and ends it. What you leave on camp's floor is
+    up comes back to camp and ends it, and the innkeeper tells you how the
+    camp's money stands. What you leave on camp's floor is
     still there when you come back.
   - Hints (`data/hints.ron`, `game/src/hint.rs`): a log line shown once a lineage, the first
     time the thing it explains happens; the status line names the three or four keys that

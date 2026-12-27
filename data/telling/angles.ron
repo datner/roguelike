@@ -1,7 +1,7 @@
 // The angles a telling can be told from (docs/plans/telling.md, An angle is a reading).
 // [Claude]: not yet passed by the owner.
 //
-// `occasion`: what it tells (Death, Ruin, Arrival, Life or Remains); `sentences`: at most this many
+// `occasion`: what it tells (Death, Ruin, Arrival, Life, Remains or Homecoming); `sentences`: at most this many
 // sentences (3 if absent); an angle is a candidate only for its own,
 // and names are unique within an occasion.
 // `reading`: every condition must hold; the weakest one's strength is the angle's fit, and
@@ -366,5 +366,55 @@
             (facts: [Skill], place: First),
         ],
         sentences: 1,
+    ),
+
+    // The innkeeper's angles on the camp as the player comes home (docs/plans/prosperity.md,
+    // slice 6). Every one tells the purse, so the player can plan by any of them.
+    (
+        name: "well-kept",
+        occasion: Homecoming,
+        // There is money, and nobody is in trouble.
+        tone: Gentle,
+        reading: [Has(PurseFull), Not(Struggling), Not(Shuttered)],
+        wants: [
+            (facts: [PurseFull], place: First),
+            (facts: [Sold, Unsold], place: Early, role: Headline),
+        ],
+    ),
+    (
+        name: "short",
+        occasion: Homecoming,
+        // The money is the trouble; the neighbours are what it costs.
+        tone: Hard,
+        reading: [Any([PurseLow, PurseEmpty])],
+        wants: [
+            (facts: [PurseLow, PurseEmpty], place: First),
+            (facts: [Unsold, Sold], place: Early, role: Headline),
+            (facts: [Struggling, Shuttered], place: Last, role: Headline),
+        ],
+    ),
+    (
+        name: "neighbours",
+        occasion: Homecoming,
+        // Someone here is in trouble; the money is only why.
+        tone: Wry,
+        reading: [Any([Struggling, Shuttered])],
+        wants: [
+            (facts: [Struggling, Shuttered], place: First),
+            (facts: [Shuttered], place: Early, role: Headline),
+            (facts: [PurseEmpty, PurseLow, PurseEnough, PurseFull], place: Last, role: Headline),
+        ],
+    ),
+    (
+        name: "holding",
+        occasion: Homecoming,
+        // Nothing is wrong, and nothing is more than it was.
+        tone: Flat,
+        reading: [Always(40)],
+        wants: [
+            (facts: [PurseEnough, PurseFull, PurseLow, PurseEmpty], place: First),
+            (facts: [Sold, Unsold], place: Early, role: Headline),
+        ],
+        fallback: true,
     ),
 ]

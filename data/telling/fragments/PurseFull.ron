@@ -1,0 +1,11 @@
+// The words for `PurseFull`, the innkeeper's: the purse pays for several homecomings. No count
+// is ever said (docs/plans/prosperity.md, The player reads the camp, never a number).
+// [Claude]: not yet passed by the owner.
+[
+    (id: "purse-full-till", role: Headline, form: Sentence, tone: Flat, person: true, text: "The till is full"),
+    (id: "purse-full-good-while", role: Headline, form: Sentence, tone: Gentle, person: true, text: "There is money here for a good while"),
+    (id: "purse-full-lend", role: Headline, form: Sentence, tone: Gentle, person: true, tempers: ["fond"], text: "I have enough to lend, and gladly"),
+    (id: "purse-full-never-lasts", role: Headline, form: Sentence, tone: Wry, person: true, tempers: ["bitter", "blunt"], text: "The till is full, for once"),
+    (id: "purse-full-blessed", role: Headline, form: Sentence, tone: Gentle, person: true, tempers: ["pious"], text: "We have been given plenty"),
+    (id: "purse-full-bills", role: Headline, form: Sentence, tone: Flat, person: true, tempers: ["practical"], text: "Everyone is paid, and the till is still full"),
+]

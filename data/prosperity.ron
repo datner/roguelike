@@ -6,4 +6,6 @@ Prosperity(
     sites: 3,
     // How many homecomings an ordered slot takes to arrive: "a few cycles".
     arrives: 3,
+    // How many homecomings' upkeep the purse holds before the keeper calls it full.
+    full: 3,
 )

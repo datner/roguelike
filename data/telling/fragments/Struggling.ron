@@ -1,0 +1,9 @@
+// The words for `Struggling`, the innkeeper's: a household's upkeep went unpaid. She is the camp's
+// lender, so it is partly her money.
+// [Claude]: not yet passed by the owner.
+[
+    (id: "struggling-owes", role: Headline, form: Sentence, tone: Flat, person: true, text: "{struggling} cannot pay what is owed"),
+    (id: "struggling-close", role: Headline, form: Sentence, tone: Hard, person: true, tempers: ["blunt", "practical"], text: "{struggling} will have to close if this goes on"),
+    (id: "struggling-carry", role: Headline, form: Sentence, tone: Gentle, person: true, tempers: ["fond", "pious"], text: "{struggling} is having a hard time, and I help where I can"),
+    (id: "struggling-owes-me", role: Headline, form: Sentence, tone: Wry, person: true, tempers: ["bitter"], text: "{struggling} owes me, and we both know how that ends"),
+]

@@ -156,6 +156,8 @@ pub enum Occasion {
     Life,
     /// A life's remains where it fell below (`remains.rs`), in the narrator's voice.
     Remains,
+    /// How the camp stands as the player comes home, in the innkeeper's voice (`keeper.rs`).
+    Homecoming,
 }
 
 fn skill_kind(facts: &Facts) -> Option<SkillKind> {
@@ -486,7 +488,9 @@ pub struct SkillWords {
 
 /// The slots a fragment's text may hold, and the fact each one reads (`None`: the
 /// character, who is always there).
-const SLOTS: [(&str, Option<Key>); 23] = [
+const SLOTS: [(&str, Option<Key>); 25] = [
+    ("struggling", Some(Key::Struggling)),
+    ("shuttered", Some(Key::Shuttered)),
     ("went", Some(Key::WentDown)),
     ("origin", Some(Key::Origin)),
     ("carried", Some(Key::Carried)),
