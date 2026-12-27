@@ -571,20 +571,20 @@ State as of 2026-12-27, read from `scripts/plans.sh`. `camp-growth` is built, as
 
 **The order of plans:**
 
-1. `prosperity` (`docs/plans/prosperity.md`: who comes and why): slices 6 (the keeper's words) and 7 (the inn's services), both `design`, are left.
-2. `lineage-first` (`docs/plans/lineage-first.md`): 6 `development` (the lineage bot) is ready; 4 `design` waits on prosperity 6 and 7; 5 `design` after 4.
+1. `prosperity` (`docs/plans/prosperity.md`: who comes and why): all seven slices are built.
+2. `lineage-first` (`docs/plans/lineage-first.md`): 6 `development` (the lineage bot) and 4 `design` are ready; 5 `design` after 4.
 3. `board` (`docs/plans/board.md`) runs beside these: 2 and 3 `development`, 5 `design` after 3. It gates `area-sweep`, which asks its area questions.
 4. `stretch-rest` (`docs/plans/stretch-rest.md`, from the owner's play: dives are decisions without risk): one slice, `development`.
 5. `rolled-casts` (`docs/plans/rolled-casts.md`: a known floor has a known cast): 1 and 2 `development`, 3 `design`, in order. Best after `stretch-rest`, so its bench baseline is taken once.
 6. `building-variety` (`docs/plans/building-variety.md`): 1 `development` first; 2 `development` and 3 `design` after it; 4 `design` after 2; 5 after 3 and 4.
 
-The chain that sets the pace: prosperity 6 → prosperity 7 → lineage-first 4 → lineage-first 5.
+The chain that sets the pace: lineage-first 4 → lineage-first 5.
 
 **Waves** (slices that write the same files never run together):
 
-- Now: prosperity 6, `stretch-rest`, board 2 and building-variety 1. Board 2 moves scans in many files, so check its Scout query against the others at dispatch.
+- Now: `stretch-rest`, board 2 and building-variety 1. Board 2 moves scans in many files, so check its Scout query against the others at dispatch.
 - Then lineage-first 6 (it shares `bench/report.*` with `stretch-rest`) and board 3 (after board 2; they share `here.rs`).
-- lineage-first 4 and `rolled-casts` 1 both write `populate.rs` and `telling/`, so they go one at a time, after prosperity 7.
+- lineage-first 4 and `rolled-casts` 1 both write `populate.rs` and `telling/`, so they go one at a time.
 - building-variety 2, 3 and 4 share building data or `camp/` code, with each other or with lineage-first 4 and 5: one at a time.
 
 **Plans to write (design sessions with the owner):**

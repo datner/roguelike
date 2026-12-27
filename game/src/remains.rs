@@ -109,6 +109,13 @@ pub(crate) fn tend(r: &mut Resolve<'_>, actor: Entity, choice: RemainsChoice) {
                     taken.push(what.noun().to_string());
                 }
             }
+            if fallen.tally
+                && let Ok(item) =
+                    r.spawn(Spawn::blueprint(crate::base::prosperity::OLD_TALLY).carried_by(actor))
+            {
+                let what = crate::Subject::of(r.state().reads(), item);
+                taken.push(what.noun().to_string());
+            }
             r.beside().log.push(if taken.is_empty() {
                 format!("Nothing lasted with {}.", fallen.name)
             } else {

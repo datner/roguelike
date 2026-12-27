@@ -1,0 +1,7 @@
+// The words for `BoxTaken`, the innkeeper's: a thing went into the character's box. [Claude] draft.
+[
+    (id: "box-taken-flat", role: Headline, form: Sentence, tone: Flat, person: true, text: "It goes in the box, and the box stays shut"),
+    (id: "box-taken-hard", role: Headline, form: Sentence, tone: Hard, person: true, tempers: ["blunt", "practical"], text: "That will be here when you want it"),
+    (id: "box-taken-wry", role: Headline, form: Sentence, tone: Wry, person: true, tempers: ["bitter"], text: "In the box, then. It is safer there than you are"),
+    (id: "box-taken-gentle", role: Headline, form: Sentence, tone: Gentle, person: true, tempers: ["fond", "pious"], text: "I will keep it as if it were mine"),
+]

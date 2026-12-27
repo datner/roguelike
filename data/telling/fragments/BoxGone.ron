@@ -1,0 +1,7 @@
+// The words for `BoxGone`, the innkeeper's: the tally shown opens nothing. [Claude] draft.
+[
+    (id: "box-gone-flat", role: Headline, form: Sentence, tone: Flat, person: true, text: "There is no box for that one"),
+    (id: "box-gone-hard", role: Headline, form: Sentence, tone: Hard, person: true, tempers: ["blunt", "practical"], text: "That opens nothing here"),
+    (id: "box-gone-wry", role: Headline, form: Sentence, tone: Wry, person: true, tempers: ["bitter"], text: "That stick is good for the fire now"),
+    (id: "box-gone-gentle", role: Headline, form: Sentence, tone: Gentle, person: true, tempers: ["fond", "pious"], text: "There is nothing left for that one, I am sorry"),
+]

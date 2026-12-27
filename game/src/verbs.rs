@@ -28,6 +28,14 @@ rules_with_act!(DeliverRules for Deliver, |v, s, _action| {
 crate::base::prosperity::deliver(s, v.actor, v.item)
 });
 
+rules_with_act!(DepositRules for Deposit, |v, s, _action| {
+crate::base::prosperity::deposit(s, v.actor, v.item)
+});
+
+rules_with_act!(ClaimRules for Claim, |v, s, _action| {
+crate::base::prosperity::claim(s, v.actor, v.item)
+});
+
 rules_with_act!(CloseRules for Close, |v, s, _action| {
 command::close_door(s, v.0)
 });

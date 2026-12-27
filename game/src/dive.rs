@@ -644,6 +644,8 @@ fn enter(state: &mut GameState, next: Floor, place: Place) {
     let travellers = travellers(state);
     if state.place == Place::Camp {
         stash(state);
+        // What the keeper still owed them lapses as they go down.
+        state.beside().kept.credit = 0;
     }
     let left_behind: Vec<Entity> = state
         .select::<(Entity, &Position)>()
@@ -896,6 +898,9 @@ pub(crate) fn ascend(state: &mut GameState, actor: Entity) {
     }
     // After the cycle, so she speaks of the camp as it now stands.
     if let Some(said) = crate::base::telling::keeper::line(state) {
+        state.log.push_kind(said, crate::state::LineKind::Speech);
+    }
+    if let Some(said) = crate::base::prosperity::box_waits(state) {
         state.log.push_kind(said, crate::state::LineKind::Speech);
     }
     crate::hint::fire(state, crate::hint::Trigger::ArrivalHome);

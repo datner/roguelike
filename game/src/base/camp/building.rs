@@ -251,6 +251,22 @@ pub struct Tier {
     pub upkeep: u64,
     /// The building that stands at this rung; the inn grows into the next one in place.
     pub building: String,
+    /// Whether the stash is locked up at this rung: a gap takes from it as one a size shorter
+    /// would (docs/plans/prosperity.md, An alehouse's lock softens the gap).
+    #[serde(default)]
+    pub locks: bool,
+    /// The box the inn keeps at this rung, if it keeps one.
+    #[serde(default)]
+    pub strongbox: Option<Strongbox>,
+}
+
+/// The crossroads inn's box (docs/plans/prosperity.md, The bank is one box).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Strongbox {
+    /// How much of the character's credit each thing put in costs.
+    pub fee: u64,
+    /// How many things it holds.
+    pub holds: usize,
 }
 
 impl Household {

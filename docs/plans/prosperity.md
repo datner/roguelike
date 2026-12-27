@@ -2,8 +2,8 @@
 permalink: roguelike/plans/prosperity
 title: prosperity
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: prosperity
@@ -166,7 +166,7 @@ Writes: `game/src/base/prosperity.rs`, `game/src/base/telling/`, `data/telling/`
 
 Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 7. The inn's services — open (design)
+### 7. The inn's services — done (design)
 
 Needs: 6
 Task: T168

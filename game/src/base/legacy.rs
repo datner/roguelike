@@ -20,7 +20,7 @@ use crate::base::telling::facts::{CAMP_KNOWS, Fact, Facts, Key, kind_of};
 use crate::base::telling::tell::{About, Know, Speaker, TICS};
 
 /// Bumped on any change to the lineage file's format; a file of another version is ignored.
-pub const LINEAGE_VERSION: u32 = 6;
+pub const LINEAGE_VERSION: u32 = 7;
 
 /// How much a legacy is worth (`data/legacy.ron`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
@@ -224,6 +224,10 @@ pub struct Record {
     /// The guardians this lineage met on a bottom, by blueprint name; `default`, so a lineage file from before still loads and `LINEAGE_VERSION` stays.
     #[serde(default)]
     pub met_guardians: Vec<String>,
+    /// Whether the inn standing as this life ended locked the stash up: the gap takes from it as
+    /// one a size shorter would (`stash_survives`). Not in a file from version 6 and older.
+    #[serde(default)]
+    pub locked: bool,
 }
 
 /// The relics `state`'s character has brought home, by blueprint name, oldest first.
@@ -251,6 +255,10 @@ pub struct Lineage {
     /// newest record's place and gear (`remains_of`). Empty in a file from version 4 and older.
     #[serde(default)]
     pub signs: Vec<(String, u32)>,
+    /// The box the newest life left at the inn, by blueprint name; only the next life can claim
+    /// it, by its tally. Empty in a file from version 6 and older.
+    #[serde(default)]
+    pub left_box: Vec<String>,
 }
 
 /// `record`'s remains, if the life ended below: where, and all it wore and carried, before the
@@ -264,6 +272,7 @@ pub fn remains_of(record: &Record) -> Option<crate::base::state::Fallen> {
             floor: *floor,
             gear: record.gear.clone(),
             epitaph: None,
+            tally: false,
         }),
         Place::Camp => None,
     }
@@ -271,10 +280,17 @@ pub fn remains_of(record: &Record) -> Option<crate::base::state::Fallen> {
 
 /// Ends the life `name` led in `state` in `lineage`: its record joins the lives, and its
 /// remains (its record's place and gear) and the signs of its holds wait below for the next
-/// character, replacing the last's.
+/// character, replacing the last's. The purse is the camp's, so it is handed on as it stands,
+/// with the worth of the box this life never claimed: only it could have, so the keeper sells
+/// what is in it. Its own box waits for the next.
 pub fn end(lineage: &mut Lineage, state: &GameState, name: &str) {
     let record = record(state, name);
-    lineage.signs = state.kept().held.iter().cloned().collect();
+    let kept = state.kept();
+    lineage.signs = kept.held.iter().cloned().collect();
+    lineage.purse = kept.purse.clone();
+    let unclaimed = crate::base::prosperity::worth_of(&state.blueprints, &kept.left_box);
+    lineage.purse.coin = lineage.purse.coin.saturating_add(unclaimed);
+    lineage.left_box = kept.own_box.clone();
     add(&mut lineage.records, record, legacy(&state.blueprints));
 }
 
@@ -284,6 +300,16 @@ struct Header {
     version: u32,
 }
 
+/// % chance each thing in `record`'s stash lasts across the gap at index `gap`: a locked stash's
+/// is the next shorter gap's, and the shortest takes nothing from it.
+fn stash_survives(legacy: &Legacy, record: &Record, gap: usize) -> u32 {
+    let of = |gap: usize| legacy.gaps.get(gap).map_or(0, |gap| gap.survives);
+    if !record.locked {
+        return of(gap);
+    }
+    gap.checked_sub(1).map_or(100, of)
+}
+
 /// The life `name` led in `state`: a death if it ended in one, otherwise abandoned (the only way
 /// a living character's life is recorded).
 pub fn record(state: &GameState, name: &str) -> Record {
@@ -291,6 +317,7 @@ pub fn record(state: &GameState, name: &str) -> Record {
     let made = |things: Vec<hecs::Entity>| -> Vec<String> {
         things
             .into_iter()
+            .filter(|&thing| !crate::base::prosperity::is_tally(state, thing))
             .filter_map(|thing| state.part::<Made>(thing).map(|made| made.0.clone()))
             .collect()
     };
@@ -365,6 +392,7 @@ pub fn record(state: &GameState, name: &str) -> Record {
         hints: state.kept().hints.iter().cloned().collect(),
         brought_home: state.kept().brought_home.clone(),
         met_guardians: state.kept().met_guardians.iter().cloned().collect(),
+        locked: crate::base::prosperity::locks(state),
     }
 }
 
@@ -588,6 +616,11 @@ pub fn add(records: &mut Vec<Record>, record: Record, legacy: &Legacy) {
     records.truncate(legacy.keep);
 }
 
+/// Whether `record` ended in a death, so what they had on them stayed with them.
+fn died(record: &Record) -> bool {
+    matches!(record.ending, Ending::Died { .. })
+}
+
 /// The ruins `records` (newest first) left at camp's ruin spots, newest
 /// nearest the fire: an abandoned camp saying how long ago, and what
 /// survived of what they left. Built once, when a game starts at camp; the
@@ -630,10 +663,20 @@ pub(crate) fn build_ruins(state: &mut GameState, records: &[Record]) -> Result<(
             Some(epitaph) => ruin.with(epitaph),
             None => ruin,
         })?;
-        let mut left = record.stash.clone();
-        // Gear died with them, unless they died at camp.
+        let kept = stash_survives(&legacy, record, gap);
+        let mut left: Vec<(String, u32)> = record
+            .stash
+            .iter()
+            .map(|name| (name.clone(), kept))
+            .collect();
+        // Gear died with them, unless they died at camp; no lock was on it.
         if record.place == Place::Camp {
-            left.extend(record.gear.iter().cloned());
+            let gear = record.gear.iter().cloned();
+            left.extend(gear.map(|name| (name, this.survives)));
+            // So was the tally to the box they left. One who walked off took theirs along.
+            if i == 0 && died(record) && !state.kept().left_box.is_empty() {
+                left.push((crate::base::prosperity::OLD_TALLY.into(), this.survives));
+            }
         }
         let mut around = around(&camp.map, spot).into_iter().cycle();
         let (x, y) = around.next().unwrap_or(spot);
@@ -654,8 +697,8 @@ pub(crate) fn build_ruins(state: &mut GameState, records: &[Record]) -> Result<(
                     .at(x, y)
             })?;
         }
-        for name in left {
-            let lasts = rng.random_range(0..100) < this.survives;
+        for (name, survives) in left {
+            let lasts = rng.random_range(0..100) < survives;
             if !lasts || state.blueprints.id(&name).is_none() {
                 continue;
             }
@@ -677,6 +720,8 @@ pub(crate) fn build_ruins(state: &mut GameState, records: &[Record]) -> Result<(
         fallen
             .gear
             .retain(|_| rng.random_range(0..100) < this.survives);
+        // Never rolled: reaching the body is what the box costs.
+        fallen.tally = died(record) && !state.kept().left_box.is_empty();
         fallen.epitaph = remains_told(&state.blueprints, record, state.seed, gap, &this.name);
         Some(fallen)
     });
@@ -994,6 +1039,7 @@ pub fn from_ron(text: &str) -> Result<Lineage, LineageError> {
     let header: Header = ron::from_str(text).map_err(LineageError::Parse)?;
     // Version 1 lacks only the pronoun, which reads as "they"; 2 and older lack the camp, which
     // reads as nothing grown yet; 3 and older lack the purse, which reads as empty.
+    // 6 and older lack the box and the lock, which read as none.
     // Version 5 kept the camp's cell sets and wear a number a line: not readable as this form.
     if !(1..=LINEAGE_VERSION).contains(&header.version) || header.version == 5 {
         return Err(LineageError::Version {
@@ -1011,6 +1057,26 @@ mod tests {
     use crate::base::command::{Command, DamageCause};
     use crate::blueprint::Blueprints;
     use crate::damage::Damage;
+
+    #[test]
+    fn a_lock_reads_the_gap_one_size_shorter() {
+        let legacy = Legacy {
+            keep: 3,
+            per: 0,
+            gaps: [70, 35, 10]
+                .map(|survives| Gap {
+                    survives,
+                    ..Gap::default()
+                })
+                .to_vec(),
+        };
+        let mut life = record(&pit_fighter(), "Ana");
+        let odds = |life: &Record| [0, 1, 2].map(|gap| stash_survives(&legacy, life, gap));
+        assert!(!life.locked, "no inn stands yet");
+        assert_eq!(odds(&life), [70, 35, 10]);
+        life.locked = true;
+        assert_eq!(odds(&life), [100, 70, 35]);
+    }
 
     fn pit_fighter() -> GameState {
         let data = crate::testkit::blueprints();

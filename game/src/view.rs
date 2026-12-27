@@ -87,6 +87,11 @@ pub struct ItemView {
     /// It can be delivered here: a building site beside the player wants it
     /// (`prosperity::deliver`).
     pub deliver: bool,
+    /// The inn keeps a box this could go in, whether or not the keeper takes it now: she says
+    /// why not (`prosperity::deposit`).
+    pub deposit: bool,
+    /// It is a tally the inn here hands a box over for (`prosperity::claim`).
+    pub claim: bool,
     /// It can be used on the spot (a `Descends` rope): the inventory's `u`.
     pub usable: bool,
     /// It is a crafting material (a `Material` part): the inventory groups
@@ -321,6 +326,8 @@ impl ItemView {
             sell: state.place == crate::dive::Place::Camp
                 && state.part::<crate::worth::Worth>(item).is_some(),
             deliver: crate::base::prosperity::deliverable(state, state.player(), item).is_ok(),
+            deposit: crate::base::prosperity::offers_box(state, item),
+            claim: crate::base::prosperity::claimable(state, state.player(), item).is_ok(),
             usable: state.part::<crate::entity::Descends>(item).is_some()
                 || state.part::<crate::entity::Hold>(item).is_some(),
             material: state.part::<crate::entity::Material>(item).is_some(),

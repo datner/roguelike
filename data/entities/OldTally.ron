@@ -1,0 +1,11 @@
+// A dead predecessor's tally, on their remains or in their ruin: it opens the box they left, for
+// the next life only (docs/plans/prosperity.md). [Claude] draft: look, words.
+(
+    components: [
+        Name("old tally"),
+        Note("Half a notched stick, not yours. The innkeeper has the other half."),
+        Appearance(glyph: '▤', fg: (150, 125, 95), bg: (0, 0, 0)),
+        Item,
+        Keepsake,
+    ],
+)

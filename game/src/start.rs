@@ -40,15 +40,11 @@ pub fn new_in_lineage(
     origin: Option<&str>,
     records: &[crate::legacy::Record],
 ) -> Result<GameState, BlueprintError> {
-    lineage_and_camp(
-        seed,
-        blueprints,
-        origin,
-        records,
-        &Default::default(),
-        &Default::default(),
-        &[],
-    )
+    let lineage = crate::legacy::Lineage {
+        records: records.to_vec(),
+        ..Default::default()
+    };
+    new_of(seed, blueprints, origin, &lineage)
 }
 
 /// `new_in_lineage` from the whole lineage file: its lives and the camp they grew, which
@@ -59,29 +55,11 @@ pub fn new_of(
     origin: Option<&str>,
     lineage: &crate::legacy::Lineage,
 ) -> Result<GameState, BlueprintError> {
-    lineage_and_camp(
-        seed,
-        blueprints,
-        origin,
-        &lineage.records,
-        &lineage.camp,
-        &lineage.purse,
-        &lineage.signs,
-    )
-}
-
-fn lineage_and_camp(
-    seed: u64,
-    blueprints: Blueprints,
-    origin: Option<&str>,
-    records: &[crate::legacy::Record],
-    camp: &crate::camp::CampLayout,
-    purse: &crate::worth::Purse,
-    signs: &[(String, u32)],
-) -> Result<GameState, BlueprintError> {
+    let records = lineage.records.as_slice();
     // Time has passed since the last life: the camp has declined by the gap's size and the
     // purse drained, before this life finds either.
-    let (camp, purse) = crate::legacy::after_gap(seed, &blueprints, records, camp, purse);
+    let (camp, purse) =
+        crate::legacy::after_gap(seed, &blueprints, records, &lineage.camp, &lineage.purse);
     let purse = &purse;
     let mut state = bare_in(seed, blueprints, origin, &camp)?;
     // What an earlier life was shown, this one has seen.
@@ -107,7 +85,9 @@ fn lineage_and_camp(
     // A lineage's first character is held to the camp's first dive.
     kept.first_dive_fixed = records.is_empty();
     // The last life's spent holds lie where it fixed them, as signs (`remains::lay`).
-    kept.signs.extend(signs.iter().cloned());
+    kept.signs.extend(lineage.signs.iter().cloned());
+    // Their box waits at the inn for this life alone; `build_ruins` lays its tally.
+    kept.left_box = lineage.left_box.clone();
     populate(&mut state)?;
     crate::legacy::build_ruins(&mut state, records)?;
     let deepest = crate::legacy::deepest(records);

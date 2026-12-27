@@ -320,6 +320,22 @@ pub enum Fact {
     Shuttered {
         household: String,
     },
+    // What the keeper says of her box (docs/plans/prosperity.md, The bank is one box): each is
+    // the whole of what one line has to say.
+    /// A thing went into the character's box.
+    BoxTaken,
+    /// The box holds all it can.
+    BoxFull,
+    /// What they sold since coming home does not cover her fee.
+    BoxShort,
+    /// The inn as it stands keeps no box.
+    BoxNone,
+    /// A box was handed over for its tally.
+    BoxHanded,
+    /// The tally shown opens nothing.
+    BoxGone,
+    /// The last life's box is still unclaimed.
+    BoxWaits,
     // What a floor shows on arrival (docs/plans/telling.md, A floor's arrival is observed):
     // each names a family, by the blueprint whose traces word it.
     /// Members of the family live on the floor.
@@ -415,6 +431,13 @@ pub enum Key {
     Unsold,
     Struggling,
     Shuttered,
+    BoxTaken,
+    BoxFull,
+    BoxShort,
+    BoxNone,
+    BoxHanded,
+    BoxGone,
+    BoxWaits,
     Dwellers,
     Sleeping,
     Roaming,
@@ -426,7 +449,7 @@ pub enum Key {
 impl Key {
     /// Every key, in the order things happen: the state going in, the fight, the blow, what
     /// it amounted to. The planner lays out facts no angle placed in this order.
-    pub const ALL: [Self; 42] = [
+    pub const ALL: [Self; 49] = [
         Self::Origin,
         Self::Carried,
         Self::Asleep,
@@ -459,6 +482,13 @@ impl Key {
         Self::PurseEnough,
         Self::PurseLow,
         Self::PurseEmpty,
+        Self::BoxTaken,
+        Self::BoxFull,
+        Self::BoxShort,
+        Self::BoxNone,
+        Self::BoxHanded,
+        Self::BoxGone,
+        Self::BoxWaits,
         Self::Sold,
         Self::Unsold,
         Self::Struggling,
@@ -533,6 +563,13 @@ impl Fact {
             Self::PurseEnough => Key::PurseEnough,
             Self::PurseLow => Key::PurseLow,
             Self::PurseEmpty => Key::PurseEmpty,
+            Self::BoxTaken => Key::BoxTaken,
+            Self::BoxFull => Key::BoxFull,
+            Self::BoxShort => Key::BoxShort,
+            Self::BoxNone => Key::BoxNone,
+            Self::BoxHanded => Key::BoxHanded,
+            Self::BoxGone => Key::BoxGone,
+            Self::BoxWaits => Key::BoxWaits,
             Self::Sold => Key::Sold,
             Self::Unsold => Key::Unsold,
             Self::Struggling { .. } => Key::Struggling,

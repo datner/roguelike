@@ -1241,6 +1241,7 @@ mod tests {
             hints: vec![],
             brought_home: vec![],
             met_guardians: vec![],
+            locked: false,
         }
     }
 

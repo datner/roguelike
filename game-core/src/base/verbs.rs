@@ -211,6 +211,32 @@ plain_rules!(Deliver, "Deliver", |v, s| {
     cost: Some(cost::DROP),
 });
 
+/// `actor` puts `item` in their box at the inn (`prosperity::deposit`), for a fee from their credit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Deposit {
+    pub actor: Entity,
+    pub item: Entity,
+}
+plain_rules!(Deposit, "Deposit", |v, s| {
+    actor: v.actor,
+    on: On::Item(v.item),
+    who: [Some(v.actor), Some(v.item)],
+    cost: Some(cost::DROP),
+});
+
+/// `actor` gives up the tally `item` at the inn for what its box holds (`prosperity::claim`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Claim {
+    pub actor: Entity,
+    pub item: Entity,
+}
+plain_rules!(Claim, "Claim", |v, s| {
+    actor: v.actor,
+    on: On::Item(v.item),
+    who: [Some(v.actor), Some(v.item)],
+    cost: Some(cost::DROP),
+});
+
 /// `actor` takes `item` apart (`craft::salvage`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Salvage {

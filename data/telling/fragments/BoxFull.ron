@@ -1,0 +1,7 @@
+// The words for `BoxFull`, the innkeeper's: the box holds all it can. [Claude] draft.
+[
+    (id: "box-full-flat", role: Headline, form: Sentence, tone: Flat, person: true, text: "Your box is full"),
+    (id: "box-full-hard", role: Headline, form: Sentence, tone: Hard, person: true, tempers: ["blunt", "practical"], text: "The box is full. I am not getting a bigger one"),
+    (id: "box-full-wry", role: Headline, form: Sentence, tone: Wry, person: true, tempers: ["bitter"], text: "Full, like everything else you leave with me"),
+    (id: "box-full-gentle", role: Headline, form: Sentence, tone: Gentle, person: true, tempers: ["fond", "pious"], text: "There is no more room in your box, I am sorry"),
+]

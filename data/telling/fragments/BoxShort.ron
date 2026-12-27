@@ -1,0 +1,7 @@
+// The words for `BoxShort`, the innkeeper's: what they sold since coming home does not cover the fee. [Claude] draft.
+[
+    (id: "box-short-flat", role: Headline, form: Sentence, tone: Flat, person: true, text: "You have not brought in enough for that"),
+    (id: "box-short-hard", role: Headline, form: Sentence, tone: Hard, person: true, tempers: ["blunt", "practical"], text: "Sell me something first"),
+    (id: "box-short-wry", role: Headline, form: Sentence, tone: Wry, person: true, tempers: ["bitter"], text: "I do not keep boxes for love. Sell something"),
+    (id: "box-short-gentle", role: Headline, form: Sentence, tone: Gentle, person: true, tempers: ["fond", "pious"], text: "Bring in a little more first, and I will take it gladly"),
+]

@@ -259,9 +259,7 @@ pub fn bury(dir: &Path, character: &str, state: &GameState) -> Result<(), String
         Err((false, message)) => return Err(message),
     };
     legacy::end(&mut lineage, state, character);
-    // The purse is the camp's: the life that ends hands on what it holds now.
-    lineage.purse = game::prosperity::purse(state).clone();
-    // So is the camp it grew: the next life starts from it (ADR 0026).
+    // The camp it grew is the lineage's: the next life starts from it (ADR 0026).
     lineage.camp = game::camp::layout(state);
     let text = legacy::to_ron(&lineage).map_err(|err| format!("cannot record a life: {err}"))?;
     let file = dir.join(format!("{LINEAGE}.ron"));

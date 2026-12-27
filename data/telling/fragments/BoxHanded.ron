@@ -1,0 +1,7 @@
+// The words for `BoxHanded`, the innkeeper's: a box was handed over for its tally. [Claude] draft.
+[
+    (id: "box-handed-flat", role: Headline, form: Sentence, tone: Flat, person: true, text: "The halves match. It is yours"),
+    (id: "box-handed-hard", role: Headline, form: Sentence, tone: Hard, person: true, tempers: ["blunt", "practical"], text: "It fits. Take it"),
+    (id: "box-handed-wry", role: Headline, form: Sentence, tone: Wry, person: true, tempers: ["bitter"], text: "The halves match, and that is one less thing to dust"),
+    (id: "box-handed-gentle", role: Headline, form: Sentence, tone: Gentle, person: true, tempers: ["fond", "pious"], text: "The halves match. It is good to see it go"),
+]

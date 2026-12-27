@@ -1176,6 +1176,13 @@ mod tests {
             Key::PurseEnough => Fact::PurseEnough,
             Key::PurseLow => Fact::PurseLow,
             Key::PurseEmpty => Fact::PurseEmpty,
+            Key::BoxTaken => Fact::BoxTaken,
+            Key::BoxFull => Fact::BoxFull,
+            Key::BoxShort => Fact::BoxShort,
+            Key::BoxNone => Fact::BoxNone,
+            Key::BoxHanded => Fact::BoxHanded,
+            Key::BoxGone => Fact::BoxGone,
+            Key::BoxWaits => Fact::BoxWaits,
             Key::Sold => Fact::Sold,
             Key::Unsold => Fact::Unsold,
             Key::Struggling => Fact::Struggling {

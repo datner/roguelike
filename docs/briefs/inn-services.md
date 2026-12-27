@@ -8,17 +8,12 @@ commit: "ce07bb6b"
 
 # inn-services
 
-What a session needs to finish slice 7 of [[prosperity]], the stash lock, the box and the tally (T168), and to follow slice 6, the keeper's words (T82). Slice 7's code, content and tests are written on `tsk/t168-7-the-inn-s-services` but not committed; what is left is listed first. Positions under "Slice 7 as built" are of that working tree, the older ones of 43654f8f. Lines marked "Scout" were reported by an agent and not read by the author.
+What a session needs to follow slices 6 and 7 of [[prosperity]]: the keeper's words (T82), and the stash lock, the box and the tally (T168). Both are built. Positions under "Slice 7 as built" are of its commit, the older ones of 43654f8f. Lines marked "Scout" were reported by an agent and not read by the author.
 
-## What is left of slice 7
+## Settled at the end of slice 7
 
-- [find] Steps 1 to 5 and 7 are ticked. Step 6 lacks only the GDD: the built rules go in its Camp part, docs/gdd.md
-- [find] Passing on 2026-12-27 in `game`: `prosperity::` 32 tests, `legacy::` 34, `telling::` 52, `remains::` 8. The workspace compiles. `front` and `gui` tests, the balance run and `check.sh` have not been run since the change.
-- [find] The lore agent passed every box line but two, and both are reworded in data/telling/fragments/BoxShort.ron and BoxHanded.ron. The telling tests ran before that rewording.
-- [open] `SAVE_VERSION` is not bumped. `Kept` and `Fallen` got new `#[serde(default)]` fields; ADR 0008 decides whether that counts as a format change.
-- [open] `fixtures/data` has none of the new content: `locks` and `strongbox`, the `Box` angle, the `Box*` fragments, the two tallies. Whether `front` tests need it shows when they run; refresh only the files touched, with `scripts/fixtures.sh FILE...`
-- [open] README's Controls may need the two inventory keys: `b` leaves a thing at the inn, `t` claims a box. gui/src/input.rs
-- [find] Then: mark slice 7 done in the plan, run `check.sh --changed`, commit code and docs, hand back with one check per Done-when clause.
+- [find] `SAVE_VERSION` stays: the new `Kept` and `Fallen` fields are `#[serde(default)]`, as the purse and the remains were when they came in without a bump.
+- [find] `fixtures/data` was not refreshed: the `front` and `gui` tests pass without the new content.
 
 ## Slice 7 as built
 

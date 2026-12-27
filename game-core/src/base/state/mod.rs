@@ -126,6 +126,19 @@ pub struct Kept {
     /// spent hold as a sign when this character reaches it, and is no start. Saved.
     #[serde(default)]
     pub signs: std::collections::BTreeSet<(String, u32)>,
+    /// The worth sold since coming home, less the keeper's fees: what this character can still
+    /// ask of her (`prosperity`). It is no coin (the sale's is in the purse) and lapses at the
+    /// next dive. Saved.
+    #[serde(default)]
+    pub credit: u64,
+    /// What this character put in their own box at the crossroads inn, by blueprint name; the
+    /// lineage's `left_box` once the life ends. Saved.
+    #[serde(default)]
+    pub own_box: Vec<String>,
+    /// The last life's box, until its tally claims it: this life is the only one that can.
+    /// Seeded from `Lineage.left_box`. Saved.
+    #[serde(default)]
+    pub left_box: Vec<String>,
 }
 
 /// A life's remains where it ended below (docs/plans/lineage-first.md, slice 3): names only
@@ -144,6 +157,9 @@ pub struct Fallen {
     /// lineage file.
     #[serde(default)]
     pub epitaph: Option<crate::telling::record::Epitaph>,
+    /// Whether the tally to their box lies with them: always, on one who died below with a box.
+    #[serde(default)]
+    pub tally: bool,
 }
 
 /// Derives its save format (ADR 0008): every field is saved unless it says

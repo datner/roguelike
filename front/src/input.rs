@@ -21,6 +21,10 @@ pub enum OverlayInput {
     Sell,
     /// Deliver the selected item to the building site beside you, at camp.
     Deliver,
+    /// Put the selected item in your box at the inn, at camp.
+    Deposit,
+    /// Give up the selected tally at the inn for its box.
+    Claim,
     /// Use the selected item on the spot (a rope, beside a chasm).
     Use,
     Close,

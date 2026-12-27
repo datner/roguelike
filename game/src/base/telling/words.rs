@@ -158,6 +158,8 @@ pub enum Occasion {
     Remains,
     /// How the camp stands as the player comes home, in the innkeeper's voice (`keeper.rs`).
     Homecoming,
+    /// What she says of her box: taken in, handed over or refused (`prosperity::deposit`).
+    Box,
 }
 
 fn skill_kind(facts: &Facts) -> Option<SkillKind> {

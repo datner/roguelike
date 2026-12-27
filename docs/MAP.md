@@ -263,7 +263,7 @@ Layer 9: the systems, over game-core (docs/plans/core-lift.md)
 - [module] `game/src/spell/resources.rs` (~100) — (no module doc).
 - [module] `game/src/spell/tests.rs` (~1300) — (no module doc).
 - [module] `game/src/sprint.rs` (~200) — Sprinting (docs/plans/fights.md): a toggle that makes a step cost half the energy and a point of stamina, and rules out attacking. Fleeing a foe as fast as you never works under the energy model; sprinting makes it a choice that runs out. A creature with `SprintAi` sprints while it chases from afar (the spirit wolf's charge).
-- [module] `game/src/start.rs` (~300) — Starting a game: the named starts, which name the systems; core's `GameState::empty` takes the registrations. Free functions over core's API, since a rule is no inherent method of a core type.
+- [module] `game/src/start.rs` (~200) — Starting a game: the named starts, which name the systems; core's `GameState::empty` takes the registrations. Free functions over core's API, since a rule is no inherent method of a core type.
 - [module] `game/src/start/populate.rs` (~500) — Filling a floor from the dungeon's spawn table and its vaults.
 - [module] `game/src/strike.rs` (~300) — The `Strike` verb: one attack at one creature (ADR 0037). Its Consider is where parts shape the odds (`combat::Odds`), its Do rolls how it lands and the crit, pays the opening and pushes `Damage`, and its Done is where parts answer how it landed (a riposte on a perfect dodge). A bump, and a technique's blow, run one each through `combat::blow`.
 - [module] `game/src/strike/tests.rs` (~200) — (no module doc).

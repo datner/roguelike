@@ -179,6 +179,10 @@ pub enum PlayerAction {
     Sell(ItemRef),
     /// Deliver a carried find to the building site beside you, at camp (`prosperity`).
     Deliver(ItemRef),
+    /// Put a carried thing in your box at the inn, at camp (`prosperity`).
+    Deposit(ItemRef),
+    /// Give up a tally at the inn for what its box holds (`prosperity`).
+    Claim(ItemRef),
     /// Use a carried item that is used on the spot (a knotted rope, beside a chasm).
     Use(ItemRef),
     /// Close an open door beside you.

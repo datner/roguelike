@@ -78,6 +78,18 @@ pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
                 Err(why) => state.log.push(why),
             }
         }
+        Command::Deposit(crate::verbs::Deposit { actor, item }, _) => {
+            match crate::base::prosperity::depositable(state, actor, item) {
+                Ok(_) => return false,
+                Err(why) => why.tell(state),
+            }
+        }
+        Command::Claim(crate::verbs::Claim { actor, item }, _) => {
+            match crate::base::prosperity::claimable(state, actor, item) {
+                Ok(()) => return false,
+                Err(why) => why.tell(state),
+            }
+        }
         Command::Salvage(Salvage { actor, item }, _) => {
             match crate::craft::salvageable(state, actor, item) {
                 Ok(()) => return false,

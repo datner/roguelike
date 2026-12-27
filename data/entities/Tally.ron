@@ -1,0 +1,11 @@
+// The keeper's proof for a box at the crossroads inn (docs/plans/prosperity.md, The proof is a
+// tally), given at the first deposit and given up to have the box. [Claude] draft: look, words.
+(
+    components: [
+        Name("tally"),
+        Note("Half a notched stick. The innkeeper has the other half."),
+        Appearance(glyph: '▤', fg: (190, 150, 100), bg: (0, 0, 0)),
+        Item,
+        Keepsake,
+    ],
+)

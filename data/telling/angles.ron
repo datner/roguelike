@@ -1,7 +1,7 @@
 // The angles a telling can be told from (docs/plans/telling.md, An angle is a reading).
 // [Claude]: not yet passed by the owner.
 //
-// `occasion`: what it tells (Death, Ruin, Arrival, Life, Remains or Homecoming); `sentences`: at most this many
+// `occasion`: what it tells (Death, Ruin, Arrival, Life, Remains, Homecoming or Box); `sentences`: at most this many
 // sentences (3 if absent); an angle is a candidate only for its own,
 // and names are unique within an occasion.
 // `reading`: every condition must hold; the weakest one's strength is the angle's fit, and
@@ -414,6 +414,18 @@
         wants: [
             (facts: [PurseEnough, PurseFull, PurseLow, PurseEmpty], place: First),
             (facts: [Sold, Unsold], place: Early, role: Headline),
+        ],
+        fallback: true,
+    ),
+
+    // Her word on her box (slice 7): one fact a telling, and that is all she says.
+    (
+        name: "box",
+        occasion: Box,
+        tone: Flat,
+        reading: [Always(40)],
+        wants: [
+            (facts: [BoxTaken, BoxFull, BoxShort, BoxNone, BoxHanded, BoxGone, BoxWaits], place: First),
         ],
         fallback: true,
     ),

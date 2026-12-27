@@ -133,6 +133,20 @@ pub(crate) fn command(state: &mut GameState, action: PlayerAction) -> Option<Com
                 item,
             })
         }
+        PlayerAction::Deposit(item) => {
+            let item = find_or(state, item, carried(state), "You do not carry that.")?;
+            Command::from(crate::verbs::Deposit {
+                actor: player,
+                item,
+            })
+        }
+        PlayerAction::Claim(item) => {
+            let item = find_or(state, item, carried(state), "You do not carry that.")?;
+            Command::from(crate::verbs::Claim {
+                actor: player,
+                item,
+            })
+        }
         PlayerAction::Use(item) => {
             let item = find_or(state, item, carried(state), "You do not carry that.")?;
             if state

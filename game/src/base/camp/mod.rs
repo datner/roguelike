@@ -23,8 +23,8 @@ use crate::base::resolve::Mutate;
 
 pub(crate) use building::install as install_settlement;
 pub use building::{
-    Building, Door, Feature, Fill, Household, Piece, Room, Settlement, Slot, Takes, Tier, Trade,
-    settlement,
+    Building, Door, Feature, Fill, Household, Piece, Room, Settlement, Slot, Strongbox, Takes,
+    Tier, Trade, settlement,
 };
 pub use household::{Refusal, Tuning, rise, set_tuning, settle};
 pub use layout::{CampLayout, CellSet, LotId};

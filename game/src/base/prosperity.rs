@@ -7,14 +7,15 @@ use serde::Deserialize;
 
 use crate::base::blueprint::BlueprintError;
 use crate::base::camp::layout::{Filled, Settled, Site, SlotState, Stage};
-use crate::base::camp::{self, CampLayout, Fill, Household, Settlement, Slot, Trade};
+use crate::base::camp::{self, CampLayout, Fill, Household, Settlement, Slot, Tier, Trade};
 use crate::base::components::Name;
 use crate::base::dive::Place;
-use crate::base::entity::{Furniture, Note, Position};
+use crate::base::entity::{Furniture, Made, Note, Position};
 use crate::base::grammar::Subject;
 use crate::base::resolve::{Mutate, Resolve};
-use crate::base::state::GameState;
-use crate::base::telling::{Fact, Facts};
+use crate::base::spawn::Spawn;
+use crate::base::state::{GameState, LineKind};
+use crate::base::telling::{Fact, Facts, keeper};
 use crate::base::worth::Tag;
 use crate::base::worth::{Purse, Sales, Worth};
 
@@ -150,12 +151,42 @@ fn rank(stage: Stage) -> usize {
 /// What a standing household costs this cycle. A shuttered or ruined building costs nothing; a
 /// lasting one (the inn) drops a rung with each stage it falls, down to its free first.
 fn due(household: &Household, settled: &Settled) -> u64 {
-    let stage = stage_of(settled);
     if household.tiers.is_empty() {
-        return if rank(stage) < 2 { household.upkeep } else { 0 };
+        let open = rank(stage_of(settled)) < 2;
+        return if open { household.upkeep } else { 0 };
     }
-    let top = household.tiers.len() - 1;
-    household.due(top - rank(stage).min(top))
+    household.due(rung(household, settled))
+}
+
+/// The tier a lasting household stands at: a rung down from its best for each stage it fell.
+fn rung(household: &Household, settled: &Settled) -> usize {
+    let top = household.tiers.len().saturating_sub(1);
+    top - rank(stage_of(settled)).min(top)
+}
+
+/// The tier of the inn standing in `layout`; `None` with no inn.
+fn inn<'a>(settlement: &'a Settlement, layout: &CampLayout) -> Option<&'a Tier> {
+    layout.households.iter().find_map(|settled| {
+        let owner = household(settlement, settled).filter(|owner| owner.lasting)?;
+        owner.tiers.get(rung(owner, settled))
+    })
+}
+
+/// Whether the inn standing now locks the stash up: what a gap that begins now takes from it
+/// (`legacy::Record::locked`).
+pub(crate) fn locks(state: &GameState) -> bool {
+    inn(camp::settlement(&state.blueprints), &camp::layout(state)).is_some_and(|tier| tier.locks)
+}
+
+/// What `names` (blueprint names) are worth to the camp together.
+pub(crate) fn worth_of(blueprints: &crate::base::blueprints::Blueprints, names: &[String]) -> u64 {
+    let worths = blueprints.worths();
+    names
+        .iter()
+        .filter_map(|name| blueprints.id(name))
+        .filter_map(|id| worths.iter().find(|(of, _)| *of == id))
+        .map(|(_, worth)| u64::from(worth.value))
+        .sum()
 }
 
 fn household<'a>(settlement: &'a Settlement, settled: &Settled) -> Option<&'a Household> {
@@ -697,8 +728,182 @@ pub(crate) fn sell(r: &mut Resolve<'_>, actor: Entity, item: Entity) {
     let purse = &mut r.beside().kept.purse;
     purse.coin = purse.coin.saturating_add(u64::from(worth.value));
     purse.sold.add(worth);
+    let credit = &mut r.beside().kept.credit;
+    *credit = credit.saturating_add(u64::from(worth.value));
     r.unstow(actor, item);
     r.drop_with_holdings(item);
+}
+
+/// The proof the keeper gives for a character's own box (`data/entities/Tally.ron`).
+pub(crate) const TALLY: &str = "Tally";
+/// A dead predecessor's, found on their remains or in their ruin: it opens the box they left.
+pub(crate) const OLD_TALLY: &str = "OldTally";
+
+/// Why the keeper's box stays shut: something plainly amiss, or a thing she says herself.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum No {
+    Plain(&'static str),
+    Keeper(Fact),
+}
+
+impl No {
+    /// As the log tells it.
+    pub(crate) fn tell(&self, state: &mut GameState) {
+        match self {
+            Self::Plain(why) => state.log.push(*why),
+            Self::Keeper(fact) => match keeper::of_box(state, fact.clone()) {
+                Some(said) => state.log.push_kind(said, LineKind::Speech),
+                None => state.log.push("The innkeeper will not."),
+            },
+        }
+    }
+}
+
+fn made(state: &GameState, item: Entity) -> Option<String> {
+    state.part::<Made>(item).map(|made| made.0.clone())
+}
+
+/// Whether `item` is a tally, so showing it to the keeper is worth offering.
+pub(crate) fn is_tally(state: &GameState, item: Entity) -> bool {
+    made(state, item).is_some_and(|name| name == TALLY || name == OLD_TALLY)
+}
+
+/// What `actor` must have to do anything with the keeper's box and `item`: be at camp with the
+/// thing carried, and an inn there. The inn's tier.
+fn at_the_inn(state: &GameState, actor: Entity, item: Entity) -> Result<&Tier, No> {
+    if state.place != Place::Camp {
+        return Err(No::Plain("There is no innkeeper down here."));
+    }
+    if !crate::base::holding::carried(state.reads(), actor).contains(&item) {
+        return Err(No::Plain("You do not carry that."));
+    }
+    inn(camp::settlement(&state.blueprints), &camp::layout(state))
+        .ok_or(No::Plain("There is no inn here yet."))
+}
+
+/// The fee for putting `item` in `actor`'s box, or why it cannot go in; shared by the applier
+/// and `reject_input`. The box keeps names, as the lineage does, so nothing that holds other
+/// things goes in full.
+pub(crate) fn depositable(state: &GameState, actor: Entity, item: Entity) -> Result<u64, No> {
+    let tier = at_the_inn(state, actor, item)?;
+    if is_tally(state, item) || made(state, item).is_none() {
+        return Err(No::Plain("That is not for the box."));
+    }
+    let reads = state.reads();
+    if !crate::base::holding::carried(reads, item).is_empty()
+        || !crate::base::holding::attached(reads, item).is_empty()
+    {
+        return Err(No::Plain("Empty it first."));
+    }
+    let kept = state.kept();
+    let strongbox = tier.strongbox.ok_or(No::Keeper(Fact::BoxNone))?;
+    if kept.own_box.len() >= strongbox.holds {
+        return Err(No::Keeper(Fact::BoxFull));
+    }
+    if kept.credit < strongbox.fee {
+        return Err(No::Keeper(Fact::BoxShort));
+    }
+    Ok(strongbox.fee)
+}
+
+/// Whether the inventory offers the box for `item`: the keeper has one, or has the player's own
+/// from before the inn fell. What she then refuses, she says.
+pub(crate) fn offers_box(state: &GameState, item: Entity) -> bool {
+    match depositable(state, state.player(), item) {
+        Ok(_) => true,
+        Err(No::Plain(_)) => false,
+        Err(No::Keeper(Fact::BoxNone)) => !state.kept().own_box.is_empty(),
+        Err(No::Keeper(_)) => true,
+    }
+}
+
+/// `Deposit`'s applier: the thing goes into the character's box and the fee comes off their
+/// credit, moving no coin: the sale's is in the purse already. The first gets them the tally.
+pub(crate) fn deposit(r: &mut Resolve<'_>, actor: Entity, item: Entity) {
+    let Ok(fee) = depositable(r.state(), actor, item) else {
+        return;
+    };
+    let Some(name) = made(r.state(), item) else {
+        return;
+    };
+    let who = Subject::of(r.state().reads(), actor);
+    let what = Subject::of(r.state().reads(), item).noun().to_string();
+    r.beside()
+        .log
+        .push(who.sentence("leave", &format!("{what} with the innkeeper")));
+    let kept = &mut r.beside().kept;
+    kept.credit = kept.credit.saturating_sub(fee);
+    kept.own_box.push(name);
+    r.unstow(actor, item);
+    r.drop_with_holdings(item);
+    let held = crate::base::holding::carried(r.state().reads(), actor)
+        .into_iter()
+        .any(|thing| made(r.state(), thing).is_some_and(|name| name == TALLY));
+    if !held && let Err(err) = r.spawn(Spawn::blueprint(TALLY).carried_by(actor)) {
+        r.beside().log.push(format!("There is no tally: {err}."));
+    }
+    if let Some(said) = keeper::of_box(r.state(), Fact::BoxTaken) {
+        r.beside().log.push_kind(said, LineKind::Speech);
+    }
+}
+
+/// The keeper's word at a homecoming that the last life's box still waits, while it does.
+pub(crate) fn box_waits(state: &GameState) -> Option<String> {
+    if state.kept().left_box.is_empty() {
+        return None;
+    }
+    inn(camp::settlement(&state.blueprints), &camp::layout(state))?;
+    keeper::of_box(state, Fact::BoxWaits)
+}
+
+/// Whether `actor` can have a box for the tally `item`, or why not; shared by the applier and
+/// `reject_input`. Any inn hands one over, whatever tier it has fallen to.
+pub(crate) fn claimable(state: &GameState, actor: Entity, item: Entity) -> Result<(), No> {
+    at_the_inn(state, actor, item)?;
+    let kept = state.kept();
+    let held = match made(state, item).as_deref() {
+        Some(TALLY) => &kept.own_box,
+        Some(OLD_TALLY) => &kept.left_box,
+        _ => return Err(No::Plain("That opens no box.")),
+    };
+    if held.is_empty() {
+        return Err(No::Keeper(Fact::BoxGone));
+    }
+    Ok(())
+}
+
+/// `Claim`'s applier: the tally is given up and all its box held goes into the pack.
+pub(crate) fn claim(r: &mut Resolve<'_>, actor: Entity, item: Entity) {
+    if claimable(r.state(), actor, item).is_err() {
+        return;
+    }
+    let own = made(r.state(), item).is_some_and(|name| name == TALLY);
+    let kept = &mut r.beside().kept;
+    let things = std::mem::take(if own {
+        &mut kept.own_box
+    } else {
+        &mut kept.left_box
+    });
+    let mut taken = Vec::new();
+    for name in &things {
+        // A name content no longer has is skipped (ADR 0026).
+        if r.state().blueprints.id(name).is_none() {
+            continue;
+        }
+        if let Ok(thing) = r.spawn(Spawn::blueprint(name).carried_by(actor)) {
+            taken.push(Subject::of(r.state().reads(), thing).noun().to_string());
+        }
+    }
+    r.unstow(actor, item);
+    r.drop_with_holdings(item);
+    r.beside().log.push(if taken.is_empty() {
+        "Nothing in the box has lasted.".to_string()
+    } else {
+        format!("You give up the tally and take {}.", taken.join(", "))
+    });
+    if let Some(said) = keeper::of_box(r.state(), Fact::BoxHanded) {
+        r.beside().log.push_kind(said, LineKind::Speech);
+    }
 }
 
 #[cfg(test)]
@@ -743,6 +948,318 @@ mod tests {
         assert!(worth.is_none());
         assert!(kept);
         assert_eq!(purse(&state).coin, 0);
+    }
+
+    /// A camp whose inn stands `fallen` stages below its best.
+    fn with_inn(seed: u64, fallen: Stage) -> GameState {
+        let mut state = camp(seed);
+        cycle(&mut state);
+        set_inn(&mut state, fallen);
+        state
+    }
+
+    fn set_inn(state: &mut GameState, fallen: Stage) {
+        let mut layout = camp::layout(state);
+        let settlement = camp::settlement(&state.blueprints);
+        let inn = layout
+            .households
+            .iter_mut()
+            .find(|s| household(settlement, s).is_some_and(|h| h.lasting))
+            .expect("an inn stands");
+        for building in &mut inn.buildings {
+            building.stage = fallen;
+        }
+        camp::set_layout(state, layout);
+    }
+
+    /// Hands the player a `name` and does `act` with it.
+    fn with_new(state: &mut GameState, name: &str, act: fn(ItemRef) -> crate::input::PlayerAction) {
+        let player = state.player();
+        let thing = state
+            .spawn(Spawn::blueprint(name).carried_by(player))
+            .unwrap();
+        let item = ItemRef::of(state.reads(), thing).unwrap();
+        crate::time::take_turn(state, act(item));
+    }
+
+    /// Shows the keeper the carried `tally`.
+    fn show(state: &mut GameState, tally: &str) {
+        let item = carries(state, tally)[0];
+        let item = ItemRef::of(state.reads(), item).unwrap();
+        crate::time::take_turn(state, crate::input::PlayerAction::Claim(item));
+    }
+
+    fn carries(state: &GameState, name: &str) -> Vec<Entity> {
+        crate::base::holding::carried(state.reads(), state.player())
+            .into_iter()
+            .filter(|&thing| made(state, thing).is_some_and(|n| n == name))
+            .collect()
+    }
+
+    fn strongbox(state: &GameState) -> camp::Strongbox {
+        inn(camp::settlement(&state.blueprints), &camp::layout(state))
+            .and_then(|tier| tier.strongbox)
+            .expect("a crossroads inn keeps a box")
+    }
+
+    use crate::input::PlayerAction::Deposit;
+
+    /// A life with a full box at a crossroads inn.
+    fn with_box(seed: u64) -> GameState {
+        let mut state = with_inn(seed, Stage::Thriving);
+        let strongbox = strongbox(&state);
+        state.beside().kept.credit = strongbox.fee * strongbox.holds as u64;
+        for _ in 0..strongbox.holds {
+            with_new(&mut state, "Ironstone", Deposit);
+        }
+        assert_eq!(state.kept().own_box.len(), strongbox.holds);
+        state
+    }
+
+    #[test]
+    fn the_credit_is_what_was_sold_and_lapses_at_the_next_dive() {
+        let mut state = with_inn(3, Stage::Thriving);
+        let (worth, _) = sell_one(&mut state, "Ironstone");
+        assert_eq!(state.kept().credit, u64::from(worth.unwrap().value));
+        let coin = purse(&state).coin;
+        crate::dive::go(&mut state, "Caves".into(), "Stillness".into(), 1, 1);
+        assert_eq!(state.kept().credit, 0);
+        assert_eq!(purse(&state).coin, coin, "the coin stays the camp's");
+    }
+
+    #[test]
+    fn a_fee_draws_on_the_credit_and_moves_no_coin() {
+        let mut state = with_inn(3, Stage::Thriving);
+        let fee = strongbox(&state).fee;
+        let coin = purse(&state).coin;
+        state.beside().kept.credit = fee * 2 - 1;
+        with_new(&mut state, "Ironstone", Deposit);
+        assert_eq!(state.kept().own_box, ["Ironstone"]);
+        assert_eq!(state.kept().credit, fee - 1);
+        assert_eq!(purse(&state).coin, coin);
+        assert_eq!(carries(&state, TALLY).len(), 1, "the first gets the tally");
+        let before = state.now;
+        with_new(&mut state, "Ironstone", Deposit);
+        assert_eq!(state.kept().own_box.len(), 1, "the credit is short");
+        assert_eq!(state.now, before, "a refusal costs no time");
+        assert!(crate::testkit::last_log(&state).ends_with("the innkeeper says."));
+        assert_eq!(carries(&state, "Ironstone").len(), 1);
+    }
+
+    #[test]
+    fn a_box_holds_three_things_and_gives_them_back_for_the_tally() {
+        let mut state = with_box(3);
+        assert_eq!(strongbox(&state).holds, 3);
+        assert_eq!(carries(&state, TALLY).len(), 1, "one tally for the box");
+        state.beside().kept.credit = 1000;
+        with_new(&mut state, "Ironstone", Deposit);
+        assert_eq!(state.kept().own_box.len(), 3, "full");
+        let had = carries(&state, "Ironstone").len();
+        show(&mut state, TALLY);
+        assert_eq!(carries(&state, "Ironstone").len(), had + 3);
+        assert!(state.kept().own_box.is_empty());
+        assert!(carries(&state, TALLY).is_empty(), "given up");
+    }
+
+    #[test]
+    fn a_fallen_inn_hands_the_box_over_but_takes_nothing_new() {
+        for fallen in [Stage::Struggling, Stage::Shuttered] {
+            let mut state = with_box(3);
+            state.beside().kept.own_box.pop();
+            set_inn(&mut state, fallen);
+            state.beside().kept.credit = 1000;
+            with_new(&mut state, "Ironstone", Deposit);
+            assert_eq!(state.kept().own_box.len(), 2, "nothing new: {fallen:?}");
+            assert_eq!(state.kept().credit, 1000);
+            show(&mut state, TALLY);
+            assert!(state.kept().own_box.is_empty(), "claimed: {fallen:?}");
+        }
+    }
+
+    /// How a life with a full box ended.
+    #[derive(Clone, Copy)]
+    enum End {
+        Below,
+        AtCamp,
+        Abandoned,
+    }
+
+    /// The next life, after `state`'s ended so and a gap that keeps `survives`%.
+    fn next_life(state: &GameState, end: End, survives: u32) -> GameState {
+        use crate::base::legacy::{Ending, Gap, Legacy, Lineage};
+        let mut lineage = Lineage::default();
+        crate::base::legacy::end(&mut lineage, state, "Ana");
+        lineage.camp = camp::layout(state);
+        let below = Place::Floor {
+            dungeon: "Caves".into(),
+            phase: "Stillness".into(),
+            dive: 1,
+            floor: 2,
+        };
+        let record = &mut lineage.records[0];
+        assert!(!record.gear.iter().any(|name| name == TALLY));
+        if !matches!(end, End::Abandoned) {
+            record.ending = Ending::Died {
+                by: "the goblin's blow".into(),
+            };
+        }
+        if !matches!(end, End::AtCamp) {
+            record.place = below;
+        }
+        let legacy = Legacy {
+            keep: 3,
+            per: 0,
+            gaps: vec![Gap {
+                name: "a season".into(),
+                weight: 1,
+                survives,
+                ..Gap::default()
+            }],
+        };
+        let data = crate::base::legacy::with_legacy(crate::testkit::blueprints(), legacy).unwrap();
+        // Through the file, as play does.
+        let text = crate::base::legacy::to_ron(&lineage).unwrap();
+        let lineage = crate::base::legacy::from_ron(&text).unwrap();
+        crate::start::new_of(9, data, None, &lineage).unwrap()
+    }
+
+    /// The old tallies lying on this floor.
+    fn lying(state: &GameState) -> usize {
+        state
+            .select::<(Entity, &Position, &Made)>()
+            .iter()
+            .filter(|(_, _, made)| made.0 == OLD_TALLY)
+            .count()
+    }
+
+    #[test]
+    fn one_who_died_below_has_the_tally_on_them_whatever_the_gap() {
+        let mut state = next_life(&with_box(3), End::Below, 0);
+        assert_eq!(state.kept().left_box.len(), 3, "the box never rolls");
+        assert_eq!(lying(&state), 0);
+        assert!(state.kept().remains.as_ref().unwrap().tally);
+        crate::dive::go(&mut state, "Caves".into(), "Stillness".into(), 1, 2);
+        let player = state.player();
+        let at = state
+            .select::<(&Position, &crate::entity::Remains)>()
+            .iter()
+            .map(|(at, _)| (at.x, at.y))
+            .next()
+            .expect("remains lie here");
+        state.stand(player, at);
+        crate::time::take_turn(
+            &mut state,
+            crate::input::PlayerAction::Tend(crate::input::RemainsChoice::Take),
+        );
+        assert_eq!(carries(&state, OLD_TALLY).len(), 1);
+        crate::dive::ascend(&mut state, player);
+        let had = carries(&state, "Ironstone").len();
+        show(&mut state, OLD_TALLY);
+        assert_eq!(carries(&state, "Ironstone").len(), had + 3);
+        assert!(state.kept().left_box.is_empty());
+        assert!(carries(&state, OLD_TALLY).is_empty());
+    }
+
+    #[test]
+    fn one_who_died_at_camp_leaves_the_tally_in_the_ruin_if_it_lasts() {
+        assert_eq!(lying(&next_life(&with_box(3), End::AtCamp, 100)), 1);
+        assert_eq!(lying(&next_life(&with_box(3), End::AtCamp, 0)), 0);
+    }
+
+    #[test]
+    fn one_who_was_abandoned_walked_off_with_the_tally() {
+        let state = next_life(&with_box(3), End::Abandoned, 100);
+        assert_eq!(state.kept().left_box.len(), 3);
+        assert_eq!(lying(&state), 0);
+        assert!(!state.kept().remains.as_ref().unwrap().tally);
+    }
+
+    #[test]
+    fn a_life_without_a_box_leaves_no_tally() {
+        let state = with_inn(3, Stage::Thriving);
+        assert_eq!(lying(&next_life(&state, End::AtCamp, 100)), 0);
+        let below = next_life(&state, End::Below, 100);
+        assert!(!below.kept().remains.as_ref().unwrap().tally);
+    }
+
+    #[test]
+    fn a_box_unclaimed_for_one_life_goes_to_the_purse() {
+        let heir = next_life(&with_box(3), End::Below, 0);
+        let coin = purse(&heir).coin;
+        let worth = worth_of(&heir.blueprints, &heir.kept().left_box);
+        assert!(worth > 0);
+        let mut lineage = crate::base::legacy::Lineage::default();
+        crate::base::legacy::end(&mut lineage, &heir, "Bo");
+        assert_eq!(lineage.purse.coin, coin + worth);
+        assert!(lineage.left_box.is_empty(), "nobody else can claim it");
+    }
+
+    #[test]
+    fn a_locked_stash_loses_what_a_gap_one_size_shorter_takes() {
+        for (fallen, locked) in [
+            (Stage::Thriving, true),
+            (Stage::Struggling, true),
+            (Stage::Shuttered, false),
+        ] {
+            let mut state = with_inn(3, fallen);
+            let (x, y) = state
+                .part::<Position>(state.player())
+                .map(|at| (at.x, at.y))
+                .unwrap();
+            for _ in 0..5 {
+                state.spawn(Spawn::blueprint("Ironstone").at(x, y)).unwrap();
+            }
+            let record = crate::base::legacy::record(&state, "Ana");
+            assert_eq!(record.locked, locked, "{fallen:?}");
+            // One gap there is, so it is the shortest: a lock lets nothing go.
+            let next = next_life(&state, End::Below, 0);
+            let left = next
+                .select::<(&Position, &Made)>()
+                .iter()
+                .filter(|(_, made)| made.0 == "Ironstone")
+                .count();
+            assert_eq!(left, if locked { 5 } else { 0 }, "{fallen:?}");
+        }
+    }
+
+    /// Every box line over many keepers: hers, and without a digit.
+    #[test]
+    fn the_keeper_speaks_of_the_box_without_a_digit() {
+        let mut state = camp(3);
+        for fact in [
+            Fact::BoxTaken,
+            Fact::BoxFull,
+            Fact::BoxShort,
+            Fact::BoxNone,
+            Fact::BoxHanded,
+            Fact::BoxGone,
+            Fact::BoxWaits,
+        ] {
+            for seed in 0..60 {
+                state.seed = seed;
+                let said = keeper::of_box(&state, fact.clone()).expect("she has words");
+                assert!(!said.chars().any(|c| c.is_ascii_digit()), "{said}");
+                assert!(!said.contains(['{', '}']), "{said}");
+            }
+        }
+    }
+
+    #[test]
+    fn coming_home_heals_in_full_and_free_at_every_tier() {
+        use crate::base::health::Health;
+        for fallen in [Stage::Thriving, Stage::Struggling, Stage::Shuttered] {
+            let mut state = with_inn(5, fallen);
+            let owed = upkeep(camp::settlement(&state.blueprints), &camp::layout(&state));
+            state.beside().kept.purse.coin = owed + 7;
+            let player = state.player();
+            state.parts::<&mut Health>(player).unwrap().current = 1;
+            crate::dive::ascend(&mut state, player);
+            let health = state.part::<Health>(player).map(|h| (h.current, h.max));
+            let (current, max) = health.expect("the player has health");
+            assert_eq!(current, max, "{fallen:?}");
+            // The upkeep is the cycle's, not the bed's; nothing but it is charged.
+            assert_eq!(purse(&state).coin, 7, "{fallen:?}");
+        }
     }
 
     fn sold(state: &mut GameState, value: u32) {
