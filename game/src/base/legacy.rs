@@ -259,6 +259,10 @@ pub struct Lineage {
     /// it, by its tally. Empty in a file from version 6 and older.
     #[serde(default)]
     pub left_box: Vec<String>,
+    /// Who keeps the inn (`Kept.keeper`), once she has come. Empty in a file from before her:
+    /// she comes at the next life's start.
+    #[serde(default)]
+    pub keeper: Option<u64>,
 }
 
 /// `record`'s remains, if the life ended below: where, and all it wore and carried, before the
@@ -291,6 +295,7 @@ pub fn end(lineage: &mut Lineage, state: &GameState, name: &str) {
     let unclaimed = crate::base::prosperity::worth_of(&state.blueprints, &kept.left_box);
     lineage.purse.coin = lineage.purse.coin.saturating_add(unclaimed);
     lineage.left_box = kept.own_box.clone();
+    lineage.keeper = kept.keeper;
     add(&mut lineage.records, record, legacy(&state.blueprints));
 }
 
@@ -457,6 +462,15 @@ pub fn summary(blueprints: &crate::base::blueprints::Blueprints, record: &Record
         }),
         life,
     }
+}
+
+/// `last` as the inn's keeper heard it. `None` for a life that walked off or ended at camp, where
+/// she saw it herself and the ruin says it.
+pub(crate) fn heard_at_inn(state: &GameState, last: &Record) -> Option<String> {
+    let (Ending::Died { .. }, Place::Floor { dungeon, .. }) = (&last.ending, &last.place) else {
+        return None;
+    };
+    crate::base::telling::keeper::of_fallen(state, &last.name, last.pronoun, dungeon, last.seed)
 }
 
 /// A death as the narrator tells it (docs/plans/telling.md): from the facts the record kept, and
@@ -853,6 +867,7 @@ pub(crate) fn after_gap(
     if let Some(gap) = legacy.gaps.get(first_gap(seed, legacy, &purse)) {
         crate::base::prosperity::pass(blueprints, &mut camp, &mut purse, gap);
     }
+    crate::base::prosperity::raise_inn(blueprints, seed, &mut camp);
     (camp, purse)
 }
 
@@ -1328,9 +1343,18 @@ mod tests {
 
     const WRITINGS: [&str; 3] = ["Memoir", "Journal", "RuinedPage"];
 
-    /// What lies at camp besides the player and the writings every ruin
-    /// has: (blueprint, x, y), sorted.
+    /// What lies at camp besides the player, the writings every ruin has, and the inn with
+    /// its keeper: (blueprint, x, y), sorted.
     fn ruins(state: &GameState) -> Vec<(String, i32, i32)> {
+        let keeper = crate::base::camp::camp(&state.blueprints)
+            .and_then(|camp| camp.keeper.as_ref())
+            .map(|keeper| keeper.blueprint.clone());
+        let inn: Vec<((i32, i32), String)> = crate::base::camp::layout(state)
+            .households
+            .into_iter()
+            .flat_map(|settled| settled.buildings)
+            .flat_map(|building| building.pieces)
+            .collect();
         let mut found: Vec<(String, i32, i32)> = state
             .reads()
             .select::<(hecs::Entity, &Made, &Position)>()
@@ -1339,6 +1363,10 @@ mod tests {
                 entity != state.player() && !WRITINGS.contains(&made.0.as_str())
             })
             .map(|(_, made, at)| (made.0.clone(), at.x, at.y))
+            .filter(|(name, x, y)| {
+                Some(name) != keeper.as_ref()
+                    && !inn.iter().any(|(at, id)| (at, id) == (&(*x, *y), name))
+            })
             .collect();
         found.sort();
         found

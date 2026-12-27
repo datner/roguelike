@@ -370,11 +370,16 @@ fn draw<'a>(
 
 /// Stakes `newcomer`'s lot: camp-growth's `settle` places its buildings, and the household is
 /// held back as a site with an empty list. `None` when it cannot settle: it waits.
-fn stake(state: &GameState, layout: &CampLayout, newcomer: &Household) -> Option<CampLayout> {
-    let camp = camp::camp(&state.blueprints)?;
+fn stake(
+    blueprints: &crate::base::blueprints::Blueprints,
+    seed: u64,
+    layout: &CampLayout,
+    newcomer: &Household,
+) -> Option<CampLayout> {
+    let camp = camp::camp(blueprints)?;
     let id = camp::household::next_id(layout);
-    let mut rng = camp::seed(state.seed, u64::from(id), id);
-    let mut grown = camp::settle(layout, camp, &state.blueprints, newcomer, &mut rng).ok()?;
+    let mut rng = camp::seed(seed, u64::from(id), id);
+    let mut grown = camp::settle(layout, camp, blueprints, newcomer, &mut rng).ok()?;
     let at = grown.households.iter().position(|s| s.id == id)?;
     let settled = grown.households.remove(at);
     let door = settled.buildings.first().map(|b| b.door_out)?;
@@ -420,6 +425,26 @@ fn order(settlement: &Settlement, layout: &mut CampLayout, coin: &mut u64, arriv
     }
 }
 
+/// Raises the inn in a camp that has none: a first character who never came home left no cycle
+/// to raise it, and whoever comes next finds it kept (`telling::keeper`). Content with no keeper
+/// waits for the first homecoming's cycle, as before her.
+pub(crate) fn raise_inn(
+    blueprints: &crate::base::blueprints::Blueprints,
+    seed: u64,
+    layout: &mut CampLayout,
+) {
+    let settlement = camp::settlement(blueprints);
+    let kept = camp::camp(blueprints).is_some_and(|camp| camp.keeper.is_some());
+    if !kept || inn(settlement, layout).is_some() {
+        return;
+    }
+    let lasting = settlement.households.iter().find(|h| h.lasting);
+    if let Some(grown) = lasting.and_then(|inn| stake(blueprints, seed, layout, inn)) {
+        *layout = grown;
+        open(settlement, layout);
+    }
+}
+
 /// Every site whose list is full opens: its household stands, as its found variant if a find
 /// filled a slot coin could have (the forge-stone in place of the anvil).
 fn open(settlement: &Settlement, layout: &mut CampLayout) {
@@ -456,7 +481,7 @@ fn advance(state: &GameState, layout: &CampLayout, paid: bool, owed: u64) -> (Ca
         let income = income(purse(state));
         if layout.sites.len() < tuning.sites
             && let Some(newcomer) = draw(settlement, &layout, &income, owed)
-            && let Some(grown) = stake(state, &layout, newcomer)
+            && let Some(grown) = stake(&state.blueprints, state.seed, &layout, newcomer)
         {
             layout = grown;
         }
@@ -466,6 +491,44 @@ fn advance(state: &GameState, layout: &CampLayout, paid: bool, owed: u64) -> (Ca
     }
     open(settlement, &mut layout);
     (layout, coin)
+}
+
+/// Where the keeper stands in the inn: the free floor cell with the fewest free cells beside it
+/// (ties by row, then column) and none of them a door, so she never stands in the way through.
+pub(crate) fn inn_corner(state: &GameState) -> Option<(i32, i32)> {
+    use crate::base::camp::layout::ShellTile;
+    let settlement = camp::settlement(&state.blueprints);
+    let layout = camp::layout(state);
+    let settled = layout
+        .households
+        .iter()
+        .find(|settled| household(settlement, settled).is_some_and(|owner| owner.lasting))?;
+    let front = settled.buildings.first()?;
+    let tile = |at: (i32, i32)| {
+        front
+            .tiles
+            .iter()
+            .find(|(cell, _)| *cell == at)
+            .map(|(_, tile)| *tile)
+    };
+    let free = |at: (i32, i32)| {
+        tile(at) == Some(ShellTile::Floor) && !front.pieces.iter().any(|(cell, _)| *cell == at)
+    };
+    let beside = |(x, y): (i32, i32)| [(x, y - 1), (x - 1, y), (x + 1, y), (x, y + 1)];
+    front
+        .tiles
+        .iter()
+        .map(|(at, _)| *at)
+        .filter(|&at| free(at))
+        .filter(|&at| {
+            !beside(at)
+                .iter()
+                .any(|&cell| matches!(tile(cell), Some(ShellTile::Door | ShellTile::OpenSide)))
+        })
+        .min_by_key(|&(x, y)| {
+            let open = beside((x, y)).iter().filter(|&&cell| free(cell)).count();
+            (open, y, x)
+        })
 }
 
 /// How the camp stands, as the keeper knows it (`telling::keeper`): the purse against the bill,
@@ -777,8 +840,12 @@ fn at_the_inn(state: &GameState, actor: Entity, item: Entity) -> Result<&Tier, N
     if !crate::base::holding::carried(state.reads(), actor).contains(&item) {
         return Err(No::Plain("You do not carry that."));
     }
-    inn(camp::settlement(&state.blueprints), &camp::layout(state))
-        .ok_or(No::Plain("There is no inn here yet."))
+    let tier = inn(camp::settlement(&state.blueprints), &camp::layout(state))
+        .ok_or(No::Plain("There is no inn here yet."))?;
+    if !keeper::is_here(state) {
+        return Err(No::Plain("Nobody keeps the inn yet."));
+    }
+    Ok(tier)
 }
 
 /// The fee for putting `item` in `actor`'s box, or why it cannot go in; shared by the applier
@@ -955,6 +1022,7 @@ mod tests {
         let mut state = camp(seed);
         cycle(&mut state);
         set_inn(&mut state, fallen);
+        state.beside().kept.keeper = Some(seed);
         state
     }
 
@@ -1222,6 +1290,145 @@ mod tests {
         }
     }
 
+    /// A lineage's first character, still to come home.
+    fn first_life(seed: u64) -> GameState {
+        let data = crate::testkit::blueprints();
+        crate::start::new_of(seed, data, None, &Default::default()).unwrap()
+    }
+
+    /// How many of her stand at camp, each on a tile nobody else blocks.
+    fn women(state: &GameState) -> usize {
+        let blueprint = &camp::camp(&state.blueprints)
+            .unwrap()
+            .keeper
+            .as_ref()
+            .unwrap()
+            .blueprint;
+        state
+            .select::<(&Made, &Position)>()
+            .iter()
+            .filter(|(made, _)| made.0 == *blueprint)
+            .count()
+    }
+
+    /// The floor walked on is the camp as it stands: every household's shell is on the map.
+    fn walls_stand(state: &GameState) -> bool {
+        let laid = camp::layout(state).lay(&camp::camp(&state.blueprints).unwrap().map);
+        let shells = camp::layout(state)
+            .households
+            .into_iter()
+            .flat_map(|settled| settled.buildings)
+            .flat_map(|building| building.tiles);
+        let mut cells = 0;
+        for ((x, y), _) in shells {
+            cells += 1;
+            if state.board.terrain.get(x, y) != laid.get(x, y) {
+                return false;
+            }
+        }
+        cells > 0
+    }
+
+    fn logged(state: &GameState, line: &str) -> usize {
+        state.log.recent(60).filter(|said| *said == line).count()
+    }
+
+    fn her_lines(state: &GameState) -> (Vec<String>, Vec<String>) {
+        let keeper = camp::camp(&state.blueprints)
+            .unwrap()
+            .keeper
+            .clone()
+            .unwrap();
+        (keeper.arrives, keeper.asks)
+    }
+
+    #[test]
+    fn she_comes_at_the_first_homecoming_and_only_once() {
+        let mut state = first_life(3);
+        let (arrives, asks) = her_lines(&state);
+        assert_eq!((women(&state), logged(&state, &arrives[0])), (0, 0));
+        let player = state.player();
+        for homecoming in 0..2 {
+            crate::dive::go(&mut state, "Caves".into(), "Stillness".into(), 1, 1);
+            assert_eq!(women(&state), 0, "she stays at camp");
+            crate::dive::ascend(&mut state, player);
+            assert_eq!(women(&state), 1, "homecoming {homecoming}");
+            assert!(walls_stand(&state), "homecoming {homecoming}");
+            assert_eq!(logged(&state, &arrives[0]), 1);
+            assert_eq!(logged(&state, &asks[0]), 1);
+        }
+        assert_eq!(state.kept().keeper, Some(3));
+    }
+
+    #[test]
+    fn she_is_there_for_the_next_life_when_the_first_never_came_home() {
+        for seed in 0..8 {
+            let mut first = first_life(seed);
+            crate::dive::go(&mut first, "Caves".into(), "Stillness".into(), 1, 1);
+            let mut lineage = crate::base::legacy::Lineage::default();
+            crate::base::legacy::end(&mut lineage, &first, "Ana");
+            lineage.camp = camp::layout(&first);
+            assert_eq!(lineage.keeper, None);
+            let next =
+                crate::start::new_of(seed + 90, crate::testkit::blueprints(), None, &lineage)
+                    .unwrap();
+            let (arrives, asks) = her_lines(&next);
+            assert_eq!(women(&next), 1, "seed {seed}");
+            assert!(walls_stand(&next), "seed {seed}");
+            assert_eq!(logged(&next, &arrives[0]), 1);
+            assert_eq!(logged(&next, &asks[0]), 1);
+        }
+    }
+
+    /// Once met she is the lineage's: no second arrival, the same person, and she tells the last
+    /// life before she asks.
+    #[test]
+    fn she_tells_the_next_life_of_the_last_and_asks_again() {
+        let mut state = first_life(3);
+        let player = state.player();
+        crate::dive::go(&mut state, "Caves".into(), "Stillness".into(), 1, 1);
+        crate::dive::ascend(&mut state, player);
+        let next = next_life(&state, End::Below, 50);
+        let (arrives, asks) = her_lines(&next);
+        assert_eq!((next.kept().keeper, women(&next)), (Some(3), 1));
+        assert_eq!(logged(&next, &arrives[0]), 0);
+        assert_eq!(logged(&next, &asks[0]), 1);
+        let told = |state: &GameState| {
+            state
+                .log
+                .recent(60)
+                .any(|line| line.contains("Ana") && line.ends_with("the innkeeper says."))
+        };
+        assert!(told(&next));
+        assert!(!told(&next_life(&state, End::Abandoned, 50)));
+    }
+
+    #[test]
+    fn her_own_lines_hold_no_digit() {
+        let mut state = next_life(&with_inn(3, Stage::Thriving), End::Below, 50);
+        let (arrives, asks) = her_lines(&state);
+        let mut last = crate::base::legacy::record(&state, "Ana");
+        last.ending = crate::base::legacy::Ending::Died {
+            by: "the goblin's blow".into(),
+        };
+        last.place = Place::Floor {
+            dungeon: "Caves".into(),
+            phase: "Stillness".into(),
+            dive: 1,
+            floor: 7,
+        };
+        let mut lines: Vec<String> = arrives.into_iter().chain(asks).collect();
+        for seed in 0..200 {
+            state.beside().kept.keeper = Some(seed);
+            last.seed = seed * 7;
+            lines.push(crate::base::legacy::heard_at_inn(&state, &last).expect("she has words"));
+        }
+        for line in lines {
+            assert!(!line.chars().any(|c| c.is_ascii_digit()), "{line}");
+            assert!(!line.contains(['{', '}']), "{line}");
+        }
+    }
+
     /// Every box line over many keepers: hers, and without a digit.
     #[test]
     fn the_keeper_speaks_of_the_box_without_a_digit() {
@@ -1236,7 +1443,7 @@ mod tests {
             Fact::BoxWaits,
         ] {
             for seed in 0..60 {
-                state.seed = seed;
+                state.beside().kept.keeper = Some(seed);
                 let said = keeper::of_box(&state, fact.clone()).expect("she has words");
                 assert!(!said.chars().any(|c| c.is_ascii_digit()), "{said}");
                 assert!(!said.contains(['{', '}']), "{said}");
@@ -1404,7 +1611,13 @@ mod tests {
             .find(|h| h.id == kind)
             .cloned()
             .expect("the household");
-        let layout = stake(&state, &camp::layout(&state), &newcomer).expect("it settles");
+        let layout = stake(
+            &state.blueprints,
+            state.seed,
+            &camp::layout(&state),
+            &newcomer,
+        )
+        .expect("it settles");
         camp::set_layout(&mut state, layout);
         state
     }
@@ -1612,6 +1825,7 @@ mod tests {
         assert_eq!(upkeep(settlement, &layout), 0, "a lean-to costs nothing");
         camp::set_layout(&mut state, layout);
         state.beside().kept.purse.coin = 7;
+        state.beside().kept.keeper = Some(5);
         let player = state.player();
         state.parts::<&mut Health>(player).unwrap().current = 1;
         crate::dive::ascend(&mut state, player);

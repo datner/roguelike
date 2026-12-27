@@ -3,7 +3,7 @@ title: lineage-first
 permalink: roguelike/plans/lineage-first
 type: plan
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: lineage first
@@ -88,7 +88,7 @@ Not beside `prosperity` slice 2: both bump the lineage file version.
 
 Done when: the tests pass, the remains' shot is seen, `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 4. The woman at the inn — open (design)
+### 4. The woman at the inn — done (design)
 
 Needs: none
 Task: T68

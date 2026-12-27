@@ -88,7 +88,22 @@ pub fn new_of(
     kept.signs.extend(lineage.signs.iter().cloned());
     // Their box waits at the inn for this life alone; `build_ruins` lays its tally.
     kept.left_box = lineage.left_box.clone();
+    kept.keeper = lineage.keeper;
+    // If nobody came home while the first character lived, she is here by now; either way she
+    // speaks after the camp's own line (`populate`), so what she says is kept until it is logged.
+    let known = kept.keeper.is_some();
+    let arriving = crate::base::telling::keeper::arrive(&mut state);
     populate(&mut state)?;
+    let said = match records.first() {
+        Some(last) if known => {
+            let heard = crate::legacy::heard_at_inn(&state, last);
+            crate::base::telling::keeper::greet(&state, heard)
+        }
+        _ => arriving,
+    };
+    for line in said {
+        state.log.push_kind(line, crate::state::LineKind::Speech);
+    }
     crate::legacy::build_ruins(&mut state, records)?;
     let deepest = crate::legacy::deepest(records);
     state.give(state.player(), deepest);

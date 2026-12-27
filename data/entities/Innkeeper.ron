@@ -1,0 +1,11 @@
+// The woman who keeps the inn (docs/plans/lineage-first.md, slice 4): a figure, not a creature, so
+// she is never fought and takes no turns. `keeper` in data/camp.ron names her; the inn's words are
+// hers (`telling::keeper`). [Claude] draft: the look and the note.
+(
+    components: [
+        Name("innkeeper"),
+        Note("A woman with her sleeves rolled up. She looks past you, at the door."),
+        Appearance(glyph: '@', fg: (196, 140, 120), bg: (0, 0, 0)),
+        BlocksMovement,
+    ],
+)

@@ -139,6 +139,11 @@ pub struct Kept {
     /// Seeded from `Lineage.left_box`. Saved.
     #[serde(default)]
     pub left_box: Vec<String>,
+    /// Who keeps the inn (`telling::keeper`), as the seed her temper is rolled from: the world
+    /// she came in, so she is the same person to every later life. `None` until she comes.
+    /// Seeded from `Lineage.keeper`. Saved.
+    #[serde(default)]
+    pub keeper: Option<u64>,
 }
 
 /// A life's remains where it ended below (docs/plans/lineage-first.md, slice 3): names only

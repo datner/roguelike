@@ -36,6 +36,22 @@ struct CampDef {
     /// How its walls are drawn (`surface::Walls`).
     #[serde(default)]
     walls: crate::base::surface::Walls,
+    /// Who comes to keep the inn; absent, nobody does.
+    #[serde(default)]
+    keeper: Option<Keeper>,
+}
+
+/// The woman who keeps the inn (docs/plans/lineage-first.md, The woman keeps the inn).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Keeper {
+    /// Her blueprint, stood in the inn once she has come.
+    pub blueprint: String,
+    /// Logged once, as the player finds her there.
+    pub arrives: Vec<String>,
+    /// What she asks of each new character: after the man she came for. Fixed lines, not a
+    /// telling, since no record holds what she is asking.
+    pub asks: Vec<String>,
 }
 
 /// The camp, checked: its map, where you arrive, and which dungeon each
@@ -60,6 +76,8 @@ pub struct Camp {
     pub first_dive: Option<FirstDive>,
     /// How its walls are drawn.
     pub walls: crate::base::surface::Walls,
+    /// Who comes to keep the inn, if content has her.
+    pub keeper: Option<Keeper>,
 }
 
 impl Camp {
@@ -83,6 +101,7 @@ impl Camp {
             inn,
             first_dive: None,
             walls: crate::base::surface::Walls::default(),
+            keeper: None,
         }
     }
 
@@ -284,6 +303,7 @@ fn parse(def: CampDef, blueprints: &Blueprints) -> Result<Camp, BlueprintError> 
         inn,
         first_dive: def.first_dive,
         walls: def.walls,
+        keeper: def.keeper,
     })
 }
 
@@ -298,6 +318,7 @@ pub(crate) mod tests {
     /// two steps east of where you arrive.
     pub(crate) fn test_camp() -> Camp {
         let def = CampDef {
+            keeper: None,
             arrival: "The fire is warm.".into(),
             first_arrival: None,
             layout: vec![
@@ -326,6 +347,7 @@ pub(crate) mod tests {
     #[test]
     fn a_bad_layout_fails_at_load() {
         let def = |layout: &[&str], dungeon: &str| CampDef {
+            keeper: None,
             arrival: String::new(),
             first_arrival: None,
             layout: layout.iter().map(|row| row.to_string()).collect(),
@@ -351,6 +373,7 @@ pub(crate) mod tests {
     #[test]
     fn a_camp_layout_lays_terrain_by_the_vault_legend() {
         let def = CampDef {
+            keeper: None,
             arrival: String::new(),
             first_arrival: None,
             layout: vec!["@\"~,1".to_string()],
@@ -368,6 +391,7 @@ pub(crate) mod tests {
     #[test]
     fn an_unknown_camp_character_fails_to_load() {
         let def = CampDef {
+            keeper: None,
             arrival: String::new(),
             first_arrival: None,
             layout: vec!["@.?".to_string()],
@@ -385,6 +409,7 @@ pub(crate) mod tests {
     fn ruin_spots_come_nearest_the_arrival_first_and_must_cover_the_kept_lives() {
         let data = crate::testkit::blueprints();
         let def = |layout: &[&str]| CampDef {
+            keeper: None,
             arrival: String::new(),
             first_arrival: None,
             layout: layout.iter().map(|row| row.to_string()).collect(),
@@ -698,6 +723,7 @@ pub(crate) mod tests {
         let blueprints = test_blueprints();
         let load = |stands: (i32, i32), leaves_to: (i32, i32), beats: Vec<Beat>| {
             let def = CampDef {
+                keeper: None,
                 arrival: String::new(),
                 first_arrival: Some(Scene {
                     figure: Appearance {
@@ -756,6 +782,7 @@ pub(crate) mod tests {
     fn a_first_dive_must_name_a_known_phase_and_an_entrance() {
         let blueprints = test_blueprints();
         let def = |phase: &str, dungeon: &str| CampDef {
+            keeper: None,
             arrival: String::new(),
             first_arrival: None,
             layout: vec!["@.1".to_string()],

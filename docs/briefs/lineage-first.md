@@ -126,6 +126,15 @@ The design session's answers. The lineage-first plan (`docs/plans/lineage-first.
 - **Exposing him** (the locket, the hand, or "I saw him leave", which only the first character can say) throws him out: the camp loses its trader. She stays a few months, then runs away without a word: she leaves at the first homecoming after a medium-or-longer gap, or after a few homecomings, whichever comes first (cycles, not dates; the player never sees a count). **Her inn then stands empty** for a few homecomings or until a gap, and a stranger takes it up: a random keeper, not someone from the story (owner, 2026-12-18). `[Claude]` While it is empty, the inn sells nothing (no holds), lends nothing, and the purse is held untouched; there is still always an inn.
 - Every evidence and tale is optional: unengaged, the story still moves with the gap.
 
+## Found while building slice 4 (2026-12-28)
+
+- She is `Kept.keeper: Option<u64>` (`game-core/src/base/state/mod.rs`), carried by `Lineage.keeper` (`game/src/base/legacy.rs`, `end`). `None` is an inn nobody keeps: it is silent and refuses the box. Slice 5's empty inn can be that same `None`, and a stranger another seed; `keeper::arrive` would then need a reason not to bring her back.
+- `keeper::arrive` sets it (called by `dive::ascend` and `start::new_of`), `keeper::place` stands her in `prosperity::inn_corner` from `populate`, `keeper::greet` and `of_fallen` are what a new life hears.
+- A next life may find no inn (nobody ever came home, so no cycle raised it): `prosperity::raise_inn`, from `legacy::after_gap`.
+- `dive::ascend` lays the camp floor after `prosperity::cycle`. Before this slice it laid it first, so what a homecoming raised had furniture and no walls until the next visit.
+- Talking by bumping does not exist; her note shows through look. Asking the one-armed man (slice 5) needs a verb.
+- `fixtures/data` has no inn (no `prosperity.ron`, older `households.ron`), so no committed shot can show her until a full `scripts/fixtures.sh`; copying single telling files fails to load. Her homecoming was seen in a temporary shot on live `data/`: play `first_floor`, set the player's tile to `StairsUp`, `Ascend`.
+
 ## Open questions for the owner
 
 - Whether this plan jumps the roadmap queue: answered for camp-growth (it goes first, 2026-12-18); lineage-first follows prosperity.

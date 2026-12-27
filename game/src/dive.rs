@@ -878,12 +878,13 @@ pub(crate) fn ascend(state: &mut GameState, actor: Entity) {
     // gap passes; the gap between lives is prosperity's (docs/plans/prosperity.md, The gap).
     let mut layout = crate::camp::layout(state);
     crate::camp::wear::cycle(&camp, &mut layout, 0);
-    let floor = camp_floor(state.seed, &camp, &layout);
     crate::camp::set_layout(state, layout);
+    // A homecoming is one cycle of the camp's economy (docs/plans/prosperity.md), and what it
+    // raises stands on the floor come home to: laid after it, never before.
+    crate::base::prosperity::cycle(state);
+    let floor = camp_floor(state.seed, &camp, &crate::camp::layout(state));
     enter(state, floor, Place::Camp);
     state.beside().kept.first_dive_fixed = false;
-    // A homecoming is one cycle of the camp's economy (docs/plans/prosperity.md).
-    crate::base::prosperity::cycle(state);
     state.log.push(if on_rope {
         "You climb the rope back to camp."
     } else {
@@ -896,8 +897,11 @@ pub(crate) fn ascend(state: &mut GameState, actor: Entity) {
     {
         state.log.push(air);
     }
+    // The first time anyone comes home, she is there; a stranger has no word on the camp yet.
+    let arriving = crate::base::telling::keeper::arrive(state);
+    let met = arriving.is_empty();
     // After the cycle, so she speaks of the camp as it now stands.
-    if let Some(said) = crate::base::telling::keeper::line(state) {
+    if met && let Some(said) = crate::base::telling::keeper::line(state) {
         state.log.push_kind(said, crate::state::LineKind::Speech);
     }
     if let Some(said) = crate::base::prosperity::box_waits(state) {
@@ -906,6 +910,10 @@ pub(crate) fn ascend(state: &mut GameState, actor: Entity) {
     crate::hint::fire(state, crate::hint::Trigger::ArrivalHome);
     if let Err(err) = crate::start::populate(state) {
         state.log.push(format!("The camp is empty: {err}."));
+    }
+    // Last, so the camp's own arrival lines do not push hers out of sight.
+    for line in arriving {
+        state.log.push_kind(line, crate::state::LineKind::Speech);
     }
 }
 

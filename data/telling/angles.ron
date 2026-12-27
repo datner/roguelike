@@ -1,7 +1,7 @@
 // The angles a telling can be told from (docs/plans/telling.md, An angle is a reading).
 // [Claude]: not yet passed by the owner.
 //
-// `occasion`: what it tells (Death, Ruin, Arrival, Life, Remains, Homecoming or Box); `sentences`: at most this many
+// `occasion`: what it tells (Death, Ruin, Arrival, Life, Remains, Homecoming, Box or Fallen); `sentences`: at most this many
 // sentences (3 if absent); an angle is a candidate only for its own,
 // and names are unique within an occasion.
 // `reading`: every condition must hold; the weakest one's strength is the angle's fit, and
@@ -426,6 +426,21 @@
         reading: [Always(40)],
         wants: [
             (facts: [BoxTaken, BoxFull, BoxShort, BoxNone, BoxHanded, BoxGone, BoxWaits], place: First),
+        ],
+        fallback: true,
+    ),
+
+    // The last life as the inn heard it (docs/plans/lineage-first.md, slice 4), told to the next.
+    (
+        name: "as-the-inn-heard",
+        occasion: Fallen,
+        // She counts who does not come back, because she is waiting for one of them.
+        tone: Flat,
+        reading: [Always(40)],
+        wants: [
+            (facts: [WentDown], place: First, role: Headline),
+            (facts: [NotBack], place: Early, role: Close),
+            (facts: [Hearsay], place: Last, role: Close),
         ],
         fallback: true,
     ),

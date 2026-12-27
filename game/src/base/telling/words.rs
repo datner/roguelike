@@ -160,6 +160,8 @@ pub enum Occasion {
     Homecoming,
     /// What she says of her box: taken in, handed over or refused (`prosperity::deposit`).
     Box,
+    /// The last life as the inn heard it, in her voice, to the one who comes after.
+    Fallen,
 }
 
 fn skill_kind(facts: &Facts) -> Option<SkillKind> {

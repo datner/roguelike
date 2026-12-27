@@ -98,4 +98,19 @@
     // A lineage's first character, until they first come home: only this phase can be
     // waited for and only this dungeon entered. Delete it to lift the fix.
     first_dive: (phase: "Stillness", dungeon: "Caves"),
+    // The woman who comes looking for the one-armed man and stays to keep the inn
+    // (docs/plans/lineage-first.md, slice 4): `arrives` is logged once, when the first character
+    // comes home or, if they never did, as the next begins; `asks` follows it, and is asked again
+    // of each later character. She does not know about the arm.
+    // [Claude] draft: every line.
+    keeper: (
+        blueprint: "Innkeeper",
+        arrives: [
+            "A woman has swept out the lean-to and lit a lamp in it.",
+            "\"Nobody was keeping it, so I am,\" the innkeeper says.",
+        ],
+        asks: [
+            "\"I am looking for a man who came here with a friend. He ties a bad knot,\" the innkeeper says. \"If you saw him, tell me.\"",
+        ],
+    ),
 )

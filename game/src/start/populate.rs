@@ -66,6 +66,7 @@ pub(crate) fn populate(state: &mut GameState) -> Result<(), BlueprintError> {
             state.log.push_kind(line, crate::state::LineKind::Speech);
         }
         place_furniture(state)?;
+        crate::base::telling::keeper::place(state)?;
         return crate::base::prosperity::place_sites(state);
     };
     let (floor, phase, dive, dungeon_key) = (*floor, phase.clone(), *dive, dungeon.clone());
