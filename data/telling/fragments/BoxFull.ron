@@ -1,4 +1,4 @@
-// The words for `BoxFull`, the innkeeper's: the box holds all it can. [Claude] draft.
+// The words for `BoxFull`, the innkeeper's: the box holds all it can.
 [
     (id: "box-full-flat", role: Headline, form: Sentence, tone: Flat, person: true, text: "Your box is full"),
     (id: "box-full-hard", role: Headline, form: Sentence, tone: Hard, person: true, tempers: ["blunt", "practical"], text: "The box is full. I am not getting a bigger one"),

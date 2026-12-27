@@ -1,4 +1,4 @@
-// The words for `BoxGone`, the innkeeper's: the tally shown opens nothing. [Claude] draft.
+// The words for `BoxGone`, the innkeeper's: the tally shown opens nothing.
 [
     (id: "box-gone-flat", role: Headline, form: Sentence, tone: Flat, person: true, text: "There is no box for that one"),
     (id: "box-gone-hard", role: Headline, form: Sentence, tone: Hard, person: true, tempers: ["blunt", "practical"], text: "That opens nothing here"),

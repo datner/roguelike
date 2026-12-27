@@ -1,4 +1,4 @@
-// The words for `BoxShort`, the innkeeper's: what they sold since coming home does not cover the fee. [Claude] draft.
+// The words for `BoxShort`, the innkeeper's: what they sold since coming home does not cover the fee.
 [
     (id: "box-short-flat", role: Headline, form: Sentence, tone: Flat, person: true, text: "You have not brought in enough for that"),
     (id: "box-short-hard", role: Headline, form: Sentence, tone: Hard, person: true, tempers: ["blunt", "practical"], text: "Sell me something first"),

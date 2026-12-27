@@ -1,4 +1,4 @@
-// The words for `BoxWaits`, the innkeeper's: the last life's box is still unclaimed. [Claude] draft.
+// The words for `BoxWaits`, the innkeeper's: the last life's box is still unclaimed.
 [
     (id: "box-waits-flat", role: Headline, form: Sentence, tone: Flat, person: true, text: "There is still a box here from the one before you. Bring me the tally"),
     (id: "box-waits-hard", role: Headline, form: Sentence, tone: Hard, person: true, tempers: ["blunt", "practical"], text: "The last one left a box. No tally, no box"),

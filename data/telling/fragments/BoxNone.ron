@@ -1,4 +1,4 @@
-// The words for `BoxNone`, the innkeeper's: the inn as it stands keeps no box. [Claude] draft.
+// The words for `BoxNone`, the innkeeper's: the inn as it stands keeps no box.
 [
     (id: "box-none-flat", role: Headline, form: Sentence, tone: Flat, person: true, text: "I take nothing new for the box as things are"),
     (id: "box-none-hard", role: Headline, form: Sentence, tone: Hard, person: true, tempers: ["blunt", "practical"], text: "The inn is too poor to take in more"),
