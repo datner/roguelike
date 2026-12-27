@@ -273,7 +273,9 @@ proptest! {
         let mut second = new_game(seed);
         play(&mut second, &acts, |_| Ok(()))?;
         if let Some(note) = crate::testkit::save_diff(&to_ron(&first).unwrap(), &to_ron(&second).unwrap()) {
-            prop_assert!(false, "two runs of one seed differ: {note}");
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "two runs of one seed differ: {note}"
+            )));
         }
     }
 
@@ -322,17 +324,18 @@ proptest! {
                 .filter(|(a, b)| a != b)
                 .count();
             let light = crate::fov::held(kept.reads(), kept.player()).map(|(l, steady)| (l.radius, steady));
-            prop_assert!(
-                false,
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
                 "save, load, save: {note}\nseen flips: {flips:?}\nstale visible tiles in the kept state: {stale}; \
                  held light {light:?}; last acts {:?}",
                 &before[before.len().saturating_sub(3)..]
-            );
+            )));
         }
         play(&mut kept, &after, |_| Ok(()))?;
         play(&mut loaded, &after, |_| Ok(()))?;
         if let Some(note) = crate::testkit::save_diff(&to_ron(&kept).unwrap(), &to_ron(&loaded).unwrap()) {
-            prop_assert!(false, "played on: {note}");
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "played on: {note}"
+            )));
         }
     }
 
@@ -433,7 +436,9 @@ proptest! {
         let saved = to_ron(&state).unwrap();
         crate::ai::intents(&state);
         if let Some(note) = crate::testkit::save_diff(&to_ron(&state).unwrap(), &saved) {
-            prop_assert!(false, "the state changed: {note}");
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "the state changed: {note}"
+            )));
         }
     }
 
@@ -536,7 +541,11 @@ proptest! {
                 prop_assert_eq!(said.name, Some(crate::spell::name(state.reads(), spell)));
             }
             (K::Drawing, Command::Draw(..)) => {}
-            (kind, command) => prop_assert!(false, "said {kind:?}, did {command:?}"),
+            (kind, command) => {
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "said {kind:?}, did {command:?}"
+                )));
+            }
         }
         if matches!(said.kind, K::Strikes | K::Technique | K::Spell | K::Drawing) {
             prop_assert_eq!(said.target, Some(crate::grammar::Subject::you()));
