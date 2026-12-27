@@ -30,6 +30,18 @@ What a session needs to follow slices 6 and 7 of [[prosperity]]: the keeper's wo
 - [find] `keeper::of_box` words one box fact through the `Box` occasion. game/src/base/telling/keeper.rs:51:15
 - [find] `next_life` in the tests ends a life in a chosen way and starts the heir through the lineage file's text. game/src/base/prosperity.rs:1088:8
 
+## Lookups worth keeping
+
+- [find] A new item action touches, in `game-core`: `PlayerAction` (input.rs), `Command` and its cause match (command/mod.rs), `plain_rules!` with the cost (verbs.rs), all under game-core/src/base
+- [find] The same action in `game`: `resolve.rs` (to a command), `assembly/route.rs` (two matches), `assembly/screen.rs` (the refusal, which costs no time), `verbs.rs` (`rules_with_act!`), `view.rs` (the `ItemView` flag)
+- [find] The same action in the frontends: `OverlayInput` in front/src/input.rs, `item_actions` in front/src/pack.rs, two matches in front/src/overlay.rs, the key in gui/src/input.rs
+- [find] The lineage reaches a new game only through `start::new_of`, which runs `after_gap`, seeds `Kept` and calls `build_ruins`. A new lineage field is read there. game/src/start.rs:52:8
+- [find] Scout: `legacy::end` has one production caller, `bury` in front/src/saves.rs
+- [find] No innkeeper entity exists, she is only a voice; the inn is found as the `lasting` household, and selling or the box works anywhere at camp. game/src/base/prosperity.rs
+- [find] `Standing.kind` names the building raised and keeps its name when the inn falls; only `stage` drops. A service must read both.
+- [gotcha] `project_check` in mode changed diffs against HEAD, so after a commit pass `ref: origin/main` or it checks nothing.
+- [gotcha] `game`'s line budget was hit by this slice (70,559 of 70,000) and the owner raised it to 80,000.
+
 ## Where slice 6 stands
 
 - [find] The owner split the slice: 6 is only the keeper's homecoming line and its tests; stash lock, bank, fees and proof are slice 7. The bed is free at every tier and the heal in `rest.rs` stays as it is.
