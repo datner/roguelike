@@ -9,7 +9,7 @@ open_slices: 2
 # Plan: prosperity
 
 Summary: The camp's second core loop: what a dive brings home becomes coin or goes to a building site, the camp's people build, keep and lose buildings by it, and the gap wears it down without ever taking the inn.
-Read first: `docs/gdd.md` (Camp; Legacy, The gap; Finds; Pacing), `docs/bible.md` (Those who stay), `docs/plans/legacy.md`, ADR 0026, `docs/briefs/lineage-first.md`, `docs/plans/camp-growth.md` (households, lots, `settle`), `data/camp/households.ron`.
+Read first: `docs/gdd.md` (Camp; Legacy, The gap; Finds; Pacing), `docs/bible.md` (Those who stay), `docs/plans/legacy.md`, ADR 0026, `docs/briefs/lineage-first.md`, `docs/briefs/inn-services.md`, `docs/plans/camp-growth.md` (households, lots, `settle`), `data/camp/households.ron`.
 Crate: game (layer 9); new code goes in `game/src/base/` beside `legacy` and `camp`.
 
 ## Goal
@@ -215,3 +215,4 @@ Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done
 - builds_on [[0026-legacy]]
 - builds_on [[Lineage first]]
 - relates_to [[camp-growth]]
+- relates_to [[inn-services]]
