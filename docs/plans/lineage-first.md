@@ -132,7 +132,11 @@ Task: T70
 The competent bot it runs is built (`bot-bracket` slice 6).
 
 Scout: `scripts/map.sh --sigs bench/src`; `scripts/item.sh --range run_all bench/src/jobs.rs`; `scripts/item.sh --range new_in_lineage game/src/start.rs`
-Writes: `bench/src/lineage.rs`, `bench/src/main.rs`, `bench/targets.ron`, `bench/report.*`
+Writes: `bench/src/lineage.rs`, `bench/src/main.rs`, `bench/targets.ron`, `bench/report.*`, `game/src/balance/`, `game/src/remains.rs`, `game/src/dive.rs`, `game-core/src/base/state/`
+
+- Give `game::balance` a public way to run one competent life from a lineage start (`start::new_of`, then the dressed bot), so the bench never reaches into the game's internals.
+- Teach that bot to come home at a landing, fix a hold it can, and start at a held landing.
+- Count remains reached and holds' signs seen in the life's kept state, set where the game resolves them; the bench reads them and counts nothing by inference.
 
 - Run five lives in a row with the competent bot over N seeds, through deaths, gaps and homecomings.
 - Count per later life: remains reached, a hold's sign seen, a held-landing start used, and the man exposed once slice 5 lands.
