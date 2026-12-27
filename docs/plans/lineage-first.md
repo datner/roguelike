@@ -93,7 +93,7 @@ Done when: the tests pass, the remains' shot is seen, `scripts/check.sh` is gree
 Needs: none
 Task: T68
 
-Waits on `prosperity` slice 6 (the keeper's words and the inn's services); dispatch after it lands.
+Waits on `prosperity` slices 6 (the keeper's words) and 7 (the inn's services); dispatch after both land.
 
 Scout: `scripts/item.sh --range arrival_lines Scene game/src/base/camp/scene.rs`; `scripts/item.sh --range populate game/src/start/populate.rs`; `scripts/item.sh --range tell_as game/src/base/telling/tell.rs`; `cargo rq find keeper`
 Writes: `game/src/base/camp/`, `game/src/start/populate.rs`, `game/src/base/telling/`, `data/entities/` (the woman), `data/telling/`, `data/camp.ron`, `docs/bible.md` (her lines' voice, owner-checked), `docs/gdd.md`

@@ -136,6 +136,8 @@ you which meaning keeps the bare word. Each entry is one `- [term] **word** — 
 - [term] **legacy** — what a dead character leaves the next of the lineage (`legacy::Legacy`).
 - [term] **worth** — what the camp can do with a find that it could not without the dungeons: feed, show or trade out (`prosperity`). Surface-common things have none.
 - [term] **purse** — the camp's coin, mostly the inn's till: upkeep is paid from it and it carries over (`prosperity`). **income** is the last few homecomings' sales by tag; newcomers judge the camp by it.
+- [term] **credit** (with the keeper) — the worth a character sold since coming home, which the inn's fees draw on; it lapses at the next dive (`prosperity` 7).
+- [term] **box** — the crossroads inn's bank: up to three things kept safe across a gap. **tally** — the proof that opens a predecessor's box, found on their remains (`prosperity` 7).
 - [term] **cycle** — what one homecoming runs at camp: sales, deliveries, upkeep, decline, at most one newcomer (`prosperity`). Not a length of time.
 - [term] **site** — a staked lot with a list of slots, bought or found, that becomes a household's buildings when full (`prosperity`). What is delivered to it lies on its **pile**, never sold. Say: the **camp site** for the hand-drawn land the camp stands on (`camp-growth`).
 - [term] **slot** (of a site) — one thing a site's list wants: bought or found (`Either`: ordered from the purse, arriving after a few homecomings, or filled at once by finds), found-only, or bought-only (`Slot`, `Fill`). A find in a bought-or-found slot opens the household's **found variant** (`Household::found`). Say: not a naming slot of a recipe.

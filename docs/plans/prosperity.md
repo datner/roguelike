@@ -3,7 +3,7 @@ permalink: roguelike/plans/prosperity
 title: prosperity
 type: plan
 status: open
-open_slices: 1
+open_slices: 2
 ---
 
 # Plan: prosperity
@@ -61,8 +61,16 @@ The camp is now a 160×60 site with a stored layout, lots, buildings and househo
 
 **What the camp gives:**
 
-- [decision] **A poorer inn costs less.** A lean-to is free: the camp-mate is glad of company and keeps an eye on your stash, which may rot or be pilfered across a gap. An alehouse is cheap and locks the stash. A crossroads inn charges for the bed and keeps a bank, safe across gaps for a fee, and releases a predecessor's things only on proof (a token found on their remains, or held by a living predecessor).
-- [why] Owner: hardcore, not hostile. Poor play is supported and good play rewarded; the camp gives options, never flat power, and losing a tier costs choices, not strength.
+- [decision] **A poorer inn costs less.** A lean-to is free: the camp-mate is glad of company and keeps an eye on your stash, which may rot or be pilfered across a gap. An alehouse locks the stash. A crossroads inn also keeps a bank, safe across gaps for a fee, and releases a predecessor's things only on proof. The bed is free at every tier: arriving heals in full, whatever inn stands.
+- [why] Owner: hardcore, not hostile. Poor play is supported and good play rewarded; the camp gives options, never flat power, and losing a tier costs choices, not strength. Owner, 2026-12-27, on the bed: pricing the heal would make a better inn worse for a struggling player, and a bonus on a paid bed would be flat power.
+- [decision] **The character pays by what they sold this homecoming.** The worth sold since coming home is their credit with the keeper; a fee draws on it, and what is left lapses at the next dive. The sale's coin is already in the purse, so a fee moves no coin. The player sees no number: the keeper says whether it is enough.
+- [why] Owner, 2026-12-27. A character has no coin, and charging the purse would be the inn paying itself. Credit needs no personal coin and no barter screen, and gives selling a personal reason against delivering or keeping.
+- [decision] **An alehouse's lock softens the gap.** The stash rolls `survives` as if the gap were one size shorter, and the shortest gap takes nothing. It is free and comes with the tier; a crossroads inn has it too. The tier that counts is the one standing when the gap began.
+- [decision] **The bank is one box of up to three things.** Each costs a fee at deposit and skips the `survives` roll. If the inn drops a tier the box stays at whatever inn stands and can still be claimed, but takes nothing new until the tier returns.
+- [decision] **The proof is a tally, given at the first deposit.** On a character who died below it is always on the remains, never rolled: taking the remains takes it, burying them buries it. On one who died at camp it lies in their ruin and rolls `survives`. One who was abandoned walked off with it. A living predecessor waits for retirement.
+- [why] Owner, 2026-12-27. Reaching the body is the cost of what it left, so the bank hands on no free strength; without the abandoned rule, filling the box and abandoning the character would.
+- [decision] **An unclaimed box goes to the keeper after one life.** Only the next life can claim it; when that life ends without doing so, its things are gone and their worth goes into the purse.
+- [why] Owner, 2026-12-27: it keeps the town alive as long as it can. It also fits the rule that only the last life's remains are placed.
 - [decision] **The player reads the camp, never a number.** The keeper says on homecoming how things stand, built by `telling` from the purse's facts (no digits, coloured by her angle); buildings show their stage; a site shows its pile and its list. A site's list is exact; the keeper is exact enough to plan by and vague enough to stay a person, tuned at a playtest.
 - [why] Gaps and money run behind the scenes: characters keep no calendar and no ledger, and the world stays timeless.
 
@@ -146,16 +154,32 @@ Writes: `game/src/base/legacy.rs`, `game/src/base/prosperity.rs`, `data/legacy.r
 
 Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 6. Services by tier and the keeper's words — open (design)
+### 6. The keeper's words — open (design)
 
 Needs: 3
 Task: T82
 Scout: `scripts/item.sh --range tell say game/src/base/telling/tell.rs`; `cargo rq find stash`
 Writes: `game/src/base/prosperity.rs`, `game/src/base/telling/`, `data/telling/`, `front/src/`
 
-- Price the bed and the stash by the inn's tier; add the crossroads inn's bank and its proof for a predecessor's things.
 - Add the keeper's homecoming line, told from the purse's facts.
-- Test that the lean-to's bed is free and that no told line about the camp holds a digit.
+- Test that arriving at the lean-to heals in full and free, and that no told line about the camp holds a digit.
+
+Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
+
+### 7. The inn's services — open (design)
+
+Needs: 6
+Task: T168
+Scout: `scripts/item.sh Purse Gap Record Stashed`; `cargo rq show Remains`; `cargo rq find crossroads`
+Writes: `game/src/base/prosperity.rs`, `game/src/base/legacy.rs`, `game/src/dive.rs`, `data/legacy.ron`, `data/camp/households.ron`, `data/entities/` (the tally), `data/telling/`, `front/src/`, `docs/gdd.md`
+
+- Keep the character's credit: worth sold since coming home, less fees, cleared at the next dive.
+- Lock the stash from the alehouse up: `survives` read one gap size shorter, by the tier standing when the gap began.
+- Keep the box in the lineage file (bump `LINEAGE_VERSION`): deposit at a crossroads inn for a fee, claim at any inn, up to three things, no `survives` roll. The fee is data.
+- Add the tally: given at the first deposit, placed on the remains or in the ruin as the Decisions say, taken as proof for the box.
+- Send an unclaimed box's worth to the purse when the life that could claim it ends.
+- Tell the keeper's refusals and the box through `telling`, no digits; state the built rules in the GDD's Camp.
+- Test each way a life ends (below, at camp, abandoned), a box across a drop of tier, the one-life limit, the credit lapsing, and that arriving heals in full and free at every tier.
 
 Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
 
