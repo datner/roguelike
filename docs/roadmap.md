@@ -567,35 +567,36 @@ The owner's calls. Each has a recommendation, taken as the plan until changed.
 
 ## Next
 
-State as of 2026-12-25, read from `scripts/plans.sh`. Every open slice is a task on the tsk board; `scripts/plans.sh --drift` shows where the plans and the board disagree.
+State as of 2026-12-27, read from `scripts/plans.sh`. `camp-growth` is built, as are `prosperity` 1–5, `lineage-first` 1–3 and `board` 1 and 4. `stretch-rest`, `rolled-casts` and `building-variety` have no tasks on the tsk board yet; every other open slice has one, and `scripts/plans.sh --drift` shows where the plans and the board disagree.
 
 **The order of plans:**
 
-1. `camp-growth` (`docs/plans/camp-growth.md`, spec `docs/specs/camp-generation.md`; jumped the queue, owner 2026-12-18): slices 1–4 built. Slice 5 `design` (households settle, `settle`, the homecoming wear) heads the longest chain in the queue; 6 `development` and 7 `design` come after it.
-2. `prosperity` (`docs/plans/prosperity.md`: who comes and why): slice 1 built. 2 now; 3 after 2 and camp-growth 5; 4, 5 and 6 after 3. Its trades are camp-growth's households, given economic fields, never a second building list.
-3. `lineage-first` (`docs/plans/lineage-first.md`): slices 1–2 built. 3 now; 6 after 3; 4 after prosperity 6; 5 after 3, 4 and prosperity 5.
-4. `board` (`docs/plans/board.md`, 2026-12-25, from `docs/briefs/space-api.md`) runs beside these three: they reach the board only through `Floor` and `Board::enter`. Slices 1–4 `development`, 5 `design`; 1 and 4 first, 2 and 3 after 1, 5 after 3. It gates `area-sweep` and `sight-reads`, which ask its area and view questions.
-5. `stretch-rest` (`docs/plans/stretch-rest.md`, 2026-12-27, from the owner's play: dives are decisions without risk): one slice, `development`.
-6. `rolled-casts` (`docs/plans/rolled-casts.md`, 2026-12-27: a known floor has a known cast): 1 and 2 `development`, 3 `design`, in order. Best after `stretch-rest`, so its bench baseline is taken once.
+1. `prosperity` (`docs/plans/prosperity.md`: who comes and why): slice 6 `design` is left (services by tier, the keeper's words).
+2. `lineage-first` (`docs/plans/lineage-first.md`): 6 `development` (the lineage bot) is ready; 4 `design` waits on prosperity 6; 5 `design` after 4.
+3. `board` (`docs/plans/board.md`) runs beside these: 2 and 3 `development`, 5 `design` after 3. It gates `area-sweep`, which asks its area questions.
+4. `stretch-rest` (`docs/plans/stretch-rest.md`, from the owner's play: dives are decisions without risk): one slice, `development`.
+5. `rolled-casts` (`docs/plans/rolled-casts.md`: a known floor has a known cast): 1 and 2 `development`, 3 `design`, in order. Best after `stretch-rest`, so its bench baseline is taken once.
+6. `building-variety` (`docs/plans/building-variety.md`): 1 `development` first; 2 `development` and 3 `design` after it; 4 `design` after 2; 5 after 3 and 4.
 
-The chain that sets the pace: camp-growth 5 → prosperity 3 → prosperity 6 → lineage-first 4 → lineage-first 5.
+The chain that sets the pace: prosperity 6 → lineage-first 4 → lineage-first 5.
 
 **Waves** (slices that write the same files never run together):
 
-- Now: camp-growth 5 and board 1 together (no shared file).
-- Next: prosperity 2, then lineage-first 3. Both bump the lineage file version, so they go one at a time. Prosperity 2 also edits `Kept` in `game-core/src/base/state/mod.rs`, which board 1, 3 and 4 edit, so it waits for board 1 to land.
-- Then board 4, then board 2 and 3 one at a time, each between the camp and lineage slices that touch `game-core/src/base/state/`.
+- Now: prosperity 6, `stretch-rest`, board 2 and building-variety 1. Board 2 moves scans in many files, so check its Scout query against the others at dispatch.
+- Then lineage-first 6 (it shares `bench/report.*` with `stretch-rest`) and board 3 (after board 2; they share `here.rs`).
+- lineage-first 4 and `rolled-casts` 1 both write `populate.rs` and `telling/`, so they go one at a time, after prosperity 6.
+- building-variety 2, 3 and 4 share building data or `camp/` code, with each other or with lineage-first 4 and 5: one at a time.
 
 **Plans to write (design sessions with the owner):**
 
 - `area-sweep` (from `docs/briefs/area-sweep.md`, owner 2026-12-24: commands generic, reused across systems; its design session also settles `docs/briefs/verb-plumbing.md` question 1, one declaration per verb): one area verb with `Area` (where, who) and a `Payload` (what each caught creature takes) replaces the rune's `Burst`, the telegraph's landing and the area cast's own loop. An ended effect's parts hear `Done<ExpireEffect>`, which removes base-lift's interim `land` and `detonate` hooks. It changes order, so it is not exempt and runs `balance`. Write it once `board` slice 2 lands.
-- `holding-reads` and `sight-reads` (owner 2026-12-21: "I *despise* how equipment and sight are accessed and checked"), under one ADR: a relation or perception is read through named questions its owner answers, never through raw storage each caller re-filters. Their precondition, `game-split`, is built; write `sight-reads` once `board` slice 4 lands.
+- `holding-reads` and `sight-reads` (owner 2026-12-21: "I *despise* how equipment and sight are accessed and checked"), under one ADR: a relation or perception is read through named questions its owner answers, never through raw storage each caller re-filters. Their precondition, `game-split`, is built; `sight-reads` can be written now (`board` slice 4 is built).
 
 - `holding-reads`: equipment and styles. Today "what is in hand" is `equipped()` sorted by body-part index and searched for a `Weapon` (`combat::blow_strike`); the shield, the grip and the off hand are each another scan of the same list; `equipped` had about 53 references in 22 files when this was written. Styles reuse item holding (followed = attached with a `Style` part, known = attached or carried), so every read filters by part. Game-split 11j added `equipment::wielded` as the first named seam.
 - `sight-reads`: perception. The kernel hands out `visible`, `los` and `lit` grids (`fov::Sight`) and callers build predicates: two `in_view`s with different meanings (`ai::sight`, `technique::aim`), about ten inline `visible[at]` checks, the tall-grass rule re-added by hand at about eight sites (and missed in `telling/ledger::foes_in_view`), the player special-cased inside `perceives` and `in_line`, two circles (`fov::within`, `area::within`), and per-source FOV recomputed on the render path (`light.rs`). ADR 0015 (no view per actor) and ADR 0041 (the player seeing X differs from X seeing the player) stay or are superseded explicitly.
 - Primary and auxiliary crates after `base-lift`: each gets its own plan, written from a compile probe, the way base-lift slice 2 wrote its slices.
 
-**Waiting on the owner:** `bot-bracket` slice 7 (calibrate) is blocked on its gate, 5 recorded runs of each of two origins; only the Wanderer has them. The same play is the acceptance of `finds`, `bottoms` and `longer-floors`, and the 0.0 gate.
+**Waiting on the owner:** a play (two dives, two origins), as the acceptance of `finds`, `bottoms` and `longer-floors`, and the 0.0 gate.
 
 **Beside everything:** CI (Automation, step 1) is agent work that waits on none of these. It has no plan yet, and there is no `.github/workflows`.
 
@@ -605,11 +606,11 @@ Edition 0.0's plan queue is built up to `sound`; the playtest plans (`play-fixes
 
 `log-colour` and `log-reading` (the owner, 2026-12-13: "the git-tree display doesn't work as well as I thought"): built.
 
-From the 2026-11-28 balance report: `opportunity` is built; `bot-bracket` slices 1–6 are built, and 7 waits on the owner (above).
+From the 2026-11-28 balance report: `opportunity` is built; `bot-bracket` is built (slices 1–6; 7, calibration, was dropped 2026-12-27).
 
 From the owner's 2026-11-30 play of a Duelist (Cecile): `self-explaining` is built.
 
-From the owner's floors as of 2026-12-02 (44 floors, five characters: 33 cost no HP, every dive but one banked at the first way-landing, the game flat after two or three dives): `finds`, 0.1's first, is written (`docs/plans/finds.md`: slices 1–3 and 5–9 `development`, 4 `design`; 1 first, dispatched on a Sonnet main session); `bottoms` and `longer-floors` followed; `fair-builds` moved to 0.1's last (see its entry). All three of `finds`, `bottoms` and `longer-floors` are built. The owner's next play (two dives, two origins) is its acceptance and feeds `bot-bracket` slice 7.
+From the owner's floors as of 2026-12-02 (44 floors, five characters: 33 cost no HP, every dive but one banked at the first way-landing, the game flat after two or three dives): `finds`, 0.1's first, is written (`docs/plans/finds.md`: slices 1–3 and 5–9 `development`, 4 `design`; 1 first, dispatched on a Sonnet main session); `bottoms` and `longer-floors` followed; `fair-builds` moved to 0.1's last (see its entry). All three of `finds`, `bottoms` and `longer-floors` are built. The owner's next play (two dives, two origins) is its acceptance.
 
 From the owner's 2026-12-05 ask ("the first hour, with the one-armed man, shows up as some logs and that's it; it should be a bit of a cutscene"): `first-scene`, pulled forward. Built.
 

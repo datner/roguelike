@@ -2,8 +2,8 @@
 permalink: roguelike/plans/bot-bracket
 title: bot-bracket
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: bot-bracket (naive, careful and competent bots, calibrated against real play)
@@ -27,6 +27,7 @@ melee finding (hazard ratio ~1.2 against 0.17 for the veteran) compares against 
 
 ## Decisions
 
+- [decision] **Slice 7 (calibrate) is dropped** (owner, 2026-12-27: "it's never getting built honestly"). The bots stay uncalibrated: `FLEE_AT`, `FLEES_PER_FLOOR` and `KEEP_AMMO` keep their values, and the page gets no owner rows, tier line styles or three-number headline. Where this plan names calibration or slice 7, it describes what was not built.
 - [decision] **Three tiers, one bot** (extends fair-bench's "a build field, not a second bot"):
   - **naive**: today's bot, unchanged: the policy, resting below half, crafting. Resting stays:
     it is one key and every player does it (the floor-bot Goal's "never rests" predates `rest`).
@@ -89,7 +90,7 @@ melee finding (hazard ratio ~1.2 against 0.17 for the veteran) compares against 
 
 Each slice ends with `scripts/check.sh --changed` green and a commit, and is marked done here
 first. Slices 1–3 can run in any order; 4–6 need `opportunity` slice 2 built first, so the bot
-plays the rule it will be judged under; 7 needs the owner's recorded floors.
+plays the rule it will be judged under.
 
 ### 1. Tiers on every row — done (development; page styling and headline moved to slice 7)
 
@@ -163,29 +164,6 @@ Done when: tests pass, the report is committed.
   arrows, naive beside competent.
 
 Done when: tests pass, the report is committed.
-
-### 7. Calibrate — open (development)
-
-Needs: none
-Scout: `rg -n 'FLEE_AT|FLEES_PER_FLOOR|KEEP_AMMO' game bench`; `scripts/map.sh --sigs bench/src/calibrate.rs`; `rg -n 'died_to|killer' bench/src front/src`
-Task: T1
-Writes: `bench/src/calibrate.rs`, `bench/src/raw.rs`, `bench/src/main.rs`, `bench/page.html`, `game/src/balance/floors.rs` (`FLEE_AT`, `FLEES_PER_FLOOR`, `KEEP_AMMO` only), `bench/report.md`, `bench/report.json`, `docs/plans/bot-bracket.md` (Decisions)
-
-Gated: the owner has played at least 5 recorded runs of two origins.
-- Moved from slice 3: `cargo balance --calibrate FILE` adds the owner rows to the page, as
-  tier-tagged series with interval bars (needs slices 1 and 2). The bench's `died_to` is a bare
-  noun, the front's is `DeathView.killer` text: normalise before comparing.
-- Moved from slice 1: the page draws each tier's series in its line style (naive dashed, careful
-  dotted, competent solid, owner as points with interval bars), reading `raw.json`'s `tiers`;
-  the report's headline names "naive floor", "competent estimate" and "owner measured (n runs)"
-  per build where they exist (Decisions, "The report never mixes tiers").
-- `cargo balance --calibrate <saves dir>/floors.csv`; tune `FLEE_AT`, `FLEES_PER_FLOOR`,
-  `KEEP_AMMO` only, toward the rule in Decisions; record the chosen values and the owner's n in
-  this plan's Decisions.
-- `scripts/check.sh full`; `cargo balance`; publish the report with the `balance-report` skill.
-
-Done when: the values are in Decisions, the report is committed and published, and the agent
-  report says which origins fall inside the owner's interval and which do not.
 
 ## Out of scope
 

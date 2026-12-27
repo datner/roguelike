@@ -40,7 +40,7 @@ This plan makes a floor richer, not longer to cross (the owner's words: "making 
 - [decision] **The Caves, tuned (slice 6):** `spacing: 8`; the goblin pack 1 group (was 2); the archer group gains `per_floor: 1`; scatter `(count: 8)` (was 5); `vaults: 1` and the size unchanged. Tried and dropped: spacing 10 (the duelist's walk 217 steps a stop, over the 208 target), `vaults: 2` (walk 258), a scout or den from floor 2 (walk 310+).
 - [decision] **The Castle, tuned (slice 6):** `spacing: 8`, `vaults: 2`; the pack 1 group with `per_floor: 1`, single goblins 2 groups with `per_floor: 1`, scouts 2; scatter `(count: 8, per_floor: 1)` (was 4). Tried and dropped: a 200×70 floor with 90 attempts (the competent wanderer's keypresses 450); `per_floor` on the archer, shaman and brute and spacing 10 (the new test finds no room on floors 7–9, and the archer on floor 1 is pinned by `a_placed_archer_has_arrows`). The bench stays under its keypress target: the best data reached is 6–125, and survival is no better than before; it goes to `fair-builds`.
 - [decision] **The bench is the slice's measure; the owner's next play is the plan's.** After slice 6, the owner plays at least two dives of two origins; the plan holds when their `floors.csv` shows a non-landing floor's median keypresses inside 150–300 and most floors from the first landing down costing health. If not, a further tuning slice is written from those numbers.
-- [why] The bots are not calibrated (`bot-bracket` slice 7 waits on the owner's runs); the same play feeds that calibration.
+- [why] The bots are not calibrated (`bot-bracket` slice 7, calibration, was dropped).
 
 ## Slices
 
@@ -182,7 +182,7 @@ Done when: the new test passes, `bench/report.*` is committed with the data, the
 - New creatures, the Castle's own roster and terrain (`dungeon-identity`).
 - Starting a dive at a way-landing (GDD, Dives: not built).
 - The phase turning on homecoming (`phases`).
-- Calibrating the bots to the owner (`bot-bracket` slice 7).
+- Calibrating the bots to the owner (`bot-bracket` slice 7, since dropped).
 - Multiple zones per floor (ADR 0009's later world).
 
 ## Connections
