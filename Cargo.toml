@@ -29,22 +29,47 @@ kira = { version = "0.12.6", default-features = false, features = ["cpal"] }
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 
 # Game's tests play whole games (proptest, dungeon generation, save round trips): unoptimized
-# they take 85 s, with this 13 s. Dependencies (ron, hecs, serde, rand) build once, fully
-# optimized; `game` gets opt-level 1, which keeps a rebuild at ~5 s; the other crates stay at 0.
+# they take 60 s, with `game` and `game-core` at opt-level 1 they take 16 s, so the test profile
+# sets that. A plain build leaves them at 0: it is what everyone waits for, and optimizing these
+# two is over half of its CPU. Tests build both again anyway (the `testing` feature).
+# Dependencies (ron, hecs, serde, rand) build once, fully optimized.
 # `lto = "off"` (cargo refuses `lto` in a package profile, so it sits on the whole dev profile)
 # stops the thin-local LTO that opt-level 1 and several codegen units get by default: the
 # `game` test build after a one-line touch drops from 74 s to 57 s wall (7 m 48 s to 5 m 36 s
 # CPU, kache off), and the tests' run stays 9 s (docs/plans/game-split.md, `## Measured`).
+# `debug`: panics and backtraces keep file and line; only a debugger's view of locals goes, and
+# with it about 15% of the build's CPU.
 [profile.dev]
 lto = "off"
+debug = "line-tables-only"
 
 [profile.dev.package."*"]
 opt-level = 3
 
-[profile.dev.package.game]
+# The derive macros run only while compiling, and everything with a derive waits for them:
+# optimizing them (as `"*"` would) costs more than it saves.
+[profile.dev.package.proc-macro2]
+opt-level = 0
+
+[profile.dev.package.quote]
+opt-level = 0
+
+[profile.dev.package.unicode-ident]
+opt-level = 0
+
+[profile.dev.package.syn]
+opt-level = 0
+
+[profile.dev.package.serde_derive]
+opt-level = 0
+
+[profile.dev.package.hecs-macros]
+opt-level = 0
+
+[profile.test.package.game]
 opt-level = 1
 
-[profile.dev.package.game-core]
+[profile.test.package.game-core]
 opt-level = 1
 
 # camplab's tests grow whole camps (a flood fill over the land per try); unoptimized, each
