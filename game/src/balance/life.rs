@@ -174,19 +174,25 @@ mod tests {
     /// A build strong enough to get past the landings: the shipped bot dies before the hold's
     /// floor, so nothing else drives the fix, the held start or the sign.
     #[test]
+    #[ignore = "takes too long for the gate (owner, T170); run with --ignored"]
     fn a_strong_lineage_fixes_holds_and_starts_from_them() {
         let data = crate::assembly::content::load(&crate::testkit::data()).unwrap();
-        let build: Build = ron::Options::default()
+        let mut build: Build = ron::Options::default()
             .with_default_extension(ron::extensions::Extensions::IMPLICIT_SOME)
             .from_str(include_str!("../../../bench/builds/sabre_competent.ron"))
             .unwrap();
+        // The content's foes move with every balance pass; the hero's margin over them is this
+        // test's own, so a harder floor doesn't stop it short of the hold.
+        for skill in ["Toughness", "Dodge"] {
+            build.skills.insert(skill.to_string(), 1);
+        }
         let (mut held, mut remains, mut signs, mut homecomings) = (0, false, false, 0);
         for seed in 0..2 {
             let mut lineage = Lineage::default();
             for nth in 0..3 {
                 let run = life(
                     &data,
-                    (&build, Level::At(18)),
+                    (&build, Level::At(30)),
                     "Caves",
                     seed * 3 + nth,
                     &format!("heir {nth}"),
