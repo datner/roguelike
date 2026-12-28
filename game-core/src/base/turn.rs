@@ -371,8 +371,8 @@ pub const NEAR: i32 = 2;
 /// everything with a `Position` within `NEAR` of the actor's tile or of what
 /// it acts on (a creature's tile, or the tile: a step's destination), that
 /// `sides` does not already tell, and that `listens` (holds a part that
-/// answers there).
-pub fn near(reads: Reads<'_>, action: &Action, listens: impl Fn(Entity) -> bool) -> Vec<Entity> {
+/// answers there). `listens` is `dyn` so this compiles once, not once per event type.
+pub fn near(reads: Reads<'_>, action: &Action, listens: &dyn Fn(Entity) -> bool) -> Vec<Entity> {
     let at = |entity: Entity| reads.part::<Position>(entity).map(|pos| (pos.x, pos.y));
     let mut centres: Vec<(i32, i32)> = at(action.actor).into_iter().collect();
     match action.on {
@@ -380,21 +380,16 @@ pub fn near(reads: Reads<'_>, action: &Action, listens: impl Fn(Entity) -> bool)
         on => centres.extend(on.entity().and_then(at)),
     }
     let told = sides(reads, action);
-    let mut found: Vec<(SpawnSeq, Entity)> = reads
-        .select::<(Entity, &Position, &SpawnSeq)>()
+    reads
+        .select::<(Entity, &Position)>()
         .iter()
-        .filter(|(entity, pos, _)| {
+        .filter(|(entity, pos)| {
             centres
                 .iter()
                 .any(|&(x, y)| (pos.x - x).abs().max((pos.y - y).abs()) <= NEAR)
                 && !told.iter().any(|&(heard, _)| heard == *entity)
         })
-        .map(|(entity, _, seq)| (*seq, entity))
-        .collect();
-    found.sort_by_key(|&(seq, _)| seq);
-    found
-        .into_iter()
-        .map(|(_, entity)| entity)
+        .map(|(entity, _)| entity)
         .filter(|&entity| listens(entity))
         .collect()
 }

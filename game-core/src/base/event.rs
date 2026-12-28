@@ -143,12 +143,22 @@ impl Out {
 
 type ErasedHandler<E> = Box<dyn Fn(&mut Ctx<'_>, Entity, E) -> ControlFlow<E, E>>;
 
-struct Entry<E> {
+///
+/// Not generic over the event: who answers is worked out once for all event types, so only the
+/// call itself is compiled per event. Generic, it was a tenth of `game`'s build.
+struct Entry {
     priority: i32,
     side: Side,
     /// Whether `entity` carries this handler's component.
     applies_to: fn(Reads<'_>, Entity) -> bool,
-    call: ErasedHandler<E>,
+}
+
+/// One event type's handlers.
+struct Handlers {
+    /// Sorted by priority.
+    entries: Vec<Entry>,
+    /// `Vec<ErasedHandler<E>>`, index for index with `entries`.
+    calls: Box<dyn Any>,
 }
 
 fn has_component<C: Component>(reads: Reads<'_>, entity: Entity) -> bool {
@@ -163,8 +173,8 @@ fn has_component<C: Component>(reads: Reads<'_>, entity: Entity) -> bool {
 /// ever used for lookup, never iterated, and registration order never matters.
 #[derive(Default)]
 pub struct EventRegistry {
-    /// `TypeId::of::<E>()` -> `Vec<Entry<E>>`, sorted by priority.
-    handlers: BTreeMap<TypeId, Box<dyn Any>>,
+    /// Keyed by `TypeId::of::<E>()`.
+    handlers: BTreeMap<TypeId, Handlers>,
 }
 
 impl EventRegistry {
@@ -193,27 +203,24 @@ impl EventRegistry {
                 None => ControlFlow::Continue(ev),
             }
         });
-        let entries = self
+        let handlers = self
             .handlers
             .entry(TypeId::of::<E>())
-            .or_insert_with(|| Box::new(Vec::<Entry<E>>::new()))
-            .downcast_mut::<Vec<Entry<E>>>()
-            .expect("handler list is keyed by its event's TypeId");
-        match entries.binary_search_by_key(&priority, |entry| entry.priority) {
-            Ok(_) => panic!(
-                "event {} already has a handler at priority {priority}",
-                std::any::type_name::<E>()
-            ),
-            Err(at) => entries.insert(
-                at,
-                Entry {
-                    priority,
-                    side,
-                    applies_to: has_component::<C>,
-                    call,
-                },
-            ),
-        }
+            .or_insert_with(|| Handlers {
+                entries: Vec::new(),
+                calls: Box::new(Vec::<ErasedHandler<E>>::new()),
+            });
+        let entry = Entry {
+            priority,
+            side,
+            applies_to: has_component::<C>,
+        };
+        let at = handlers.insert(entry, std::any::type_name::<E>());
+        handlers
+            .calls
+            .downcast_mut::<Vec<ErasedHandler<E>>>()
+            .expect("handler list is keyed by its event's TypeId")
+            .insert(at, call);
         self
     }
 
@@ -227,40 +234,49 @@ impl EventRegistry {
         at: Side,
         ev: E,
     ) -> ControlFlow<E, E> {
-        self.calls::<E>(ctx.reads, target, at)
-            .into_iter()
-            .try_fold(ev, |ev, (entry, holder)| (entry.call)(ctx, holder, ev))
+        let Some(handlers) = self.handlers_of::<E>() else {
+            return ControlFlow::Continue(ev);
+        };
+        let mut ev = ev;
+        for (index, holder) in self.calls(TypeId::of::<E>(), ctx.reads, target, at) {
+            ev = handlers[index](ctx, holder, ev)?;
+        }
+        ControlFlow::Continue(ev)
+    }
+
+    fn handlers_of<E: 'static>(&self) -> Option<&Vec<ErasedHandler<E>>> {
+        self.handlers.get(&TypeId::of::<E>())?.calls.downcast_ref()
     }
 
     /// Whether any handler of `E` hears side `at`: one lookup, so an event
     /// nobody answers there costs no search for who might.
     pub fn heard_at<E: 'static>(&self, at: Side) -> bool {
+        self.any_at(TypeId::of::<E>(), at)
+    }
+
+    fn any_at(&self, event: TypeId, at: Side) -> bool {
         self.handlers
-            .get(&TypeId::of::<E>())
-            .and_then(|list| list.downcast_ref::<Vec<Entry<E>>>())
-            .is_some_and(|entries| entries.iter().any(|entry| entry.side.hears(at)))
+            .get(&event)
+            .is_some_and(|list| list.entries.iter().any(|entry| entry.side.hears(at)))
     }
 
     /// Whether `E` fired at `target` on side `at` runs any handler: `target`
     /// or one of its attachments holds a part that answers it there.
     pub fn hears<E: 'static>(&self, reads: Reads<'_>, target: Entity, at: Side) -> bool {
-        !self.calls::<E>(reads, target, at).is_empty()
+        !self.calls(TypeId::of::<E>(), reads, target, at).is_empty()
     }
 
-    /// The handlers `E` fired at `target` on side `at` runs, in order: `E`'s
-    /// entries are sorted by (unique) priority and the holders are in slot
-    /// order, so this nesting already yields (priority, slot) order.
-    fn calls<E: 'static>(
+    /// The handlers (by index) `event` fired at `target` on side `at` runs, in
+    /// order: its entries are sorted by (unique) priority and the holders are
+    /// in slot order, so this nesting already yields (priority, slot) order.
+    fn calls(
         &self,
+        event: TypeId,
         reads: Reads<'_>,
         target: Entity,
         at: Side,
-    ) -> Vec<(&Entry<E>, Entity)> {
-        let Some(entries) = self
-            .handlers
-            .get(&TypeId::of::<E>())
-            .and_then(|list| list.downcast_ref::<Vec<Entry<E>>>())
-        else {
+    ) -> Vec<(usize, Entity)> {
+        let Some(Handlers { entries, .. }) = self.handlers.get(&event) else {
             return Vec::new();
         };
         let mut holders = vec![target];
@@ -269,14 +285,32 @@ impl EventRegistry {
         }
         entries
             .iter()
-            .filter(|entry| entry.side.hears(at))
-            .flat_map(|entry| {
+            .enumerate()
+            .filter(|(_, entry)| entry.side.hears(at))
+            .flat_map(|(index, entry)| {
                 holders
                     .iter()
                     .filter(move |&&holder| (entry.applies_to)(reads, holder))
-                    .map(move |&holder| (entry, holder))
+                    .map(move |&holder| (index, holder))
             })
             .collect()
+    }
+}
+
+impl Handlers {
+    /// Puts `entry` in its place by priority, and says where that is.
+    fn insert(&mut self, entry: Entry, event: &str) -> usize {
+        let priority = entry.priority;
+        match self
+            .entries
+            .binary_search_by_key(&priority, |entry| entry.priority)
+        {
+            Ok(_) => panic!("event {event} already has a handler at priority {priority}"),
+            Err(at) => {
+                self.entries.insert(at, entry);
+                at
+            }
+        }
     }
 }
 
@@ -293,11 +327,13 @@ impl EventRegistry {
         ev: E,
         trace: &mut dyn FnMut(Entity, &E, &E),
     ) -> ControlFlow<E, E> {
-        let calls = self.calls::<E>(ctx.reads, target, at);
+        let Some(handlers) = self.handlers_of::<E>() else {
+            return ControlFlow::Continue(ev);
+        };
         let mut ev = ev;
-        for (entry, holder) in calls {
+        for (index, holder) in self.calls(TypeId::of::<E>(), ctx.reads, target, at) {
             let before = ev.clone();
-            match (entry.call)(ctx, holder, ev) {
+            match handlers[index](ctx, holder, ev) {
                 ControlFlow::Continue(after) => {
                     trace(holder, &before, &after);
                     ev = after;

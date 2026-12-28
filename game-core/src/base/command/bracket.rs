@@ -488,7 +488,7 @@ fn tell<E: Clone + 'static>(state: &mut GameState, action: &Action, ev: E) {
 fn tell_near<E: Clone + 'static>(state: &mut GameState, action: &Action, ev: E) {
     let mut heard = crate::base::turn::sides(state.reads(), action);
     if state.events.heard_at::<E>(Side::Near) {
-        let near = crate::base::turn::near(state.reads(), action, |entity| {
+        let near = crate::base::turn::near(state.reads(), action, &|entity| {
             state.events.hears::<E>(state.reads(), entity, Side::Near)
         });
         heard.extend(near.into_iter().map(|entity| (entity, Side::Near)));
@@ -503,6 +503,22 @@ fn tell_to<E: Clone + 'static>(
     action: &Action,
     heard: &[(Entity, Side)],
     ev: E,
+) {
+    let mut left = Some(ev);
+    in_ctx(state, action, &mut |events, ctx| {
+        for &(target, at) in heard {
+            let Some(ev) = left.take() else { return };
+            left = events.fire(ctx, target, at, ev).continue_value();
+        }
+    });
+}
+
+/// Runs `tell` over the world as `action` finds it, then queues what it asked for. Apart from
+/// `tell_to` so it compiles once, not once per event type.
+fn in_ctx(
+    state: &mut GameState,
+    action: &Action,
+    tell: &mut dyn FnMut(&crate::base::event::EventRegistry, &mut Ctx<'_>),
 ) {
     let mut out = Out::of(Some(action.id));
     let mut ctx = Ctx {
@@ -520,15 +536,7 @@ fn tell_to<E: Clone + 'static>(
         rngs: &mut state.rngs,
         out: &mut out,
     };
-    let mut ev = ev;
-    for &(target, at) in heard {
-        let flow = state.events.fire(&mut ctx, target, at, ev);
-        let stopped = flow.is_break();
-        ev = settle(flow);
-        if stopped {
-            break;
-        }
-    }
+    tell(&state.events, &mut ctx);
     let (pushed, reacted) = out.into_parts();
     state.commands.extend(pushed);
     state.set_off.extend(reacted);

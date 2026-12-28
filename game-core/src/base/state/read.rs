@@ -87,14 +87,25 @@ where
 {
     /// The matches in `SpawnSeq` order.
     pub fn iter(&mut self) -> std::vec::IntoIter<Q::Item<'_>> {
-        let mut found: Vec<_> = self.0.iter().collect();
-        found.sort_unstable_by_key(|(seq, _)| **seq);
-        found
-            .into_iter()
-            .map(|(_, item)| item)
-            .collect::<Vec<_>>()
-            .into_iter()
+        let mut seqs = Vec::new();
+        let mut found = Vec::new();
+        for (seq, item) in self.0.iter() {
+            seqs.push((*seq, found.len()));
+            found.push(Some(item));
+        }
+        sort(&mut seqs);
+        let mut items = Vec::with_capacity(found.len());
+        for (_, index) in seqs {
+            items.extend(found[index].take());
+        }
+        items.into_iter()
     }
+}
+
+/// Sorts the keys apart from what they lead to, so the sort is compiled once and not again for
+/// every query in the game.
+fn sort(seqs: &mut [(SpawnSeq, usize)]) {
+    seqs.sort_unstable();
 }
 
 impl GameState {
