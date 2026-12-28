@@ -22,7 +22,7 @@ The direnv dev shell is loaded in the main checkout; no `nix develop` prefix. A 
 - After changing numbers in content, combat, skills or techniques: run `cargo balance` (~100 s; in pi, the `balance` tool, at most 3 runs a slice: it is a check, not a search for numbers), commit `bench/report.*` with it, and report which numbers moved. `--full` takes minutes: only for a balance report, never as a check.
 - Drawing: run `scripts/shots.sh --check` after any drawing change, and commit `--update`d references with it. Render only the shots a change touches, cropped (an image costs about width × height / 750 tokens).
 - `nix flake check` sees only tracked files: `git add -N` new ones first.
-- The dev shell compiles through `kache` (`RUSTC_WRAPPER`), so a fresh worktree reuses crates other checkouts built (cold check 3 min → seconds). `du` overstates `target/`: its files are hardlinks into kache's store. A build that looks wrong is retried with `KACHE_DISABLED=1` before you debug it; `kache explain` says why a crate missed.
+- The dev shell compiles through `kache` (`RUSTC_WRAPPER`), so a fresh worktree reuses the dependencies other checkouts built; our own crates compile once per worktree, then incrementally (`KACHE_PRESERVE_INCREMENTAL` in `flake.nix`). `du` overstates `target/`: its files are hardlinks into kache's store. A build that looks wrong is retried with `KACHE_DISABLED=1` before you debug it; `kache explain` says why a crate missed.
 - **Never run `gui`** (`cargo run -p gui`): it opens a window and hangs the shell. Verify with `game` tests, flows by driving a `front::Session`, drawing with `scripts/shots.sh`.
 
 ## Finding things

@@ -96,12 +96,16 @@
           ];
           # Every tsk worktree starts with an empty target/; kache shares compiled
           # crates between them (hardlinked from one content-addressed store), so
-          # a slice no longer rebuilds the dependency tree. It strips incremental
-          # from the compiles it caches, but a crate being edited (a workspace
-          # member, e.g. game) gets its own incremental state and is not cached
-          # (adaptive incremental, on by default; KACHE_ADAPTIVE_INCREMENTAL=0
-          # turns it off). KACHE_DISABLED=1 builds without kache.
+          # a slice no longer rebuilds the dependency tree. KACHE_DISABLED=1 builds
+          # without kache.
           RUSTC_WRAPPER = "kache";
+          # Our own crates skip the cache and always compile incrementally. By
+          # default kache strips incremental from a crate's first build, so the
+          # first edit after it recompiles the whole crate (25-40 s, not 5 s), and
+          # again whenever it drops that state (docs/plans/game-split.md, Findings).
+          # The price: a new worktree compiles our crates once instead of
+          # restoring them.
+          KACHE_PRESERVE_INCREMENTAL = "1";
           # The Nix-installed pi is the types' source (its package root *is*
           # @earendil-works/pi-coding-agent), so a nixpkgs bump moves them.
           shellHook = ''
