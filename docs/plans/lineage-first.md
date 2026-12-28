@@ -31,6 +31,8 @@ The premise is meeting your own past, wrongly, again and again. Today it waits f
 - [decision] **The one-armed man comes back as the trader when the inn becomes an alehouse,** drawn by its fame on the roads. Asked about his friend, he lies (told from a false set of facts) or says nothing.
 - [why] Owner, 2026-12-17: the man who opened the first hour returns as a figure with a wrong tale, the brief's E1.
 - [decision] **Evidence exposes him, and all of it is optional.** The den (`LostArm`) gains the friend's remains with a locket, and the man's severed hand with its ring. Showing him the locket or the ring, or saying "I saw him leave" (only the first character can say it, because only they saw him go), exposes him. He is thrown out and the camp loses its trader.
+- [decision] **He is the household `the trader`, and the only one.** It is no longer drawn by goods income: it arrives when the inn becomes an alehouse, and never again once he is thrown out. While he trades there, what is bought for a building site arrives after 1 homecoming instead of `arrives` (3); without him, 3.
+- [why] Owner, 2026-12-28. Selling never needed a trader, so losing him would otherwise cost nothing; slower orders are a price the player feels, and nothing gets locked.
 - [why] Owner, 2026-12-17. Evidence found by reaching a place, and a line only the witness can say, make the lineage's memory into play. Unengaged, the story still moves with the gap.
 - [decision] **After he is exposed, she stays a few months, then leaves without a word.** She leaves at the first homecoming after a medium or longer gap, or after a few homecomings, whichever comes first. The inn then stands empty for a few homecomings or until a gap. Then a stranger, a random keeper, takes it up. While it is empty, the inn sells nothing and lends nothing, and the purse is kept untouched. There is still always an inn.
 - [why] Owner, 2026-12-18. Cycles, not dates: the player never sees a count. The empty inn is what her leaving costs, felt as a stretch without holds.
@@ -113,12 +115,13 @@ Task: T69
 Waits on `prosperity` slice 5 too (the inn's stages); dispatch after it lands.
 
 Scout: `cargo rq show LostArm CaveApe Sabre`; `scripts/item.sh --range Kept game-core/src/base/state/mod.rs`; `scripts/item.sh --range Facts game-core/src/base/telling/record.rs`; `rg -n 'first_dive_fixed' game/src game-core/src`
-Writes: `data/vaults/LostArm.ron`, `data/entities/` (the friend's remains, the locket, the hand, the ring, the man as trader), `game/src/base/camp/`, `game-core/src/base/verbs.rs`, `game-core/src/base/state/mod.rs` (`Kept`), `game/src/base/telling/`, `game/src/base/legacy.rs`, `data/telling/`, `docs/gdd.md`, `docs/bible.md`
+Writes: `data/vaults/LostArm.ron`, `data/entities/` (the friend's remains, the locket, the hand, the ring, the man as trader), `data/camp/households.ron`, `data/prosperity.ron`, `game/src/base/camp/`, `game/src/base/prosperity.rs`, `game-core/src/base/verbs.rs`, `game-core/src/base/state/mod.rs` (`Kept`), `game/src/base/telling/`, `game/src/base/legacy.rs`, `bench/src/lineage.rs`, `data/telling/`, `docs/gdd.md`, `docs/bible.md`
 
 - Add the friend's remains, locket, severed hand and ring to the den.
 - Record on the lineage who saw the man leave (the first character, by name) and keep it across lives.
-- When the inn becomes an alehouse, he arrives as the trader. Asked about his friend, he lies from a false fact set or says nothing.
-- Add a camp verb, `Confront`, listing what the character can show (the locket, the ring) or say ("I saw him leave", only for the witness). Using it throws him out and the trader's trade is lost.
+- When the inn becomes an alehouse, he arrives as the trader (the household `the trader`, no longer drawn by income). Asked about his friend, he lies from a false fact set or says nothing.
+- While he trades, a bought order arrives after 1 homecoming instead of 3; the faster count is data beside `arrives`.
+- Add a camp verb, `Confront`, listing what the character can show (the locket, the ring) or say ("I saw him leave", only for the witness). Using it throws him out for good: no trader comes again, and orders are back to 3 homecomings.
 - After that, she leaves as the Decisions say. The inn stands empty (no sales, no lending, the purse kept), then a stranger keeper takes it, drawn from a list.
 - Rewrite the `[Claude]` drafts (his lines, the sabre beside the ape, "a goblin took it") with the owner. Test each path, including no evidence at all.
 - Count the man exposed per later life in the lineage bot (`bench/src/lineage.rs`, slice 6's count left to this slice).
