@@ -22,7 +22,10 @@
 #           rules clippy test-data test nudge kb-eval
 #   kb-eval runs scripts/kb-eval.sh, the search question set; like nudge it runs only when named
 #   (`kb-eval` or `full`), since it measures the docs, not the code.
+#   clippy, test-data, test and nudge wait for the machine-wide heavy lock (see heavy_lock); the
+#   other steps never wait, so a docs run is not queued behind another session's compile.
 set -euo pipefail
+label="check${*:+ $*}"
 cd "$(dirname "$0")/.."
 
 MAX_LINES=${CHECK_MAX_LINES:-120}
@@ -117,7 +120,36 @@ want() { [[ -n ${selected[$1]:-} ]]; }
 # starts) and cargo serialises its own builds on the target dir's lock. `run` starts one in the
 # background, its output in a file; `report` waits for all and prints them in the order started.
 work=$(mktemp -d)
-trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$work"' EXIT
+# The lock .pi/extensions/lib/heavy-lock.ts takes for cargo_test and balance: same directory, same
+# owner.json, so they queue on each other. Taken here rather than around the whole script so that
+# only the steps which load every core wait for it.
+LOCK=$HOME/.cache/roguelike/heavy.lock
+locked=0
+heavy_unlock() {
+  ((locked)) || return 0
+  rm -rf "$LOCK"
+  locked=0
+}
+heavy_lock() {
+  local began=$SECONDS ownerless=0 pid holder
+  mkdir -p "${LOCK%/*}"
+  until mkdir "$LOCK" 2>/dev/null; do
+    pid=$(sed -nE 's/.*"pid":([0-9]+).*/\1/p' "$LOCK/owner.json" 2>/dev/null || true)
+    holder=$(sed -nE 's/.*"label":"([^"]*)".*/\1/p' "$LOCK/owner.json" 2>/dev/null || true)
+    # No owner file: the holder is between mkdir and write, or died there.
+    if [[ -z $pid ]]; then ownerless=$((ownerless + 1)); else ownerless=0; fi
+    if ((ownerless > 5)) || { [[ -n $pid ]] && ! kill -0 "$pid" 2>/dev/null; }; then
+      rm -rf "$LOCK"
+      continue
+    fi
+    progress "lock waiting $((SECONDS - began))s for ${holder:-heavy run}"
+    sleep 2
+  done
+  locked=1
+  printf '{"pid":%d,"label":"%s","since":%d000}' "$$" "$label" "$(date +%s)" >"$LOCK/owner.json"
+  progress "lock taken"
+}
+trap 'kill $(jobs -p) 2>/dev/null || true; heavy_unlock; rm -rf "$work"' EXIT
 # Live progress: `.. name start|done Ns|<phase>` lines on fd 3 (stderr of the script), which
 # project_check shows while the run goes and strips from its result. Steps print their results
 # only at the end, so without these a 3-minute run shows nothing until it is over.
@@ -348,6 +380,8 @@ test_data() {
 }
 # sgconfig.yml: the invariants clippy can't express, as ast-grep rules, each checked by its own cases.
 run rules    bash -c 'ast-grep test --skip-snapshot-tests >/dev/null && ast-grep scan --report-style short'
+# From here to heavy_unlock one run at a time on this machine; the steps above are already going.
+if want clippy || want test-data || want test || want nudge; then heavy_lock; fi
 run clippy   cargo clippy "${pkg_flags[@]}" --all-targets --quiet -- -D warnings
 run test-data test_data
 # Scoped: the other crates' tests as usual, then each touched game module (`cargo test` takes one
@@ -379,6 +413,10 @@ run_tests() {
 run test     run_tests
 # Game tests may not pin the shipped numbers: they run again on a copy with the numbers moved.
 run nudge    scripts/nudge.sh
+for step in clippy test-data test nudge; do
+  [[ -z ${pids[$step]:-} ]] || wait "${pids[$step]}"
+done
+heavy_unlock
 # docs/plans/kb-upkeep.md: the search question set, a floor on how many the docs still answer.
 run kb-eval  scripts/kb-eval.sh
 report

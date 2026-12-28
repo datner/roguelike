@@ -20,7 +20,7 @@ import {
 import { StringEnum } from "@earendil-works/pi-ai";
 import { Type, type Static } from "typebox";
 import { parseCheck, Step } from "./lib/check-output.ts";
-import { heavyLockStatus, withHeavyLock, type HeavyLockState } from "./lib/heavy-lock.ts";
+import { heavyLockStatus, type HeavyLockState } from "./lib/heavy-lock.ts";
 import { segment, statusClear, statusRecord } from "./lib/rex-status.ts";
 
 /** Rex child ids this session has written, cleared when the next run starts. */
@@ -121,6 +121,7 @@ function runCheck(
   args: string[],
   signal: AbortSignal | undefined,
   onProgress: (tail: string) => void,
+  onLock: (state: HeavyLockState | undefined) => void,
 ): Promise<RunResult> {
   return new Promise((resolve, reject) => {
     const child = spawn("bash", [path.join(root, "scripts/check.sh"), ...args], {
@@ -162,6 +163,13 @@ function runCheck(
           continue;
         }
         const [, name = "", what = ""] = mark;
+        if (name === "lock") {
+          const waiting = /^waiting (\d+)s for (.*)$/.exec(what);
+          onLock(waiting ? { seconds: Number(waiting[1]), owner: waiting[2] ?? "" } : undefined);
+          if (waiting) live.set(name, what);
+          else live.delete(name);
+          continue;
+        }
         live.set(name, what === "start" ? "running" : what.replace(/^done /, "done "));
       }
       const text = kept.length > 0 ? `${kept.join("\n")}\n` : "";
@@ -262,14 +270,14 @@ export default function projectCheckExtension(pi: ExtensionAPI) {
       for (const step of params.steps ?? []) {
         if (!(GROUPS as readonly string[]).includes(String(step))) report(`check-${segment(String(step))}`, "working", String(step));
       }
-      const result = await withHeavyLock(
-        `check ${label}`,
+      // check.sh takes the heavy lock itself, only for the steps that need it.
+      const result = await runCheck(
+        root,
+        args,
         signal,
-        (line) => onUpdate?.({ content: [{ type: "text", text: line }], details: {} }),
-        () =>
-          runCheck(root, args, signal, (tail) => {
-            onUpdate?.({ content: [{ type: "text", text: `${label}: ${tail}` }], details: {} });
-          }),
+        (tail) => {
+          onUpdate?.({ content: [{ type: "text", text: `${label}: ${tail}` }], details: {} });
+        },
         onLockState,
       )
         .catch((error: unknown) => {

@@ -1,5 +1,5 @@
 /**
- * One heavy process (check.sh, a test run, the balance bench) at a time on this
+ * One heavy process (a compile or test step of check.sh, a test run, the balance bench) at a time on this
  * machine, across every pi session and worktree. Each one already spreads over
  * every core, so two at once each take twice as long and finish no sooner: in
  * the Dec 2026 builder transcripts a bench run took a median 102 s alone and
@@ -9,6 +9,9 @@
  *
  * The lock is a directory (mkdir is atomic) holding the owner's pid and label.
  * A lock whose pid is gone is stale (a session that crashed) and is taken over.
+ *
+ * scripts/check.sh takes the same lock in bash around its heavy steps only: a
+ * change to the directory or owner.json goes in both.
  */
 
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
