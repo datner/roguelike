@@ -10,17 +10,25 @@
  * The lock is a directory (mkdir is atomic) holding the owner's pid and label.
  * A lock whose pid is gone is stale (a session that crashed) and is taken over.
  *
+ * First come, first served: a waiting run leaves a ticket file named
+ * MICROSECONDS-PID-N in heavy.queue, and only the oldest whose process lives
+ * may take the lock. Polling alone let whoever woke first win, so a run could
+ * lose its turn again and again.
+ *
  * scripts/check.sh takes the same lock in bash around its heavy steps only: a
- * change to the directory or owner.json goes in both.
+ * change to the directories, a ticket's name or owner.json goes in both.
  */
 
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 const LOCK = path.join(homedir(), ".cache", "roguelike", "heavy.lock");
+const QUEUE = path.join(homedir(), ".cache", "roguelike", "heavy.queue");
 const POLL_MS = 2_000;
+/** Tells apart two waits of one process (parallel tool calls). */
+let tickets = 0;
 
 type Owner = { pid: number; label: string; since: number };
 
@@ -56,6 +64,16 @@ async function owner(): Promise<Owner | undefined> {
   }
 }
 
+/** Whether `ticket` is the oldest in the queue; clears the tickets of dead processes before it. */
+async function isFirst(ticket: string): Promise<boolean> {
+  for (const name of (await readdir(QUEUE)).sort()) {
+    if (name === ticket) return true;
+    if (alive(Number(name.split("-")[1]))) return false;
+    await rm(path.join(QUEUE, name), { force: true });
+  }
+  return true;
+}
+
 /**
  * Runs `fn` holding the lock. While another session holds it, `onWait` gets a
  * line saying whose run this waits on, and the wait ends early on `signal`.
@@ -67,15 +85,45 @@ export async function withHeavyLock<T>(
   fn: () => Promise<T>,
   onState?: (state: HeavyLockState | undefined) => void,
 ): Promise<T> {
-  await mkdir(path.dirname(LOCK), { recursive: true });
+  await mkdir(QUEUE, { recursive: true });
   const started = Date.now();
+  const ticket = `${started * 1000}-${process.pid}-${tickets++}`;
+  await writeFile(path.join(QUEUE, ticket), "");
+  try {
+    await takeLock(ticket, label, started, signal, onWait, onState);
+  } finally {
+    await rm(path.join(QUEUE, ticket), { force: true });
+  }
+  try {
+    await writeFile(path.join(LOCK, "owner.json"), JSON.stringify({ pid: process.pid, label, since: Date.now() } satisfies Owner));
+    // Replaces the last "waiting" line at once, so a queued run does not look stuck once it has the lock.
+    onState?.(undefined);
+    onWait(`${label}: lock taken, starting`);
+    return await fn();
+  } finally {
+    onState?.(undefined);
+    await rm(LOCK, { recursive: true, force: true });
+  }
+}
+
+/** Returns once this process made the lock directory, in the order of the tickets. */
+async function takeLock(
+  ticket: string,
+  label: string,
+  started: number,
+  signal: AbortSignal | undefined,
+  onWait: (line: string) => void,
+  onState?: (state: HeavyLockState | undefined) => void,
+): Promise<void> {
   for (;;) {
     if (signal?.aborted) throw new Error(`${label} cancelled while waiting for another session's heavy run`);
-    try {
-      await mkdir(LOCK);
-      break;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    if (await isFirst(ticket)) {
+      try {
+        await mkdir(LOCK);
+        return;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      }
     }
     const held = await owner();
     // No owner file: the holder is between mkdir and write (wait a poll), or
@@ -90,15 +138,5 @@ export async function withHeavyLock<T>(
     onWait(`waiting ${waited}s for another session's ${holder} (one heavy run at a time on this machine)`);
     onState?.({ seconds: waited, owner: holder });
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
-  }
-  try {
-    await writeFile(path.join(LOCK, "owner.json"), JSON.stringify({ pid: process.pid, label, since: Date.now() } satisfies Owner));
-    // Replaces the last "waiting" line at once, so a queued run does not look stuck once it has the lock.
-    onState?.(undefined);
-    onWait(`${label}: lock taken, starting`);
-    return await fn();
-  } finally {
-    onState?.(undefined);
-    await rm(LOCK, { recursive: true, force: true });
   }
 }

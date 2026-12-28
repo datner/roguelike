@@ -125,20 +125,37 @@ work=$(mktemp -d)
 # owner.json, so they queue on each other. Taken here rather than around the whole script so that
 # only the steps which load every core wait for it.
 LOCK=$HOME/.cache/roguelike/heavy.lock
+# First come, first served: a waiting run leaves a ticket named MICROSECONDS-PID-N here, and only the
+# oldest whose process lives may take the lock. heavy-lock.ts writes and reads the same names.
+QUEUE=$HOME/.cache/roguelike/heavy.queue
 locked=0
+ticket=""
+heavy_first() {
+  local t pid
+  for t in "$QUEUE"/*; do # The glob sorts by name, so by time.
+    [[ $t != "$ticket" ]] || return 0
+    pid=${t##*/}
+    pid=${pid#*-}
+    ! kill -0 "${pid%%-*}" 2>/dev/null || return 1
+    rm -f "$t"
+  done
+}
 heavy_unlock() {
+  [[ -z $ticket ]] || rm -f "$ticket"
   ((locked)) || return 0
   rm -rf "$LOCK"
   locked=0
 }
 heavy_lock() {
   local began=$SECONDS ownerless=0 pid holder
-  mkdir -p "${LOCK%/*}"
-  until mkdir "$LOCK" 2>/dev/null; do
+  mkdir -p "$QUEUE"
+  ticket=$QUEUE/${EPOCHREALTIME//[.,]/}-$$-0
+  : >"$ticket"
+  until heavy_first && mkdir "$LOCK" 2>/dev/null; do
     pid=$(sed -nE 's/.*"pid":([0-9]+).*/\1/p' "$LOCK/owner.json" 2>/dev/null || true)
     holder=$(sed -nE 's/.*"label":"([^"]*)".*/\1/p' "$LOCK/owner.json" 2>/dev/null || true)
     # No owner file: the holder is between mkdir and write, or died there.
-    if [[ -z $pid ]]; then ownerless=$((ownerless + 1)); else ownerless=0; fi
+    if [[ -z $pid && -d $LOCK ]]; then ownerless=$((ownerless + 1)); else ownerless=0; fi
     if ((ownerless > 5)) || { [[ -n $pid ]] && ! kill -0 "$pid" 2>/dev/null; }; then
       rm -rf "$LOCK"
       continue
@@ -147,6 +164,8 @@ heavy_lock() {
     sleep 2
   done
   locked=1
+  rm -f "$ticket"
+  ticket=""
   printf '{"pid":%d,"label":"%s","since":%d000}' "$$" "$label" "$(date +%s)" >"$LOCK/owner.json"
   progress "lock taken"
 }
