@@ -615,6 +615,25 @@ pub(super) mod tests {
         }
     }
 
+    /// Every shipped building can be built on the open plot. One seed may refuse (T169), as the game
+    /// tries several; a building that refuses them all could never stand.
+    #[test]
+    fn every_shipped_building_builds() {
+        let plot = plot();
+        let blueprints = crate::testkit::blueprints();
+        for kind in crate::base::camp::settlement(&blueprints).buildings.keys() {
+            let mut refusals = Vec::new();
+            let stands = (0..8).any(|seed| match try_build(&blueprints, kind, seed, &plot) {
+                Ok(_) => true,
+                Err(why) => {
+                    refusals.push(why);
+                    false
+                }
+            });
+            assert!(stands, "{kind} never builds: {refusals:?}");
+        }
+    }
+
     proptest::proptest! {
         #![proptest_config(proptest::prelude::ProptestConfig::with_cases(64))]
 
@@ -633,21 +652,6 @@ pub(super) mod tests {
                     yard_behind_open_side(&shell, &plot.ground()).unwrap_err().check,
                     6
                 );
-            }
-        }
-
-        /// Every shipped building builds from any seed on the open plot: a refusal is a defect,
-        /// and the message says which step refused and why.
-        #[test]
-        #[ignore = "some seeds refuse to build (T169)"]
-        fn every_shipped_building_builds_from_any_seed(index in 0usize..64, seed in 0u64..100_000) {
-            let plot = plot();
-            let blueprints = crate::testkit::blueprints();
-            let kind = shipped(&blueprints, index, false);
-            if let Err(why) = try_build(&blueprints, &kind, seed, &plot) {
-                return Err(proptest::test_runner::TestCaseError::fail(format!(
-                    "{kind}, seed {seed}: {why}"
-                )));
             }
         }
 

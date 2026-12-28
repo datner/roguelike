@@ -358,14 +358,14 @@ mod tests {
         assert!(holds(&ring, (2, 20)));
     }
 
-    /// Over 200 seeds of the shipped site, the first cut's lots, lanes and returned land make
+    /// Over seeds of the shipped site (200 under the nudge), the first cut's lots, lanes and returned land make
     /// exactly the cuttable land, lots never overlap and none is under 12 cells.
     #[test]
     fn the_first_cut_covers_the_land_less_the_verge_without_overlap() {
         let camp = camp();
         let land = cuttable(&camp);
         assert!(!land.is_empty());
-        for seed in 0..200 {
+        for seed in crate::testkit::seeds(40, 200) {
             let mut rng = super::super::seed(seed, 0, 0);
             let mut layout = CampLayout::empty(camp.map.width, camp.map.height);
             let back = first_cut(&camp, &mut layout, least(), &mut rng);
@@ -386,12 +386,13 @@ mod tests {
         }
     }
 
-    /// A split keeps lots disjoint, inside the land and at least 12 cells, over 200 seeds.
+    /// A split keeps lots disjoint, inside the land and at least 12 cells, over 200 seeds
+    /// under the nudge.
     #[test]
     fn a_split_keeps_lots_apart_and_big_enough() {
         let camp = camp();
         let land = cuttable(&camp);
-        for seed in 0..200 {
+        for seed in crate::testkit::seeds(40, 200) {
             let mut rng = super::super::seed(seed, 0, 0);
             let mut layout = CampLayout::empty(camp.map.width, camp.map.height);
             first_cut(&camp, &mut layout, least(), &mut rng);

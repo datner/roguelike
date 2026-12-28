@@ -2073,15 +2073,18 @@ mod tests {
     fn a_harder_material_is_worked_worse() {
         let seeds = crate::testkit::seeds(40, 100);
         let mean = |number: u32| {
-            let total: usize = seeds
-                .clone()
-                .map(|seed| {
-                    let mut state = knapper(vec![("knap".into(), number)], 2, u128::from(seed));
-                    assert!(craft_now(&mut state, [None; MAX_SLOTS]));
-                    carried_of(&state, "Point")
-                })
-                .sum();
-            total as f64 / seeds.end as f64
+            // One knapper, a fresh chunk each time.
+            let mut state = knapper(vec![("knap".into(), number)], 2, 0);
+            for seed in seeds.clone() {
+                if seed > 0 {
+                    let player = state.player();
+                    state
+                        .spawn(Spawn::blueprint("Chunk").carried_by(player))
+                        .expect("a chunk spawns");
+                }
+                assert!(craft_now(&mut state, [None; MAX_SLOTS]));
+            }
+            carried_of(&state, "Point") as f64 / seeds.end as f64
         };
         let (hard, soft) = (mean(9), mean(1));
         assert!(hard < soft, "{hard} against {soft}");

@@ -156,6 +156,19 @@ pub fn dive_death(
     seed: u64,
     frozen: bool,
 ) -> Result<(DiveRun, Option<DeathView>), String> {
+    let mut state = begin(blueprints, (build, level), dive, seed, frozen)?;
+    let run = play(&mut state, build, dive.floors);
+    Ok((run, state.death().clone()))
+}
+
+/// The game as a dive starts it: the build dressed and standing on the dungeon's first floor.
+fn begin(
+    blueprints: &Blueprints,
+    (build, level): (&Build, Level),
+    dive: &Dive,
+    seed: u64,
+    frozen: bool,
+) -> Result<GameState, String> {
     let mut state = crate::start::new_as(seed, blueprints.clone(), build.origin.as_deref())
         .map_err(|err| format!("{}: {err}", build.name))?;
     dress(&mut state, build, level)?;
@@ -167,8 +180,7 @@ pub fn dive_death(
         wait_for(&mut state, phase).map_err(|err| format!("{}: {err}", dive.name))?;
     }
     enter(&mut state, &dive.dungeon).map_err(|err| format!("{}: {err}", dive.name))?;
-    let run = play(&mut state, build, dive.floors);
-    Ok((run, state.death().clone()))
+    Ok(state)
 }
 
 fn wait_for(state: &mut GameState, phase: &str) -> Result<(), String> {
@@ -1131,11 +1143,7 @@ mod tests {
 
     /// The game as `dive` leaves it on the first floor, before playing.
     fn on_the_first_floor(build: &Build, seed: u64) -> GameState {
-        let mut state = crate::start::new_as(seed, data(), build.origin.as_deref()).unwrap();
-        dress(&mut state, build, Level::Start).unwrap();
-        state.explore_items = ExploreItems::PickUp;
-        enter(&mut state, "Caves").unwrap();
-        state
+        begin(&data(), (build, Level::Start), &caves(1), seed, false).unwrap()
     }
 
     fn despawn_enemies(state: &mut GameState) {
@@ -1154,9 +1162,38 @@ mod tests {
     /// A walled room (x 1..=8, y 1..=8) with a corridor leaving it east along y = 4,
     /// the player at (6, 4) and goblins at the given places.
     fn room_and_corridor(foes: &[(i32, i32)]) -> GameState {
-        let build = bumper();
-        let mut state = on_the_first_floor(&build, 1);
-        despawn_enemies(&mut state);
+        let mut state = on_the_first_floor(&bumper(), 1);
+        lay_room(&mut state, foes);
+        state
+    }
+
+    /// `room_and_corridor` with nothing else in it and the stairs down at the corridor's end: a
+    /// whole floor in a dozen steps. What the bot does on a floor is asked here; a generated one
+    /// takes hundreds of steps to give the same answer.
+    fn small_floor(foes: &[(i32, i32)]) -> GameState {
+        let mut state = on_the_first_floor(&bumper(), 1);
+        clear(&mut state);
+        lay_room(&mut state, foes);
+        state.board.terrain.set(14, 4, Tile::StairsDown);
+        state
+    }
+
+    /// Everything on the floor but the player, gone.
+    fn clear(state: &mut GameState) {
+        let player = state.player();
+        let others: Vec<Entity> = state
+            .select::<(Entity, &Position)>()
+            .iter()
+            .map(|(entity, _)| entity)
+            .filter(|&entity| entity != player)
+            .collect();
+        for other in others {
+            crate::holding::drop_with_holdings(state, other);
+        }
+    }
+
+    fn lay_room(state: &mut GameState, foes: &[(i32, i32)]) {
+        despawn_enemies(state);
         for y in 0..state.board.terrain.height {
             for x in 0..state.board.terrain.width {
                 state.board.terrain.set(x, y, Tile::Wall);
@@ -1177,8 +1214,7 @@ mod tests {
                 .spawn(crate::spawn::Spawn::blueprint("Goblin").at(x, y))
                 .unwrap();
         }
-        crate::fov::update(&mut state);
-        state
+        crate::fov::update(state);
     }
 
     fn careful() -> Build {
@@ -1486,46 +1522,46 @@ mod tests {
     }
 
     #[test]
-    fn a_dive_is_the_same_per_seed() {
-        let (build, dive) = (bumper(), caves(2));
-        let first = super::dive(&data(), (&build, Level::Start), &dive, 3, false).unwrap();
-        assert_eq!(
-            first,
-            super::dive(&data(), (&build, Level::Start), &dive, 3, false).unwrap()
-        );
+    fn a_floor_is_played_the_same_from_the_same_state() {
+        let played = || play(&mut small_floor(&[(2, 4), (3, 6)]), &bumper(), 1);
+        assert_eq!(played(), played());
     }
 
     /// The frozen twin is compared with its build seed by seed (docs/plans/balance-stats.md): that
-    /// holds only if the floors do not depend on who walks them.
+    /// holds only if the floors do not depend on who walks them, or on what they did there.
     #[test]
     fn a_build_and_its_frozen_twin_see_the_same_floors_of_a_seed() {
-        let build = bumper();
-        let mut maps = Vec::new();
-        for frozen in [false, true] {
-            let mut state = on_the_first_floor(&build, 5);
+        let [grows, frozen] = [false, true].map(|frozen| {
+            let dive = caves(2);
+            let mut state = begin(&data(), (&bumper(), Level::Start), &dive, 5, frozen).unwrap();
+            let first = state.board.terrain.clone();
             if frozen {
-                state.forget::<Learner>(state.player());
+                // Turns the other never took: the streams of play move on.
+                for _ in 0..5 {
+                    take_turn(&mut state, PlayerAction::Wait);
+                }
             }
-            despawn_enemies(&mut state);
-            let mut layouts = vec![state.board.terrain.clone()];
-            let run = play(&mut state, &build, 1);
-            assert_eq!(run.ended, End::Depth);
-            state.run(Command::from(crate::verbs::Descend(state.player())));
-            layouts.push(state.board.terrain.clone());
-            maps.push(layouts);
-        }
-        assert_eq!(maps[0], maps[1]);
+            let stairs = (0..first.height)
+                .flat_map(|y| (0..first.width).map(move |x| (x, y)))
+                .find(|&(x, y)| first.get(x, y) == Some(&Tile::StairsDown))
+                .unwrap();
+            let player = state.player();
+            state.stand(player, stairs);
+            state.run(Command::from(crate::verbs::Descend(player)));
+            assert!(matches!(state.place, Place::Floor { floor: 2, .. }));
+            (first, state.board.terrain.clone())
+        });
+        assert_eq!(grows, frozen);
     }
 
     #[test]
-    fn a_frozen_dive_gains_no_xp_and_reports_max_health() {
-        let (build, dive) = (bumper(), caves(2));
-        let run = super::dive(&data(), (&build, Level::Start), &dive, 1, true).unwrap();
-        assert!(
-            run.floors.iter().all(|floor| floor.xp_total() == 0),
-            "{run:?}"
-        );
-        assert!(run.floors.iter().all(|floor| floor.max_hp > 0));
+    fn a_frozen_dive_gains_no_xp() {
+        let mut state = begin(&data(), (&bumper(), Level::Start), &caves(1), 1, true).unwrap();
+        clear(&mut state);
+        lay_room(&mut state, &[(3, 4)]);
+        let run = play(&mut state, &bumper(), 1);
+        assert!(!run.floors[0].fights.is_empty(), "{run:?}");
+        assert_eq!(run.floors[0].xp_total(), 0, "{run:?}");
     }
 
     #[test]
@@ -1552,8 +1588,7 @@ mod tests {
     #[test]
     fn with_no_enemies_the_bot_reaches_the_floor_asked_for() {
         let build = bumper();
-        let mut state = on_the_first_floor(&build, 1);
-        despawn_enemies(&mut state);
+        let mut state = small_floor(&[]);
         let run = play(&mut state, &build, 1);
         assert_eq!(run.ended, End::Depth);
         assert_eq!(run.floors.len(), 1);
@@ -1565,23 +1600,20 @@ mod tests {
 
     #[test]
     fn the_bot_fights_and_learns() {
-        let run = super::dive(&data(), (&bumper(), Level::Start), &caves(2), 3, false).unwrap();
+        let run = play(&mut small_floor(&[(3, 4)]), &bumper(), 1);
         let fights: usize = run.floors.iter().map(|floor| floor.fights.len()).sum();
-        assert!(fights > 0, "goblins prowl the caves: {run:?}");
+        assert!(fights > 0, "a goblin stands in the room: {run:?}");
         assert!(run.floors.iter().any(|floor| floor.xp_total() > 0));
+        assert!(run.floors.iter().all(|floor| floor.max_hp > 0));
         for floor in &run.floors {
-            let in_fights: u32 = floor.fights.iter().map(|fight| fight.hp_lost).sum();
-            // Only resting (or healing between fights) can make the fights cost
-            // more than the floor did; so can the killing blow, whose overkill the
-            // fight counts and the floor's health, floored at zero, does not;
-            // and a floor left at full health healed what its fights cost.
+            // Not the sum against the floor's loss: walking on heals what a fight cost.
+            let began = floor.hp_left + floor.hp_lost;
             assert!(
-                floor.rested > 0
-                    || floor.died_to.is_some()
-                    || floor.hp_left == floor.max_hp
-                    || in_fights <= floor.hp_lost,
-                "fights cost {in_fights}, floor {}: {floor:?}",
-                floor.hp_lost
+                floor
+                    .fights
+                    .iter()
+                    .all(|fight| fight.hp_lost <= began - floor.hp_low),
+                "a fight cost more than the lowest health shows: {floor:?}"
             );
             assert!(floor.hp_low <= floor.hp_left, "{floor:?}");
         }
@@ -1590,7 +1622,7 @@ mod tests {
     #[test]
     fn a_bot_that_dies_ends_the_dive_there() {
         let build = bumper();
-        let mut state = on_the_first_floor(&build, 1);
+        let mut state = small_floor(&[(3, 3), (3, 4), (3, 5), (2, 4)]);
         let player = state.player();
         state.give(player, Health { current: 1, max: 1 });
         let run = play(&mut state, &build, 3);
@@ -1641,8 +1673,7 @@ mod tests {
     #[test]
     fn a_hurt_bot_rests_before_exploring_on() {
         let build = bumper();
-        let mut state = on_the_first_floor(&build, 1);
-        despawn_enemies(&mut state);
+        let mut state = small_floor(&[]);
         let player = state.player();
         let max = state.part::<Health>(player).unwrap().max;
         state.give(player, Health { current: 5, max });
@@ -1659,8 +1690,7 @@ mod tests {
     #[test]
     fn a_bot_with_no_budget_left_explores_on() {
         let build = bumper();
-        let mut state = on_the_first_floor(&build, 1);
-        despawn_enemies(&mut state);
+        let mut state = small_floor(&[]);
         let player = state.player();
         let max = state.part::<Health>(player).unwrap().max;
         state.give(player, Health { current: 5, max });
@@ -1673,7 +1703,8 @@ mod tests {
     #[test]
     fn a_bot_that_explores_the_bottom_ends_there() {
         let build = bumper();
-        let mut state = on_the_first_floor(&build, 1);
+        let mut state = small_floor(&[]);
+        state.board.terrain.set(14, 4, Tile::Floor);
         let Place::Floor { dungeon, phase, .. } = state.place.clone() else {
             panic!("on a floor");
         };
@@ -1686,14 +1717,6 @@ mod tests {
             dive: 1,
             floor: bottom,
         };
-        despawn_enemies(&mut state);
-        for y in 0..state.board.terrain.height {
-            for x in 0..state.board.terrain.width {
-                if state.board.terrain.get(x, y) == Some(&Tile::StairsDown) {
-                    state.board.terrain.set(x, y, Tile::Floor);
-                }
-            }
-        }
         let run = play(&mut state, &build, 3);
         assert_eq!(run.ended, End::Bottom);
         assert_eq!(run.floors.len(), 1);
@@ -1702,15 +1725,8 @@ mod tests {
     #[test]
     fn a_floor_without_stairs_down_is_stuck() {
         let build = bumper();
-        let mut state = on_the_first_floor(&build, 1);
-        despawn_enemies(&mut state);
-        for y in 0..state.board.terrain.height {
-            for x in 0..state.board.terrain.width {
-                if state.board.terrain.get(x, y) == Some(&Tile::StairsDown) {
-                    state.board.terrain.set(x, y, Tile::Floor);
-                }
-            }
-        }
+        let mut state = small_floor(&[]);
+        state.board.terrain.set(14, 4, Tile::Floor);
         let run = play(&mut state, &build, 2);
         assert_eq!(run.ended, End::Stuck);
         assert_eq!(run.floors.len(), 1);

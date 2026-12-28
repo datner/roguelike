@@ -607,12 +607,11 @@ pub(crate) mod tests {
 
     /// A first life's first dive holds each of what the one-armed man left, once, above the
     /// first way-landing, and the stairs down never need the footprint of where he lost the arm;
-    /// a later character's dive holds neither. Over `testkit::sweep`'s seeds: a few here, all
-    /// fifty under the nudge.
+    /// a later character's dive holds neither. A few seeds here, fifty under the nudge.
     #[test]
     fn the_first_dive_holds_what_he_left() {
         let keys = crate::vault::FIRST_DIVE;
-        for seed in crate::testkit::sweep() {
+        for seed in crate::testkit::seeds(3, 50) {
             let (held, round) = dive_to_landing(seed, &[], keys[0]);
             for key in keys {
                 assert_eq!(
@@ -625,7 +624,7 @@ pub(crate) mod tests {
         }
         let first = crate::start::new_in_lineage(0, shipped(), None, &[]).unwrap();
         let records = [crate::base::legacy::record(&first, "Old")];
-        for seed in crate::testkit::sweep() {
+        for seed in crate::testkit::seeds(2, 50) {
             let (held, _) = dive_to_landing(seed, &records, keys[0]);
             assert!(
                 held.iter().all(|held| !keys.contains(&held.as_str())),

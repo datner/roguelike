@@ -73,7 +73,7 @@ fn warren_cave(warren: u32) -> CaveParams {
 #[test]
 fn a_warren_is_one_region() {
     for warren in 1..=6 {
-        for seed in 0..20 {
+        for seed in crate::testkit::seeds(2, 20) {
             let (terrain, _) = generate_cave(seed, &warren_cave(warren), 1);
             let arrival = start_position(&terrain).unwrap();
             let mut with_stairs = terrain.clone();

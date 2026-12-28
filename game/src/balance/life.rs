@@ -171,43 +171,74 @@ fn walk(state: &mut GameState, build: &Build, tile: Tile) -> bool {
 mod tests {
     use super::*;
 
-    /// A build strong enough to get past the landings: the shipped bot dies before the hold's
-    /// floor, so nothing else drives the fix, the held start or the sign.
+    /// The Caves cut down to four small floors, each a way-landing with a hold lying on it and only
+    /// the last with foes, more than a starting hero can beat. A life there goes the same way in a
+    /// fraction of the steps: it fixes holds, comes home, starts from them, and dies at the bottom.
+    fn short_caves() -> Blueprints {
+        use crate::dungeon::{Amount, Encounter, Scatter};
+        let mut caves = crate::dungeon::dungeon(&crate::testkit::blueprints(), "Caves")
+            .unwrap()
+            .clone();
+        (caves.floors, caves.landing_every) = (4, 1);
+        for amount in [
+            &mut caves.chasms,
+            &mut caves.water,
+            &mut caves.grass,
+            &mut caves.rubble,
+            &mut caves.barricades,
+            &mut caves.boulders,
+            &mut caves.figures,
+            &mut caves.vaults,
+        ] {
+            *amount = Amount::Flat(0);
+        }
+        caves.approach_stairs = 0;
+        caves.fixtures.clear();
+        caves.encounters = vec![Encounter {
+            bottom: true,
+            ..Encounter::of(&[("Goblin", 8)], 1)
+        }];
+        caves.items = vec![Scatter {
+            count: Amount::Flat(1),
+            phases: Vec::new(),
+            blueprint: caves.hold.clone(),
+            bottom: false,
+        }];
+        let mut dungeons: std::collections::BTreeMap<_, _> =
+            crate::dungeon::all(&crate::testkit::blueprints())
+                .map(|(key, dungeon)| (key.to_string(), dungeon.clone()))
+                .collect();
+        dungeons.insert("Caves".into(), caves);
+        // Unchecked: no shipped dungeon may be this bare.
+        let mut content = crate::testkit::blueprints();
+        content.insert_table(crate::dungeon::Dungeons(dungeons));
+        crate::testkit::with_small_floors(content, (30, 16))
+    }
+
+    /// The shipped bot dies before the hold's floor, so nothing else drives the fix, the held
+    /// start or the sign.
     #[test]
-    #[ignore = "takes too long for the gate (owner, T170); run with --ignored"]
-    fn a_strong_lineage_fixes_holds_and_starts_from_them() {
-        let data = crate::assembly::content::load(&crate::testkit::data()).unwrap();
-        let mut build: Build = ron::Options::default()
+    fn a_lineage_fixes_holds_and_starts_from_them() {
+        let data = short_caves();
+        let build: Build = ron::Options::default()
             .with_default_extension(ron::extensions::Extensions::IMPLICIT_SOME)
             .from_str(include_str!("../../../bench/builds/sabre_competent.ron"))
             .unwrap();
-        // The content's foes move with every balance pass; the hero's margin over them is this
-        // test's own, so a harder floor doesn't stop it short of the hold.
-        for skill in ["Toughness", "Dodge"] {
-            build.skills.insert(skill.to_string(), 1);
-        }
-        let (mut held, mut remains, mut signs, mut homecomings) = (0, false, false, 0);
-        for seed in 0..2 {
-            let mut lineage = Lineage::default();
-            for nth in 0..3 {
-                let run = life(
-                    &data,
-                    (&build, Level::At(30)),
-                    "Caves",
-                    seed * 3 + nth,
-                    &format!("heir {nth}"),
-                    &mut lineage,
-                )
-                .unwrap();
-                held += run.held_starts;
-                remains |= run.met_remains;
-                signs |= !lineage.signs.is_empty();
-                homecomings += run.homecomings;
-            }
-        }
-        assert!(homecomings > 0, "it comes home");
-        assert!(held > 0, "it starts on a held landing");
-        assert!(remains, "an heir reaches the remains");
-        assert!(signs, "a life leaves a fixed hold behind it");
+        let mut lineage = Lineage::default();
+        let mut live = |name: &str| {
+            let hero = (&build, Level::Start);
+            life(&data, hero, "Caves", 1, name, &mut lineage).unwrap()
+        };
+        let first = live("Ana");
+        assert!(first.homecomings > 0, "it comes home: {first:?}");
+        assert!(
+            first.held_starts > 0,
+            "it starts on a held landing: {first:?}"
+        );
+        assert!(first.died && first.deepest == 4, "{first:?}");
+        let heir = live("Bo");
+        assert!(heir.met_remains, "the heir reaches the remains: {heir:?}");
+        assert!(heir.met_signs > 0, "and the fixed holds: {heir:?}");
+        assert!(!lineage.signs.is_empty(), "it leaves its own behind it");
     }
 }

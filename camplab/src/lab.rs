@@ -275,13 +275,8 @@ mod tests {
         for id in household_ids(&blueprints) {
             for size in Size::ALL {
                 for spec in [Land::plain(size), Land::rough(size)] {
-                    let (_, grown) = settle_on(&blueprints, &spec, &id, 3, 2).unwrap();
-                    // A `once` household stops after one; the rest log a line per cycle.
-                    assert!(
-                        (1..=2).contains(&grown.log.len()),
-                        "{id} on {}",
-                        spec.describe()
-                    );
+                    let (_, grown) = settle_on(&blueprints, &spec, &id, 3, 1).unwrap();
+                    assert_eq!(grown.log.len(), 1, "{id} on {}", spec.describe());
                 }
             }
         }

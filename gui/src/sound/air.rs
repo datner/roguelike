@@ -135,11 +135,11 @@ mod tests {
     #[test]
     fn the_mix_with_air_has_the_drips_the_mix_without_has_not() {
         let bank = Bank::new(RATE).unwrap();
-        let length = Duration::from_secs(40);
+        let at = next_drip(Duration::ZERO).at;
+        let length = at + Duration::from_secs(1);
         let with = mix_with_air(&[], &bank, STILL, length);
         let bare = mix(&[], &bank, bank.air(STILL), length);
-        assert_ne!(with.frames, bare.frames, "a drip falls in 40 s");
-        let at = next_drip(Duration::ZERO).at;
+        assert_ne!(with.frames, bare.frames, "the first drip is heard");
         let first = (at.as_secs_f32() * RATE as f32) as usize;
         assert_eq!(&with.frames[..first], &bare.frames[..first]);
         assert_eq!(

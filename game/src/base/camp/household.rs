@@ -858,14 +858,14 @@ mod tests {
     use super::*;
 
     proptest::proptest! {
-        #![proptest_config(proptest::prelude::ProptestConfig::with_cases(8))]
+        #![proptest_config(proptest::prelude::ProptestConfig::with_cases(2))]
 
-        /// Growing 20 households on the shipped site from any seed settles at least one, and every
+        /// Growing 10 households on the shipped site from any seed settles at least one, and every
         /// check holds on what stands. (The hang was `grow` lapping `cycle()` forever once every
         /// once-only household had settled; it takes one lap now.)
         #[test]
-        fn growing_twenty_households_passes_every_check(seed in 0u64..1_000_000) {
-            let (camp, layout, settled) = grow(seed, 20);
+        fn growing_households_passes_every_check(seed in 0u64..1_000_000) {
+            let (camp, layout, settled) = grow(seed, 10);
             proptest::prop_assert!(settled >= 1, "seed {seed}: nothing settled");
             if let Err(fault) = check::reached_from_road(&camp, &layout) {
                 return Err(proptest::test_runner::TestCaseError::fail(format!(
@@ -914,7 +914,7 @@ mod tests {
     fn a_house_leans_on_its_shop() {
         let mut leaning = 0;
         let mut pairs = 0;
-        for seed in 0..6 {
+        for seed in testkit::seeds(2, 6) {
             let (_, layout, _) = grow(seed, 8);
             for household in layout.households.iter().filter(|h| h.buildings.len() > 1) {
                 pairs += 1;
@@ -1010,14 +1010,14 @@ mod tests {
         Ok((camp, stages))
     }
 
-    /// Over 200 seeds the inn stands on its held ground and grows through its three stages: each
+    /// On every seed the inn stands on its held ground and grows through its three stages: each
     /// keeps every wall of the last, stays on the held ground, keeps its rooms sound, and its
     /// rooms' pieces stand only in their rooms.
     #[test]
     fn the_inn_grows_in_place_keeping_every_wall() {
         let blueprints = testkit::blueprints();
         let catalogue = settlement(&blueprints);
-        for seed in 0..200 {
+        for seed in testkit::seeds(16, 200) {
             let (camp, stages) =
                 inn_stages(&blueprints, seed).unwrap_or_else(|why| panic!("seed {seed}: {why}"));
             assert_eq!(stages.len(), 3);

@@ -816,7 +816,7 @@ mod tests {
         };
         let mut placed = 0;
         // A multiple of 8, so every floor depth is built.
-        for seed in crate::testkit::seeds(24, 200) {
+        for seed in crate::testkit::seeds(8, 200) {
             let floor = build_with(seed, 1 + u32::try_from(seed % 8).unwrap(), Some(&stamp));
             let stairs = stairs_of(&floor.map).expect("not the bottom");
             let path = shortest(&floor.map, floor.arrival, stairs).expect("stairs are reached");
@@ -847,9 +847,9 @@ mod tests {
                 first,
             };
             let seeds = if first {
-                crate::testkit::seeds(10, 50)
+                crate::testkit::seeds(4, 50)
             } else {
-                crate::testkit::seeds(3, 10)
+                crate::testkit::seeds(1, 10)
             };
             for seed in seeds {
                 let built: Vec<_> = (1..=8)
@@ -1005,53 +1005,57 @@ mod tests {
     }
 
     /// The Castle's three vaults (docs/plans/dungeon-identity.md) lay on generated Castle floors
-    /// of seeds 1..=20 and populate whole: each is laid somewhere, a bone archer behind its slit
-    /// holds its tile and has arrows, and a floor never comes up empty.
+    /// and populate whole: each is laid somewhere, a bone archer behind its slit holds its tile and
+    /// has arrows, and a floor never comes up empty. It asks whether each can be, so it stops once
+    /// all have been seen.
     #[test]
-    fn the_castles_vaults_lay_and_populate_on_seeds_1_to_20() {
+    fn the_castles_vaults_lay_and_populate() {
         let data = crate::base::camp::with_camp(crate::testkit::blueprints(), None);
         let mut laid = BTreeMap::<String, usize>::new();
         let mut archers = 0;
-        for seed in 1..=20u64 {
-            for floor in [2u32, 3, 5, 8] {
-                let mut state = crate::start::new(seed, data.clone()).unwrap();
-                state.vaults_mut().clear();
-                crate::dive::go(&mut state, "Castle".into(), "Stillness".into(), 1, floor);
+        // One game, a new dive for each layout: the floor's seed is drawn from the dive too.
+        let mut state = crate::start::new(1, data).unwrap();
+        let castle = (1..=20u32).flat_map(|dive| [2u32, 3, 5, 8].map(|floor| (dive, floor)));
+        for (dive, floor) in castle {
+            if laid.len() == 3 && archers > 0 {
+                break;
+            }
+            state.vaults_mut().clear();
+            crate::dive::go(&mut state, "Castle".into(), "Stillness".into(), dive, floor);
+            assert!(
+                !state
+                    .log
+                    .recent(50)
+                    .any(|line| line.contains("floor is empty")),
+                "dive {dive} floor {floor}"
+            );
+            for placed in state.vaults() {
+                if ["Guardroom", "Ossuary", "CastleCache"].contains(&placed.key.as_str()) {
+                    *laid.entry(placed.key.clone()).or_default() += 1;
+                }
+            }
+            let bone: Vec<_> = state
+                .select::<(hecs::Entity, &crate::entity::Name)>()
+                .iter()
+                .filter(|(_, name)| name.0 == "bone archer")
+                .map(|(entity, _)| entity)
+                .collect();
+            for archer in bone {
+                archers += 1;
                 assert!(
-                    !state
-                        .log
-                        .recent(50)
-                        .any(|line| line.contains("floor is empty")),
-                    "seed {seed} floor {floor}"
+                    state
+                        .entity(archer)
+                        .is_some_and(|view| view.has::<crate::entity::Home>())
                 );
-                for placed in state.vaults() {
-                    if ["Guardroom", "Ossuary", "CastleCache"].contains(&placed.key.as_str()) {
-                        *laid.entry(placed.key.clone()).or_default() += 1;
-                    }
-                }
-                let bone: Vec<_> = state
-                    .select::<(hecs::Entity, &crate::entity::Name)>()
-                    .iter()
-                    .filter(|(_, name)| name.0 == "bone archer")
-                    .map(|(entity, _)| entity)
-                    .collect();
-                for archer in bone {
-                    archers += 1;
-                    assert!(
+                let arrows: usize = crate::equipment::equipped(state.reads(), archer)
+                    .into_iter()
+                    .filter_map(|(item, _)| {
                         state
-                            .entity(archer)
-                            .is_some_and(|view| view.has::<crate::entity::Home>())
-                    );
-                    let arrows: usize = crate::equipment::equipped(state.reads(), archer)
-                        .into_iter()
-                        .filter_map(|(item, _)| {
-                            state
-                                .part::<crate::entity::Inventory>(item)
-                                .map(|inv| inv.0.len())
-                        })
-                        .sum();
-                    assert!(arrows > 0, "a bone archer with no arrows (seed {seed})");
-                }
+                            .part::<crate::entity::Inventory>(item)
+                            .map(|inv| inv.0.len())
+                    })
+                    .sum();
+                assert!(arrows > 0, "a bone archer with no arrows (dive {dive})");
             }
         }
         for key in ["Guardroom", "Ossuary", "CastleCache"] {

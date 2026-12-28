@@ -24,7 +24,7 @@ How to write one: the `knowledge-base` skill.
 - [[GUI terminal look]] — terminal-looking chrome; light, sprites, effects welcome
 - [[Human side channels]] — one-off questions use an isolated read-only background agent, and its answer must surface without entering the main model context
 - [[Keyboard-first controls]] — mouse only complements keyboard flows
-- [[Never run the hanging tests]] — never run household sweep tests (a_house_leans_on_its_shop, growing_twenty_households_...); they hung the session nine times, and a test sweep stays small
+- [[Never run the hanging tests]] — no test takes a second; rewrite a slow one to its essence, never ignore it; a household sweep once hung nine sessions, so sweeps stay small and are not run by filter unasked
 - [[One concern per part]] — language/display data get their own component or entry, in the same file unless the words are a body or have no one home
 - [[Seen before done]] — a visual or UI fix is done only once its output was seen (owner, export, shot), never on green tests or an assumed API
 - [[Slices by tier]] — tag slices mechanical/development/design; dispatch to the tier's pi profile; mechanical means writing, not problem solving; a mechanical slice names its Scout queries; trip one tier up; images go to Haiku

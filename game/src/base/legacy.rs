@@ -1404,9 +1404,8 @@ mod tests {
         for gap in &shipped.gaps {
             let (least, most) = (gap.turn.0 as usize, gap.turn.1 as usize);
             let mut seen = std::collections::BTreeSet::new();
-            for seed in 0..40 {
+            for seed in crate::testkit::seeds(8, 40) {
                 let at = turned_by(gap, seed);
-                assert_eq!(turned_by(gap, seed), at, "the same seed rolls the same");
                 let places = (0..=most).find(|places| places % round == at && *places >= least);
                 assert!(
                     places.is_some(),
@@ -1419,6 +1418,12 @@ mod tests {
                 assert!(seen.len() > 1, "gap {:?} always rolls {seen:?}", gap.name);
             }
         }
+        let gap = &shipped.gaps[0];
+        assert_eq!(
+            turned_by(gap, 3),
+            turned_by(gap, 3),
+            "the same seed rolls the same"
+        );
     }
 
     #[test]

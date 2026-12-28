@@ -79,18 +79,26 @@ fn acts() -> impl Strategy<Value = Vec<Act>> {
     proptest::collection::vec(act(), 0..40)
 }
 
-/// Cases per property: 64 in `check.sh`, more with `PROPTEST_CASES`.
+/// Cases per property: 20 in `check.sh`, new ones each run, 64 under the nudge, or as many as
+/// `PROPTEST_CASES` says.
 fn config() -> ProptestConfig {
     let cases = std::env::var("PROPTEST_CASES")
         .ok()
         .and_then(|cases| cases.parse().ok())
-        .unwrap_or(64);
+        .unwrap_or_else(|| u32::try_from(crate::testkit::seeds(20, 64).end).unwrap_or(64));
     ProptestConfig::with_cases(cases)
 }
 
-/// The test content, loaded once; games start on the first floor, not camp.
+/// The test content, loaded once; games start on the first floor, not camp, and the floors are
+/// small (`with_small_floors`).
 fn blueprints() -> Blueprints {
-    crate::camp::with_camp(crate::testkit::blueprints(), None)
+    static BUILT: std::sync::OnceLock<Blueprints> = std::sync::OnceLock::new();
+    BUILT
+        .get_or_init(|| {
+            let content = crate::testkit::with_small_floors(crate::testkit::blueprints(), (40, 24));
+            crate::camp::with_camp(content, None)
+        })
+        .clone()
 }
 
 fn pick<T: Clone>(list: &[T], index: usize) -> Option<T> {

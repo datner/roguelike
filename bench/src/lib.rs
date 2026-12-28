@@ -1057,10 +1057,16 @@ mod tests {
     fn every_build_and_scenario_loads_and_runs() {
         let bench = load(&dir()).unwrap();
         assert!(!bench.builds.is_empty() && !bench.scenarios.is_empty());
-        let rows = measure(&data(), &bench, 1).unwrap();
-        assert_eq!(rows.len(), bench.cells().len() * bench.scenarios.len());
+        // Whether each build dresses and each scenario stands up, which a moment shows: what they
+        // deal is the bench's own run. Every pair of them would say no more.
+        let (data, cells) = (data(), bench.cells());
+        let each_build = cells.iter().map(|&cell| (cell, &bench.scenarios[0]));
+        let each_scenario = bench.scenarios.iter().map(|scenario| (cells[0], scenario));
+        for (cell, scenario) in each_build.chain(each_scenario) {
+            balance::run(&data, cell, scenario, 100, 0).unwrap();
+        }
         // No seeds: only that every dive names a build that exists.
-        assert!(!measure_dives(&data(), &bench, 0, false).unwrap().is_empty());
+        assert!(!measure_dives(&data, &bench, 0, false).unwrap().is_empty());
     }
 
     #[test]
@@ -1182,8 +1188,12 @@ mod tests {
             template.contains("<!--READING-->"),
             "the skill writes its reading there"
         );
-        let bench = load(&dir()).unwrap();
+        // One row fills the page as well as all of them.
+        let mut bench = load(&dir()).unwrap();
+        bench.builds.truncate(1);
+        bench.scenarios.truncate(1);
         let rows = measure(&data(), &bench, 1).unwrap();
+        assert_eq!(rows.len(), bench.cells().len());
         let numbers = json(&data(), &bench, &rows, &[], 1);
         let raw = raw::json(&[], None);
         let page = page(&template, &numbers, Some(&numbers), &raw);

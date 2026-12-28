@@ -402,21 +402,6 @@ pub(crate) mod tests {
         ));
     }
 
-    /// The first floor of the caves in `phase`, from camp, by its stairs.
-    fn caves_in(phase: &str) -> crate::base::state::GameState {
-        let data = crate::testkit::blueprints();
-        let mut state = crate::start::new(5, data).unwrap();
-        state.phase = phase.into();
-        let camp = crate::base::camp::camp(&state.blueprints).unwrap();
-        let (x, y) = camp.entrances.iter().find(|(_, d)| d == "Caves").unwrap().0;
-        let player = state.player();
-        state.stand(player, (x, y));
-        state.run(crate::base::command::Command::from(
-            crate::base::verbs::Descend(player),
-        ));
-        state
-    }
-
     /// A new game on a dungeon of exactly `encounters`.
     fn game_with(seed: u64, mut encounters: Vec<Encounter>) -> crate::base::state::GameState {
         encounters.push(every_second_floor());
@@ -831,7 +816,8 @@ pub(crate) mod tests {
 
     /// Guards the tuning, not the content: it names no number. A group that
     /// finds no anchor is dropped quietly in play, so a floor tuned too small
-    /// or too far apart would lose its creatures with nothing said.
+    /// or too far apart would lose its creatures with nothing said. The phases take the floors in
+    /// turn here, since the layout is the same in all of them; under the nudge each has every floor.
     #[test]
     fn every_group_finds_room_on_every_data_floor() {
         use crate::base::entity::Position;
@@ -843,11 +829,15 @@ pub(crate) mod tests {
         let dungeons: Vec<(String, Dungeon)> = crate::base::dungeon::all(&data)
             .map(|(key, dungeon)| (key.to_string(), dungeon.clone()))
             .collect();
+        let mut state = crate::start::new(0, data.clone()).unwrap();
+        let each = crate::testkit::seeds(1, 3);
         for (key, dungeon) in &dungeons {
-            for phase in &phases {
-                for floor in 1..=dungeon.floors {
-                    for seed in crate::testkit::seeds(1, 3) {
-                        let mut state = crate::start::new(seed, data.clone()).unwrap();
+            for floor in 1..=dungeon.floors {
+                for (turn, phase) in (floor..).zip(&phases) {
+                    if each.end == 1 && !(turn as usize).is_multiple_of(phases.len()) {
+                        continue;
+                    }
+                    for seed in each.clone() {
                         let built = crate::dive::build(
                             seed,
                             dungeon,
@@ -990,8 +980,14 @@ pub(crate) mod tests {
             ("Tempest", "StormHawk", "StormJavelin"),
             ("Mire", "BogCrawler", "BogWaders"),
         ];
+        // One game led onto the first floor in each phase.
+        let data = crate::testkit::with_small_floors(crate::testkit::blueprints(), (60, 30));
+        let mut state = crate::start::new(5, data).unwrap();
+        crate::dive::go(&mut state, "Caves".into(), "Stillness".into(), 1, 1);
+        let still = made(&state);
         for (phase, native, find) in natives {
-            let here = made(&caves_in(phase));
+            crate::dive::go(&mut state, "Caves".into(), phase.into(), 1, 1);
+            let here = made(&state);
             assert!(here.iter().any(|m| m == native), "{phase}: {native}");
             assert!(here.iter().any(|m| m == find), "{phase}: {find}");
             for (other, native, find) in natives.iter().filter(|(p, ..)| *p != phase) {
@@ -1001,7 +997,6 @@ pub(crate) mod tests {
                 );
             }
         }
-        let still = made(&caves_in("Stillness"));
         assert!(
             natives
                 .iter()

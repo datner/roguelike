@@ -84,6 +84,28 @@ pub(crate) fn blueprints() -> crate::blueprint::Blueprints {
         .clone()
 }
 
+/// `blueprints` with every dungeon's floors `width` by `height` and otherwise as shipped: what holds
+/// in play holds on a small floor, which costs a fraction and brings the player and its foes
+/// together sooner.
+pub(crate) fn with_small_floors(
+    mut blueprints: crate::blueprint::Blueprints,
+    (width, height): (i32, i32),
+) -> crate::blueprint::Blueprints {
+    use crate::dungeon::Generator;
+    let mut dungeons: std::collections::BTreeMap<_, _> = crate::dungeon::all(&blueprints)
+        .map(|(key, dungeon)| (key.to_string(), dungeon.clone()))
+        .collect();
+    for dungeon in dungeons.values_mut() {
+        let size = match &mut dungeon.generator {
+            Generator::Cave(params) => (&mut params.width, &mut params.height),
+            Generator::Rooms(params) => (&mut params.width, &mut params.height),
+        };
+        (*size.0, *size.1) = (width, height);
+    }
+    blueprints.insert_table(crate::dungeon::Dungeons(dungeons));
+    blueprints
+}
+
 /// The seeds a sweep over shipped first dives runs: a few in the default test step, all fifty
 /// under `scripts/nudge.sh` (which sets `ROGUELIKE_TEST_DATA`). Why: a fifty-seed dive sweep
 /// takes about a minute in debug, and the slow step is where slow sweeps belong.
