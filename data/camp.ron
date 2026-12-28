@@ -102,7 +102,6 @@
     // (docs/plans/lineage-first.md, slice 4): `arrives` is logged once, when the first character
     // comes home or, if they never did, as the next begins; `asks` follows it, and is asked again
     // of each later character. She does not know about the arm.
-    // [Claude] draft: every line.
     keeper: (
         blueprint: "Innkeeper",
         arrives: [

@@ -115,7 +115,7 @@ everything the game says itself, and a second, set apart, for what people say.
 - [voice] Sure of itself, partial, and often wrong. It carries a motive: fear, pride, a grudge, a sale.
 - [voice] More colour than the game's voice allows itself: proverbs, oaths, exaggeration, superstition. People may say the place is hungry.
 - [voice] The game never corrects them.
-- [voice] **[Claude]** The woman at the inn is brisk and says little. She asks after the man as she knew him, before the arm ("He ties a bad knot"), and does not say who he is to her. The dead she tells as talk she has heard: "So they say."
+- [voice] The woman at the inn is brisk and says little. She asks after the man as she knew him, before the arm ("He ties a bad knot"), and does not say who he is to her. The dead she tells as talk she has heard: "So they say."
 
 ### By kind of text
 
