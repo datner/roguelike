@@ -8,7 +8,7 @@ vocabulary); base's kernel files count as `kernel`. A component's home is its wr
 scripts/owners.tsv when listed. Test code (tests.rs, tests/, *_tests.rs, a trailing
 `#[cfg(test)] mod`) is left out. A use is a name rust-analyzer resolves to a base type's
 definition (its SCIP index, cached in target/systems.scip and rebuilt when game/src is
-newer, about 20 s): a word in a comment or a same-named enum variant does not count.
+newer, about 20 s; `--cycles` and `--core-max` skip it when the text alone shows 0): a word in a comment or a same-named enum variant does not count.
 
 Usage (from the repo root; system python, no packages):
   scripts/systems.py              fan-in table, type reach, the knot, its edges
@@ -31,6 +31,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 # `--core` measures game-core itself (docs/plans/core-lift.md): its files are core.txt's
 # paths under game-core/src, and a use of a name defined outside the set is a missing edge
@@ -57,14 +58,22 @@ SCIP = "target/systems-core.scip" if CORE_RUN else "target/systems.scip"
 FILE = {}  # base type -> its file under game/src
 
 
-def index():
-    """rust-analyzer's SCIP index of the game crate, rebuilt when a game source is newer."""
+def fresh():
+    """Whether the index was started after the last change to a game source."""
     newest = max(os.path.getmtime(os.path.join(d, f))
                  for d, _, names in os.walk(SRC) for f in names if f.endswith(".rs"))
-    if not os.path.exists(SCIP) or os.path.getmtime(SCIP) < newest:
+    return os.path.exists(SCIP) and os.path.getmtime(SCIP) >= newest
+
+
+def index():
+    """rust-analyzer's SCIP index of the game crate, rebuilt when a game source is newer."""
+    if not fresh():
         print("indexing with rust-analyzer scip (about 20 s)...", file=sys.stderr)
+        began = time.time()
         subprocess.run(["rust-analyzer", "scip", CRATE, "--output", SCIP + ".tmp"],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+        # Dated by its start: a source saved while it ran is newer, so the next run indexes again.
+        os.utime(SCIP + ".tmp", (began, began))
         os.replace(SCIP + ".tmp", SCIP)
     return SCIP
 
@@ -214,7 +223,86 @@ def raw_uses():
         yield f"{os.path.relpath(p, SRC)}\t{line + 1}\t{name}\t{os.path.relpath(at, SRC)}"
 
 
-def load():
+# What a file may hold and still define nothing: comments, attributes, `mod x;` and `use ...;`.
+WIRING = re.compile(r"^\s*//.*$|^\s*#!?\[[^\n]*\]\s*$|^\s*(?:pub(?:\([^)]*\))?\s+)?(?:mod\s+\w+|use\s[^;]*);", re.M)
+# A capitalised name, unless it follows `Type::`: that is a variant or an associated item.
+WORD = re.compile(r"\b(?<![A-Za-z0-9_]::)[A-Z]\w*|(?<=::)[A-Z]\w*")
+MEMBER = re.compile(r"\b[A-Z]\w*::$")
+
+
+def text_sites(files, home):
+    """(system, path, 0-based line, its text, name) of each base type name written in non-test
+    code: every use rust-analyzer would resolve (each needs the name in the file, an alias at its
+    `use`), and some it would not (another type of that name, a variant, a string)."""
+    for path, (s, text, tests) in files.items():
+        for i, line in enumerate(text.split("\n")):
+            if i not in tests and not line.lstrip().startswith("//"):
+                for m in WORD.finditer(line):
+                    if m.group() in home and not MEMBER.search(line, 0, m.start()):
+                        yield s, path, i, line.strip(), m.group()
+
+
+def verdicts_path():
+    """In the shared git dir, so what one worktree's index settled holds in all of them."""
+    git = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                         capture_output=True, text=True, check=True).stdout.strip()
+    return os.path.join(git, "systems-not-uses.tsv")
+
+
+def not_uses():
+    """(path, line text, name, home) the index has shown to name something else. Pointing such a
+    line at the base type takes a changed line that names it (its `use`), which is not in here;
+    a glob import is the one way past, and `--cycles` with this file deleted asks the index."""
+    try:
+        with open(verdicts_path(), encoding="utf-8") as f:
+            return {tuple(row.rstrip("\n").split("\t")) for row in f}
+    except FileNotFoundError:
+        return set()
+
+
+def verdict(path, line, name, home):
+    return path, line.replace("\t", " "), name, home[name]
+
+
+def text_uses(files, home):
+    """system -> base type names it may use, by text less `not_uses`. It never has fewer than the
+    index finds, so no cycle here means none there."""
+    known, uses = not_uses(), collections.defaultdict(set)
+    for s, path, _, line, name in text_sites(files, home):
+        if verdict(path, line, name, home) not in known:
+            uses[s].add(name)
+    return uses
+
+
+def remember(files, home, found):
+    """Adds the sites the index did not resolve to the base type; `found` has those it did."""
+    if not fresh():
+        return
+    sites = {(verdict(p, line, name, home), (p, i, name) in found)
+             for _, p, i, line, name in text_sites(files, home)}
+    real = {v for v, used in sites if used}
+    known = (not_uses() | {v for v, used in sites if not used}) - real
+    tmp = f"{verdicts_path()}.{os.getpid()}"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.writelines("\t".join(v) + "\n" for v in sorted(known))
+    os.replace(tmp, verdicts_path())
+
+
+def core_files():
+    core = {line.strip() for line in open("scripts/core.txt", encoding="utf-8")
+            if line.strip() and not line.lstrip().startswith("#")}
+    return core | {"lib.rs"}
+
+
+def outside_core(core):
+    """Files of game-core that core.txt leaves out and that hold more than wiring. A use can only
+    leave the set for one of these, so with none the count is 0 without the index."""
+    paths = (os.path.join(d, f) for d, _, names in os.walk(SRC) for f in names if f.endswith(".rs"))
+    return sorted(os.path.relpath(p, SRC) for p in paths
+                  if os.path.relpath(p, SRC) not in core and WIRING.sub("", open(p, encoding="utf-8").read()).strip())
+
+
+def load(by_text=False):
     files = {}
     for d, _, names in os.walk(SRC):
         for f in names:
@@ -263,8 +351,13 @@ def load():
                 home[name] = files[at][0]
                 uses[files[p][0]].add(name)
         dup = set()
+    elif by_text:
+        uses = text_uses(files, home)
     else:
-        for p, line, name in resolved(defs):
+        found = resolved(defs)
+        if "--cycles" in sys.argv:
+            remember(files, home, set(found))
+        for p, line, name in found:
             if p in files and name in home and line not in files[p][2]:
                 uses[files[p][0]].add(name)
                 SITES[(files[p][0], name)].add(f"{p}:{line + 1}")
@@ -306,17 +399,29 @@ def sccs(graph):
     return out
 
 
+def layers(home, uses):
+    """(who names each type, who each system names, the graph below the top, its components)"""
+    users = collections.defaultdict(set)  # type -> systems naming it (not its home)
+    fanout = collections.defaultdict(set)
+    for s, names in uses.items():
+        for n in names:
+            if home[n] != s:
+                users[n].add(s)
+                fanout[s].add(home[n])
+    systems = sorted(set(home.values()) | set(uses))
+    graph = {s: {h for h in fanout[s] if not is_top(h)} for s in systems if not is_top(s)}
+    return users, fanout, systems, graph, sccs(graph)
+
+
 def main():
     if "--uses" in sys.argv:
         for row in raw_uses():
             print(row)
         return
     if "--core" in sys.argv or "--core-max" in sys.argv:
-        core = {line.strip() for line in open("scripts/core.txt", encoding="utf-8")
-                if line.strip() and not line.lstrip().startswith("#")}
-        core.add("lib.rs")
+        core = core_files()
         seen = set()
-        for row in raw_uses():
+        for row in raw_uses() if outside_core(core) else ():
             user, _, sym, at = row.split("\t")
             if user in core and at not in core and not at.startswith(".."):
                 seen.add((user, sym, at))
@@ -329,23 +434,22 @@ def main():
             print(f"{user}\t{sym}\t{at}")
         print(f"core: {n} uses")
         return
+    if "--cycles" in sys.argv and "--all" not in sys.argv:
+        home, _, uses, _ = load(by_text=True)
+        *_, comps = layers(home, uses)
+        knots = [c for c in comps if len(c) > 1]
+        if not knots:
+            print(f"cycles: 0 systems (allowed {sys.argv[sys.argv.index('--cycles') + 1]})")
+            return
+        print(f"text alone shows {knots}; asking the index", file=sys.stderr)
     home, dup, uses, lines = load()
-    users = collections.defaultdict(set)  # type -> systems naming it (not its home)
-    fanout = collections.defaultdict(set)
-    for s, names in uses.items():
-        for n in names:
-            if home[n] != s:
-                users[n].add(s)
-                fanout[s].add(home[n])
+    users, fanout, systems, graph, comps = layers(home, uses)
     if "--types" in sys.argv:
         for n in sorted(home, key=lambda n: (home[n], n)):
             print(f"{n}\t{home[n]}\t{FILE.get(n, '')}\t{','.join(sorted(users[n]))}")
         return
-    systems = sorted(set(home.values()) | set(uses))
     fanin = {h: {u for u in systems if h in fanout[u]} for h in systems}
     ntypes = collections.Counter(home.values())
-    graph = {s: {h for h in fanout[s] if not is_top(h)} for s in systems if not is_top(s)}
-    comps = sccs(graph)
     cycles = sorted((c for c in comps if len(c) > 1), key=len, reverse=True)
     if "--cycles" in sys.argv:
         allowed = int(sys.argv[sys.argv.index("--cycles") + 1])
