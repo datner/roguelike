@@ -28,6 +28,12 @@ kira = { version = "0.12.6", default-features = false, features = ["cpal"] }
 # `game` only, so the game's own randomness rules are untouched. No forking or timeouts.
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 
+# Our own `ron` until https://github.com/ron-rs/ron/pull/679 is released: it generates a fifth less
+# code for `game-core`, which then compiles in 14.6 s instead of 19 s for the tests (from scratch,
+# opt-level 1, kache off). Then drop this section and raise `ron` above to that release.
+[patch.crates-io]
+ron = { git = "https://github.com/datner/ron", rev = "a5faf4afa78260560f6dc0cb8da1c00d4766da37" }
+
 # Game's tests play whole games (proptest, dungeon generation, save round trips): unoptimized
 # they take 60 s, with `game` and `game-core` at opt-level 1 they take 16 s, so the test profile
 # sets that. A plain build leaves them at 0: it is what everyone waits for, and optimizing these
