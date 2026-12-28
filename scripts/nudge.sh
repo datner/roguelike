@@ -30,5 +30,7 @@ if ! rg -q '^test result: FAILED' <<<"$out"; then
   exit 1
 fi
 echo "$out" | rg '^test .* FAILED$|^    \S+$' | rg -o '\S+::\S+' | sort -u
+# Why each failed: the first lines of its panic.
+rg -A 2 --no-context-separator ' panicked at ' <<<"$out" | rg -v '^note: ' | cut -c1-600 || true
 echo "These tests pin content: give them values of their own, or compare with the data they load."
 exit 1

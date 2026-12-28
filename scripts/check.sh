@@ -433,7 +433,7 @@ run clippy   cargo clippy "${pkg_flags[@]}" --all-targets --quiet -- -D warnings
 # The time is split so a slow step says where it went: `build` compiles the test binaries (cargo
 # test --no-run), `run` is only the tests executing. `report` prints both beside the total.
 run_tests() {
-  local began=$SECONDS built crate m features="" rc=0
+  local began=$SECONDS built crate m features="" rc=0 host
   local -a flags=("${pkg_flags[@]}") filters=()
   for crate in "${PKGS[@]}"; do
     ! grep -q '^testing = ' "$crate/Cargo.toml" || features+="${features:+,}$crate/testing"
@@ -444,12 +444,22 @@ run_tests() {
   cargo test "${flags[@]}" --no-run --quiet || return 1
   built=$SECONDS
   progress "test running (compiled in $((built - began))s)"
+  # Each test's time, for the `slow` lines below: a test over a second usually tests the wrong
+  # thing (a whole life lived to read one number), and nothing else shows it.
+  host=$(rustc -vV | sed -n 's/^host: //p' | tr 'a-z-' 'A-Z_')
+  export TEST_TIMES=$PWD/target/test-times
+  rm -rf "$TEST_TIMES"
+  mkdir -p "$TEST_TIMES"
+  export "CARGO_TARGET_${host}_RUNNER=$PWD/scripts/test-times.sh"
   if ((! changed_mode)); then
     cargo test "${flags[@]}" --no-fail-fast --quiet || rc=1
   elif ((${#filters[@]} > 0)); then
     cargo test "${flags[@]}" --no-fail-fast --quiet -- "${filters[@]}" || rc=1
   fi
   echo "build $((built - began))s, run $((SECONDS - built))s" >"$work/test.split"
+  # A line is `ok some::test <1.234s>`.
+  cat "$TEST_TIMES"/* 2>/dev/null | tr -d '<>' |
+    awk '$NF + 0 >= 1 { print "slow " $2 " (" $NF + 0 "s)" }' | sort -t'(' -k2 -rn | head -10 >"$work/test.slow" || true
   return "$rc"
 }
 # Clippy and the tests both compile the workspace: side by side they fight over the cores and the
@@ -466,6 +476,8 @@ heavy_unlock
 # docs/plans/kb-upkeep.md: the search question set, a floor on how many the docs still answer.
 run kb-eval  scripts/kb-eval.sh
 report
+# These never fail the step: a loaded machine makes any test slow now and then.
+[[ ! -s $work/test.slow ]] || cat "$work/test.slow"
 # The explicit last line: an empty or cut-off output (a backgrounded run) is never a pass.
 if ((failed)); then
   echo "FAIL: ${failed_steps[*]}"
