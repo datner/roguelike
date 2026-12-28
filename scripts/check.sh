@@ -22,6 +22,8 @@
 #           rules clippy test-data test nudge kb-eval
 #   kb-eval runs scripts/kb-eval.sh, the search question set; like nudge it runs only when named
 #   (`kb-eval` or `full`), since it measures the docs, not the code.
+#   A quick step that fails (GATE) skips cycles, core, clippy, test and nudge, and a clippy failure skips test
+#   and nudge: the fix would compile it all again, and other sessions wait on the lock meanwhile.
 #   clippy, test and nudge wait for the machine-wide heavy lock (see heavy_lock); the
 #   other steps never wait, so a docs run is not queued behind another session's compile.
 set -euo pipefail
@@ -43,12 +45,11 @@ declare -A STEP_GROUPS=(
 declare -A selected=()
 # The crates clippy and the tests cover; empty means the workspace.
 PKGS=()
-# --changed: the crates touched, and per crate "all" or the modules touched (see the header).
+# --changed: the crates touched, and per crate the modules touched (see the header).
 declare -A scope=()
 changed_mode=0
-add_scope() { # crate module|all
-  [[ ${scope[$1]:-} == all ]] && return 0
-  if [[ $2 == all ]]; then scope[$1]=all; else [[ " ${scope[$1]:-} " == *" $2 "* ]] || scope[$1]="${scope[$1]:-} $2"; fi
+add_scope() { # crate module
+  [[ " ${scope[$1]:-} " == *" $2 "* ]] || scope[$1]="${scope[$1]:-} $2"
 }
 scope_note=""
 if [[ ${1:-} == --changed ]]; then
@@ -188,7 +189,20 @@ report() {
     fi
   done
 }
-# Every step runs, so one run shows every problem.
+# Every quick step runs, so one run shows all their problems; the compiling ones wait for them.
+GATE=(fmt units rules test-data boundary)
+step_failed() { [[ -f $work/$1.rc && $(<"$work/$1.rc") == 1\ * ]]; }
+# Drops the named steps from this run, if they were wanted, and says why.
+skip_steps() { # reason step...
+  local why=$1 step dropped=""
+  shift
+  for step in "$@"; do
+    want "$step" || continue
+    unset "selected[$step]"
+    dropped+=" $step"
+  done
+  [[ -z $dropped ]] || echo "note not run:$dropped (fix $why first)"
+}
 failed=0
 failed_steps=()
 
@@ -352,9 +366,6 @@ run decisions decisions
 run boundary boundary
 # scripts/units.tsv: each crate's line budget and the layers it may depend on (ADR on game crates).
 run units    bash -c 'scripts/units.sh --test && scripts/units.sh'
-# Any cycle among systems fails (docs/plans/untangle.md): the layers hold.
-run cycles   scripts/systems.py --cycles 0
-run core     scripts/systems.py --core-max 0
 # docs/plans/README.md: every game-system plan says what it reads and what reads it.
 run connections bash -c 'scripts/connections.sh --test && scripts/connections.sh'
 # docs/plans/README.md (Format): plans stay readable a part at a time.
@@ -381,35 +392,51 @@ test_data() {
 # sgconfig.yml: the invariants clippy can't express, as ast-grep rules, each checked by its own cases.
 run rules    bash -c 'ast-grep test --skip-snapshot-tests >/dev/null && ast-grep scan --report-style short'
 run test-data test_data
+gate_failed=""
+for step in "${GATE[@]}"; do
+  [[ -n ${pids[$step]:-} ]] || continue
+  wait "${pids[$step]}"
+  ! step_failed "$step" || gate_failed+="${gate_failed:+, }$step"
+done
+[[ -z $gate_failed ]] || skip_steps "$gate_failed" cycles core clippy test nudge
+# Any cycle among systems fails (docs/plans/untangle.md): the layers hold. After the gate, since a
+# source change makes them index the code again (25-30 s); beside the lock, as they compile nothing.
+run cycles   scripts/systems.py --cycles 0
+run core     scripts/systems.py --core-max 0
 # From here to heavy_unlock one run at a time on this machine; the steps above are already going.
 if want clippy || want test || want nudge; then heavy_lock; fi
 run clippy   cargo clippy "${pkg_flags[@]}" --all-targets --quiet -- -D warnings
-# Scoped: the other crates' tests as usual, then each touched game module (`cargo test` takes one
-# name filter per run). Plain runs and gates take the whole workspace.
+# Scoped: only the touched modules of the touched crates. Plain runs and gates take the whole
+# workspace. Always one cargo call over one set of crates with `testing` on: a crate tested by
+# itself resolves other features than it does beside its dependents, and cargo then compiles it and
+# everything above it a second time. cargo-test.ts passes the same features, to share the build.
+# --no-fail-fast: a second failing crate must show in this run, not after the next full one.
 # The time is split so a slow step says where it went: `build` compiles the test binaries (cargo
 # test --no-run), `run` is only the tests executing. `report` prints both beside the total.
 run_tests() {
-  local began=$SECONDS built crate m
+  local began=$SECONDS built crate m features="" rc=0
+  local -a flags=("${pkg_flags[@]}") filters=()
+  for crate in "${PKGS[@]}"; do
+    ! grep -q '^testing = ' "$crate/Cargo.toml" || features+="${features:+,}$crate/testing"
+    for m in ${scope[$crate]:-}; do filters+=("$m::"); done
+  done
+  [[ -z $features ]] || flags+=(--features "$features")
   progress "test compiling"
-  cargo test "${pkg_flags[@]}" --no-run --quiet || return 1
+  cargo test "${flags[@]}" --no-run --quiet || return 1
   built=$SECONDS
   progress "test running (compiled in $((built - began))s)"
   if ((! changed_mode)); then
-    cargo test "${pkg_flags[@]}" --quiet || return 1
-  else
-    for crate in "${PKGS[@]}"; do
-      if [[ ${scope[$crate]} == all ]]; then
-        cargo test -p "$crate" --quiet || return 1
-      else
-        for m in ${scope[$crate]}; do cargo test -p "$crate" "$m::" --quiet || return 1; done
-      fi
-    done
+    cargo test "${flags[@]}" --no-fail-fast --quiet || rc=1
+  elif ((${#filters[@]} > 0)); then
+    cargo test "${flags[@]}" --no-fail-fast --quiet -- "${filters[@]}" || rc=1
   fi
   echo "build $((built - began))s, run $((SECONDS - built))s" >"$work/test.split"
+  return "$rc"
 }
 # Clippy and the tests both compile the workspace: side by side they fight over the cores and the
 # target lock, so the tests start once clippy is done (its subshell always exits 0).
 [[ -z ${pids[clippy]:-} ]] || wait "${pids[clippy]}"
+! step_failed clippy || skip_steps clippy test nudge
 run test     run_tests
 # Game tests may not pin the shipped numbers: they run again on a copy with the numbers moved.
 run nudge    scripts/nudge.sh

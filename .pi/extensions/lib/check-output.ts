@@ -42,7 +42,7 @@ export function parseCheck(output: string): { steps: Step[]; notes: string[] } {
     open = undefined;
   };
   for (const line of output.split("\n")) {
-    const head = /^(ok|FAIL) +(\S+) \((\d+)s\)$/.exec(line);
+    const head = /^(ok|FAIL) +(\S+) \((\d+)s\)(?: \[.*\])?$/.exec(line);
     if (head) {
       close();
       const step: Step = { name: head[2] ?? "", ok: head[1] === "ok", seconds: Number(head[3]) };

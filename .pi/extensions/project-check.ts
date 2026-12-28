@@ -182,7 +182,7 @@ function runCheck(
       const lines = pending.split("\n");
       pending = lines.pop() ?? "";
       for (const line of lines) {
-        const head = /^(ok|FAIL) +(\S+) \((\d+)s\)$/.exec(line);
+        const head = /^(ok|FAIL) +(\S+) \((\d+)s\)(?: \[.*\])?$/.exec(line);
         if (head) report(`check-${segment(head[2] ?? "")}`, head[1] === "ok" ? "done" : "error", head[2] ?? "", `${head[3]}s`);
       }
       showLive();

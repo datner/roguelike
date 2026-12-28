@@ -6,6 +6,7 @@
  * message; a codemode script gets the same as `structuredContent`.
  */
 
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { DEFAULT_MAX_LINES, truncateTail, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type, type Static } from "typebox";
@@ -17,6 +18,17 @@ const TIMEOUT_MS = 20 * 60_000;
 /** A build that fails without a parseable error still shows why, from its tail. */
 const RAW_TAIL_BYTES = 6_000;
 const NAME = /^[A-Za-z0-9_:-]+$/;
+
+/**
+ * `--features` for a crate that has the `testing` feature. Without it `-p game`
+ * and check.sh's `-p game -p game-core` resolve different features, and each
+ * compiles its own copy of the game crates (Dec 2026: 47 s for no change).
+ * scripts/check.sh (run_tests) passes the same.
+ */
+async function testingFeature(cwd: string, crate: string): Promise<string[]> {
+  const manifest = await readFile(path.join(cwd, crate, "Cargo.toml"), "utf8").catch(() => "");
+  return /^testing = /m.test(manifest) ? ["--features", `${crate}/testing`] : [];
+}
 
 const parameters = Type.Object({
   package: Type.Optional(Type.String({ description: "Crate to test (-p), e.g. game. Default: the workspace." })),
@@ -50,8 +62,9 @@ export default function cargoTestExtension(pi: ExtensionAPI) {
       for (const [key, value] of [["package", params.package], ["filter", params.filter]] as const) {
         if (value !== undefined && !NAME.test(value)) throw new Error(`${key} '${value}' is not a crate or test name`);
       }
-      const args = ["test", "--quiet"];
-      if (params.package) args.push("-p", params.package);
+      // --no-fail-fast: one run names every failing test, not only the first crate's.
+      const args = ["test", "--quiet", "--no-fail-fast"];
+      if (params.package) args.push("-p", params.package, ...(await testingFeature(ctx.cwd, params.package)));
       else args.push("--workspace");
       if (params.filter) args.push(params.filter);
       if (params.exact) args.push("--", "--exact");
