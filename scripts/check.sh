@@ -22,7 +22,7 @@
 #           rules clippy test-data test nudge kb-eval
 #   kb-eval runs scripts/kb-eval.sh, the search question set; like nudge it runs only when named
 #   (`kb-eval` or `full`), since it measures the docs, not the code.
-#   clippy, test-data, test and nudge wait for the machine-wide heavy lock (see heavy_lock); the
+#   clippy, test and nudge wait for the machine-wide heavy lock (see heavy_lock); the
 #   other steps never wait, so a docs run is not queued behind another session's compile.
 set -euo pipefail
 label="check${*:+ $*}"
@@ -380,10 +380,10 @@ test_data() {
 }
 # sgconfig.yml: the invariants clippy can't express, as ast-grep rules, each checked by its own cases.
 run rules    bash -c 'ast-grep test --skip-snapshot-tests >/dev/null && ast-grep scan --report-style short'
-# From here to heavy_unlock one run at a time on this machine; the steps above are already going.
-if want clippy || want test-data || want test || want nudge; then heavy_lock; fi
-run clippy   cargo clippy "${pkg_flags[@]}" --all-targets --quiet -- -D warnings
 run test-data test_data
+# From here to heavy_unlock one run at a time on this machine; the steps above are already going.
+if want clippy || want test || want nudge; then heavy_lock; fi
+run clippy   cargo clippy "${pkg_flags[@]}" --all-targets --quiet -- -D warnings
 # Scoped: the other crates' tests as usual, then each touched game module (`cargo test` takes one
 # name filter per run). Plain runs and gates take the whole workspace.
 # The time is split so a slow step says where it went: `build` compiles the test binaries (cargo
@@ -413,7 +413,7 @@ run_tests() {
 run test     run_tests
 # Game tests may not pin the shipped numbers: they run again on a copy with the numbers moved.
 run nudge    scripts/nudge.sh
-for step in clippy test-data test nudge; do
+for step in clippy test nudge; do
   [[ -z ${pids[$step]:-} ]] || wait "${pids[$step]}"
 done
 heavy_unlock
